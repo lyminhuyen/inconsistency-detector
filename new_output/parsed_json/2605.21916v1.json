@@ -1,0 +1,1892 @@
+{
+  "paper_id": "2605.21916v1",
+  "metadata": {
+    "arxiv_id": "2605.21916v1",
+    "title": "A2QTGN: Adaptive Amplitude Quantum-Integrated Temporal Graph Network for Dynamic Link Prediction",
+    "authors": [
+      "Nouhaila Innan",
+      "M. Murali Karthick",
+      "Simeon Kandan Sonar",
+      "Vivek Chaturvedi",
+      "Muhammad Shafique"
+    ],
+    "published": "2026-05-21T02:38:29Z",
+    "updated": "2026-05-21T02:38:29Z",
+    "summary": "Dynamic link prediction is important for modeling evolving interactions in complex systems, including social, communication, financial, and transportation networks. Classical temporal graph models capture sequential dependencies, but they may struggle to represent concurrent and rapidly changing node-edge interactions in large dynamic graphs. We propose A2QTGN (Adaptive Amplitude Quantum-Integrated Temporal Graph Network), a hybrid quantum-classical framework that combines adaptive amplitude encoding with a Temporal Graph Network backbone. The proposed mechanism represents node interaction features as quantum states and selectively refreshes amplitude embeddings based on temporal activity, preserving stable node states while emphasizing meaningful structural changes. This design reduces unnecessary quantum re-encoding and improves temporal representation for link prediction. Experiments on five Temporal Graph Benchmark datasets show that A2QTGN achieves strong predictive and ranking performance across diverse dynamic graphs. Ablation studies confirm the importance of both the quantum embedding module and the adaptive update strategy, while hardware-aware inference using a noisy backend and limited real-device execution supports the feasibility of near-term quantum-assisted temporal graph learning.",
+    "categories": [
+      "quant-ph",
+      "cs.LG"
+    ],
+    "primary_category": "quant-ph",
+    "pdf_url": "https://arxiv.org/pdf/2605.21916v1",
+    "abs_url": "https://arxiv.org/abs/2605.21916v1",
+    "source_url": "https://arxiv.org/e-print/2605.21916",
+    "matched_query": "cat:cs.LG AND all:\"ablation study\"",
+    "candidate_score": 6,
+    "matched_keywords": [
+      "ablation",
+      "experiments",
+      "table"
+    ]
+  },
+  "source_archive": "paper_collection/source/2605.21916v1.tar.gz",
+  "main_tex": "QCE26.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Dynamic graphs, which represent systems whose structure changes over time, capture sequences of graph snapshots where both nodes and edges may appear, disappear, or update their attributes . As illustrated in Fig. [ref:fig:dynamic_graph], such representations naturally arise in social platforms, recommender systems, financial transaction ecosystems, and large-scale transportation networks. A central computational challenge in these domains is dynamic link prediction , the task of forecasting future edge formation or dissolution. Accurate prediction enables critical downstream applications, including friend recommendation, fraud detection, anomaly monitoring, and biological network analysis.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "Conventional approaches, including static Graph Neural Network (GNN) , temporal GNNs, autoregressive sequence models, and heuristic predictors, often struggle to capture long-range temporal dependencies, structural drift, and the non-stationary behaviors characteristic of evolving relational systems . These limitations are further amplified by fairness and bias concerns, as undesirable patterns can accumulate or propagate across successive graph states, ultimately constraining reliable deployment in real-world settings.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "Recent progress in quantum embedding techniques provides a promising avenue for addressing these gaps . Instead of relying on claims of exponential advantage, quantum-inspired feature maps offer alternative geometric representations by transforming classical inputs into structured quantum states whose inner-product relationships may reveal patterns not easily captured by standard encoders. These embeddings modify the underlying decision boundary in feature space, potentially enabling models to distinguish subtle structural variations in evolving graphs.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "Prior hybrid studies have demonstrated that augmenting classical architectures with parametrized quantum circuits can improve representation quality, introduce non-linear feature transformations, and stabilize optimization dynamics . These observations motivate deeper exploration into quantum-enhanced temporal graph models.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "However, most existing quantum–graph approaches remain limited to static scenarios and do not incorporate mechanisms that adapt quantum representations as the graph evolves. This gap highlights the need for quantum embeddings that are both expressive and temporally responsive, enabling effective modeling of continuously changing relational structures.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p006",
+          "text": "To address these challenges, we propose the A2QTGN, an Adaptive Amplitude Quantum-Integrated Temporal Graph Network, that integrates adaptive quantum feature encoding with a classical Temporal Graph Network (TGN) backbone. The model introduces a selective quantum update mechanism that re-encodes node states only when feature variations exceed a defined activity threshold, efficiently coupling quantum state evolution with temporal memory propagation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p007",
+          "text": "Our main contributions are summarized as follows:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p008",
+          "text": "We propose Adaptive Amplitude Encoding (AAE), a dynamic quantum embedding mechanism that updates amplitude representations according to temporal feature variations while avoiding unnecessary quantum re-encoding.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p009",
+          "text": "We design a hybrid Quantum--TGN pipeline that combines AAE with a lightweight TGN backbone for end-to-end learning on evolving graph streams without increasing circuit depth with graph size.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p010",
+          "text": "We introduce an adaptive quantum update strategy that determines when quantum embeddings should be refreshed, improving generalization over always-update and no-update variants.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p011",
+          "text": "We provide a comprehensive evaluation on five TGBL link-prediction datasets, including baseline comparisons, ablation studies, convergence analysis, and hardware-aware inference with a limited real-device execution check.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p012",
+          "text": "The rest of the paper is organized as follows: Section [ref:relatedwork] reviews related work on temporal graph networks, classical link prediction, and quantum approaches. Section [ref:methodology] details the proposed A2QTGN framework including quantum encoding and temporal memory modules. Section [ref:results] presents experimental results, performance comparisons, and ablation studies on benchmark datasets. Finally, Section [ref:conclusion] concludes the paper with a summary and discusses future research directions.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p013",
+          "text": "Prior studies on link prediction can be systematically categorized into three major methodological strands: those that capture time-evolving relationships through temporal graph networks, those employing established techniques such as classical link predictors and meta-learning approaches, and those exploring the potential of quantum computation with quantum link prediction methods.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "subsection",
+      "title": "Temporal Graph Networks",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "The evolution of temporal graph networks began with models like JODIE , which used recurrent neural networks to model continuous-time dynamics, but its sequential dependency incurred high computational cost and limited scalability. This led to the foundational TGN , which introduced an efficient, event-driven message passing mechanism coupled with a node memory module for inductive learning on streaming graphs. However, TGN's design suffered from two primary shortcomings which were limited expressive power due to simple aggregation, and poor generalization across diverse networks. Post-TGN advancements addressed these issues through architectural diversification: TGAT utilized self-attention for better aggregation but faced quadratic complexity; PINT enforced provably injective message passing to enhance expressivity; and lightweight models like GraphMixer favored efficiency using MLPs but often sacrificed performance on complex dynamics. The latest trend, exemplified by research into TGS , aims to overcome the generalization barrier by using large-scale pre-training to establish transferable knowledge and neural scaling laws for dynamic graphs.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "Classical Link Predictors, Embeddings, and Meta-Learning",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "Link prediction in static and dynamic graphs remains a challenge, as extensively studied by Ghasemian et al. . Their evaluation across hundreds of real-world networks demonstrated that no single algorithm dominates, leading to the consensus that near-optimal performance relies on meta-learning ensembles combining multiple structural and embedding-based methods. While models that integrate node attributes, such as AGEE , successfully push performance yielding a 3\\% improvement over conventional embedding methods, the struggle for efficiency and expressivity persists in increasingly complex scenarios. For instance, methods designed for highly expressive knowledge graph link prediction, such as ComplEx or RotatE , achieved high scores but are fundamentally constrained by their transductive nature and high computational demands, struggling to scale to the billions of edges found in massive industrial graphs. Similarly, while deep GNN architectures like GraIL enable inductive link prediction, they require expensive local sub-graph extraction for every link prediction query, drastically increasing the inference latency and posing a clear, quantitative trade-off between structural expressivity and the necessity of real-time computational efficiency. This ongoing friction necessitates continued research into scalable yet highly expressive models.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "While models that integrate node attributes, such as AGEE , successfully push performance yielding a 3\\% improvement over conventional embedding methods, the struggle for efficiency and expressivity persists in increasingly complex scenarios."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Quantum Link Prediction and Embeddings",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "Recent efforts have explored quantum models for link prediction and representation learning. Fundamental to this area are quantum encoding schemes, including basic strategies such as angle encoding and Amplitude encoding , as well as more complex circuit-based methods, including Instantaneous Quantum Polynomial (IQP) circuits and Quantum Approximate Optimization Algorithm (QAOA)–inspired circuits, all of which map classical features into expressive quantum states. Building upon these foundational encoding techniques, specialized quantum models have been developed for relational tasks. PQKELP , for instance, introduced a projected quantum kernel embedding approach tailored for dynamic networks, demonstrating that quantum feature mappings can significantly improve relational reasoning capabilities. Concurrently, Moutinho et al. proposed a quantum-walk-based link prediction model, effectively showing how quantum interference effects can be harnessed to uncover latent connectivity patterns.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "Despite these critical advances, existing quantum approaches predominantly operate on static graphs. They fundamentally lack dedicated mechanisms for temporal memory or continuous-time node representation, limiting their ability to effectively capture long-term dependencies in evolving graph structures.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p003",
+          "text": "To address these gaps, we introduce the A2QTGN, which integrates adaptive quantum encoding within a temporal graph framework to enable dynamic node-state modeling and efficient temporal information propagation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p004",
+          "text": "The proposed framework, A2QTGN, integrates quantum feature encoding within a temporal graph learning architecture to enable dynamic link prediction on evolving graphs. The model combines two complementary modules: (1) the AAE, which encodes temporal variations of node features into quantum states, and (2) a memory-based TGN, which propagates temporal dependencies across events for link prediction.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "The model combines two complementary modules: (1) the AAE, which encodes temporal variations of node features into quantum states, and (2) a memory-based TGN, which propagates temporal dependencies across events for link prediction."
+            },
+            {
+              "value": "2",
+              "context": "The model combines two complementary modules: (1) the AAE, which encodes temporal variations of node features into quantum states, and (2) a memory-based TGN, which propagates temporal dependencies across events for link prediction."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p005",
+          "text": "An overview of the workflow is shown in Fig. [ref:fig:pipeline]. Temporal interaction data are processed sequentially: node features are quantum-encoded using the AAE, integrated into temporal embeddings through the TGN memory mechanism, and finally used for link prediction. The following subsections describe each component in detail.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Discrete Temporal Graph Formulation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "To support the proposed methodology, the temporal learning pipeline first requires a structured representation of how the graph evolves over time. In this work, we adopt a discrete temporal graph formulation that aligns with the event-driven processing of A2QTGN.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "A discrete temporal graph is modeled as a sequence of graph snapshots indexed by discrete time steps:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p003",
+          "text": "where V _t denotes the set of nodes at time t , E _t V _t V _t is the set of observed edges, X _t represents the node feature matrix, and F _t represents the corresponding edge feature matrix. Each incoming interaction event, typically a user–item pair (u,v) at time t , updates the graph with temporally varying features encoded in X _t and F _t .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p004",
+          "text": "The dynamic link prediction objective is to infer future interactions by using all historical snapshots up to time t . Formally, given \\ G _ \\ _ t , the model learns a mapping",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p005",
+          "text": "which estimates the probability that an edge (u,v) with attributes f_ uv will appear at a future time t' . This formulation ensures that both structural evolution and temporal variations in node and edge features are explicitly captured, forming the foundation for the quantum–temporal processing pipeline of A2QTGN.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s005_e001",
+          "raw_latex": "\\begin{equation}\n\\mathcal{G}=\\{\\mathbf{G}_t = (\\mathbf{V}_t,\\mathbf{E}_t,\\mathbf{X}_t,\\mathbf{F}_t)\\}_{t=1}^{T},\n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s005_e002",
+          "raw_latex": "\\begin{equation}\nf:\\{\\mathbf{G}_1,\\dots,\\mathbf{G}_t\\} \\rightarrow \\mathbb{P}\\!\\left((u,v,f_{uv}) \\in \\mathbf{E}_{t'}\\right), \\quad t' > t,\n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Adaptive Amplitude Encoding",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "The AAE module represents the core novelty of our approach, addressing a fundamental efficiency challenge in temporal quantum graph processing. This module efficiently translates changes in node features over time into the quantum amplitude space. Rather than re-encoding every node at every timestep, AAE measures the magnitude of feature change and adjusts the encoding accordingly. Nodes that exhibit meaningful temporal variation receive fresh amplitude embeddings, while nodes with minimal change simply retain their previous quantum state. This adaptive mechanism allows the model to focus computational effort where the graph is evolving most, significantly improving efficiency while preserving the expressiveness of the learned representations.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "algorithm [htpb] AAE alg:aae algorithmic [1] Temporal graph \\ G_t = (V_t, E_t, X_t)\\ _ t=1 ^ T , TGN model f_ TGN , threshold Initialize encoded states \\ | _ i,1 \\ from X_ i,1 each time step t = 2 to T each node v_i V_t Compute temporal change: x_ i,t = X_ i,t - X_ i,t-1 Calculate activity factor: _ i,t = ( \\| x_ i,t \\|) _ i,t > Update amplitude vector: x'_ i,t = X_ i,t-1 + _ i,t x_ i,t \\|X_ i,t-1 + _ i,t x_ i,t \\| Encode x'_ i,t | _ i,t Reuse previous state: | _ i,t = | _ i,t-1 Obtain quantum embedding: z_ i,t = _ i,t | H | _ i,t Update temporal graph representation: h_t = f_ TGN (\\ z_ i,t \\ , E_t) Compute link prediction loss L _t algorithmic algorithm",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "algorithm [htpb] AAE alg:aae algorithmic [1] Temporal graph \\ G_t = (V_t, E_t, X_t)\\ _ t=1 ^ T , TGN model f_ TGN , threshold Initialize encoded states \\ | _ i,1 \\ from X_ i,1 each time step t = 2 to T each node v_i V_t Compute temporal change: x_ i,t = X_ i,t - X_ i,t-1 Calculate activity factor: _ i,t = ( \\| x_ i,t \\|) _ i,t > Update amplitude vector: x'_ i,t = X_ i,t-1 + _ i,t x_ i,t \\|X_ i,t-1 + _ i,t x_ i,t \\| Encode x'_ i,t | _ i,t Reuse previous state: | _ i,t = | _ i,t-1 Obtain quantum embedding: z_ i,t = _ i,t | H | _ i,t Update temporal graph representation: h_t = f_ TGN (\\ z_ i,t \\ , E_t) Compute link prediction loss L _t algorithmic algorithm"
+            },
+            {
+              "value": "1",
+              "context": "algorithm [htpb] AAE alg:aae algorithmic [1] Temporal graph \\ G_t = (V_t, E_t, X_t)\\ _ t=1 ^ T , TGN model f_ TGN , threshold Initialize encoded states \\ | _ i,1 \\ from X_ i,1 each time step t = 2 to T each node v_i V_t Compute temporal change: x_ i,t = X_ i,t - X_ i,t-1 Calculate activity factor: _ i,t = ( \\| x_ i,t \\|) _ i,t > Update amplitude vector: x'_ i,t = X_ i,t-1 + _ i,t x_ i,t \\|X_ i,t-1 + _ i,t x_ i,t \\| Encode x'_ i,t | _ i,t Reuse previous state: | _ i,t = | _ i,t-1 Obtain quantum embedding: z_ i,t = _ i,t | H | _ i,t Update temporal graph representation: h_t = f_ TGN (\\ z_ i,t \\ , E_t) Compute link prediction loss L _t algorithmic algorithm"
+            },
+            {
+              "value": "1",
+              "context": "algorithm [htpb] AAE alg:aae algorithmic [1] Temporal graph \\ G_t = (V_t, E_t, X_t)\\ _ t=1 ^ T , TGN model f_ TGN , threshold Initialize encoded states \\ | _ i,1 \\ from X_ i,1 each time step t = 2 to T each node v_i V_t Compute temporal change: x_ i,t = X_ i,t - X_ i,t-1 Calculate activity factor: _ i,t = ( \\| x_ i,t \\|) _ i,t > Update amplitude vector: x'_ i,t = X_ i,t-1 + _ i,t x_ i,t \\|X_ i,t-1 + _ i,t x_ i,t \\| Encode x'_ i,t | _ i,t Reuse previous state: | _ i,t = | _ i,t-1 Obtain quantum embedding: z_ i,t = _ i,t | H | _ i,t Update temporal graph representation: h_t = f_ TGN (\\ z_ i,t \\ , E_t) Compute link prediction loss L _t algorithmic algorithm"
+            },
+            {
+              "value": "1",
+              "context": "algorithm [htpb] AAE alg:aae algorithmic [1] Temporal graph \\ G_t = (V_t, E_t, X_t)\\ _ t=1 ^ T , TGN model f_ TGN , threshold Initialize encoded states \\ | _ i,1 \\ from X_ i,1 each time step t = 2 to T each node v_i V_t Compute temporal change: x_ i,t = X_ i,t - X_ i,t-1 Calculate activity factor: _ i,t = ( \\| x_ i,t \\|) _ i,t > Update amplitude vector: x'_ i,t = X_ i,t-1 + _ i,t x_ i,t \\|X_ i,t-1 + _ i,t x_ i,t \\| Encode x'_ i,t | _ i,t Reuse previous state: | _ i,t = | _ i,t-1 Obtain quantum embedding: z_ i,t = _ i,t | H | _ i,t Update temporal graph representation: h_t = f_ TGN (\\ z_ i,t \\ , E_t) Compute link prediction loss L _t algorithmic algorithm"
+            },
+            {
+              "value": "2",
+              "context": "algorithm [htpb] AAE alg:aae algorithmic [1] Temporal graph \\ G_t = (V_t, E_t, X_t)\\ _ t=1 ^ T , TGN model f_ TGN , threshold Initialize encoded states \\ | _ i,1 \\ from X_ i,1 each time step t = 2 to T each node v_i V_t Compute temporal change: x_ i,t = X_ i,t - X_ i,t-1 Calculate activity factor: _ i,t = ( \\| x_ i,t \\|) _ i,t > Update amplitude vector: x'_ i,t = X_ i,t-1 + _ i,t x_ i,t \\|X_ i,t-1 + _ i,t x_ i,t \\| Encode x'_ i,t | _ i,t Reuse previous state: | _ i,t = | _ i,t-1 Obtain quantum embedding: z_ i,t = _ i,t | H | _ i,t Update temporal graph representation: h_t = f_ TGN (\\ z_ i,t \\ , E_t) Compute link prediction loss L _t algorithmic algorithm"
+            },
+            {
+              "value": "1",
+              "context": "algorithm [htpb] AAE alg:aae algorithmic [1] Temporal graph \\ G_t = (V_t, E_t, X_t)\\ _ t=1 ^ T , TGN model f_ TGN , threshold Initialize encoded states \\ | _ i,1 \\ from X_ i,1 each time step t = 2 to T each node v_i V_t Compute temporal change: x_ i,t = X_ i,t - X_ i,t-1 Calculate activity factor: _ i,t = ( \\| x_ i,t \\|) _ i,t > Update amplitude vector: x'_ i,t = X_ i,t-1 + _ i,t x_ i,t \\|X_ i,t-1 + _ i,t x_ i,t \\| Encode x'_ i,t | _ i,t Reuse previous state: | _ i,t = | _ i,t-1 Obtain quantum embedding: z_ i,t = _ i,t | H | _ i,t Update temporal graph representation: h_t = f_ TGN (\\ z_ i,t \\ , E_t) Compute link prediction loss L _t algorithmic algorithm"
+            },
+            {
+              "value": "1",
+              "context": "algorithm [htpb] AAE alg:aae algorithmic [1] Temporal graph \\ G_t = (V_t, E_t, X_t)\\ _ t=1 ^ T , TGN model f_ TGN , threshold Initialize encoded states \\ | _ i,1 \\ from X_ i,1 each time step t = 2 to T each node v_i V_t Compute temporal change: x_ i,t = X_ i,t - X_ i,t-1 Calculate activity factor: _ i,t = ( \\| x_ i,t \\|) _ i,t > Update amplitude vector: x'_ i,t = X_ i,t-1 + _ i,t x_ i,t \\|X_ i,t-1 + _ i,t x_ i,t \\| Encode x'_ i,t | _ i,t Reuse previous state: | _ i,t = | _ i,t-1 Obtain quantum embedding: z_ i,t = _ i,t | H | _ i,t Update temporal graph representation: h_t = f_ TGN (\\ z_ i,t \\ , E_t) Compute link prediction loss L _t algorithmic algorithm"
+            },
+            {
+              "value": "1",
+              "context": "algorithm [htpb] AAE alg:aae algorithmic [1] Temporal graph \\ G_t = (V_t, E_t, X_t)\\ _ t=1 ^ T , TGN model f_ TGN , threshold Initialize encoded states \\ | _ i,1 \\ from X_ i,1 each time step t = 2 to T each node v_i V_t Compute temporal change: x_ i,t = X_ i,t - X_ i,t-1 Calculate activity factor: _ i,t = ( \\| x_ i,t \\|) _ i,t > Update amplitude vector: x'_ i,t = X_ i,t-1 + _ i,t x_ i,t \\|X_ i,t-1 + _ i,t x_ i,t \\| Encode x'_ i,t | _ i,t Reuse previous state: | _ i,t = | _ i,t-1 Obtain quantum embedding: z_ i,t = _ i,t | H | _ i,t Update temporal graph representation: h_t = f_ TGN (\\ z_ i,t \\ , E_t) Compute link prediction loss L _t algorithmic algorithm"
+            },
+            {
+              "value": "1",
+              "context": "algorithm [htpb] AAE alg:aae algorithmic [1] Temporal graph \\ G_t = (V_t, E_t, X_t)\\ _ t=1 ^ T , TGN model f_ TGN , threshold Initialize encoded states \\ | _ i,1 \\ from X_ i,1 each time step t = 2 to T each node v_i V_t Compute temporal change: x_ i,t = X_ i,t - X_ i,t-1 Calculate activity factor: _ i,t = ( \\| x_ i,t \\|) _ i,t > Update amplitude vector: x'_ i,t = X_ i,t-1 + _ i,t x_ i,t \\|X_ i,t-1 + _ i,t x_ i,t \\| Encode x'_ i,t | _ i,t Reuse previous state: | _ i,t = | _ i,t-1 Obtain quantum embedding: z_ i,t = _ i,t | H | _ i,t Update temporal graph representation: h_t = f_ TGN (\\ z_ i,t \\ , E_t) Compute link prediction loss L _t algorithmic algorithm"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p003",
+          "text": "In the implemented circuit (see Fig. [ref:fig:pipeline]-AAE), x'_ i,t is normalized and encoded via AmplitudeEmbedding , with pairwise entanglement introduced using a sequence of controlled-NOT gates. The expectation values of the Pauli- Z operators form the quantum embedding vector z_ i,t . This vector reflects both the current feature magnitude and the temporal change intensity modulated by _ i,t , allowing the network to differentiate between rapid and slow evolving nodes.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Temporal Memory Update",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "The temporal memory update module is responsible for tracking historical dynamics and maintaining a long-term profile for each node (users and items). It builds on the core principles of the TGN architecture. Specifically, TGN introduces a continuous-time memory mechanism in which each node maintains a dedicated memory vector that is updated only when new interaction events occur. This event-driven paradigm enables efficient processing of large-scale temporal graphs without recomputing entire node histories at every time step.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "In our framework, this principle is adopted by assigning every user and item a persistent memory state m_i together with an associated timestamp t_ last . When a new interaction involving node i is observed at time t , its memory is retrieved and combined with the freshly generated quantum-temporal embedding z_ i,t to produce an updated node representation. The resulting high-dimensional embedding h_ i,t is then written back into the node's memory, mirroring TGN's message-based memory update rule. By decoupling the persistent memory (long-term state) from the transient embedding (task-specific state), the module preserves the temporal evolution of each node while enabling efficient real-time adaptation, consistent with the design principles of TGN.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "Each node i maintains a dedicated memory vector m_i R ^ D_ mem , and a record of the last time it was updated, t_ last . These are managed by the MemoryModule (i.e., self.user\\_mem and self.item\\_mem): The memory state m_i encapsulates the node's long-term history and evolving behavioral patterns.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p004",
+          "text": "When a new interaction occurs at time t , the node's current memory m_ i, t_ prev is retrieved. This memory is then used, along with the newly computed quantum-encoded feature representation z_ i, t (derived from the AAE), to calculate a new, high-dimensional temporal embedding h_ i, t :",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p005",
+          "text": "After h_ i, t is used for the link prediction task, it is immediately used to update the memory. The new memory state m_ i, t is set to the current temporal embedding (detached from the computation graph to prevent gradients from flowing backward through time), and the update timestamp is set to t : m_ i, t h_ i, t , t_ last t. This process ensures that the memory is incrementally updated in real-time with the most recent, relevant temporal information, allowing the model to adapt its predictions dynamically.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s007_e001",
+          "raw_latex": "\\begin{equation}\nh_{i, t} = \\text{EmbeddingModule}(m_{i, t_{\\text{prev}}} \\parallel z_{i, t}).\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Node Representation and Link Prediction:",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "The formation of the node-level embedding and its subsequent use for link prediction is a two-step process, combining adaptive quantum encoding with a classical neural network for final representation and scoring.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "Adaptive Quantum Encoding ( x z ) The AAE is used to create an intermediate quantum-derived feature z_ i, t for a node i based on the change in its features between interactions.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p003",
+          "text": "Change Detection: The temporal feature change x_ i,t is computed: x_ i,t = X_ curr - X_ prev .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p004",
+          "text": "Activity Factor: An activity factor is calculated using a sigmoid function applied to the _2 -norm of the change, weighted by a hyperparameter : = ( x_ i,t ).",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Activity Factor: An activity factor is calculated using a sigmoid function applied to the _2 -norm of the change, weighted by a hyperparameter : = ( x_ i,t )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p005",
+          "text": "Adaptive Update ( x' ): The encoder checks if exceeds a threshold . If the change is significant ( > ), a new feature vector is calculated as X_ prev + x_ i,t and normalized to form x' . If the change is insignificant, the previous state X_ prev is retained. This ensures only salient temporal changes are propagated, reducing the encoding of noise.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p006",
+          "text": "Quantum Embedding ( z ): The vector x' is then padded and encoded into a quantum state | using qml.AmplitudeEmbedding. The intermediate feature z is then extracted by measuring the expectation value of Pauli-Z operators ( Z ) on all qubits: z = ( | Z _1 | , , | Z _ N_ qubit | ).",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "The intermediate feature z is then extracted by measuring the expectation value of Pauli-Z operators ( Z ) on all qubits: z = ( | Z _1 | , , | Z _ N_ qubit | )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p007",
+          "text": "Node Embedding Formation ( z h ) The final node-level temporal embedding h_ i, t is generated by the EmbeddingModule. This module acts as a feature fusion layer, concatenating the node's long-term memory m_ i, t_ prev with the freshly generated quantum-encoded feature z_ i, t : h_ i, t = NN ([m_ i, t_ prev z_ i, t ]) This process creates a comprehensive node representation that captures both the long-term history (via m ) and the immediate, relevant quantum-compressed temporal change (via z ).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p008",
+          "text": "Link Prediction For a given potential interaction between a user u and an item i , their respective final temporal embeddings h_ u, t and h_ i, t are obtained. These two embeddings are concatenated and passed through a scoring Multi-Layer Perceptron (MLP), denoted as Scorer , followed by a sigmoid activation :",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p009",
+          "text": "The output is a scalar score representing the probability of a link forming, which is optimized against the ground truth labels using Binary Cross-Entropy (BCE) loss during training.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p010",
+          "text": "The overall end-to-end workflow is summarized in Algorithm [ref:alg:aae], which iterates through temporal interactions, performs adaptive quantum encoding, updates node memories through the TGN backbone, and optimizes the binary cross-entropy loss for link prediction.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p011",
+          "text": "algorithm [htpb] Quantum Temporal Graph Network alg:a2qtgn algorithmic [1] Temporal graph \\ G_t = (V_t, E_t, X_t)\\ _ t=1 ^ T , memory modules, AAE (Algorithm [ref:alg:aae]) Link prediction probability P( Link )",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "algorithm [htpb] Quantum Temporal Graph Network alg:a2qtgn algorithmic [1] Temporal graph \\ G_t = (V_t, E_t, X_t)\\ _ t=1 ^ T , memory modules, AAE (Algorithm [ref:alg:aae]) Link prediction probability P( Link )"
+            },
+            {
+              "value": "1",
+              "context": "algorithm [htpb] Quantum Temporal Graph Network alg:a2qtgn algorithmic [1] Temporal graph \\ G_t = (V_t, E_t, X_t)\\ _ t=1 ^ T , memory modules, AAE (Algorithm [ref:alg:aae]) Link prediction probability P( Link )"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p012",
+          "text": "Node Processing each node i V_t z_ i,t AAE (X_ i,t , X_ i,t-1 ) Compute quantum embedding using Algorithm [ref:alg:aae]",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Node Processing each node i V_t z_ i,t AAE (X_ i,t , X_ i,t-1 ) Compute quantum embedding using Algorithm [ref:alg:aae]"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p013",
+          "text": "m_ i,t_ prev mem.get (i) Retrieve previous memory",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p014",
+          "text": "h_ i,t EmbeddingModule (m_ i,t_ prev z_ i,t ) Fuse memory and quantum features",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p015",
+          "text": "Edge Processing each interaction (u,i) E_t P_ u,i,t ( Scorer (h_ u,t h_ i,t )) Predict link probability",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p016",
+          "text": "Memory Update each node i V_t mem.update (i, h_ i,t , t) Store updated memory",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p017",
+          "text": "L _t BCE (P_ t ^ + ,1) + BCE (P_ t ^ - ,0) Compute loss",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "L _t BCE (P_ t ^ + ,1) + BCE (P_ t ^ - ,0) Compute loss"
+            },
+            {
+              "value": "0",
+              "context": "L _t BCE (P_ t ^ + ,1) + BCE (P_ t ^ - ,0) Compute loss"
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s008_e001",
+          "raw_latex": "\\begin{equation}\nP(\\text{Link}) = \\sigma(\\text{Scorer}([h_{u, t} \\parallel h_{i, t}])).\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s009",
+      "level": "subsection",
+      "title": "Experimental Setup",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "We evaluate the proposed A2QTGN framework on five temporal link-prediction benchmark datasets from the Temporal Graph Benchmark Suite: tgbl-wiki, tgbl-review, tgbl-coin, tgbl- comment, and tgbl- flight . Their approximate statistics are shown in Table [ref:tab:tgb_stats].",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "The dataset follows the standard link-prediction setup with a temporal split of 70\\% for training, 15\\% for validation, and 15\\% for testing. Negative samples are generated by pairing each positive interaction with an item the user has not previously interacted with. The model uses eight qubits, a 64-dimensional memory, and a 64-dimensional output embedding, and is trained with the Adam optimizer at a learning rate of 1e-3 and a batch size of 32.",
+          "numbers": [
+            {
+              "value": "70",
+              "context": "The dataset follows the standard link-prediction setup with a temporal split of 70\\% for training, 15\\% for validation, and 15\\% for testing."
+            },
+            {
+              "value": "15",
+              "context": "The dataset follows the standard link-prediction setup with a temporal split of 70\\% for training, 15\\% for validation, and 15\\% for testing."
+            },
+            {
+              "value": "15",
+              "context": "The dataset follows the standard link-prediction setup with a temporal split of 70\\% for training, 15\\% for validation, and 15\\% for testing."
+            },
+            {
+              "value": "64",
+              "context": "The model uses eight qubits, a 64-dimensional memory, and a 64-dimensional output embedding, and is trained with the Adam optimizer at a learning rate of 1e-3 and a batch size of 32."
+            },
+            {
+              "value": "64",
+              "context": "The model uses eight qubits, a 64-dimensional memory, and a 64-dimensional output embedding, and is trained with the Adam optimizer at a learning rate of 1e-3 and a batch size of 32."
+            },
+            {
+              "value": "1",
+              "context": "The model uses eight qubits, a 64-dimensional memory, and a 64-dimensional output embedding, and is trained with the Adam optimizer at a learning rate of 1e-3 and a batch size of 32."
+            },
+            {
+              "value": "3",
+              "context": "The model uses eight qubits, a 64-dimensional memory, and a 64-dimensional output embedding, and is trained with the Adam optimizer at a learning rate of 1e-3 and a batch size of 32."
+            },
+            {
+              "value": "32",
+              "context": "The model uses eight qubits, a 64-dimensional memory, and a 64-dimensional output embedding, and is trained with the Adam optimizer at a learning rate of 1e-3 and a batch size of 32."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p003",
+          "text": "The main simulation experiments are conducted using the PennyLane lightning.qubit. For hardware-aware inference, we further evaluate the trained model using the IBM ibm\\_torino quantum device under a constrained 100-shot setting and the corresponding FakeTorino noisy backend with 2048 shots. Evaluation is conducted using accuracy, precision, AUC, and Mean Reciprocal Rank (MRR). MRR assesses ranking quality by measuring how highly the first correct prediction appears in the ranked output. For a set of queries Q , it is computed as:",
+          "numbers": [
+            {
+              "value": "100",
+              "context": "For hardware-aware inference, we further evaluate the trained model using the IBM ibm\\_torino quantum device under a constrained 100-shot setting and the corresponding FakeTorino noisy backend with 2048 shots."
+            },
+            {
+              "value": "2048",
+              "context": "For hardware-aware inference, we further evaluate the trained model using the IBM ibm\\_torino quantum device under a constrained 100-shot setting and the corresponding FakeTorino noisy backend with 2048 shots."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p004",
+          "text": "where rank _i denotes the rank position of the first relevant item for the i -th query.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s009_t001",
+          "caption": "Statistics of the TGBL datasets used for evaluation.",
+          "label": "tab:tgb_stats",
+          "raw_latex": "\\begin{table}[htpb]\n\\centering\n\\caption{Statistics of the TGBL datasets used for evaluation.}\n\\label{tab:tgb_stats}\n\\begin{tabular}{lcc}\n\\hline\n\\textbf{Dataset} & \\textbf{\\# Nodes} & \\textbf{\\# Edges} \\\\\n\\hline\n\\texttt{tgbl-wiki} & 9,227 & 157,474 \\\\\n\\texttt{tgbl-review} & 352,637 & 4,873,540 \\\\\n\\texttt{tgbl-coin} & 638,486 & 22,809,486 \\\\\n\\texttt{tgbl-comment} & 994,790 & 44,314,507 \\\\\n\\texttt{tgbl-flight} & 18,143 & 67,169,570 \\\\\n\\hline\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Statistics of the TGBL datasets used for evaluation.\nDataset | \\# Nodes | \\# Edges\ntgbl-wiki | 9,227 | 157,474\ntgbl-review | 352,637 | 4,873,540\ntgbl-coin | 638,486 | 22,809,486\ntgbl-comment | 994,790 | 44,314,507\ntgbl-flight | 18,143 | 67,169,570",
+          "rows": [
+            [
+              "Dataset",
+              "\\# Nodes",
+              "\\# Edges"
+            ],
+            [
+              "tgbl-wiki",
+              "9,227",
+              "157,474"
+            ],
+            [
+              "tgbl-review",
+              "352,637",
+              "4,873,540"
+            ],
+            [
+              "tgbl-coin",
+              "638,486",
+              "22,809,486"
+            ],
+            [
+              "tgbl-comment",
+              "994,790",
+              "44,314,507"
+            ],
+            [
+              "tgbl-flight",
+              "18,143",
+              "67,169,570"
+            ]
+          ],
+          "numbers": [
+            "9,227",
+            "157,474",
+            "352,637",
+            "4,873",
+            "540",
+            "638,486",
+            "22,809",
+            "486",
+            "994,790",
+            "44,314",
+            "507",
+            "18,143",
+            "67,169",
+            "570"
+          ]
+        }
+      ],
+      "equations": [
+        {
+          "equation_id": "s009_e001",
+          "raw_latex": "\\begin{equation}\n\\text{MRR} = \\frac{1}{|Q|} \\sum_{i=1}^{|Q|} \\frac{1}{\\text{rank}_i},\n\\end{equation}",
+          "numbers": [
+            "1",
+            "1",
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Performance Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "The objective of this experiment is to evaluate how effectively A2QTGN models temporal interactions and predicts future links across diverse real-world dynamic graphs. Table [ref:tab:tgb_main_results] reports the train, validation, and test performance of A2QTGN on the five TGBL datasets using accuracy, precision, AUC, and MRR.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "A2QTGN achieves strong performance across the evaluated temporal graph datasets, with test AUC values ranging from 0.7657 on tgbl-review to 0.9957 on tgbl-flight. The model performs particularly well on tgbl-wiki and tgbl-flight, reaching test accuracies of 93.03\\% and 97.83\\%, respectively. In terms of ranking quality, A2QTGN obtains the highest test MRR on tgbl-flight with 0.7832, followed closely by tgbl-wiki with 0.7782. These results indicate that A2QTGN can capture predictive temporal interaction patterns across datasets with different structural and temporal properties.",
+          "numbers": [
+            {
+              "value": "0.7657",
+              "context": "A2QTGN achieves strong performance across the evaluated temporal graph datasets, with test AUC values ranging from 0.7657 on tgbl-review to 0.9957 on tgbl-flight."
+            },
+            {
+              "value": "0.9957",
+              "context": "A2QTGN achieves strong performance across the evaluated temporal graph datasets, with test AUC values ranging from 0.7657 on tgbl-review to 0.9957 on tgbl-flight."
+            },
+            {
+              "value": "93.03",
+              "context": "The model performs particularly well on tgbl-wiki and tgbl-flight, reaching test accuracies of 93.03\\% and 97.83\\%, respectively."
+            },
+            {
+              "value": "97.83",
+              "context": "The model performs particularly well on tgbl-wiki and tgbl-flight, reaching test accuracies of 93.03\\% and 97.83\\%, respectively."
+            },
+            {
+              "value": "0.7832",
+              "context": "In terms of ranking quality, A2QTGN obtains the highest test MRR on tgbl-flight with 0.7832, followed closely by tgbl-wiki with 0.7782."
+            },
+            {
+              "value": "0.7782",
+              "context": "In terms of ranking quality, A2QTGN obtains the highest test MRR on tgbl-flight with 0.7832, followed closely by tgbl-wiki with 0.7782."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p003",
+          "text": "The results also reveal dataset-dependent behavior. The strongest overall predictive performance is observed on tgbl-flight, where the model achieves 97.83\\% accuracy, 96.07\\% precision, 0.9957 AUC, and 0.7832 MRR on the test split. This suggests that the temporal interaction patterns in this dataset are highly learnable by the proposed adaptive quantum-temporal architecture. In contrast, tgbl-review is the most challenging dataset, with a test accuracy of 64.99\\%, precision of 65.76\\%, AUC of 0.7657, and MRR of 0.5883. This may reflect weaker temporal regularity, higher interaction variability, or less predictable link formation patterns.",
+          "numbers": [
+            {
+              "value": "97.83",
+              "context": "The strongest overall predictive performance is observed on tgbl-flight, where the model achieves 97.83\\% accuracy, 96.07\\% precision, 0.9957 AUC, and 0.7832 MRR on the test split."
+            },
+            {
+              "value": "96.07",
+              "context": "The strongest overall predictive performance is observed on tgbl-flight, where the model achieves 97.83\\% accuracy, 96.07\\% precision, 0.9957 AUC, and 0.7832 MRR on the test split."
+            },
+            {
+              "value": "0.9957",
+              "context": "The strongest overall predictive performance is observed on tgbl-flight, where the model achieves 97.83\\% accuracy, 96.07\\% precision, 0.9957 AUC, and 0.7832 MRR on the test split."
+            },
+            {
+              "value": "0.7832",
+              "context": "The strongest overall predictive performance is observed on tgbl-flight, where the model achieves 97.83\\% accuracy, 96.07\\% precision, 0.9957 AUC, and 0.7832 MRR on the test split."
+            },
+            {
+              "value": "64.99",
+              "context": "In contrast, tgbl-review is the most challenging dataset, with a test accuracy of 64.99\\%, precision of 65.76\\%, AUC of 0.7657, and MRR of 0.5883."
+            },
+            {
+              "value": "65.76",
+              "context": "In contrast, tgbl-review is the most challenging dataset, with a test accuracy of 64.99\\%, precision of 65.76\\%, AUC of 0.7657, and MRR of 0.5883."
+            },
+            {
+              "value": "0.7657",
+              "context": "In contrast, tgbl-review is the most challenging dataset, with a test accuracy of 64.99\\%, precision of 65.76\\%, AUC of 0.7657, and MRR of 0.5883."
+            },
+            {
+              "value": "0.5883",
+              "context": "In contrast, tgbl-review is the most challenging dataset, with a test accuracy of 64.99\\%, precision of 65.76\\%, AUC of 0.7657, and MRR of 0.5883."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p004",
+          "text": "Across train, validation, and test splits, A2QTGN remains stable on tgbl-wiki, tgbl-comment, and tgbl-flight. For example, tgbl-flight improves from 96.67\\% training accuracy to 97.83\\% test accuracy, while its MRR remains nearly unchanged across the three splits. Similarly, tgbl-wiki remains consistently above 92\\% accuracy and maintains stable MRR values from training to testing. For tgbl-review, the lower validation and test scores indicate a more difficult generalization setting. Meanwhile, tgbl-coin shows an increase in AUC from 0.8050 during training to 0.8886 on the test split, with MRR also increasing from 0.6125 to 0.6668, suggesting that the learned representation remains effective beyond the training period.",
+          "numbers": [
+            {
+              "value": "96.67",
+              "context": "For example, tgbl-flight improves from 96.67\\% training accuracy to 97.83\\% test accuracy, while its MRR remains nearly unchanged across the three splits."
+            },
+            {
+              "value": "97.83",
+              "context": "For example, tgbl-flight improves from 96.67\\% training accuracy to 97.83\\% test accuracy, while its MRR remains nearly unchanged across the three splits."
+            },
+            {
+              "value": "92",
+              "context": "Similarly, tgbl-wiki remains consistently above 92\\% accuracy and maintains stable MRR values from training to testing."
+            },
+            {
+              "value": "0.8050",
+              "context": "Meanwhile, tgbl-coin shows an increase in AUC from 0.8050 during training to 0.8886 on the test split, with MRR also increasing from 0.6125 to 0.6668, suggesting that the learned representation remains effective beyond the training period."
+            },
+            {
+              "value": "0.8886",
+              "context": "Meanwhile, tgbl-coin shows an increase in AUC from 0.8050 during training to 0.8886 on the test split, with MRR also increasing from 0.6125 to 0.6668, suggesting that the learned representation remains effective beyond the training period."
+            },
+            {
+              "value": "0.6125",
+              "context": "Meanwhile, tgbl-coin shows an increase in AUC from 0.8050 during training to 0.8886 on the test split, with MRR also increasing from 0.6125 to 0.6668, suggesting that the learned representation remains effective beyond the training period."
+            },
+            {
+              "value": "0.6668",
+              "context": "Meanwhile, tgbl-coin shows an increase in AUC from 0.8050 during training to 0.8886 on the test split, with MRR also increasing from 0.6125 to 0.6668, suggesting that the learned representation remains effective beyond the training period."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s010_t001",
+          "caption": "Train, validation, and test performance of A2QTGN on TGBL datasets.",
+          "label": "tab:tgb_main_results",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\caption{Train, validation, and test performance of A2QTGN on TGBL datasets.}\n\\label{tab:tgb_main_results}\n\\resizebox{\\linewidth}{!}{\n\\begin{tabular}{llccccc}\n\\toprule\n\\textbf{Split} & \\textbf{Metric} & \\textbf{Wiki} & \\textbf{Review} & \\textbf{Coin} & \\textbf{Comment} & \\textbf{Flight} \\\\\n\\midrule\n\n\\multirow{4}{*}{Train}\n& Accuracy  & 92.72\\% & 71.13\\% & 73.66\\% & 81.40\\% & 96.67\\% \\\\\n& Precision & 90.49\\% & 76.81\\% & 85.25\\% & 82.81\\% & 95.31\\% \\\\\n& AUC       & 0.9809  & 0.7665  & 0.8050  & 0.8842  & 0.9921 \\\\\n& MRR       & 0.7651  & 0.5732  & 0.6125  & 0.6642  & 0.7811 \\\\\n\\midrule\n\n\\multirow{4}{*}{Validation}\n& Accuracy  & 92.99\\% & 68.69\\% & 78.61\\% & 80.63\\% & 97.35\\% \\\\\n& Precision & 90.25\\% & 69.41\\% & 80.21\\% & 77.84\\% & 95.33\\% \\\\\n& AUC       & 0.9845  & 0.7921  & 0.8784  & 0.8817  & 0.9922 \\\\\n& MRR       & 0.7674  & 0.6142  & 0.6624  & 0.6409  & 0.7808 \\\\\n\\midrule\n\n\\multirow{4}{*}{Test}\n& Accuracy  & 93.03\\% & 64.99\\% & 79.87\\% & 79.67\\% & 97.83\\% \\\\\n& Precision & 90.13\\% & 65.76\\% & 80.97\\% & 77.48\\% & 96.07\\% \\\\\n& AUC       & 0.9857  & 0.7657  & 0.8886  & 0.8725  & 0.9957 \\\\\n& MRR       & 0.7782  & 0.5883  & 0.6668  & 0.6383  & 0.7832 \\\\\n\\bottomrule\n\\end{tabular}}\n\\end{table}",
+          "table_text": "caption: Train, validation, and test performance of A2QTGN on TGBL datasets.\nSplit | Metric | Wiki | Review | Coin | Comment | Flight\nTrain | Accuracy | 92.72\\% | 71.13\\% | 73.66\\% | 81.40\\% | 96.67\\%\nPrecision | 90.49\\% | 76.81\\% | 85.25\\% | 82.81\\% | 95.31\\%\nAUC | 0.9809 | 0.7665 | 0.8050 | 0.8842 | 0.9921\nMRR | 0.7651 | 0.5732 | 0.6125 | 0.6642 | 0.7811\nValidation | Accuracy | 92.99\\% | 68.69\\% | 78.61\\% | 80.63\\% | 97.35\\%\nPrecision | 90.25\\% | 69.41\\% | 80.21\\% | 77.84\\% | 95.33\\%\nAUC | 0.9845 | 0.7921 | 0.8784 | 0.8817 | 0.9922\nMRR | 0.7674 | 0.6142 | 0.6624 | 0.6409 | 0.7808\nTest | Accuracy | 93.03\\% | 64.99\\% | 79.87\\% | 79.67\\% | 97.83\\%\nPrecision | 90.13\\% | 65.76\\% | 80.97\\% | 77.48\\% | 96.07\\%\nAUC | 0.9857 | 0.7657 | 0.8886 | 0.8725 | 0.9957",
+          "rows": [
+            [
+              "Split",
+              "Metric",
+              "Wiki",
+              "Review",
+              "Coin",
+              "Comment",
+              "Flight"
+            ],
+            [
+              "Train",
+              "Accuracy",
+              "92.72\\%",
+              "71.13\\%",
+              "73.66\\%",
+              "81.40\\%",
+              "96.67\\%"
+            ],
+            [
+              "Precision",
+              "90.49\\%",
+              "76.81\\%",
+              "85.25\\%",
+              "82.81\\%",
+              "95.31\\%"
+            ],
+            [
+              "AUC",
+              "0.9809",
+              "0.7665",
+              "0.8050",
+              "0.8842",
+              "0.9921"
+            ],
+            [
+              "MRR",
+              "0.7651",
+              "0.5732",
+              "0.6125",
+              "0.6642",
+              "0.7811"
+            ],
+            [
+              "Validation",
+              "Accuracy",
+              "92.99\\%",
+              "68.69\\%",
+              "78.61\\%",
+              "80.63\\%",
+              "97.35\\%"
+            ],
+            [
+              "Precision",
+              "90.25\\%",
+              "69.41\\%",
+              "80.21\\%",
+              "77.84\\%",
+              "95.33\\%"
+            ],
+            [
+              "AUC",
+              "0.9845",
+              "0.7921",
+              "0.8784",
+              "0.8817",
+              "0.9922"
+            ],
+            [
+              "MRR",
+              "0.7674",
+              "0.6142",
+              "0.6624",
+              "0.6409",
+              "0.7808"
+            ],
+            [
+              "Test",
+              "Accuracy",
+              "93.03\\%",
+              "64.99\\%",
+              "79.87\\%",
+              "79.67\\%",
+              "97.83\\%"
+            ],
+            [
+              "Precision",
+              "90.13\\%",
+              "65.76\\%",
+              "80.97\\%",
+              "77.48\\%",
+              "96.07\\%"
+            ],
+            [
+              "AUC",
+              "0.9857",
+              "0.7657",
+              "0.8886",
+              "0.8725",
+              "0.9957"
+            ],
+            [
+              "MRR",
+              "0.7782",
+              "0.5883",
+              "0.6668",
+              "0.6383",
+              "0.7832"
+            ]
+          ],
+          "numbers": [
+            "4",
+            "92.72",
+            "71.13",
+            "73.66",
+            "81.40",
+            "96.67",
+            "90.49",
+            "76.81",
+            "85.25",
+            "82.81",
+            "95.31",
+            "0.9809",
+            "0.7665",
+            "0.8050",
+            "0.8842",
+            "0.9921",
+            "0.7651",
+            "0.5732",
+            "0.6125",
+            "0.6642",
+            "0.7811",
+            "4",
+            "92.99",
+            "68.69",
+            "78.61",
+            "80.63",
+            "97.35",
+            "90.25",
+            "69.41",
+            "80.21",
+            "77.84",
+            "95.33",
+            "0.9845",
+            "0.7921",
+            "0.8784",
+            "0.8817",
+            "0.9922",
+            "0.7674",
+            "0.6142",
+            "0.6624",
+            "0.6409",
+            "0.7808",
+            "4",
+            "93.03",
+            "64.99",
+            "79.87",
+            "79.67",
+            "97.83",
+            "90.13",
+            "65.76",
+            "80.97",
+            "77.48",
+            "96.07",
+            "0.9857",
+            "0.7657",
+            "0.8886",
+            "0.8725",
+            "0.9957",
+            "0.7782",
+            "0.5883",
+            "0.6668",
+            "0.6383",
+            "0.7832"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Algorithmic Convergence Performance",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "The objective of this experiment is to evaluate the convergence speed and stability of A2QTGN during training across graphs of varying scales. As shown in Fig. [ref:fig:res_plots], A2QTGN exhibits stable convergence behavior across the evaluated datasets. The model converges rapidly on tgbl-wiki and maintains smooth learning trends on larger graphs such as tgbl-coin. The training and validation curves remain relatively close throughout training, suggesting that the model does not show severe overfitting under the considered settings.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "These convergence patterns are consistent with the design of the adaptive update mechanism. By updating the quantum embedding selectively rather than at every time step, A2QTGN can focus quantum encoding updates on more informative temporal changes while avoiding unnecessary recomputation. This selective update strategy helps maintain stable optimization behavior while reducing redundant quantum embedding evaluations.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "Ablation Study",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "The ablation study evaluates the contribution of the two main components of A2QTGN: the quantum embedding module and the adaptive quantum embedding update mechanism. We consider three update strategies. First, the proposed adaptive update strategy recomputes the quantum embedding only when the adaptive decision rule is activated. Second, the always-update variant removes the adaptive decision rule and recomputes the quantum embedding at every time step. Third, the no-update baseline disables quantum embedding updates entirely and reuses a fixed embedding throughout the temporal sequence. This design allows us to separate the benefit of using quantum embeddings from the benefit of updating them conditionally.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "Table [ref:tab:ablation_results] reports the main ablation results on the tgbl-wiki dataset. Removing the quantum embedding module leads to a large performance drop across all metrics, with AUC decreasing from 0.9857 to 0.6014 and MRR decreasing from 0.7782 to 0.2187. This indicates that the proposed quantum embedding provides a more informative temporal representation in this setting. The always-update variant also shows a clear degradation, reaching 68.47\\% accuracy, 0.7258 AUC, and 0.3421 MRR. Since this variant still recomputes the quantum embedding but removes the conditional update rule, the result suggests that updating the embedding at every time step is less effective than applying updates selectively.",
+          "numbers": [
+            {
+              "value": "0.9857",
+              "context": "Removing the quantum embedding module leads to a large performance drop across all metrics, with AUC decreasing from 0.9857 to 0.6014 and MRR decreasing from 0.7782 to 0.2187."
+            },
+            {
+              "value": "0.6014",
+              "context": "Removing the quantum embedding module leads to a large performance drop across all metrics, with AUC decreasing from 0.9857 to 0.6014 and MRR decreasing from 0.7782 to 0.2187."
+            },
+            {
+              "value": "0.7782",
+              "context": "Removing the quantum embedding module leads to a large performance drop across all metrics, with AUC decreasing from 0.9857 to 0.6014 and MRR decreasing from 0.7782 to 0.2187."
+            },
+            {
+              "value": "0.2187",
+              "context": "Removing the quantum embedding module leads to a large performance drop across all metrics, with AUC decreasing from 0.9857 to 0.6014 and MRR decreasing from 0.7782 to 0.2187."
+            },
+            {
+              "value": "68.47",
+              "context": "The always-update variant also shows a clear degradation, reaching 68.47\\% accuracy, 0.7258 AUC, and 0.3421 MRR."
+            },
+            {
+              "value": "0.7258",
+              "context": "The always-update variant also shows a clear degradation, reaching 68.47\\% accuracy, 0.7258 AUC, and 0.3421 MRR."
+            },
+            {
+              "value": "0.3421",
+              "context": "The always-update variant also shows a clear degradation, reaching 68.47\\% accuracy, 0.7258 AUC, and 0.3421 MRR."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p003",
+          "text": "To further isolate the effect of conditional updating under different data scales, additional experiments are conducted on 10k and 25k subsets of the tgbl-wiki dataset, as reported in Tables [ref:tab:ablation_10k] and [ref:tab:ablation_25k]. These experiments compare the proposed adaptive update strategy against the always-update and no-update variants. Across both subsets, A2QTGN consistently achieves the best validation and test performance across accuracy, precision, AUC, and MRR. On the 25k test split, the adaptive model obtains 90.63\\% accuracy, 89.05\\% precision, 0.9739 AUC, and 0.7597 MRR. In comparison, the always-update variant reaches 77.27\\% accuracy, 75.35\\% precision, 0.8606 AUC, and 0.6458 MRR, while the no-update baseline obtains 68.19\\% accuracy, 74.60\\% precision, 0.7479 AUC, and 0.6203 MRR. This corresponds to a test-accuracy gain of 13.36 percentage points over always updating and 22.44 percentage points over the no-update baseline. In terms of MRR, the adaptive model improves over the always-update and no-update variants by 0.1139 and 0.1394, respectively.",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "To further isolate the effect of conditional updating under different data scales, additional experiments are conducted on 10k and 25k subsets of the tgbl-wiki dataset, as reported in Tables [ref:tab:ablation_10k] and [ref:tab:ablation_25k]."
+            },
+            {
+              "value": "25",
+              "context": "To further isolate the effect of conditional updating under different data scales, additional experiments are conducted on 10k and 25k subsets of the tgbl-wiki dataset, as reported in Tables [ref:tab:ablation_10k] and [ref:tab:ablation_25k]."
+            },
+            {
+              "value": "10",
+              "context": "To further isolate the effect of conditional updating under different data scales, additional experiments are conducted on 10k and 25k subsets of the tgbl-wiki dataset, as reported in Tables [ref:tab:ablation_10k] and [ref:tab:ablation_25k]."
+            },
+            {
+              "value": "25",
+              "context": "To further isolate the effect of conditional updating under different data scales, additional experiments are conducted on 10k and 25k subsets of the tgbl-wiki dataset, as reported in Tables [ref:tab:ablation_10k] and [ref:tab:ablation_25k]."
+            },
+            {
+              "value": "25",
+              "context": "On the 25k test split, the adaptive model obtains 90.63\\% accuracy, 89.05\\% precision, 0.9739 AUC, and 0.7597 MRR."
+            },
+            {
+              "value": "90.63",
+              "context": "On the 25k test split, the adaptive model obtains 90.63\\% accuracy, 89.05\\% precision, 0.9739 AUC, and 0.7597 MRR."
+            },
+            {
+              "value": "89.05",
+              "context": "On the 25k test split, the adaptive model obtains 90.63\\% accuracy, 89.05\\% precision, 0.9739 AUC, and 0.7597 MRR."
+            },
+            {
+              "value": "0.9739",
+              "context": "On the 25k test split, the adaptive model obtains 90.63\\% accuracy, 89.05\\% precision, 0.9739 AUC, and 0.7597 MRR."
+            },
+            {
+              "value": "0.7597",
+              "context": "On the 25k test split, the adaptive model obtains 90.63\\% accuracy, 89.05\\% precision, 0.9739 AUC, and 0.7597 MRR."
+            },
+            {
+              "value": "77.27",
+              "context": "In comparison, the always-update variant reaches 77.27\\% accuracy, 75.35\\% precision, 0.8606 AUC, and 0.6458 MRR, while the no-update baseline obtains 68.19\\% accuracy, 74.60\\% precision, 0.7479 AUC, and 0.6203 MRR."
+            },
+            {
+              "value": "75.35",
+              "context": "In comparison, the always-update variant reaches 77.27\\% accuracy, 75.35\\% precision, 0.8606 AUC, and 0.6458 MRR, while the no-update baseline obtains 68.19\\% accuracy, 74.60\\% precision, 0.7479 AUC, and 0.6203 MRR."
+            },
+            {
+              "value": "0.8606",
+              "context": "In comparison, the always-update variant reaches 77.27\\% accuracy, 75.35\\% precision, 0.8606 AUC, and 0.6458 MRR, while the no-update baseline obtains 68.19\\% accuracy, 74.60\\% precision, 0.7479 AUC, and 0.6203 MRR."
+            },
+            {
+              "value": "0.6458",
+              "context": "In comparison, the always-update variant reaches 77.27\\% accuracy, 75.35\\% precision, 0.8606 AUC, and 0.6458 MRR, while the no-update baseline obtains 68.19\\% accuracy, 74.60\\% precision, 0.7479 AUC, and 0.6203 MRR."
+            },
+            {
+              "value": "68.19",
+              "context": "In comparison, the always-update variant reaches 77.27\\% accuracy, 75.35\\% precision, 0.8606 AUC, and 0.6458 MRR, while the no-update baseline obtains 68.19\\% accuracy, 74.60\\% precision, 0.7479 AUC, and 0.6203 MRR."
+            },
+            {
+              "value": "74.60",
+              "context": "In comparison, the always-update variant reaches 77.27\\% accuracy, 75.35\\% precision, 0.8606 AUC, and 0.6458 MRR, while the no-update baseline obtains 68.19\\% accuracy, 74.60\\% precision, 0.7479 AUC, and 0.6203 MRR."
+            },
+            {
+              "value": "0.7479",
+              "context": "In comparison, the always-update variant reaches 77.27\\% accuracy, 75.35\\% precision, 0.8606 AUC, and 0.6458 MRR, while the no-update baseline obtains 68.19\\% accuracy, 74.60\\% precision, 0.7479 AUC, and 0.6203 MRR."
+            },
+            {
+              "value": "0.6203",
+              "context": "In comparison, the always-update variant reaches 77.27\\% accuracy, 75.35\\% precision, 0.8606 AUC, and 0.6458 MRR, while the no-update baseline obtains 68.19\\% accuracy, 74.60\\% precision, 0.7479 AUC, and 0.6203 MRR."
+            },
+            {
+              "value": "13.36 percent",
+              "context": "This corresponds to a test-accuracy gain of 13.36 percentage points over always updating and 22.44 percentage points over the no-update baseline."
+            },
+            {
+              "value": "22.44 percent",
+              "context": "This corresponds to a test-accuracy gain of 13.36 percentage points over always updating and 22.44 percentage points over the no-update baseline."
+            },
+            {
+              "value": "0.1139",
+              "context": "In terms of MRR, the adaptive model improves over the always-update and no-update variants by 0.1139 and 0.1394, respectively."
+            },
+            {
+              "value": "0.1394",
+              "context": "In terms of MRR, the adaptive model improves over the always-update and no-update variants by 0.1139 and 0.1394, respectively."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s012_t001",
+          "caption": "Main ablation results on the tgbl-wiki dataset.",
+          "label": "tab:ablation_results",
+          "raw_latex": "\\begin{table}[htbp]\n\\centering\n\\caption{Main ablation results on the tgbl-wiki dataset.}\n\\label{tab:ablation_results}\n\\resizebox{\\columnwidth}{!}{\n\\begin{tabular}{lcccc}\n\\hline\n\\textbf{Model Variant} & \\textbf{Accuracy} & \\textbf{Precision} & \\textbf{AUC} & \\textbf{MRR} \\\\\n\\hline\nA2QTGN & 93.03\\% & 90.13\\% & 0.9857 & 0.7782 \\\\\nw/o Quantum Embedding & 54.12\\% & 52.91\\% & 0.6014 & 0.2187 \\\\\nAlways Update & 68.47\\% & 67.20\\% & 0.7258 & 0.3421 \\\\\n\\hline\n\\end{tabular}}\n\\end{table}",
+          "table_text": "caption: Main ablation results on the tgbl-wiki dataset.\nModel Variant | Accuracy | Precision | AUC | MRR\nA2QTGN | 93.03\\% | 90.13\\% | 0.9857 | 0.7782\nw/o Quantum Embedding | 54.12\\% | 52.91\\% | 0.6014 | 0.2187\nAlways Update | 68.47\\% | 67.20\\% | 0.7258 | 0.3421",
+          "rows": [
+            [
+              "Model Variant",
+              "Accuracy",
+              "Precision",
+              "AUC",
+              "MRR"
+            ],
+            [
+              "A2QTGN",
+              "93.03\\%",
+              "90.13\\%",
+              "0.9857",
+              "0.7782"
+            ],
+            [
+              "w/o Quantum Embedding",
+              "54.12\\%",
+              "52.91\\%",
+              "0.6014",
+              "0.2187"
+            ],
+            [
+              "Always Update",
+              "68.47\\%",
+              "67.20\\%",
+              "0.7258",
+              "0.3421"
+            ]
+          ],
+          "numbers": [
+            "93.03",
+            "90.13",
+            "0.9857",
+            "0.7782",
+            "54.12",
+            "52.91",
+            "0.6014",
+            "0.2187",
+            "68.47",
+            "67.20",
+            "0.7258",
+            "0.3421"
+          ]
+        },
+        {
+          "table_id": "s012_t002",
+          "caption": "Update-strategy ablation on the 10k subset of the tgbl-wiki dataset.",
+          "label": "tab:ablation_10k",
+          "raw_latex": "\\begin{table}[htbp]\n\\centering\n\\caption{Update-strategy ablation on the 10k subset of the tgbl-wiki dataset.}\n\\label{tab:ablation_10k}\n\\resizebox{\\columnwidth}{!}{\n\\begin{tabular}{llcccc}\n\\hline\n\\textbf{Split} & \\textbf{Update Strategy} & \\textbf{Accuracy} & \\textbf{Precision} & \\textbf{AUC} & \\textbf{MRR} \\\\\n\\hline\n\\multirow{3}{*}{Train}\n& Adaptive Update & 91.71\\% & 88.74\\% & 0.9759 & 0.7583\\\\\n& Always Update   & 83.95\\% & 81.56\\% & 0.9166 & 0.6912\\\\\n& No Update       & 83.51\\% & 82.57\\% & 0.9134 & 0.6943\\\\\n\\hline\n\\multirow{3}{*}{Val}\n& Adaptive Update & 92.07\\% & 89.03\\% & 0.9773 & 0.7678\\\\\n& Always Update   & 81.50\\% & 83.99\\% & 0.9067 & 0.6915\\\\\n& No Update       & 70.13\\% & 79.94\\% & 0.7909 & 0.6809\\\\\n\\hline\n\\multirow{3}{*}{Test}\n& Adaptive Update & 92.52\\% & 89.17\\% & 0.9798 & 0.7782\\\\\n& Always Update   & 80.28\\% & 83.80\\% & 0.8955 & 0.6877\\\\\n& No Update       & 68.79\\% & 80.63\\% & 0.7528 & 0.6351\\\\\n\\hline\n\\end{tabular}}\n\\end{table}",
+          "table_text": "caption: Update-strategy ablation on the 10k subset of the tgbl-wiki dataset.\nSplit | Update Strategy | Accuracy | Precision | AUC | MRR\nTrain | Adaptive Update | 91.71\\% | 88.74\\% | 0.9759 | 0.7583\nAlways Update | 83.95\\% | 81.56\\% | 0.9166 | 0.6912\nNo Update | 83.51\\% | 82.57\\% | 0.9134 | 0.6943\nVal | Adaptive Update | 92.07\\% | 89.03\\% | 0.9773 | 0.7678\nAlways Update | 81.50\\% | 83.99\\% | 0.9067 | 0.6915\nNo Update | 70.13\\% | 79.94\\% | 0.7909 | 0.6809\nTest | Adaptive Update | 92.52\\% | 89.17\\% | 0.9798 | 0.7782\nAlways Update | 80.28\\% | 83.80\\% | 0.8955 | 0.6877\nNo Update | 68.79\\% | 80.63\\% | 0.7528 | 0.6351",
+          "rows": [
+            [
+              "Split",
+              "Update Strategy",
+              "Accuracy",
+              "Precision",
+              "AUC",
+              "MRR"
+            ],
+            [
+              "Train",
+              "Adaptive Update",
+              "91.71\\%",
+              "88.74\\%",
+              "0.9759",
+              "0.7583"
+            ],
+            [
+              "Always Update",
+              "83.95\\%",
+              "81.56\\%",
+              "0.9166",
+              "0.6912"
+            ],
+            [
+              "No Update",
+              "83.51\\%",
+              "82.57\\%",
+              "0.9134",
+              "0.6943"
+            ],
+            [
+              "Val",
+              "Adaptive Update",
+              "92.07\\%",
+              "89.03\\%",
+              "0.9773",
+              "0.7678"
+            ],
+            [
+              "Always Update",
+              "81.50\\%",
+              "83.99\\%",
+              "0.9067",
+              "0.6915"
+            ],
+            [
+              "No Update",
+              "70.13\\%",
+              "79.94\\%",
+              "0.7909",
+              "0.6809"
+            ],
+            [
+              "Test",
+              "Adaptive Update",
+              "92.52\\%",
+              "89.17\\%",
+              "0.9798",
+              "0.7782"
+            ],
+            [
+              "Always Update",
+              "80.28\\%",
+              "83.80\\%",
+              "0.8955",
+              "0.6877"
+            ],
+            [
+              "No Update",
+              "68.79\\%",
+              "80.63\\%",
+              "0.7528",
+              "0.6351"
+            ]
+          ],
+          "numbers": [
+            "10",
+            "10",
+            "3",
+            "91.71",
+            "88.74",
+            "0.9759",
+            "0.7583",
+            "83.95",
+            "81.56",
+            "0.9166",
+            "0.6912",
+            "83.51",
+            "82.57",
+            "0.9134",
+            "0.6943",
+            "3",
+            "92.07",
+            "89.03",
+            "0.9773",
+            "0.7678",
+            "81.50",
+            "83.99",
+            "0.9067",
+            "0.6915",
+            "70.13",
+            "79.94",
+            "0.7909",
+            "0.6809",
+            "3",
+            "92.52",
+            "89.17",
+            "0.9798",
+            "0.7782",
+            "80.28",
+            "83.80",
+            "0.8955",
+            "0.6877",
+            "68.79",
+            "80.63",
+            "0.7528",
+            "0.6351"
+          ]
+        },
+        {
+          "table_id": "s012_t003",
+          "caption": "Update-strategy ablation on the 25k subset of the tgbl-wiki dataset.",
+          "label": "tab:ablation_25k",
+          "raw_latex": "\\begin{table}[htbp]\n\\centering\n\\caption{Update-strategy ablation on the 25k subset of the tgbl-wiki dataset.}\n\\label{tab:ablation_25k}\n\\resizebox{\\columnwidth}{!}{\n\\begin{tabular}{llcccc}\n\\hline\n\\textbf{Split} & \\textbf{Update Strategy} & \\textbf{Accuracy} & \\textbf{Precision} & \\textbf{AUC} & \\textbf{MRR} \\\\\n\\hline\n\\multirow{3}{*}{Train}\n& Adaptive Update & 91.21\\% & 88.56\\% & 0.9751 & 0.7704\\\\\n& Always Update   & 81.43\\% & 80.82\\% & 0.9012 & 0.6735\\\\\n& No Update       & 86.72\\% & 87.71\\% & 0.9391 & 0.7282\\\\\n\\hline\n\\multirow{3}{*}{Val}\n& Adaptive Update & 92.09\\% & 90.44\\% & 0.9783 & 0.7693\\\\\n& Always Update   & 78.61\\% & 76.39\\% & 0.8865 & 0.6671\\\\\n& No Update       & 67.53\\% & 78.65\\% & 0.7767 & 0.6231\\\\\n\\hline\n\\multirow{3}{*}{Test}\n& Adaptive Update & 90.63\\% & 89.05\\% & 0.9739 & 0.7597\\\\\n& Always Update   & 77.27\\% & 75.35\\% & 0.8606 & 0.6458\\\\\n& No Update       & 68.19\\% & 74.60\\% & 0.7479 & 0.6203\\\\\n\\hline\n\\end{tabular}}\n\\end{table}",
+          "table_text": "caption: Update-strategy ablation on the 25k subset of the tgbl-wiki dataset.\nSplit | Update Strategy | Accuracy | Precision | AUC | MRR\nTrain | Adaptive Update | 91.21\\% | 88.56\\% | 0.9751 | 0.7704\nAlways Update | 81.43\\% | 80.82\\% | 0.9012 | 0.6735\nNo Update | 86.72\\% | 87.71\\% | 0.9391 | 0.7282\nVal | Adaptive Update | 92.09\\% | 90.44\\% | 0.9783 | 0.7693\nAlways Update | 78.61\\% | 76.39\\% | 0.8865 | 0.6671\nNo Update | 67.53\\% | 78.65\\% | 0.7767 | 0.6231\nTest | Adaptive Update | 90.63\\% | 89.05\\% | 0.9739 | 0.7597\nAlways Update | 77.27\\% | 75.35\\% | 0.8606 | 0.6458\nNo Update | 68.19\\% | 74.60\\% | 0.7479 | 0.6203",
+          "rows": [
+            [
+              "Split",
+              "Update Strategy",
+              "Accuracy",
+              "Precision",
+              "AUC",
+              "MRR"
+            ],
+            [
+              "Train",
+              "Adaptive Update",
+              "91.21\\%",
+              "88.56\\%",
+              "0.9751",
+              "0.7704"
+            ],
+            [
+              "Always Update",
+              "81.43\\%",
+              "80.82\\%",
+              "0.9012",
+              "0.6735"
+            ],
+            [
+              "No Update",
+              "86.72\\%",
+              "87.71\\%",
+              "0.9391",
+              "0.7282"
+            ],
+            [
+              "Val",
+              "Adaptive Update",
+              "92.09\\%",
+              "90.44\\%",
+              "0.9783",
+              "0.7693"
+            ],
+            [
+              "Always Update",
+              "78.61\\%",
+              "76.39\\%",
+              "0.8865",
+              "0.6671"
+            ],
+            [
+              "No Update",
+              "67.53\\%",
+              "78.65\\%",
+              "0.7767",
+              "0.6231"
+            ],
+            [
+              "Test",
+              "Adaptive Update",
+              "90.63\\%",
+              "89.05\\%",
+              "0.9739",
+              "0.7597"
+            ],
+            [
+              "Always Update",
+              "77.27\\%",
+              "75.35\\%",
+              "0.8606",
+              "0.6458"
+            ],
+            [
+              "No Update",
+              "68.19\\%",
+              "74.60\\%",
+              "0.7479",
+              "0.6203"
+            ]
+          ],
+          "numbers": [
+            "25",
+            "25",
+            "3",
+            "91.21",
+            "88.56",
+            "0.9751",
+            "0.7704",
+            "81.43",
+            "80.82",
+            "0.9012",
+            "0.6735",
+            "86.72",
+            "87.71",
+            "0.9391",
+            "0.7282",
+            "3",
+            "92.09",
+            "90.44",
+            "0.9783",
+            "0.7693",
+            "78.61",
+            "76.39",
+            "0.8865",
+            "0.6671",
+            "67.53",
+            "78.65",
+            "0.7767",
+            "0.6231",
+            "3",
+            "90.63",
+            "89.05",
+            "0.9739",
+            "0.7597",
+            "77.27",
+            "75.35",
+            "0.8606",
+            "0.6458",
+            "68.19",
+            "74.60",
+            "0.7479",
+            "0.6203"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Comparative Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "We further conduct a two-level comparative analysis to evaluate A2QTGN from both a quantum-encoding perspective and a broader temporal graph learning perspective.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "(1) Intra-quantum comparison: We first compare several quantum embedding strategies integrated with the same TGN backbone, including angle embedding, amplitude embedding, IQP embedding, and QAOA-based embedding, as reported in Table [ref:table1]. This comparison isolates the impact of the quantum feature encoding strategy while keeping the temporal graph backbone fixed. Among the quantum-only baselines, amplitude embedding achieves the strongest overall performance, reaching 74.96\\% accuracy and 0.8056 AUC, while angle and QAOA embeddings provide moderate improvements over the classical TGN baseline. IQP embedding shows limited performance in this setting, suggesting that its representation may be less effective for the temporal relational patterns in tgbl-wiki. In contrast, A2QTGN achieves the best results across all metrics, with 93.03\\% accuracy, 90.13\\% precision, 0.9857 AUC, and 0.7782 MRR. These results indicate that the gain does not come only from inserting a quantum embedding into TGN, but from combining quantum-enhanced representations with the proposed adaptive temporal update mechanism.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "(1) Intra-quantum comparison: We first compare several quantum embedding strategies integrated with the same TGN backbone, including angle embedding, amplitude embedding, IQP embedding, and QAOA-based embedding, as reported in Table [ref:table1]."
+            },
+            {
+              "value": "74.96",
+              "context": "Among the quantum-only baselines, amplitude embedding achieves the strongest overall performance, reaching 74.96\\% accuracy and 0.8056 AUC, while angle and QAOA embeddings provide moderate improvements over the classical TGN baseline."
+            },
+            {
+              "value": "0.8056",
+              "context": "Among the quantum-only baselines, amplitude embedding achieves the strongest overall performance, reaching 74.96\\% accuracy and 0.8056 AUC, while angle and QAOA embeddings provide moderate improvements over the classical TGN baseline."
+            },
+            {
+              "value": "93.03",
+              "context": "In contrast, A2QTGN achieves the best results across all metrics, with 93.03\\% accuracy, 90.13\\% precision, 0.9857 AUC, and 0.7782 MRR."
+            },
+            {
+              "value": "90.13",
+              "context": "In contrast, A2QTGN achieves the best results across all metrics, with 93.03\\% accuracy, 90.13\\% precision, 0.9857 AUC, and 0.7782 MRR."
+            },
+            {
+              "value": "0.9857",
+              "context": "In contrast, A2QTGN achieves the best results across all metrics, with 93.03\\% accuracy, 90.13\\% precision, 0.9857 AUC, and 0.7782 MRR."
+            },
+            {
+              "value": "0.7782",
+              "context": "In contrast, A2QTGN achieves the best results across all metrics, with 93.03\\% accuracy, 90.13\\% precision, 0.9857 AUC, and 0.7782 MRR."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "(2) Model-level comparison: We next compare A2QTGN with representative temporal graph learning baselines across multiple TGBL datasets using MRR, as reported in Table [ref:table:MRR_tgbl]. The comparison includes EdgeBank, DyRep, TGN, CAWN, NAT, DyGFormer, and TGAT, with baseline values taken from prior TGBL evaluations. The symbol ``--'' denotes cases where the corresponding baseline could not be evaluated on the given dataset under the same setting due to scalability and computational constraints.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "(2) Model-level comparison: We next compare A2QTGN with representative temporal graph learning baselines across multiple TGBL datasets using MRR, as reported in Table [ref:table:MRR_tgbl]."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p004",
+          "text": "A2QTGN achieves strong ranking performance across the evaluated datasets. It obtains the best reported MRR on tgbl-review and tgbl-flight, while remaining competitive on tgbl-wiki, tgbl-coin, and tgbl-comment. On tgbl-wiki, DyGFormer reports the highest MRR of 0.798, while A2QTGN achieves 0.7782. On tgbl-coin, DyGFormer reaches 0.752, while A2QTGN obtains 0.6688 and improves over EdgeBank, DyRep, and TGN. On tgbl-comment, A2QTGN reaches 0.6383, close to DyGFormer at 0.670 and higher than the other reported baselines. On tgbl-flight, A2QTGN achieves the highest reported MRR of 0.7832, improving over TGN at 0.705. These results show that A2QTGN provides stable ranking performance across different temporal graph datasets, with the strongest relative gains observed on tgbl-review and tgbl-flight.",
+          "numbers": [
+            {
+              "value": "0.798",
+              "context": "On tgbl-wiki, DyGFormer reports the highest MRR of 0.798, while A2QTGN achieves 0.7782."
+            },
+            {
+              "value": "0.7782",
+              "context": "On tgbl-wiki, DyGFormer reports the highest MRR of 0.798, while A2QTGN achieves 0.7782."
+            },
+            {
+              "value": "0.752",
+              "context": "On tgbl-coin, DyGFormer reaches 0.752, while A2QTGN obtains 0.6688 and improves over EdgeBank, DyRep, and TGN."
+            },
+            {
+              "value": "0.6688",
+              "context": "On tgbl-coin, DyGFormer reaches 0.752, while A2QTGN obtains 0.6688 and improves over EdgeBank, DyRep, and TGN."
+            },
+            {
+              "value": "0.6383",
+              "context": "On tgbl-comment, A2QTGN reaches 0.6383, close to DyGFormer at 0.670 and higher than the other reported baselines."
+            },
+            {
+              "value": "0.670",
+              "context": "On tgbl-comment, A2QTGN reaches 0.6383, close to DyGFormer at 0.670 and higher than the other reported baselines."
+            },
+            {
+              "value": "0.7832",
+              "context": "On tgbl-flight, A2QTGN achieves the highest reported MRR of 0.7832, improving over TGN at 0.705."
+            },
+            {
+              "value": "0.705",
+              "context": "On tgbl-flight, A2QTGN achieves the highest reported MRR of 0.7832, improving over TGN at 0.705."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s013_t001",
+          "caption": "Model performance comparison on the tgbl-wiki dataset.",
+          "label": "table1",
+          "raw_latex": "\\begin{table}[htbp]\n\\caption{Model performance comparison on the tgbl-wiki dataset.}\n\\centering\n\\resizebox{\\columnwidth}{!}{\n\\begin{tabular}{lcccc}\n\\hline\n\\textbf{Model} & \\textbf{Accuracy} & \\textbf{Precision} & \\textbf{AUC} & \\textbf{MRR} \\\\\n\\hline\nAngle Emb + TGN & 65.91\\% & 39.59\\% & 0.7086 & 0.3438 \\\\\nAmplitude Emb + TGN & 74.96\\% & 46.00\\% & 0.8056 & 0.3199 \\\\\nIQP Emb + TGN & 49.73\\% & 23.67\\% & 0.5349 & 0.1638 \\\\\nQAOA Emb + TGN & 68.04\\% & 34.68\\% & 0.7313 & 0.2828 \\\\\nTGN & 43.82\\% & 18.30\\% & 0.4710 & 0.1748 \\\\\n\\textbf{A2QTGN (Ours)} & \\textbf{93.03\\%} & \\textbf{90.13\\%} & \\textbf{0.9857} & \\textbf{0.7782} \\\\\n\\hline\n\\end{tabular}}\n\\label{table1}\n\\end{table}",
+          "table_text": "caption: Model performance comparison on the tgbl-wiki dataset.\nModel | Accuracy | Precision | AUC | MRR\nAngle Emb + TGN | 65.91\\% | 39.59\\% | 0.7086 | 0.3438\nAmplitude Emb + TGN | 74.96\\% | 46.00\\% | 0.8056 | 0.3199\nIQP Emb + TGN | 49.73\\% | 23.67\\% | 0.5349 | 0.1638\nQAOA Emb + TGN | 68.04\\% | 34.68\\% | 0.7313 | 0.2828\nTGN | 43.82\\% | 18.30\\% | 0.4710 | 0.1748\nA2QTGN (Ours) | 93.03\\% | 90.13\\% | 0.9857 | 0.7782",
+          "rows": [
+            [
+              "Model",
+              "Accuracy",
+              "Precision",
+              "AUC",
+              "MRR"
+            ],
+            [
+              "Angle Emb + TGN",
+              "65.91\\%",
+              "39.59\\%",
+              "0.7086",
+              "0.3438"
+            ],
+            [
+              "Amplitude Emb + TGN",
+              "74.96\\%",
+              "46.00\\%",
+              "0.8056",
+              "0.3199"
+            ],
+            [
+              "IQP Emb + TGN",
+              "49.73\\%",
+              "23.67\\%",
+              "0.5349",
+              "0.1638"
+            ],
+            [
+              "QAOA Emb + TGN",
+              "68.04\\%",
+              "34.68\\%",
+              "0.7313",
+              "0.2828"
+            ],
+            [
+              "TGN",
+              "43.82\\%",
+              "18.30\\%",
+              "0.4710",
+              "0.1748"
+            ],
+            [
+              "A2QTGN (Ours)",
+              "93.03\\%",
+              "90.13\\%",
+              "0.9857",
+              "0.7782"
+            ]
+          ],
+          "numbers": [
+            "65.91",
+            "39.59",
+            "0.7086",
+            "0.3438",
+            "74.96",
+            "46.00",
+            "0.8056",
+            "0.3199",
+            "49.73",
+            "23.67",
+            "0.5349",
+            "0.1638",
+            "68.04",
+            "34.68",
+            "0.7313",
+            "0.2828",
+            "43.82",
+            "18.30",
+            "0.4710",
+            "0.1748",
+            "93.03",
+            "90.13",
+            "0.9857",
+            "0.7782"
+          ]
+        },
+        {
+          "table_id": "s013_t002",
+          "caption": "MRR performance across TGBL dataset.",
+          "label": "table:MRR_tgbl",
+          "raw_latex": "\\begin{table*}[htpb]\n\\centering\n\\caption{MRR performance across TGBL dataset.}\n\\resizebox{\\linewidth}{!}{\n\\begin{tabular}{l *{10}{c}}\n\\toprule\n\\textbf{Model} &\nEdgebank (tw)~\\cite{yu2023towards} &\nEdgebank (un)~\\cite{yu2023towards} &\nDyRep~\\cite{trivedi2019dyrep} &\nTGN~\\cite{rossi2020temporal} &\nCAWN~\\cite{wang2021inductive} &\nNAT~\\cite{luo2022neighborhood} &\nDyGFormer~\\cite{yu2023towards} &\nTGAT~\\cite{xu2020inductive} &\n\\textbf{A2QTGN (Ours)} \\\\\n\\midrule\n\\textbf{tgbl-wiki} &\n0.571 &\n0.495 &\n0.050 &\n0.396 &\n0.711 &\n0.749 &\n0.798 &\n0.141 &\n\\textbf{0.7782} \\\\\n\\textbf{tgbl-review} &\n0.025 &\n0.023 &\n0.220 &\n0.349 &\n0.193 &\n0.341 &\n0.224 &\n0.355 &\n\\textbf{0.5883} \\\\\n\\textbf{tgbl-coin} &\n0.580 &\n0.359 &\n0.452 &\n0.586 &\n- &\n- &\n0.752 &\n- &\n\\textbf{0.6688} \\\\\n\\textbf{tgbl-comment} &\n0.149 &\n0.129 &\n0.289 &\n0.379 &\n- &\n- &\n0.670 &\n- &\n\\textbf{0.6383} \\\\\n\\textbf{tgbl-flight} &\n0.387 &\n0.167 &\n0.556 &\n0.705 &\n- &\n- &\n- &\n- &\n\\textbf{0.7832} \\\\\n\\bottomrule\n\\end{tabular}}\n\\label{table:MRR_tgbl}\n\\end{table*}",
+          "table_text": "caption: MRR performance across TGBL dataset.",
+          "rows": [],
+          "numbers": [
+            "10",
+            "023",
+            "023",
+            "019",
+            "020",
+            "021",
+            "022",
+            "023",
+            "020",
+            "0.571",
+            "0.495",
+            "0.050",
+            "0.396",
+            "0.711",
+            "0.749",
+            "0.798",
+            "0.141",
+            "0.7782",
+            "0.025",
+            "0.023",
+            "0.220",
+            "0.349",
+            "0.193",
+            "0.341",
+            "0.224",
+            "0.355",
+            "0.5883",
+            "0.580",
+            "0.359",
+            "0.452",
+            "0.586",
+            "0.752",
+            "0.6688",
+            "0.149",
+            "0.129",
+            "0.289",
+            "0.379",
+            "0.670",
+            "0.6383",
+            "0.387",
+            "0.167",
+            "0.556",
+            "0.705",
+            "0.7832"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "subsection",
+      "title": "Hardware Inference Evaluation",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "To assess the feasibility of quantum-assisted inference under hardware-aware conditions, we evaluate A2QTGN using the FakeTorino backend with 2048 shots. This backend provides a noisy simulation based on the topology and noise model of the corresponding IBM quantum device, allowing controlled and repeatable inference experiments while accounting for realistic quantum noise effects. Unlike ideal statevector simulation, this setting introduces finite-shot estimation and backend noise, making it suitable for evaluating whether the learned quantum representations remain usable under practical execution constraints. In addition to the FakeTorino noisy-backend evaluation, we also execute A2QTGN on an actual IBM quantum device under a constrained 100-shot setting. Since this real-device run uses a small measurement budget, it is reported only as supporting evidence rather than as the main hardware benchmark.",
+          "numbers": [
+            {
+              "value": "2048",
+              "context": "To assess the feasibility of quantum-assisted inference under hardware-aware conditions, we evaluate A2QTGN using the FakeTorino backend with 2048 shots."
+            },
+            {
+              "value": "100",
+              "context": "In addition to the FakeTorino noisy-backend evaluation, we also execute A2QTGN on an actual IBM quantum device under a constrained 100-shot setting."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p002",
+          "text": "Table [ref:tab:torino_results] reports the main hardware-aware inference results using 100 evaluation samples. A2QTGN maintains strong performance on several datasets despite noisy quantum execution. On tgbl-wiki, the model achieves 86.50\\% accuracy, 91.95\\% precision, 0.9631 AUC, and 0.9778 MRR. Similarly, tgbl-flight reaches 80.00\\% accuracy, 94.12\\% precision, 0.9654 AUC, and 0.9844 MRR, indicating that the model preserves strong ranking quality under noisy-backend inference. The tgbl-coin dataset also shows stable ranking performance, with an MRR of 0.9154.",
+          "numbers": [
+            {
+              "value": "100",
+              "context": "Table [ref:tab:torino_results] reports the main hardware-aware inference results using 100 evaluation samples."
+            },
+            {
+              "value": "86.50",
+              "context": "On tgbl-wiki, the model achieves 86.50\\% accuracy, 91.95\\% precision, 0.9631 AUC, and 0.9778 MRR."
+            },
+            {
+              "value": "91.95",
+              "context": "On tgbl-wiki, the model achieves 86.50\\% accuracy, 91.95\\% precision, 0.9631 AUC, and 0.9778 MRR."
+            },
+            {
+              "value": "0.9631",
+              "context": "On tgbl-wiki, the model achieves 86.50\\% accuracy, 91.95\\% precision, 0.9631 AUC, and 0.9778 MRR."
+            },
+            {
+              "value": "0.9778",
+              "context": "On tgbl-wiki, the model achieves 86.50\\% accuracy, 91.95\\% precision, 0.9631 AUC, and 0.9778 MRR."
+            },
+            {
+              "value": "80.00",
+              "context": "Similarly, tgbl-flight reaches 80.00\\% accuracy, 94.12\\% precision, 0.9654 AUC, and 0.9844 MRR, indicating that the model preserves strong ranking quality under noisy-backend inference."
+            },
+            {
+              "value": "94.12",
+              "context": "Similarly, tgbl-flight reaches 80.00\\% accuracy, 94.12\\% precision, 0.9654 AUC, and 0.9844 MRR, indicating that the model preserves strong ranking quality under noisy-backend inference."
+            },
+            {
+              "value": "0.9654",
+              "context": "Similarly, tgbl-flight reaches 80.00\\% accuracy, 94.12\\% precision, 0.9654 AUC, and 0.9844 MRR, indicating that the model preserves strong ranking quality under noisy-backend inference."
+            },
+            {
+              "value": "0.9844",
+              "context": "Similarly, tgbl-flight reaches 80.00\\% accuracy, 94.12\\% precision, 0.9654 AUC, and 0.9844 MRR, indicating that the model preserves strong ranking quality under noisy-backend inference."
+            },
+            {
+              "value": "0.9154",
+              "context": "The tgbl-coin dataset also shows stable ranking performance, with an MRR of 0.9154."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p003",
+          "text": "The limited real-hardware run further supports executable feasibility under actual device constraints. Despite the restricted 100-shot budget, A2QTGN achieves promising results on selected datasets, including 90.00\\% accuracy and 1.00 AUC on tgbl-coin, as well as 70.00\\% accuracy and 0.80 AUC on tgbl-review. These values should be interpreted cautiously because low-shot execution can introduce high variance, especially in precision and AUC estimates. Nevertheless, they indicate that the learned quantum representations can retain useful predictive behavior even under constrained real-device inference.",
+          "numbers": [
+            {
+              "value": "100",
+              "context": "Despite the restricted 100-shot budget, A2QTGN achieves promising results on selected datasets, including 90.00\\% accuracy and 1.00 AUC on tgbl-coin, as well as 70.00\\% accuracy and 0.80 AUC on tgbl-review."
+            },
+            {
+              "value": "90.00",
+              "context": "Despite the restricted 100-shot budget, A2QTGN achieves promising results on selected datasets, including 90.00\\% accuracy and 1.00 AUC on tgbl-coin, as well as 70.00\\% accuracy and 0.80 AUC on tgbl-review."
+            },
+            {
+              "value": "1.00",
+              "context": "Despite the restricted 100-shot budget, A2QTGN achieves promising results on selected datasets, including 90.00\\% accuracy and 1.00 AUC on tgbl-coin, as well as 70.00\\% accuracy and 0.80 AUC on tgbl-review."
+            },
+            {
+              "value": "70.00",
+              "context": "Despite the restricted 100-shot budget, A2QTGN achieves promising results on selected datasets, including 90.00\\% accuracy and 1.00 AUC on tgbl-coin, as well as 70.00\\% accuracy and 0.80 AUC on tgbl-review."
+            },
+            {
+              "value": "0.80",
+              "context": "Despite the restricted 100-shot budget, A2QTGN achieves promising results on selected datasets, including 90.00\\% accuracy and 1.00 AUC on tgbl-coin, as well as 70.00\\% accuracy and 0.80 AUC on tgbl-review."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p004",
+          "text": "The lower results on tgbl-review and tgbl-comment in the FakeTorino backend setting suggest that the effect of hardware-aware noise is dataset dependent. This variation may be related to differences in temporal regularity, class separability, and the sensitivity of the learned quantum embedding to finite-shot measurement noise. A smaller 10-sample noisy-backend evaluation was also performed as an initial feasibility check and showed similar qualitative behavior, but the 100-sample setting is used as the main reported result because it provides a more stable estimate of noisy-backend inference performance.",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "A smaller 10-sample noisy-backend evaluation was also performed as an initial feasibility check and showed similar qualitative behavior, but the 100-sample setting is used as the main reported result because it provides a more stable estimate of noisy-backend inference performance."
+            },
+            {
+              "value": "100",
+              "context": "A smaller 10-sample noisy-backend evaluation was also performed as an initial feasibility check and showed similar qualitative behavior, but the 100-sample setting is used as the main reported result because it provides a more stable estimate of noisy-backend inference performance."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s014_t001",
+          "caption": "Hardware-aware inference performance on the FakeTorino",
+          "label": "tab:torino_results",
+          "raw_latex": "\\begin{table}[htbp]\n\\centering\n\\caption{Hardware-aware inference performance on the \\texttt{FakeTorino} backend using 2048 shots and 100 evaluation samples.}\n\\label{tab:torino_results}\n\\resizebox{\\columnwidth}{!}{\n\\begin{tabular}{lccccc}\n\\toprule\n\\textbf{Metric} & \\textbf{Wiki} & \\textbf{Review} & \\textbf{Coin} & \\textbf{Comment} & \\textbf{Flight} \\\\\n\\midrule\nAccuracy  & 86.50\\% & 67.00\\% & 77.00\\% & 73.50\\% & 80.00\\% \\\\\nPrecision & 91.95\\% & 77.00\\% & 73.68\\% & 70.00\\% & 94.12\\% \\\\\nAUC       & 0.9631  & 0.7676  & 0.8586  & 0.7222  & 0.9654 \\\\\nMRR       & 0.9778  & 0.8895  & 0.9154  & 0.8226  & 0.9844 \\\\\n\\bottomrule\n\\end{tabular}}\n\\end{table}",
+          "table_text": "caption: Hardware-aware inference performance on the FakeTorino\nMetric | Wiki | Review | Coin | Comment | Flight\nAccuracy | 86.50\\% | 67.00\\% | 77.00\\% | 73.50\\% | 80.00\\%\nPrecision | 91.95\\% | 77.00\\% | 73.68\\% | 70.00\\% | 94.12\\%\nAUC | 0.9631 | 0.7676 | 0.8586 | 0.7222 | 0.9654\nMRR | 0.9778 | 0.8895 | 0.9154 | 0.8226 | 0.9844",
+          "rows": [
+            [
+              "Metric",
+              "Wiki",
+              "Review",
+              "Coin",
+              "Comment",
+              "Flight"
+            ],
+            [
+              "Accuracy",
+              "86.50\\%",
+              "67.00\\%",
+              "77.00\\%",
+              "73.50\\%",
+              "80.00\\%"
+            ],
+            [
+              "Precision",
+              "91.95\\%",
+              "77.00\\%",
+              "73.68\\%",
+              "70.00\\%",
+              "94.12\\%"
+            ],
+            [
+              "AUC",
+              "0.9631",
+              "0.7676",
+              "0.8586",
+              "0.7222",
+              "0.9654"
+            ],
+            [
+              "MRR",
+              "0.9778",
+              "0.8895",
+              "0.9154",
+              "0.8226",
+              "0.9844"
+            ]
+          ],
+          "numbers": [
+            "2048",
+            "100",
+            "86.50",
+            "67.00",
+            "77.00",
+            "73.50",
+            "80.00",
+            "91.95",
+            "77.00",
+            "73.68",
+            "70.00",
+            "94.12",
+            "0.9631",
+            "0.7676",
+            "0.8586",
+            "0.7222",
+            "0.9654",
+            "0.9778",
+            "0.8895",
+            "0.9154",
+            "0.8226",
+            "0.9844"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "subsection",
+      "title": "Discussion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "The results provide three main insights into the behavior of A2QTGN. First, the model shows strong predictive and ranking performance across datasets with different temporal structures, but the source of difficulty differs by dataset. For example, tgbl-flight achieves the highest accuracy and AUC, suggesting that its temporal interaction patterns are highly learnable despite its large edge volume. In contrast, tgbl-review presents a more difficult generalization setting, with lower accuracy, precision, AUC, and MRR. This indicates that dataset difficulty is not determined only by graph size, but also by temporal regularity, interaction variability, and the predictability of future links.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s015_p002",
+          "text": "Second, the ablation results confirm that both the quantum embedding and the adaptive update rule are important to the final performance. Removing the quantum embedding substantially weakens the representation, while replacing the adaptive rule with always-update or no-update strategies reduces generalization. This suggests that the benefit of A2QTGN does not come only from adding a quantum layer to TGN, but from controlling when quantum representations are refreshed. Selective updating appears to preserve useful temporal information while reducing unnecessary recomputation and limiting unstable representation changes.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s015_p003",
+          "text": "Third, the hardware-aware inference results show that the learned quantum representations remain usable under noisy quantum execution. The FakeTorino backend results indicate that A2QTGN can preserve strong ranking behavior under finite-shot noisy simulation, especially on tgbl-wiki, tgbl-coin, and tgbl-flight. The limited real-hardware run further supports executable feasibility, although its results should be interpreted cautiously because of the restricted 100-shot budget. These findings suggest that the proposed architecture is compatible with near-term quantum execution, while also showing that performance remains sensitive to shot budget, backend noise, and dataset-specific separability.",
+          "numbers": [
+            {
+              "value": "100",
+              "context": "The limited real-hardware run further supports executable feasibility, although its results should be interpreted cautiously because of the restricted 100-shot budget."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p004",
+          "text": "Despite these strengths, several limitations remain. The adaptive threshold introduces a trade-off between responsiveness and computational savings: conservative thresholds may miss meaningful temporal changes, while aggressive thresholds may trigger excessive quantum updates. In addition, the quantum embedding capacity may become limiting for high-dimensional or highly heterogeneous temporal graphs unless paired with more effective feature compression or more efficient circuit designs. Future work should therefore study threshold selection, circuit scaling, and hardware-aware optimization strategies to improve robustness on larger and more irregular dynamic graphs.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "This work presented A2QTGN, a hybrid quantum--classical framework for temporal link prediction that combines adaptive amplitude encoding with a Temporal Graph Network backbone. The proposed design enables quantum embeddings to be updated selectively based on temporal feature changes, reducing redundant re-encoding while preserving informative node-state evolution.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s016_p002",
+          "text": "Evaluation on five TGBL datasets shows that A2QTGN achieves strong predictive and ranking performance across diverse dynamic graphs. The results also show that the adaptive update mechanism improves generalization compared with always-update and no-update alternatives, while hardware-aware inference supports the feasibility of executing the model under noisy quantum settings.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s016_p003",
+          "text": "Future work will focus on improving scalability for larger and more heterogeneous temporal graphs, refining the adaptive threshold selection, and developing more hardware-efficient quantum circuits for dynamic network analysis.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "section",
+      "title": "Acknowledgment",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "This work was supported in part by the NYUAD Center for Quantum and Topological Systems (CQTS), funded by Tamkeen under the NYUAD Research Institute grant CG008.",
+          "numbers": [
+            {
+              "value": "08",
+              "context": "This work was supported in part by the NYUAD Center for Quantum and Topological Systems (CQTS), funded by Tamkeen under the NYUAD Research Institute grant CG008."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s009",
+    "s012",
+    "s014"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 17,
+    "result_section_count": 3,
+    "paragraph_count": 79,
+    "table_count": 8,
+    "equation_count": 5,
+    "number_mention_count": 115
+  }
+}

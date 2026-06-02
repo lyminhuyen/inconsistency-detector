@@ -1,0 +1,1937 @@
+{
+  "paper_id": "2601.09142v2",
+  "metadata": {
+    "arxiv_id": "2601.09142v2",
+    "title": "EvasionBench: A Large-Scale Benchmark for Detecting Managerial Evasion in Earnings Call Q&A",
+    "authors": [
+      "Shijian Ma",
+      "Yan Lin",
+      "Yi Yang"
+    ],
+    "published": "2026-01-14T04:26:43Z",
+    "updated": "2026-02-04T10:44:19Z",
+    "summary": "We present EvasionBench, a comprehensive benchmark for detecting evasive responses in corporate earnings call question-and-answer sessions. Drawing from 22.7 million Q&A pairs extracted from S&P Capital IQ transcripts, we construct a rigorously filtered dataset and introduce a three-level evasion taxonomy: direct, intermediate, and fully evasive. Our annotation pipeline employs a Multi-Model Consensus (MMC) framework, combining dual frontier LLM annotation with a three-judge majority voting mechanism for ambiguous cases, achieving a Cohen's Kappa of 0.835 on human inter-annotator agreement. We release: (1) a balanced 84K training set, (2) a 1K gold-standard evaluation set with expert human labels, and (3) [Eva-4B], a 4-billion parameter classifier fine-tuned from Qwen3-4B that achieves 84.9% Macro-F1, outperforming Claude 4.5, GPT-5.2, and Gemini 3 Flash. Our ablation studies demonstrate the effectiveness of multi-model consensus labeling over single-model annotation. EvasionBench fills a critical gap in financial NLP by providing the first large-scale benchmark specifically targeting managerial communication evasion.",
+    "categories": [
+      "cs.LG",
+      "cs.CL"
+    ],
+    "primary_category": "cs.LG",
+    "pdf_url": "https://arxiv.org/pdf/2601.09142v2",
+    "abs_url": "https://arxiv.org/abs/2601.09142v2",
+    "source_url": "https://arxiv.org/e-print/2601.09142",
+    "matched_query": "cat:cs.CL AND all:\"F1\" AND all:\"ablation study\"",
+    "candidate_score": 7,
+    "matched_keywords": [
+      "ablation",
+      "f1",
+      "percentage_pattern"
+    ]
+  },
+  "source_archive": "paper_collection/source/2601.09142v2.tar.gz",
+  "main_tex": "main.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Evasive communication---responding to questions without truly answering them---is a pervasive phenomenon across human discourse. Politicians deflect uncomfortable questions in interviews , witnesses hedge in legal depositions , and corporate executives sidestep analyst inquiries during earnings calls . Detecting such evasion has concrete implications: in politics, it undermines democratic accountability; in legal contexts, it obscures truth-finding; and in financial markets, evasive management communication predicts subsequent earnings misses and stock underperformance .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "Despite evasion's ubiquity, it remains underexplored in NLP. Unlike sentiment analysis---which has canonical benchmarks like SST and Financial PhraseBank---or question answering with SQuAD, no large-scale benchmark exists for evasion detection. This gap stems from two challenges: (1) the inherently subjective nature of ``evasiveness,'' which lies on a spectrum from direct to fully evasive, and (2) the prohibitive cost of expert annotation at scale. While sentiment captures what is said, evasion detection addresses whether the question was actually answered---a fundamentally different, discourse-level phenomenon rooted in Gricean pragmatics .",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "This gap stems from two challenges: (1) the inherently subjective nature of ``evasiveness,'' which lies on a spectrum from direct to fully evasive, and (2) the prohibitive cost of expert annotation at scale."
+            },
+            {
+              "value": "2",
+              "context": "This gap stems from two challenges: (1) the inherently subjective nature of ``evasiveness,'' which lies on a spectrum from direct to fully evasive, and (2) the prohibitive cost of expert annotation at scale."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "Corporate earnings calls offer an ideal testbed for evasion research. They provide: (a) high-stakes, adversarial Q\\&A with clearly defined speaker roles (analysts vs.\\ executives), (b) abundant publicly available transcripts spanning decades, and (c) well-defined question types (quantitative, temporal, binary, causal) that enable operationalization of ``directness.'' Prior work has examined non-answers in this domain , but datasets remain limited in scale.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "In this paper, we introduce EvasionBench, the first large-scale benchmark for evasion detection, using earnings calls as our primary domain. While our data is domain-specific, we hypothesize that both our annotation framework and taxonomy could transfer to other adversarial Q\\&A settings (e.g., political interviews, legal depositions), though cross-domain validation remains future work. Our contributions are:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "EvasionBench, a large-scale dataset comprising 84K balanced training samples and 1K human-validated evaluation samples, derived from 22.7M raw Q\\&A pairs spanning 2002--2022.",
+          "numbers": [
+            {
+              "value": "84",
+              "context": "EvasionBench, a large-scale dataset comprising 84K balanced training samples and 1K human-validated evaluation samples, derived from 22.7M raw Q\\&A pairs spanning 2002--2022."
+            },
+            {
+              "value": "1",
+              "context": "EvasionBench, a large-scale dataset comprising 84K balanced training samples and 1K human-validated evaluation samples, derived from 22.7M raw Q\\&A pairs spanning 2002--2022."
+            },
+            {
+              "value": "22.7",
+              "context": "EvasionBench, a large-scale dataset comprising 84K balanced training samples and 1K human-validated evaluation samples, derived from 22.7M raw Q\\&A pairs spanning 2002--2022."
+            },
+            {
+              "value": "2002",
+              "context": "EvasionBench, a large-scale dataset comprising 84K balanced training samples and 1K human-validated evaluation samples, derived from 22.7M raw Q\\&A pairs spanning 2002--2022."
+            },
+            {
+              "value": "-2022",
+              "context": "EvasionBench, a large-scale dataset comprising 84K balanced training samples and 1K human-validated evaluation samples, derived from 22.7M raw Q\\&A pairs spanning 2002--2022."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p006",
+          "text": "A Multi-Model Consensus (MMC) framework for scalable annotation that combines dual frontier LLM labeling with three-judge arbitration, achieving Cohen's Kappa of 0.835 against human annotators.",
+          "numbers": [
+            {
+              "value": "0.835",
+              "context": "A Multi-Model Consensus (MMC) framework for scalable annotation that combines dual frontier LLM labeling with three-judge arbitration, achieving Cohen's Kappa of 0.835 against human annotators."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p007",
+          "text": "Eva-4B, a 4-billion parameter classifier that achieves 84.9\\% Macro-F1, outperforming Claude Opus 4.5, GPT-5.2, and Gemini 3 Flash on this task.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "Eva-4B, a 4-billion parameter classifier that achieves 84.9\\% Macro-F1, outperforming Claude Opus 4.5, GPT-5.2, and Gemini 3 Flash on this task."
+            },
+            {
+              "value": "4",
+              "context": "Eva-4B, a 4-billion parameter classifier that achieves 84.9\\% Macro-F1, outperforming Claude Opus 4.5, GPT-5.2, and Gemini 3 Flash on this task."
+            },
+            {
+              "value": "84.9",
+              "context": "Eva-4B, a 4-billion parameter classifier that achieves 84.9\\% Macro-F1, outperforming Claude Opus 4.5, GPT-5.2, and Gemini 3 Flash on this task."
+            },
+            {
+              "value": "4.5",
+              "context": "Eva-4B, a 4-billion parameter classifier that achieves 84.9\\% Macro-F1, outperforming Claude Opus 4.5, GPT-5.2, and Gemini 3 Flash on this task."
+            },
+            {
+              "value": "5.2",
+              "context": "Eva-4B, a 4-billion parameter classifier that achieves 84.9\\% Macro-F1, outperforming Claude Opus 4.5, GPT-5.2, and Gemini 3 Flash on this task."
+            },
+            {
+              "value": "3",
+              "context": "Eva-4B, a 4-billion parameter classifier that achieves 84.9\\% Macro-F1, outperforming Claude Opus 4.5, GPT-5.2, and Gemini 3 Flash on this task."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p008",
+          "text": "Comprehensive analysis demonstrating that multi-model consensus labeling significantly outperforms single-model annotation, with ablations showing +4.3 pp Macro-F1 improvement.",
+          "numbers": [
+            {
+              "value": "+4.3 pp",
+              "context": "Comprehensive analysis demonstrating that multi-model consensus labeling significantly outperforms single-model annotation, with ablations showing +4.3 pp Macro-F1 improvement."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Related Work",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "Evasion Across Domains",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "Evasive communication has been studied extensively across multiple fields, though NLP benchmarks remain scarce. In political communication, identified 43 distinct techniques politicians use to avoid answering questions, while distinguished between overt evasion (explicit refusal) and covert evasion (appearing to answer while sidestepping the core). theorized that equivocation arises from avoidance-avoidance conflicts where all direct answers carry costs---a framework directly applicable to corporate executives facing analyst scrutiny.",
+          "numbers": [
+            {
+              "value": "43",
+              "context": "In political communication, identified 43 distinct techniques politicians use to avoid answering questions, while distinguished between overt evasion (explicit refusal) and covert evasion (appearing to answer while sidestepping the core)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "In legal and forensic contexts, researchers have developed computational approaches to detect deceptive language in testimony . identified linguistic markers of deception using LIWC, achieving 61--67\\% classification accuracy. Crucially, evasion differs from deception: while deception involves false statements, evasion represents strategic non-responsiveness where speakers appear cooperative but avoid the question core .",
+          "numbers": [
+            {
+              "value": "61",
+              "context": "identified linguistic markers of deception using LIWC, achieving 61--67\\% classification accuracy."
+            },
+            {
+              "value": "-67",
+              "context": "identified linguistic markers of deception using LIWC, achieving 61--67\\% classification accuracy."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p003",
+          "text": "From a pragmatic perspective, evasion can be analyzed as a violation of Grice's maxim of Relation , often realized through hedging devices and indirect speech acts . connected such indirectness to face-threatening act mitigation, explaining why speakers strategically employ vague language.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p004",
+          "text": "Despite this rich theoretical foundation across disciplines, NLP lacks a canonical benchmark for evasion detection---unlike sentiment , stance , or factual QA . Our work addresses this gap by providing the first large-scale, systematically annotated evasion benchmark.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Evasion in Financial Communication",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "Research on managerial evasion during earnings calls has grown substantially in accounting and finance. provide empirical evidence that managers strategically choose what to disclose, with silence interpreted negatively by investors. find that approximately 11\\% of analyst questions receive non-answers, with product-related questions frequently evaded in competitive environments. offer theoretical frameworks for understanding why managers evade questions, while examine how investor suspicion interacts with evasive communication. propose a psychological taxonomy for evasive answers; however, their dataset relies solely on single-model LLM annotation without human validation, raising concerns about label reliability and potential model-specific biases.",
+          "numbers": [
+            {
+              "value": "11",
+              "context": "find that approximately 11\\% of analyst questions receive non-answers, with product-related questions frequently evaded in competitive environments."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Financial NLP",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "Financial text analysis has evolved from lexicon-based methods to neural approaches. introduced FinBERT for financial sentiment analysis, demonstrating the value of domain-specific pretraining. predict earnings surprises from conference call transcripts using LLMs. show that managers strategically manage linguistic tone. However, these works focus on sentiment or prediction rather than discourse-level phenomena like evasion, which requires assessing whether a response actually addresses the question asked.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Scalable Annotation with LLMs",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "The prohibitive cost of expert annotation has driven interest in LLM-based labeling approaches. Using LLMs as evaluators has gained traction for scalable assessment , though identify systematic biases including position bias and verbosity preference.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "Several methodologies address annotation quality and consistency. Self-consistency samples multiple reasoning paths from a single model. RLAIF uses AI feedback to scale preference learning. Tri-training leverages three classifiers to label unlabeled data through agreement. Recent surveys on LLM-based annotation validate consensus-based approaches for improving label quality.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p003",
+          "text": "Our MMC framework draws on these insights, combining multiple heterogeneous frontier LLMs (rather than homogeneous classifiers) with randomized presentation order to mitigate individual model biases. This design choice is motivated by our finding that different LLMs exhibit distinct labeling tendencies (Section [ref:sec:annotation]).",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Summary and Positioning",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "Table [ref:tab:related_comparison] synthesizes prior work on evasion detection in financial communication. Three gaps emerge: (1) existing datasets lack scale---the largest prior corpus contains fewer than 15K samples with limited human validation; (2) annotation often relies on single-model LLM labeling without consensus mechanisms, introducing systematic bias; (3) no prior work provides both large-scale training data and rigorously human-validated evaluation sets. EvasionBench addresses all three limitations.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Three gaps emerge: (1) existing datasets lack scale---the largest prior corpus contains fewer than 15K samples with limited human validation; (2) annotation often relies on single-model LLM labeling without consensus mechanisms, introducing systematic bias; (3) no prior work provides both large-scale training data and rigorously human-validated evaluation sets."
+            },
+            {
+              "value": "15",
+              "context": "Three gaps emerge: (1) existing datasets lack scale---the largest prior corpus contains fewer than 15K samples with limited human validation; (2) annotation often relies on single-model LLM labeling without consensus mechanisms, introducing systematic bias; (3) no prior work provides both large-scale training data and rigorously human-validated evaluation sets."
+            },
+            {
+              "value": "2",
+              "context": "Three gaps emerge: (1) existing datasets lack scale---the largest prior corpus contains fewer than 15K samples with limited human validation; (2) annotation often relies on single-model LLM labeling without consensus mechanisms, introducing systematic bias; (3) no prior work provides both large-scale training data and rigorously human-validated evaluation sets."
+            },
+            {
+              "value": "3",
+              "context": "Three gaps emerge: (1) existing datasets lack scale---the largest prior corpus contains fewer than 15K samples with limited human validation; (2) annotation often relies on single-model LLM labeling without consensus mechanisms, introducing systematic bias; (3) no prior work provides both large-scale training data and rigorously human-validated evaluation sets."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s007_t001",
+          "caption": "Comparison with prior evasion datasets. Labels = number of categories; Human = human validation; Multi-M = multi-model consensus annotation.",
+          "label": "tab:related_comparison",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\small\n\\setlength{\\tabcolsep}{3pt}\n\\begin{tabular}{lccccc}\n\\toprule\n\\textbf{Work} & \\textbf{Scale} & \\textbf{Labels} & \\textbf{Human} & \\textbf{Multi-M} \\\\\n\\midrule\n\\citet{gow2021non} & 2.1K & 2 & \\checkmark & -- \\\\\n\\citet{nuaimi2025detecting} & 12K & 7 & -- & -- \\\\\n\\textbf{EvasionBench} & \\textbf{85K} & 3 & \\checkmark & \\checkmark \\\\\n\\bottomrule\n\\end{tabular}\n\\caption{Comparison with prior evasion datasets. Labels = number of categories; Human = human validation; Multi-M = multi-model consensus annotation.}\n\\label{tab:related_comparison}\n\\end{table}",
+          "table_text": "caption: Comparison with prior evasion datasets. Labels = number of categories; Human = human validation; Multi-M = multi-model consensus annotation.\nWork | Scale | Labels | Human | Multi-M\n2.1K | 2 | --\n12K | 7 | -- | --\nEvasionBench | 85K | 3",
+          "rows": [
+            [
+              "Work",
+              "Scale",
+              "Labels",
+              "Human",
+              "Multi-M"
+            ],
+            [
+              "2.1K",
+              "2",
+              "--"
+            ],
+            [
+              "12K",
+              "7",
+              "--",
+              "--"
+            ],
+            [
+              "EvasionBench",
+              "85K",
+              "3"
+            ]
+          ],
+          "numbers": [
+            "3",
+            "021",
+            "2.1",
+            "2",
+            "025",
+            "12",
+            "7",
+            "85",
+            "3"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "section",
+      "title": "Task Definition and Taxonomy",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsection",
+      "title": "Problem Formulation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "Given a question q posed by a financial analyst and a response a from corporate management, the task is to classify the response into one of three evasion levels: direct, intermediate, or fully evasive.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Evasion Taxonomy",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "Prior taxonomies range from binary classifications (evasive vs.\\ non-evasive; gow2021non ) to fine-grained psychological categories ( nuaimi2025detecting propose seven types including ``explicit refusal,'' ``deflection,'' and ``information flooding''). We adopt a three-level ordinal scale for three reasons:",
+          "numbers": [
+            {
+              "value": "021",
+              "context": "Prior taxonomies range from binary classifications (evasive vs.\\ non-evasive; gow2021non ) to fine-grained psychological categories ( nuaimi2025detecting propose seven types including ``explicit refusal,'' ``deflection,'' and ``information flooding'')."
+            },
+            {
+              "value": "025",
+              "context": "Prior taxonomies range from binary classifications (evasive vs.\\ non-evasive; gow2021non ) to fine-grained psychological categories ( nuaimi2025detecting propose seven types including ``explicit refusal,'' ``deflection,'' and ``information flooding'')."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "Empirical grounding: Pilot annotation with five levels yielded low inter-annotator agreement ( < 0.5 ); collapsing to three restored reliability ( = 0.83 ). Actionable granularity: Binary classification loses the distinction between ``partial answer'' and ``complete deflection''---information critical for downstream applications like investor alerting. Alignment with Gricean pragmatics: Our levels map to degrees of Relation maxim violation : full adherence (direct), partial violation (intermediate), and complete violation (fully evasive).",
+          "numbers": [
+            {
+              "value": "0.5",
+              "context": "Empirical grounding: Pilot annotation with five levels yielded low inter-annotator agreement ( < 0.5 ); collapsing to three restored reliability ( = 0.83 )."
+            },
+            {
+              "value": "0.83",
+              "context": "Empirical grounding: Pilot annotation with five levels yielded low inter-annotator agreement ( < 0.5 ); collapsing to three restored reliability ( = 0.83 )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p003",
+          "text": "Our taxonomy definitions, refined through iterative pilot annotation:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p004",
+          "text": "Direct The response explicitly and completely addresses the question core. Typical features include specific figures, clear yes/no stances, or direct explanations.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p005",
+          "text": "Intermediate The response provides related context but sidesteps the specific ask. Indicators include hedging language (``I think,'' ``it's possible''), conditional framing, or answering adjacent topics.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p006",
+          "text": "Fully Evasive The question is ignored, explicitly refused, or the response is entirely off-topic. Examples include explicit refusal (``we don't provide that granularity''), information flooding, or silent pivoting.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Illustrative Examples",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "Table [ref:tab:examples] presents representative examples from EvasionBench for each evasion category, illustrating the subtle distinctions our taxonomy captures.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s011_t001",
+          "caption": "Representative examples from EvasionBench. Direct",
+          "label": "tab:examples",
+          "raw_latex": "\\begin{table*}[t]\n\\centering\n\\small\n\\begin{tabular}{p{1.6cm}p{6.4cm}p{6.4cm}}\n\\toprule\n\\textbf{Label} & \\textbf{Question} & \\textbf{Answer} \\\\\n\\midrule\n\\textbf{Direct} &\n\\textit{``What exactly did you do with respect to those employees that dropped the turnover so much? Was it the wage increase?''} &\n``No. So it was having good support for them, having coaches and supervisors... We've put recruiters in every district office... We've got better onboarding and training programs...'' \\\\\n\\midrule\n\\textbf{Interm.} &\n\\textit{``How are you thinking about your balance sheet and opportunities in the space given joint ventures, M\\&A?''} &\n``Yes, you're mentioning things that we internally think about a lot... we have a very strong balance sheet with positive net cash. So I think we're in a very strong position and we continue to evaluate opportunities...'' \\\\\n\\midrule\n\\textbf{Fully Ev.} &\n\\textit{``You mentioned an exciting pipeline of new products. Could you provide us with a sneak preview?''} &\n``Well, I probably can't give you too much of a sneak preview. But all I can say is that historically, our business has been great at planning ahead... But you will have to see it when it comes out.'' \\\\\n\\bottomrule\n\\end{tabular}\n\\caption{Representative examples from EvasionBench. \\textbf{Direct}: Manager explicitly lists specific actions. \\textbf{Intermediate}: Response discusses balance sheet but avoids the M\\&A question. \\textbf{Fully Evasive}: Manager explicitly refuses to preview products.}\n\\label{tab:examples}\n\\end{table*}",
+          "table_text": "caption: Representative examples from EvasionBench. Direct",
+          "rows": [],
+          "numbers": [
+            "1.6",
+            "6.4",
+            "6.4"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "Question Core Types",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "We identify four primary question core types:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "Quantitative: Specific numbers, percentages, or magnitudes Temporal: Timelines, dates, or cadences Binary: Clear yes/no regarding plans or status Causal/Directional: Reasons for trends or future outlook",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "section",
+      "title": "Data Collection and Filtering",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "subsection",
+      "title": "Raw Data Source",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "We source data from the S\\&P Capital IQ Full Text Dataset, containing 22.7M Q\\&A pairs from 1.38M earnings call transcripts spanning 420K unique speakers. After three-stage filtering, 11.27M high-quality pairs remain.",
+          "numbers": [
+            {
+              "value": "22.7",
+              "context": "We source data from the S\\&P Capital IQ Full Text Dataset, containing 22.7M Q\\&A pairs from 1.38M earnings call transcripts spanning 420K unique speakers."
+            },
+            {
+              "value": "1.38",
+              "context": "We source data from the S\\&P Capital IQ Full Text Dataset, containing 22.7M Q\\&A pairs from 1.38M earnings call transcripts spanning 420K unique speakers."
+            },
+            {
+              "value": "420",
+              "context": "We source data from the S\\&P Capital IQ Full Text Dataset, containing 22.7M Q\\&A pairs from 1.38M earnings call transcripts spanning 420K unique speakers."
+            },
+            {
+              "value": "11.27",
+              "context": "After three-stage filtering, 11.27M high-quality pairs remain."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "subsection",
+      "title": "Three-Stage Quality Filtering",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "Stage 1: Q\\&A Pair Extraction Identify analyst questions (Type 3) and management answers (Type 4) with sequential component ordering. Remove operator instructions and pleasantries.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Stage 1: Q\\&A Pair Extraction Identify analyst questions (Type 3) and management answers (Type 4) with sequential component ordering."
+            },
+            {
+              "value": "3",
+              "context": "Stage 1: Q\\&A Pair Extraction Identify analyst questions (Type 3) and management answers (Type 4) with sequential component ordering."
+            },
+            {
+              "value": "4",
+              "context": "Stage 1: Q\\&A Pair Extraction Identify analyst questions (Type 3) and management answers (Type 4) with sequential component ordering."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p002",
+          "text": "Stage 2: Quality Filtering Questions must contain ``?''; answers must exceed 30 characters; no transcription markers ([indiscernible], [ph], [inaudible]).",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Stage 2: Quality Filtering Questions must contain ``?''; answers must exceed 30 characters; no transcription markers ([indiscernible], [ph], [inaudible])."
+            },
+            {
+              "value": "30",
+              "context": "Stage 2: Quality Filtering Questions must contain ``?''; answers must exceed 30 characters; no transcription markers ([indiscernible], [ph], [inaudible])."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p003",
+          "text": "Stage 3: Substantial Content Selection Combined question and answer length 500 characters.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "Stage 3: Substantial Content Selection Combined question and answer length 500 characters."
+            },
+            {
+              "value": "500",
+              "context": "Stage 3: Substantial Content Selection Combined question and answer length 500 characters."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p004",
+          "text": "After filtering, 11.27M Q\\&A pairs (49.6\\%) remain.",
+          "numbers": [
+            {
+              "value": "11.27",
+              "context": "After filtering, 11.27M Q\\&A pairs (49.6\\%) remain."
+            },
+            {
+              "value": "49.6",
+              "context": "After filtering, 11.27M Q\\&A pairs (49.6\\%) remain."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "section",
+      "title": "Multi-Model Consensus Annotation",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "subsection",
+      "title": "Framework Overview",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "Our Multi-Model Consensus (MMC) framework leverages agreement between frontier LLMs as a signal of annotation reliability. Figure [ref:fig:mmc_pipeline] illustrates the complete pipeline.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "subsection",
+      "title": "Stage I: Dual LLM Annotation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "We employ Claude Opus 4.5 and Gemini 3 Flash as primary annotators, each independently labeling samples with structured prompts.",
+          "numbers": [
+            {
+              "value": "4.5",
+              "context": "We employ Claude Opus 4.5 and Gemini 3 Flash as primary annotators, each independently labeling samples with structured prompts."
+            },
+            {
+              "value": "3",
+              "context": "We employ Claude Opus 4.5 and Gemini 3 Flash as primary annotators, each independently labeling samples with structured prompts."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "subsection",
+      "title": "Stage II: Consensus Detection",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s019_p001",
+          "text": "Samples where both models agree form the consensus set. Disagreement samples proceed to arbitration.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s020",
+      "level": "subsection",
+      "title": "Stage III: Three-Judge Arbitration",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s020_p001",
+          "text": "For disagreement cases (3,645 samples, 16.1\\% of total), three judge models (Claude Opus 4.5, Gemini 3 Flash, GPT-5.2) independently evaluate which original annotation is more accurate. Majority voting determines the final label.",
+          "numbers": [
+            {
+              "value": "3,645",
+              "context": "For disagreement cases (3,645 samples, 16.1\\% of total), three judge models (Claude Opus 4.5, Gemini 3 Flash, GPT-5.2) independently evaluate which original annotation is more accurate."
+            },
+            {
+              "value": "16.1",
+              "context": "For disagreement cases (3,645 samples, 16.1\\% of total), three judge models (Claude Opus 4.5, Gemini 3 Flash, GPT-5.2) independently evaluate which original annotation is more accurate."
+            },
+            {
+              "value": "4.5",
+              "context": "For disagreement cases (3,645 samples, 16.1\\% of total), three judge models (Claude Opus 4.5, Gemini 3 Flash, GPT-5.2) independently evaluate which original annotation is more accurate."
+            },
+            {
+              "value": "3",
+              "context": "For disagreement cases (3,645 samples, 16.1\\% of total), three judge models (Claude Opus 4.5, Gemini 3 Flash, GPT-5.2) independently evaluate which original annotation is more accurate."
+            },
+            {
+              "value": "5.2",
+              "context": "For disagreement cases (3,645 samples, 16.1\\% of total), three judge models (Claude Opus 4.5, Gemini 3 Flash, GPT-5.2) independently evaluate which original annotation is more accurate."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p002",
+          "text": "Why Multi-Model Consensus? Figure [ref:fig:judge_distribution] reveals systematic differences in judge tendencies: Opus prefers direct labels (53.3\\%), Gemini assigns more fully\\_evasive (23.5\\%), while GPT-5.2 favors intermediate (56.7\\%). This demonstrates that single-model annotation introduces systematic bias, motivating our multi-model consensus approach.",
+          "numbers": [
+            {
+              "value": "53.3",
+              "context": "Figure [ref:fig:judge_distribution] reveals systematic differences in judge tendencies: Opus prefers direct labels (53.3\\%), Gemini assigns more fully\\_evasive (23.5\\%), while GPT-5.2 favors intermediate (56.7\\%)."
+            },
+            {
+              "value": "23.5",
+              "context": "Figure [ref:fig:judge_distribution] reveals systematic differences in judge tendencies: Opus prefers direct labels (53.3\\%), Gemini assigns more fully\\_evasive (23.5\\%), while GPT-5.2 favors intermediate (56.7\\%)."
+            },
+            {
+              "value": "5.2",
+              "context": "Figure [ref:fig:judge_distribution] reveals systematic differences in judge tendencies: Opus prefers direct labels (53.3\\%), Gemini assigns more fully\\_evasive (23.5\\%), while GPT-5.2 favors intermediate (56.7\\%)."
+            },
+            {
+              "value": "56.7",
+              "context": "Figure [ref:fig:judge_distribution] reveals systematic differences in judge tendencies: Opus prefers direct labels (53.3\\%), Gemini assigns more fully\\_evasive (23.5\\%), while GPT-5.2 favors intermediate (56.7\\%)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p003",
+          "text": "Anti-Bias Mechanism To eliminate position bias (primacy effect), we randomize which model's prediction appears first in the judge prompt (seed=42 for reproducibility).",
+          "numbers": [
+            {
+              "value": "42",
+              "context": "Anti-Bias Mechanism To eliminate position bias (primacy effect), we randomize which model's prediction appears first in the judge prompt (seed=42 for reproducibility)."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s021",
+      "level": "subsection",
+      "title": "Final Dataset Statistics",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s021_p001",
+          "text": "Table [ref:tab:evasionbench_stats] presents the complete EvasionBench dataset statistics. The training data spans 2002--2022 with 8,081 unique companies, ensuring broad coverage of corporate communication patterns.",
+          "numbers": [
+            {
+              "value": "2002",
+              "context": "The training data spans 2002--2022 with 8,081 unique companies, ensuring broad coverage of corporate communication patterns."
+            },
+            {
+              "value": "-2022",
+              "context": "The training data spans 2002--2022 with 8,081 unique companies, ensuring broad coverage of corporate communication patterns."
+            },
+            {
+              "value": "8,081",
+              "context": "The training data spans 2002--2022 with 8,081 unique companies, ensuring broad coverage of corporate communication patterns."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s021_t001",
+          "caption": "EvasionBench dataset statistics. All splits are balanced (33.3\\% per class). Comp. = unique companies; Q/A len = avg words.",
+          "label": "tab:evasionbench_stats",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\small\n\\setlength{\\tabcolsep}{4pt}\n\\begin{tabular}{lcccc}\n\\toprule\n\\textbf{Dataset} & \\textbf{Samples} & \\textbf{Comp.} & \\textbf{Q len} & \\textbf{A len} \\\\\n\\midrule\nTrain-60K & 60,000 & 6,943 & 77.5 & 149.8 \\\\\nTrain-24K & 24,000 & 4,597 & 70.0 & 136.3 \\\\\n\\textbf{Total Train} & \\textbf{84,000} & \\textbf{8,081} & \\textbf{75.4} & \\textbf{145.9} \\\\\n\\midrule\nGold-1K Eval & 1,000 & 319 & 72.0 & 131.3 \\\\\n\\bottomrule\n\\end{tabular}\n\\caption{EvasionBench dataset statistics. All splits are balanced (33.3\\% per class). Comp. = unique companies; Q/A len = avg words.}\n\\label{tab:evasionbench_stats}\n\\end{table}",
+          "table_text": "caption: EvasionBench dataset statistics. All splits are balanced (33.3\\% per class). Comp. = unique companies; Q/A len = avg words.\nDataset | Samples | Comp. | Q len | A len\nTrain-60K | 60,000 | 6,943 | 77.5 | 149.8\nTrain-24K | 24,000 | 4,597 | 70.0 | 136.3\nTotal Train | 84,000 | 8,081 | 75.4 | 145.9\nGold-1K Eval | 1,000 | 319 | 72.0 | 131.3",
+          "rows": [
+            [
+              "Dataset",
+              "Samples",
+              "Comp.",
+              "Q len",
+              "A len"
+            ],
+            [
+              "Train-60K",
+              "60,000",
+              "6,943",
+              "77.5",
+              "149.8"
+            ],
+            [
+              "Train-24K",
+              "24,000",
+              "4,597",
+              "70.0",
+              "136.3"
+            ],
+            [
+              "Total Train",
+              "84,000",
+              "8,081",
+              "75.4",
+              "145.9"
+            ],
+            [
+              "Gold-1K Eval",
+              "1,000",
+              "319",
+              "72.0",
+              "131.3"
+            ]
+          ],
+          "numbers": [
+            "4",
+            "60",
+            "60,000",
+            "6,943",
+            "77.5",
+            "149.8",
+            "24",
+            "24,000",
+            "4,597",
+            "70.0",
+            "136.3",
+            "84,000",
+            "8,081",
+            "75.4",
+            "145.9",
+            "1",
+            "1,000",
+            "319",
+            "72.0",
+            "131.3",
+            "33.3"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s022",
+      "level": "section",
+      "title": "Inter-Annotator Agreement",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s022_p001",
+          "text": "To validate annotation quality, a second human annotator independently labeled a balanced subset of 100 samples from the Gold 1K evaluation set.",
+          "numbers": [
+            {
+              "value": "100",
+              "context": "To validate annotation quality, a second human annotator independently labeled a balanced subset of 100 samples from the Gold 1K evaluation set."
+            },
+            {
+              "value": "1",
+              "context": "To validate annotation quality, a second human annotator independently labeled a balanced subset of 100 samples from the Gold 1K evaluation set."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p002",
+          "text": "The Cohen's Kappa of 0.835 indicates ``Almost Perfect'' agreement according to . Notably, 10 of 11 disagreements involve the intermediate class, confirming it as the most ambiguous category.",
+          "numbers": [
+            {
+              "value": "0.835",
+              "context": "The Cohen's Kappa of 0.835 indicates ``Almost Perfect'' agreement according to ."
+            },
+            {
+              "value": "10",
+              "context": "Notably, 10 of 11 disagreements involve the intermediate class, confirming it as the most ambiguous category."
+            },
+            {
+              "value": "11",
+              "context": "Notably, 10 of 11 disagreements involve the intermediate class, confirming it as the most ambiguous category."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s022_t001",
+          "caption": "Inter-annotator agreement statistics.",
+          "label": "tab:iaa",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\small\n\\begin{tabular}{lr}\n\\toprule\n\\textbf{Metric} & \\textbf{Value} \\\\\n\\midrule\nTotal Samples & 100 \\\\\nAgreement Count & 89 (89.0\\%) \\\\\nCohen's Kappa & 0.835 \\\\\nMacro-F1 & 88.99\\% \\\\\n\\bottomrule\n\\end{tabular}\n\\caption{Inter-annotator agreement statistics.}\n\\label{tab:iaa}\n\\end{table}",
+          "table_text": "caption: Inter-annotator agreement statistics.\nMetric | Value\nTotal Samples | 100\nAgreement Count | 89 (89.0\\%)\nCohen's Kappa | 0.835\nMacro-F1 | 88.99\\%",
+          "rows": [
+            [
+              "Metric",
+              "Value"
+            ],
+            [
+              "Total Samples",
+              "100"
+            ],
+            [
+              "Agreement Count",
+              "89 (89.0\\%)"
+            ],
+            [
+              "Cohen's Kappa",
+              "0.835"
+            ],
+            [
+              "Macro-F1",
+              "88.99\\%"
+            ]
+          ],
+          "numbers": [
+            "100",
+            "89",
+            "89.0",
+            "0.835",
+            "88.99"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s023",
+      "level": "section",
+      "title": "Eva-4B Model",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s024",
+      "level": "subsection",
+      "title": "Base Model Selection",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s024_p001",
+          "text": "We select Qwen3-4B-Instruct-2507 as our base model due to its strong instruction-following capability (IFEval: 83.4\\%) and efficient parameter count enabling practical deployment.",
+          "numbers": [
+            {
+              "value": "-4",
+              "context": "We select Qwen3-4B-Instruct-2507 as our base model due to its strong instruction-following capability (IFEval: 83.4\\%) and efficient parameter count enabling practical deployment."
+            },
+            {
+              "value": "2507",
+              "context": "We select Qwen3-4B-Instruct-2507 as our base model due to its strong instruction-following capability (IFEval: 83.4\\%) and efficient parameter count enabling practical deployment."
+            },
+            {
+              "value": "83.4",
+              "context": "We select Qwen3-4B-Instruct-2507 as our base model due to its strong instruction-following capability (IFEval: 83.4\\%) and efficient parameter count enabling practical deployment."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s025",
+      "level": "subsection",
+      "title": "Two-Stage Training Pipeline",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s025_p001",
+          "text": "Figure [ref:fig:training_pipeline] illustrates our two-stage training approach.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s025_p002",
+          "text": "Stage 1: Consensus Training Full fine-tuning on 60K consensus samples where both frontier LLMs agreed. Training uses MS-SWIFT framework with 2 epochs, learning rate 2e-5, and bfloat16 precision.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Stage 1: Consensus Training Full fine-tuning on 60K consensus samples where both frontier LLMs agreed."
+            },
+            {
+              "value": "60",
+              "context": "Stage 1: Consensus Training Full fine-tuning on 60K consensus samples where both frontier LLMs agreed."
+            },
+            {
+              "value": "2",
+              "context": "Training uses MS-SWIFT framework with 2 epochs, learning rate 2e-5, and bfloat16 precision."
+            },
+            {
+              "value": "2",
+              "context": "Training uses MS-SWIFT framework with 2 epochs, learning rate 2e-5, and bfloat16 precision."
+            },
+            {
+              "value": "5",
+              "context": "Training uses MS-SWIFT framework with 2 epochs, learning rate 2e-5, and bfloat16 precision."
+            },
+            {
+              "value": "6",
+              "context": "Training uses MS-SWIFT framework with 2 epochs, learning rate 2e-5, and bfloat16 precision."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s025_p003",
+          "text": "Stage 2: Judge-Refined Training Continued fine-tuning on 24K samples including arbitrated disagreement cases. This stage incorporates the harder boundary cases resolved through three-judge voting.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Stage 2: Judge-Refined Training Continued fine-tuning on 24K samples including arbitrated disagreement cases."
+            },
+            {
+              "value": "24",
+              "context": "Stage 2: Judge-Refined Training Continued fine-tuning on 24K samples including arbitrated disagreement cases."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s026",
+      "level": "subsection",
+      "title": "Model Variants",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s026_p001",
+          "text": "Eva-4B (Consensus): Stage 1 only Eva-4B (Opus Only): Stage 1 + Stage 2 with Opus labels Eva-4B (Full): Stage 1 + Stage 2 with majority voting",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "Eva-4B (Consensus): Stage 1 only Eva-4B (Opus Only): Stage 1 + Stage 2 with Opus labels Eva-4B (Full): Stage 1 + Stage 2 with majority voting"
+            },
+            {
+              "value": "1",
+              "context": "Eva-4B (Consensus): Stage 1 only Eva-4B (Opus Only): Stage 1 + Stage 2 with Opus labels Eva-4B (Full): Stage 1 + Stage 2 with majority voting"
+            },
+            {
+              "value": "4",
+              "context": "Eva-4B (Consensus): Stage 1 only Eva-4B (Opus Only): Stage 1 + Stage 2 with Opus labels Eva-4B (Full): Stage 1 + Stage 2 with majority voting"
+            },
+            {
+              "value": "1",
+              "context": "Eva-4B (Consensus): Stage 1 only Eva-4B (Opus Only): Stage 1 + Stage 2 with Opus labels Eva-4B (Full): Stage 1 + Stage 2 with majority voting"
+            },
+            {
+              "value": "2",
+              "context": "Eva-4B (Consensus): Stage 1 only Eva-4B (Opus Only): Stage 1 + Stage 2 with Opus labels Eva-4B (Full): Stage 1 + Stage 2 with majority voting"
+            },
+            {
+              "value": "4",
+              "context": "Eva-4B (Consensus): Stage 1 only Eva-4B (Opus Only): Stage 1 + Stage 2 with Opus labels Eva-4B (Full): Stage 1 + Stage 2 with majority voting"
+            },
+            {
+              "value": "1",
+              "context": "Eva-4B (Consensus): Stage 1 only Eva-4B (Opus Only): Stage 1 + Stage 2 with Opus labels Eva-4B (Full): Stage 1 + Stage 2 with majority voting"
+            },
+            {
+              "value": "2",
+              "context": "Eva-4B (Consensus): Stage 1 only Eva-4B (Opus Only): Stage 1 + Stage 2 with Opus labels Eva-4B (Full): Stage 1 + Stage 2 with majority voting"
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s027",
+      "level": "section",
+      "title": "Experiments",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s028",
+      "level": "subsection",
+      "title": "Evaluation Setup",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s028_p001",
+          "text": "We evaluate 12 models on the Gold 1K evaluation set:",
+          "numbers": [
+            {
+              "value": "12",
+              "context": "We evaluate 12 models on the Gold 1K evaluation set:"
+            },
+            {
+              "value": "1",
+              "context": "We evaluate 12 models on the Gold 1K evaluation set:"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p002",
+          "text": "Closed-source: Claude Opus 4.5, GPT-5.2, Gemini 3 Flash Open-source: GLM-4.7, Qwen3-Coder, MiniMax-M2.1, Kimi-K2, DeepSeek-V3.2 Eva-4B variants: Full, Opus Only, Consensus Base model: Qwen3-4B (before fine-tuning)",
+          "numbers": [
+            {
+              "value": "4.5",
+              "context": "Closed-source: Claude Opus 4.5, GPT-5.2, Gemini 3 Flash Open-source: GLM-4.7, Qwen3-Coder, MiniMax-M2.1, Kimi-K2, DeepSeek-V3.2 Eva-4B variants: Full, Opus Only, Consensus Base model: Qwen3-4B (before fine-tuning)"
+            },
+            {
+              "value": "5.2",
+              "context": "Closed-source: Claude Opus 4.5, GPT-5.2, Gemini 3 Flash Open-source: GLM-4.7, Qwen3-Coder, MiniMax-M2.1, Kimi-K2, DeepSeek-V3.2 Eva-4B variants: Full, Opus Only, Consensus Base model: Qwen3-4B (before fine-tuning)"
+            },
+            {
+              "value": "3",
+              "context": "Closed-source: Claude Opus 4.5, GPT-5.2, Gemini 3 Flash Open-source: GLM-4.7, Qwen3-Coder, MiniMax-M2.1, Kimi-K2, DeepSeek-V3.2 Eva-4B variants: Full, Opus Only, Consensus Base model: Qwen3-4B (before fine-tuning)"
+            },
+            {
+              "value": "4.7",
+              "context": "Closed-source: Claude Opus 4.5, GPT-5.2, Gemini 3 Flash Open-source: GLM-4.7, Qwen3-Coder, MiniMax-M2.1, Kimi-K2, DeepSeek-V3.2 Eva-4B variants: Full, Opus Only, Consensus Base model: Qwen3-4B (before fine-tuning)"
+            },
+            {
+              "value": "1",
+              "context": "Closed-source: Claude Opus 4.5, GPT-5.2, Gemini 3 Flash Open-source: GLM-4.7, Qwen3-Coder, MiniMax-M2.1, Kimi-K2, DeepSeek-V3.2 Eva-4B variants: Full, Opus Only, Consensus Base model: Qwen3-4B (before fine-tuning)"
+            },
+            {
+              "value": "2",
+              "context": "Closed-source: Claude Opus 4.5, GPT-5.2, Gemini 3 Flash Open-source: GLM-4.7, Qwen3-Coder, MiniMax-M2.1, Kimi-K2, DeepSeek-V3.2 Eva-4B variants: Full, Opus Only, Consensus Base model: Qwen3-4B (before fine-tuning)"
+            },
+            {
+              "value": "4",
+              "context": "Closed-source: Claude Opus 4.5, GPT-5.2, Gemini 3 Flash Open-source: GLM-4.7, Qwen3-Coder, MiniMax-M2.1, Kimi-K2, DeepSeek-V3.2 Eva-4B variants: Full, Opus Only, Consensus Base model: Qwen3-4B (before fine-tuning)"
+            },
+            {
+              "value": "-4",
+              "context": "Closed-source: Claude Opus 4.5, GPT-5.2, Gemini 3 Flash Open-source: GLM-4.7, Qwen3-Coder, MiniMax-M2.1, Kimi-K2, DeepSeek-V3.2 Eva-4B variants: Full, Opus Only, Consensus Base model: Qwen3-4B (before fine-tuning)"
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s029",
+      "level": "subsection",
+      "title": "Main Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s029_p001",
+          "text": "Table [ref:tab:main_results] presents the full evaluation results with per-class F1 scores.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s029_t001",
+          "caption": "Model performance on Gold 1K. M-F1 = Macro-F1; F1-D/I/E = F1 for Direct/Intermediate/Evasive. Bold",
+          "label": "tab:main_results",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\small\n\\setlength{\\tabcolsep}{3pt}\n\\begin{tabular}{lccccc}\n\\toprule\n\\textbf{Model} & \\textbf{M-F1} & \\textbf{F1-D} & \\textbf{F1-I} & \\textbf{F1-E} \\\\\n\\midrule\nEva-4B (Full) & \\textbf{84.9} & 82.2 & \\textbf{80.1} & \\textbf{92.4} \\\\\nGemini 3 Flash & 84.6 & \\textbf{84.6} & 78.3 & 91.0 \\\\\nClaude Opus 4.5 & 84.4 & 82.4 & 79.3 & 91.5 \\\\\nGLM-4.7 & 82.9 & 84.4 & 74.7 & 89.6 \\\\\nEva-4B (Cons.) & 81.4 & 79.4 & 75.0 & 89.7 \\\\\nGPT-5.2 & 80.9 & 75.4 & 76.1 & 91.2 \\\\\nEva-4B (Opus) & 80.6 & 77.6 & 73.9 & 90.3 \\\\\nQwen3-Coder & 78.2 & 72.1 & 72.4 & 90.0 \\\\\n\\midrule\nQwen3-4B (Base) & 34.3 & 7.3 & 33.3 & 62.3 \\\\\n\\bottomrule\n\\end{tabular}\n\\caption{Model performance on Gold 1K. M-F1 = Macro-F1; F1-D/I/E = F1 for Direct/Intermediate/Evasive. \\textbf{Bold} = best in column. All models struggle most with Intermediate (F1-I).}\n\\label{tab:main_results}\n\\end{table}",
+          "table_text": "caption: Model performance on Gold 1K. M-F1 = Macro-F1; F1-D/I/E = F1 for Direct/Intermediate/Evasive. Bold\nModel | M-F1 | F1-D | F1-I | F1-E\nEva-4B (Full) | 84.9 | 82.2 | 80.1 | 92.4\nGemini 3 Flash | 84.6 | 84.6 | 78.3 | 91.0\nClaude Opus 4.5 | 84.4 | 82.4 | 79.3 | 91.5\nGLM-4.7 | 82.9 | 84.4 | 74.7 | 89.6\nEva-4B (Cons.) | 81.4 | 79.4 | 75.0 | 89.7\nGPT-5.2 | 80.9 | 75.4 | 76.1 | 91.2\nEva-4B (Opus) | 80.6 | 77.6 | 73.9 | 90.3\nQwen3-Coder | 78.2 | 72.1 | 72.4 | 90.0\nQwen3-4B (Base) | 34.3 | 7.3 | 33.3 | 62.3",
+          "rows": [
+            [
+              "Model",
+              "M-F1",
+              "F1-D",
+              "F1-I",
+              "F1-E"
+            ],
+            [
+              "Eva-4B (Full)",
+              "84.9",
+              "82.2",
+              "80.1",
+              "92.4"
+            ],
+            [
+              "Gemini 3 Flash",
+              "84.6",
+              "84.6",
+              "78.3",
+              "91.0"
+            ],
+            [
+              "Claude Opus 4.5",
+              "84.4",
+              "82.4",
+              "79.3",
+              "91.5"
+            ],
+            [
+              "GLM-4.7",
+              "82.9",
+              "84.4",
+              "74.7",
+              "89.6"
+            ],
+            [
+              "Eva-4B (Cons.)",
+              "81.4",
+              "79.4",
+              "75.0",
+              "89.7"
+            ],
+            [
+              "GPT-5.2",
+              "80.9",
+              "75.4",
+              "76.1",
+              "91.2"
+            ],
+            [
+              "Eva-4B (Opus)",
+              "80.6",
+              "77.6",
+              "73.9",
+              "90.3"
+            ],
+            [
+              "Qwen3-Coder",
+              "78.2",
+              "72.1",
+              "72.4",
+              "90.0"
+            ],
+            [
+              "Qwen3-4B (Base)",
+              "34.3",
+              "7.3",
+              "33.3",
+              "62.3"
+            ]
+          ],
+          "numbers": [
+            "3",
+            "4",
+            "84.9",
+            "82.2",
+            "80.1",
+            "92.4",
+            "3",
+            "84.6",
+            "84.6",
+            "78.3",
+            "91.0",
+            "4.5",
+            "84.4",
+            "82.4",
+            "79.3",
+            "91.5",
+            "4.7",
+            "82.9",
+            "84.4",
+            "74.7",
+            "89.6",
+            "4",
+            "81.4",
+            "79.4",
+            "75.0",
+            "89.7",
+            "5.2",
+            "80.9",
+            "75.4",
+            "76.1",
+            "91.2",
+            "4",
+            "80.6",
+            "77.6",
+            "73.9",
+            "90.3",
+            "78.2",
+            "72.1",
+            "72.4",
+            "90.0",
+            "-4",
+            "34.3",
+            "7.3",
+            "33.3",
+            "62.3",
+            "1"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s030",
+      "level": "subsection",
+      "title": "Ablation Study",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s030_p001",
+          "text": "Figure [ref:fig:ablation] shows the ablation results. Our ablation demonstrates the value of multi-model consensus:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s030_p002",
+          "text": "Base Consensus: +47.1 pp Macro-F1 Consensus Full: +3.5 pp Macro-F1 Full vs. Opus Only: +4.3 pp Macro-F1",
+          "numbers": [
+            {
+              "value": "+47.1 pp",
+              "context": "Base Consensus: +47.1 pp Macro-F1 Consensus Full: +3.5 pp Macro-F1 Full vs."
+            },
+            {
+              "value": "+3.5 pp",
+              "context": "Base Consensus: +47.1 pp Macro-F1 Consensus Full: +3.5 pp Macro-F1 Full vs."
+            },
+            {
+              "value": "+4.3 pp",
+              "context": "Opus Only: +4.3 pp Macro-F1"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s030_p003",
+          "text": "The three-judge majority voting (Full) outperforms single-model labeling (Opus Only), validating the MMC approach.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s030_p004",
+          "text": "Training Dynamics Figure [ref:fig:training_loss] reveals a striking difference in training convergence. Eva-4B (Full) achieves a final loss of 0.007, while Eva-4B (Opus Only) converges to 0.56---an 80 difference. This suggests that three-judge consensus labels produce more consistent training signals, while single-model labels contain noise that impedes learning. This finding provides strong evidence for the effectiveness of the MMC annotation framework.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "Eva-4B (Full) achieves a final loss of 0.007, while Eva-4B (Opus Only) converges to 0.56---an 80 difference."
+            },
+            {
+              "value": "0.007",
+              "context": "Eva-4B (Full) achieves a final loss of 0.007, while Eva-4B (Opus Only) converges to 0.56---an 80 difference."
+            },
+            {
+              "value": "4",
+              "context": "Eva-4B (Full) achieves a final loss of 0.007, while Eva-4B (Opus Only) converges to 0.56---an 80 difference."
+            },
+            {
+              "value": "0.56",
+              "context": "Eva-4B (Full) achieves a final loss of 0.007, while Eva-4B (Opus Only) converges to 0.56---an 80 difference."
+            },
+            {
+              "value": "80",
+              "context": "Eva-4B (Full) achieves a final loss of 0.007, while Eva-4B (Opus Only) converges to 0.56---an 80 difference."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s031",
+      "level": "subsection",
+      "title": "Error Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s031_p001",
+          "text": "Figure [ref:fig:confusion] shows the confusion matrix for Eva-4B (Full). Analysis reveals:",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "Figure [ref:fig:confusion] shows the confusion matrix for Eva-4B (Full)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s031_p002",
+          "text": "52.0\\% of errors: direct intermediate Adjacent class confusion accounts for 95.4\\% of errors Fully evasive is easiest to detect (F1: 92.4\\%)",
+          "numbers": [
+            {
+              "value": "52.0",
+              "context": "52.0\\% of errors: direct intermediate Adjacent class confusion accounts for 95.4\\% of errors Fully evasive is easiest to detect (F1: 92.4\\%)"
+            },
+            {
+              "value": "95.4",
+              "context": "52.0\\% of errors: direct intermediate Adjacent class confusion accounts for 95.4\\% of errors Fully evasive is easiest to detect (F1: 92.4\\%)"
+            },
+            {
+              "value": "92.4",
+              "context": "52.0\\% of errors: direct intermediate Adjacent class confusion accounts for 95.4\\% of errors Fully evasive is easiest to detect (F1: 92.4\\%)"
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s032",
+      "level": "section",
+      "title": "Discussion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s032_p001",
+          "text": "Why is Intermediate difficult? The intermediate class represents subtle evasion where executives appear to address questions while actually sidestepping the core ask. This ambiguity challenges both humans (IAA disagreements) and models.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s032_p002",
+          "text": "Qualitative Error Analysis We manually examined Eva-4B's 152 errors on the Gold 1K set. Three patterns emerge:",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "Qualitative Error Analysis We manually examined Eva-4B's 152 errors on the Gold 1K set."
+            },
+            {
+              "value": "152",
+              "context": "Qualitative Error Analysis We manually examined Eva-4B's 152 errors on the Gold 1K set."
+            },
+            {
+              "value": "1",
+              "context": "Qualitative Error Analysis We manually examined Eva-4B's 152 errors on the Gold 1K set."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s032_p003",
+          "text": "(1) Hedging-induced over-prediction of evasion. The dominant error type (52\\%) involves classifying direct responses as intermediate. These cases typically feature executives providing clear answers but using hedging language (``we do expect,'' ``soon'') that triggers false evasion signals. For example, when asked ``Is that still expected to occur?'' the response ``We do expect it to occur soon'' is gold-labeled direct but predicted intermediate---the model mistakes temporal vagueness for evasion.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "(1) Hedging-induced over-prediction of evasion."
+            },
+            {
+              "value": "52",
+              "context": "The dominant error type (52\\%) involves classifying direct responses as intermediate."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s032_p004",
+          "text": "(2) Qualitative vs.\\ quantitative directness. When analysts ask quantitative questions (``how much,'' ``what percentage''), executives sometimes provide qualitative explanations listing specific actions without numbers. The model classifies these as direct due to their specificity, while human annotators label them intermediate for failing to address the numeric core.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "(2) Qualitative vs.\\ quantitative directness."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s032_p005",
+          "text": "(3) Shared difficulty across models. Only 10.5\\% of Eva-4B errors are unique to our model; 33.6\\% of error samples are misclassified by 5--6 of the top models, suggesting these represent genuinely ambiguous cases at the boundary of human annotation reliability.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "(3) Shared difficulty across models."
+            },
+            {
+              "value": "10.5",
+              "context": "Only 10.5\\% of Eva-4B errors are unique to our model; 33.6\\% of error samples are misclassified by 5--6 of the top models, suggesting these represent genuinely ambiguous cases at the boundary of human annotation reliability."
+            },
+            {
+              "value": "4",
+              "context": "Only 10.5\\% of Eva-4B errors are unique to our model; 33.6\\% of error samples are misclassified by 5--6 of the top models, suggesting these represent genuinely ambiguous cases at the boundary of human annotation reliability."
+            },
+            {
+              "value": "33.6",
+              "context": "Only 10.5\\% of Eva-4B errors are unique to our model; 33.6\\% of error samples are misclassified by 5--6 of the top models, suggesting these represent genuinely ambiguous cases at the boundary of human annotation reliability."
+            },
+            {
+              "value": "5",
+              "context": "Only 10.5\\% of Eva-4B errors are unique to our model; 33.6\\% of error samples are misclassified by 5--6 of the top models, suggesting these represent genuinely ambiguous cases at the boundary of human annotation reliability."
+            },
+            {
+              "value": "-6",
+              "context": "Only 10.5\\% of Eva-4B errors are unique to our model; 33.6\\% of error samples are misclassified by 5--6 of the top models, suggesting these represent genuinely ambiguous cases at the boundary of human annotation reliability."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s032_p006",
+          "text": "Position Bias in LLM-as-Judge To validate our anti-bias mechanism, we conducted a controlled experiment comparing fixed-position vs. randomized-position judge assignments on 5,541 samples. Figure [ref:fig:position_bias] shows the results: randomization increased Opus's win rate from 63.5\\% to 68.6\\% (+5.1\\%), demonstrating substantial position bias in LLM-as-judge settings. This finding validates the necessity of randomized presentation order in our methodology.",
+          "numbers": [
+            {
+              "value": "5,541",
+              "context": "randomized-position judge assignments on 5,541 samples."
+            },
+            {
+              "value": "63.5",
+              "context": "Figure [ref:fig:position_bias] shows the results: randomization increased Opus's win rate from 63.5\\% to 68.6\\% (+5.1\\%), demonstrating substantial position bias in LLM-as-judge settings."
+            },
+            {
+              "value": "68.6",
+              "context": "Figure [ref:fig:position_bias] shows the results: randomization increased Opus's win rate from 63.5\\% to 68.6\\% (+5.1\\%), demonstrating substantial position bias in LLM-as-judge settings."
+            },
+            {
+              "value": "+5.1",
+              "context": "Figure [ref:fig:position_bias] shows the results: randomization increased Opus's win rate from 63.5\\% to 68.6\\% (+5.1\\%), demonstrating substantial position bias in LLM-as-judge settings."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s032_p007",
+          "text": "Practical Applications EvasionBench enables: (1) automated screening for investor relations, (2) regulatory monitoring of corporate disclosure quality, (3) academic research on strategic communication.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Practical Applications EvasionBench enables: (1) automated screening for investor relations, (2) regulatory monitoring of corporate disclosure quality, (3) academic research on strategic communication."
+            },
+            {
+              "value": "2",
+              "context": "Practical Applications EvasionBench enables: (1) automated screening for investor relations, (2) regulatory monitoring of corporate disclosure quality, (3) academic research on strategic communication."
+            },
+            {
+              "value": "3",
+              "context": "Practical Applications EvasionBench enables: (1) automated screening for investor relations, (2) regulatory monitoring of corporate disclosure quality, (3) academic research on strategic communication."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s033",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s033_p001",
+          "text": "We present EvasionBench, the first large-scale benchmark for detecting managerial evasion in earnings calls. Our Multi-Model Consensus framework provides a scalable approach to annotation that outperforms single-model labeling. Eva-4B demonstrates that a 4B parameter model can match or exceed frontier LLMs on this task when trained with high-quality consensus data. We release all data, models, and code to facilitate future research.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "Eva-4B demonstrates that a 4B parameter model can match or exceed frontier LLMs on this task when trained with high-quality consensus data."
+            },
+            {
+              "value": "4",
+              "context": "Eva-4B demonstrates that a 4B parameter model can match or exceed frontier LLMs on this task when trained with high-quality consensus data."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s034",
+      "level": "section",
+      "title": "Limitations",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s034_p001",
+          "text": "Domain Specificity Our dataset and models are trained exclusively on earnings call transcripts. Generalization to other domains (political interviews, legal depositions) requires further validation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s034_p002",
+          "text": "Annotation Scale While our Gold 1K set is validated, single-annotator labeling with 100-sample IAA verification represents a limitation. Larger-scale human annotation would strengthen validity.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Annotation Scale While our Gold 1K set is validated, single-annotator labeling with 100-sample IAA verification represents a limitation."
+            },
+            {
+              "value": "100",
+              "context": "Annotation Scale While our Gold 1K set is validated, single-annotator labeling with 100-sample IAA verification represents a limitation."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s034_p003",
+          "text": "Temporal Coverage Our data spans 2002-2022. Language patterns and evasion strategies may evolve, requiring periodic updates.",
+          "numbers": [
+            {
+              "value": "2002",
+              "context": "Temporal Coverage Our data spans 2002-2022."
+            },
+            {
+              "value": "-2022",
+              "context": "Temporal Coverage Our data spans 2002-2022."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s034_p004",
+          "text": "English Only The current benchmark covers only English-language transcripts from U.S.-listed companies.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s035",
+      "level": "section",
+      "title": "Ethics Statement",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s035_p001",
+          "text": "This research uses publicly available earnings call transcripts. No private or sensitive personal information is included. The evasion detection system is intended for research and analytical purposes; we caution against using model outputs as sole evidence for legal or regulatory actions. The dataset will be released under appropriate academic licenses.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s036",
+      "level": "section",
+      "title": "Training Hyperparameters",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [
+        {
+          "table_id": "s036_t001",
+          "caption": "Training hyperparameters for two-stage fine-tuning.",
+          "label": "tab:hyperparams",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\small\n\\begin{tabular}{lcc}\n\\toprule\n\\textbf{Parameter} & \\textbf{Stage 1} & \\textbf{Stage 2} \\\\\n\\midrule\nFramework & MS-SWIFT & MS-SWIFT \\\\\nTraining Type & Full & Full \\\\\nBase Model & Qwen3-4B & Eva-4B-Cons. \\\\\nDataset Size & 60K & 24K \\\\\nEpochs & 2 & 2 \\\\\nLearning Rate & 2e-5 & 2e-5 \\\\\nBatch Size (per GPU) & 8 & 8 \\\\\nGradient Accumulation & 2 & 1 \\\\\nEffective Batch Size & 32 & 32 \\\\\nMax Length & 2500 & 2048 \\\\\nPrecision & bfloat16 & bfloat16 \\\\\nWarmup Ratio & 3\\% & 3\\% \\\\\n\\bottomrule\n\\end{tabular}\n\\caption{Training hyperparameters for two-stage fine-tuning.}\n\\label{tab:hyperparams}\n\\end{table}",
+          "table_text": "caption: Training hyperparameters for two-stage fine-tuning.\nParameter | Stage 1 | Stage 2\nFramework | MS-SWIFT | MS-SWIFT\nTraining Type | Full | Full\nBase Model | Qwen3-4B | Eva-4B-Cons.\nDataset Size | 60K | 24K\nEpochs | 2 | 2\nLearning Rate | 2e-5 | 2e-5\nBatch Size (per GPU) | 8 | 8\nGradient Accumulation | 2 | 1\nEffective Batch Size | 32 | 32\nMax Length | 2500 | 2048\nPrecision | bfloat16 | bfloat16",
+          "rows": [
+            [
+              "Parameter",
+              "Stage 1",
+              "Stage 2"
+            ],
+            [
+              "Framework",
+              "MS-SWIFT",
+              "MS-SWIFT"
+            ],
+            [
+              "Training Type",
+              "Full",
+              "Full"
+            ],
+            [
+              "Base Model",
+              "Qwen3-4B",
+              "Eva-4B-Cons."
+            ],
+            [
+              "Dataset Size",
+              "60K",
+              "24K"
+            ],
+            [
+              "Epochs",
+              "2",
+              "2"
+            ],
+            [
+              "Learning Rate",
+              "2e-5",
+              "2e-5"
+            ],
+            [
+              "Batch Size (per GPU)",
+              "8",
+              "8"
+            ],
+            [
+              "Gradient Accumulation",
+              "2",
+              "1"
+            ],
+            [
+              "Effective Batch Size",
+              "32",
+              "32"
+            ],
+            [
+              "Max Length",
+              "2500",
+              "2048"
+            ],
+            [
+              "Precision",
+              "bfloat16",
+              "bfloat16"
+            ],
+            [
+              "Warmup Ratio",
+              "3\\%",
+              "3\\%"
+            ]
+          ],
+          "numbers": [
+            "1",
+            "2",
+            "-4",
+            "4",
+            "60",
+            "24",
+            "2",
+            "2",
+            "2",
+            "5",
+            "2",
+            "5",
+            "8",
+            "8",
+            "2",
+            "1",
+            "32",
+            "32",
+            "2500",
+            "2048",
+            "6",
+            "6",
+            "3",
+            "3"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s037",
+      "level": "section",
+      "title": "Full Model Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s037_p001",
+          "text": "Table [ref:tab:full_results] presents complete evaluation results for all 12 models on the Gold 1K evaluation set.",
+          "numbers": [
+            {
+              "value": "12",
+              "context": "Table [ref:tab:full_results] presents complete evaluation results for all 12 models on the Gold 1K evaluation set."
+            },
+            {
+              "value": "1",
+              "context": "Table [ref:tab:full_results] presents complete evaluation results for all 12 models on the Gold 1K evaluation set."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s037_t001",
+          "caption": "Full evaluation results for all 12 models. Cat. = Category (Eva = Eva-4B variants, Closed = closed-source, Open = open-source, Base = base model). All metrics in \\%. Bold",
+          "label": "tab:full_results",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\small\n\\setlength{\\tabcolsep}{3pt}\n\\begin{tabular}{rlcccccc}\n\\toprule\n\\textbf{\\#} & \\textbf{Model} & \\textbf{Cat.} & \\textbf{Acc} & \\textbf{M-F1} & \\textbf{F1-D} & \\textbf{F1-I} & \\textbf{F1-E} \\\\\n\\midrule\n1 & Eva-4B (Full) & Eva & \\textbf{84.8} & \\textbf{84.9} & 82.2 & \\textbf{80.1} & \\textbf{92.4} \\\\\n2 & Gemini 3 Flash & Closed & 84.6 & 84.6 & \\textbf{84.6} & 78.3 & 91.0 \\\\\n3 & Claude Opus 4.5 & Closed & 84.1 & 84.4 & 82.4 & 79.3 & 91.5 \\\\\n4 & GLM-4.7 & Open & 83.1 & 82.9 & 84.4 & 74.7 & 89.6 \\\\\n5 & Eva-4B (Cons.) & Eva & 81.0 & 81.4 & 79.4 & 75.0 & 89.7 \\\\\n6 & GPT-5.2 & Closed & 80.8 & 80.9 & 75.4 & 76.1 & 91.2 \\\\\n7 & Eva-4B (Opus) & Eva & 80.6 & 80.6 & 77.6 & 73.9 & 90.3 \\\\\n8 & Qwen3-Coder & Open & 78.0 & 78.2 & 72.1 & 72.4 & 90.0 \\\\\n9 & MiniMax-M2.1 & Open & 71.8 & 71.3 & 72.2 & 59.6 & 82.1 \\\\\n10 & DeepSeek-V3.2 & Open & 66.7 & 66.9 & 61.4 & 64.3 & 75.0 \\\\\n11 & Kimi-K2 & Open & 67.8 & 66.7 & 66.8 & 53.6 & 79.6 \\\\\n12 & Qwen3-4B (Base) & Base & 42.3 & 34.3 & 7.3 & 33.3 & 62.3 \\\\\n\\bottomrule\n\\end{tabular}\n\\caption{Full evaluation results for all 12 models. Cat. = Category (Eva = Eva-4B variants, Closed = closed-source, Open = open-source, Base = base model). All metrics in \\%. \\textbf{Bold} = best in column.}\n\\label{tab:full_results}\n\\end{table}",
+          "table_text": "caption: Full evaluation results for all 12 models. Cat. = Category (Eva = Eva-4B variants, Closed = closed-source, Open = open-source, Base = base model). All metrics in \\%. Bold\n\\# | Model | Cat. | Acc | M-F1 | F1-D | F1-I | F1-E\n1 | Eva-4B (Full) | Eva | 84.8 | 84.9 | 82.2 | 80.1 | 92.4\n2 | Gemini 3 Flash | Closed | 84.6 | 84.6 | 84.6 | 78.3 | 91.0\n3 | Claude Opus 4.5 | Closed | 84.1 | 84.4 | 82.4 | 79.3 | 91.5\n4 | GLM-4.7 | Open | 83.1 | 82.9 | 84.4 | 74.7 | 89.6\n5 | Eva-4B (Cons.) | Eva | 81.0 | 81.4 | 79.4 | 75.0 | 89.7\n6 | GPT-5.2 | Closed | 80.8 | 80.9 | 75.4 | 76.1 | 91.2\n7 | Eva-4B (Opus) | Eva | 80.6 | 80.6 | 77.6 | 73.9 | 90.3\n8 | Qwen3-Coder | Open | 78.0 | 78.2 | 72.1 | 72.4 | 90.0\n9 | MiniMax-M2.1 | Open | 71.8 | 71.3 | 72.2 | 59.6 | 82.1\n10 | DeepSeek-V3.2 | Open | 66.7 | 66.9 | 61.4 | 64.3 | 75.0\n11 | Kimi-K2 | Open | 67.8 | 66.7 | 66.8 | 53.6 | 79.6",
+          "rows": [
+            [
+              "\\#",
+              "Model",
+              "Cat.",
+              "Acc",
+              "M-F1",
+              "F1-D",
+              "F1-I",
+              "F1-E"
+            ],
+            [
+              "1",
+              "Eva-4B (Full)",
+              "Eva",
+              "84.8",
+              "84.9",
+              "82.2",
+              "80.1",
+              "92.4"
+            ],
+            [
+              "2",
+              "Gemini 3 Flash",
+              "Closed",
+              "84.6",
+              "84.6",
+              "84.6",
+              "78.3",
+              "91.0"
+            ],
+            [
+              "3",
+              "Claude Opus 4.5",
+              "Closed",
+              "84.1",
+              "84.4",
+              "82.4",
+              "79.3",
+              "91.5"
+            ],
+            [
+              "4",
+              "GLM-4.7",
+              "Open",
+              "83.1",
+              "82.9",
+              "84.4",
+              "74.7",
+              "89.6"
+            ],
+            [
+              "5",
+              "Eva-4B (Cons.)",
+              "Eva",
+              "81.0",
+              "81.4",
+              "79.4",
+              "75.0",
+              "89.7"
+            ],
+            [
+              "6",
+              "GPT-5.2",
+              "Closed",
+              "80.8",
+              "80.9",
+              "75.4",
+              "76.1",
+              "91.2"
+            ],
+            [
+              "7",
+              "Eva-4B (Opus)",
+              "Eva",
+              "80.6",
+              "80.6",
+              "77.6",
+              "73.9",
+              "90.3"
+            ],
+            [
+              "8",
+              "Qwen3-Coder",
+              "Open",
+              "78.0",
+              "78.2",
+              "72.1",
+              "72.4",
+              "90.0"
+            ],
+            [
+              "9",
+              "MiniMax-M2.1",
+              "Open",
+              "71.8",
+              "71.3",
+              "72.2",
+              "59.6",
+              "82.1"
+            ],
+            [
+              "10",
+              "DeepSeek-V3.2",
+              "Open",
+              "66.7",
+              "66.9",
+              "61.4",
+              "64.3",
+              "75.0"
+            ],
+            [
+              "11",
+              "Kimi-K2",
+              "Open",
+              "67.8",
+              "66.7",
+              "66.8",
+              "53.6",
+              "79.6"
+            ],
+            [
+              "12",
+              "Qwen3-4B (Base)",
+              "Base",
+              "42.3",
+              "34.3",
+              "7.3",
+              "33.3",
+              "62.3"
+            ]
+          ],
+          "numbers": [
+            "3",
+            "1",
+            "4",
+            "84.8",
+            "84.9",
+            "82.2",
+            "80.1",
+            "92.4",
+            "2",
+            "3",
+            "84.6",
+            "84.6",
+            "84.6",
+            "78.3",
+            "91.0",
+            "3",
+            "4.5",
+            "84.1",
+            "84.4",
+            "82.4",
+            "79.3",
+            "91.5",
+            "4",
+            "4.7",
+            "83.1",
+            "82.9",
+            "84.4",
+            "74.7",
+            "89.6",
+            "5",
+            "4",
+            "81.0",
+            "81.4",
+            "79.4",
+            "75.0",
+            "89.7",
+            "6",
+            "5.2",
+            "80.8",
+            "80.9",
+            "75.4",
+            "76.1",
+            "91.2",
+            "7",
+            "4",
+            "80.6",
+            "80.6",
+            "77.6",
+            "73.9",
+            "90.3",
+            "8",
+            "78.0",
+            "78.2",
+            "72.1",
+            "72.4",
+            "90.0",
+            "9",
+            "1",
+            "71.8",
+            "71.3",
+            "72.2",
+            "59.6",
+            "82.1",
+            "10",
+            "2",
+            "66.7",
+            "66.9",
+            "61.4",
+            "64.3",
+            "75.0",
+            "11",
+            "67.8",
+            "66.7",
+            "66.8",
+            "53.6",
+            "79.6",
+            "12",
+            "-4",
+            "42.3",
+            "34.3",
+            "7.3",
+            "33.3",
+            "62.3",
+            "12",
+            "4"
+          ]
+        }
+      ],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s027",
+    "s028",
+    "s029",
+    "s030",
+    "s037"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 37,
+    "result_section_count": 5,
+    "paragraph_count": 70,
+    "table_count": 7,
+    "equation_count": 0,
+    "number_mention_count": 128
+  }
+}

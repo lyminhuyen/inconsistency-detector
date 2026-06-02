@@ -1,0 +1,4238 @@
+{
+  "paper_id": "2605.26910v1",
+  "metadata": {
+    "arxiv_id": "2605.26910v1",
+    "title": "EEG-FM-Audit: A Systematic Evaluation and Analysis Pipeline for EEG Foundation Models",
+    "authors": [
+      "Xianheng Wang",
+      "Yige Yang",
+      "Damien Coyle"
+    ],
+    "published": "2026-05-26T12:06:35Z",
+    "updated": "2026-05-26T12:06:35Z",
+    "summary": "Large EEG Foundation Models (FMs) have shown great potential for decoding EEG signals across diverse cognitive tasks. However, existing EEG-FM studies exhibit three critical limitations: opaque supervised baseline tuning, unverified contributions of complex learning paradigms, and a lack of transparency in model decision-making. To address these, we propose EEG-FM-Audit, a comprehensive evaluation and analysis pipeline designed to systematize the assessment of EEG-FMs. EEG-FM-Audit consists of three primary components: (1) an ASHA-driven benchmarking protocol that ensures fair comparisons by transparently optimizing supervised baselines; (2) paradigm-level ablation studies to evaluate the effectiveness of learning paradigms in FMs; and (3) a neurophysiological probing (NPP) framework, which explores whether FMs leverage valid temporal, spatial, and spectral EEG properties. We apply EEG-FM-Audit to four state-of-the-art EEG-FMs and five representative supervised models across three public datasets. Our results reveal that properly tuned supervised baselines can match or outperform advanced FMs, despite requiring significantly fewer parameters. Furthermore, we find that the effectiveness of learning paradigms of FMs is highly dependent on dataset scale and architecture. Finally, NPP analysis demonstrates how FMs rely on specific physiological features, establishing a framework for more interpretable neural decoding.",
+    "categories": [
+      "cs.LG",
+      "cs.AI",
+      "q-bio.NC"
+    ],
+    "primary_category": "cs.LG",
+    "pdf_url": "https://arxiv.org/pdf/2605.26910v1",
+    "abs_url": "https://arxiv.org/abs/2605.26910v1",
+    "source_url": "https://arxiv.org/e-print/2605.26910",
+    "matched_query": "cat:cs.LG AND all:\"ablation study\"",
+    "candidate_score": 7,
+    "matched_keywords": [
+      "ablation",
+      "results",
+      "significant",
+      "table"
+    ]
+  },
+  "source_archive": "paper_collection/source/2605.26910v1.tar.gz",
+  "main_tex": "neurips_2026.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "As a technique for measuring electrical activity in the brain, electroencephalography (EEG) has been widely used in research and in commercial and clinical applications. Accurate classification of EEG signals is crucial because it enables effective control in brain–computer interfaces (BCIs) and facilitates a deeper understanding of brain function. In recent years, deep learning (DL)-based methods have dominated the field of EEG classification, especially for supervised models . While supervised methods have demonstrated competitive performance, accurate EEG classification remains challenging due to the inherent non-stationarity and low signal-to-noise ratio of the data.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "To enhance generalization and robustness, recent studies have pivoted toward large-scale EEG Foundation Models (FMs), which leverage massive and heterogeneous datasets to capture generalized neural representations. The reported results show their superior performance over supervised models. Thus, several recent studies have turned their attention to FMs, aiming to reveal the actual performance gains and analyze model design. Although these studies have gained useful insights into FMs, they generally exhibit three limitations, including the opaque tuning methods for supervised baselines, a narrow focus on model layers rather than learning paradigms, and a lack of neurophysiological interpretability. These limitations can lead to overestimation of FMs due to suboptimal supervised baselines and a lack of in-depth understanding of learning paradigm-level effectiveness and FMs' decision-making mechanisms.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "To address these limitations, we design EEG-FM-Audit (see Fig. [ref:fig_EEGFMAudit]), which is a comprehensive evaluation and analysis pipeline, consisting of an ASHA-driven benchmarking protocol, three paradigm-level ablation studies and a neurophysiological probing (NPP) framework. With these three core components, we can fairly evaluate the performance gains of FMs against supervised baselines, systematically evaluate the effectiveness of FMs at the learning paradigm level and thoroughly explore the interpretability of FMs. To demonstrate the utility of EEG-FM-Audit and provide valuable insights in the field, we utilize it to evaluate four advanced EEG-FMs and five representative supervised EEG baseline models across three public datasets with different data scales and tasks.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "In summary, our main contributions are as follows:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "We introduce a comprehensive pipeline for evaluating EEG-FMs, which addresses three critical issues in the field: opaque baseline tuning, unverified contribution of complex learning paradigms in EEG-FMs and the lack of model interpretability analysis. We provide the community with a well-established pipeline for fair and comprehensive evaluation of EEG-FMs.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p006",
+          "text": "We adopt our EEG-FM-Audit to evaluate recent FMs. To the best of our knowledge, we provide the first systematic investigation into multidimensional \"signatures\" (temporal, spatial and spectral) of EEG-FMs. Furthermore, the extensive experiments are also conducted to reveal the actual performance gains brought by EEG-FMs, the importance of properly tuning baselines and effectiveness of several core learning paradigms in FMs.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Related Work",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "The Optimization Gap in EEG Foundation Model Benchmarking",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "The landscape of EEG decoding has recently shifted from traditional task-specific DL architectures toward LLM-inspired foundation models designed for generalized cross-dataset representations . However, comparisons between foundation models and traditional models are often confounded by disparate optimization rigor. Unlike foundation models that benefit from pre-trained regularization, traditional DL models are typically trained from scratch for a specific downstream task. This specialized training regime often lacks inherent stability, making their performance highly dependent on careful hyperparameter tuning . The lack of transparent and standardized tuning protocols for these baselines suggests that reported performance gains of foundation models may be partially attributed to suboptimal baseline optimization rather than inherent architectural advantages. To mitigate systemic evaluation bias, we introduce a baseline benchmarking pipeline driven by ASHA , which ensures optimization parity between traditional DL baselines and EEG foundation models. This rigorous benchmarking determines if reported performance gains reflect genuine architectural superiority or merely suboptimal baseline tuning.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Systematic Gaps in Existing EEG Foundation Model Literature",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "The current literature on EEG foundation models can be broadly bifurcated into Qualitative Surveys and Empirical Benchmarks . The former focuses on establishing conceptual taxonomies and summarizing high-level trends based on original author papers. Although these provide comprehensive overviews, they lack the independent experimental verification and analysis. Unlike qualitative works, Empirical Benchmarks involve the active implementation and systematic evaluation of models to provide a data-driven evaluation of their performance, fine-tuning dynamics, generalization capabilities, and other aspects of model behavior. Although existing benchmarks offer systematic performance evaluation of the EEG foundation models, they suffer from insufficient clarity across three critical domains: first, opaque hyperparameter optimization for baselines prevents rigorous evaluation; second, the absence of learning paradigm-level ablation studies hinders the verification of EEG-FMs' learning mechanisms; and third, they lack neurophysiologically-grounded interpretability. In this work, we address these gaps by introducing EEG-FM-Audit, a unified benchmarking and interpretability pipeline. EEG-FM-Audit incorporates: (1) a procedural alignment pipeline to ensure competitive parity with optimized deep learning baselines; (2) three paradigm-level ablations to deconstruct the efficacy of core learning paradigms across representative FMs; and (3) a neuro-physiological probing (NPP) framework that verifies the temporal, spatial, and spectral decision-making logic of FMs against established neuroscience findings.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "EEG-FM-Audit incorporates: (1) a procedural alignment pipeline to ensure competitive parity with optimized deep learning baselines; (2) three paradigm-level ablations to deconstruct the efficacy of core learning paradigms across representative FMs; and (3) a neuro-physiological probing (NPP) framework that verifies the temporal, spatial, and spectral decision-making logic of FMs against established neuroscience findings."
+            },
+            {
+              "value": "2",
+              "context": "EEG-FM-Audit incorporates: (1) a procedural alignment pipeline to ensure competitive parity with optimized deep learning baselines; (2) three paradigm-level ablations to deconstruct the efficacy of core learning paradigms across representative FMs; and (3) a neuro-physiological probing (NPP) framework that verifies the temporal, spatial, and spectral decision-making logic of FMs against established neuroscience findings."
+            },
+            {
+              "value": "3",
+              "context": "EEG-FM-Audit incorporates: (1) a procedural alignment pipeline to ensure competitive parity with optimized deep learning baselines; (2) three paradigm-level ablations to deconstruct the efficacy of core learning paradigms across representative FMs; and (3) a neuro-physiological probing (NPP) framework that verifies the temporal, spatial, and spectral decision-making logic of FMs against established neuroscience findings."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "section",
+      "title": "EEG-FM-Audit: A Multi-Level Evaluation Pipeline",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "ASHA-Driven Hyperparameter Optimization for Fair Benchmarking",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "A common issue in benchmarking EEG foundation models is the lack of transparency in baseline tuning protocols. Traditional deep learning models, trained from scratch, exhibit a higher sensitivity to hyperparameter configurations compared to large-scale pretrained models . Consequently, suboptimal tuning can lead to spurious performance advantages for foundation models.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "To establish competitive baseline parity, we implement a rigorous, two-stage Asynchronous Successive Halving Algorithm (ASHA)-driven benchmarking protocol. As illustrated in Fig. [ref:fig_ashaproto], Stage 1 involves an ASHA-optimized search over the hyperparameter space using validation balanced accuracy to identify optimal configurations ( ^* ). To prevent data leakage, test data is strictly excluded from this search. In Stage 2, models are re-initialized and retrained from scratch using both ^* and default configurations _ def . We report the superior test-set results between these two versions, ensuring the benchmark reflects the optimal possible implementation of each supervised baseline.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "[ref:fig_ashaproto], Stage 1 involves an ASHA-optimized search over the hyperparameter space using validation balanced accuracy to identify optimal configurations ( ^* )."
+            },
+            {
+              "value": "2",
+              "context": "In Stage 2, models are re-initialized and retrained from scratch using both ^* and default configurations _ def ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p003",
+          "text": "This dual-phase workflow is designed to identify the peak-performance configurations ( ^* ) for each baseline, ensuring a robust and equitable comparison across architectural paradigms.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Paradigm-Level Ablation: Revisiting the Benefits of EEG-FM Learning Paradigms",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "While EEG-FMs leverage sophisticated paradigms, such as self-supervised pretraining on heterogeneous datasets and the integration of pretrained language model backbones (e.g., GPT-2 ), the individual necessity of these components remains an open question. It is unclear whether the increased complexity introduced by the LLM-inspired paradigms leads to tangible performance gains. To investigate this question, we design three paradigm-level ablation studies to disentangle the contributions of key learning paradigms within the FM framework.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "While EEG-FMs leverage sophisticated paradigms, such as self-supervised pretraining on heterogeneous datasets and the integration of pretrained language model backbones (e.g., GPT-2 ), the individual necessity of these components remains an open question."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "First, pretraining-source ablation (see Fig. [ref:fig_3AS] (a)) evaluates the effect of large-scale heterogeneous pretraining by comparing the full FM against a baseline pretrained solely on the target dataset. Second, LLM-Rep Ablation (see Fig. [ref:fig_3AS] (b)) isolates the effect of the self-supervised paradigm. Specifically, we reconstruct the FM into a traditional supervised framework to determine if performance gains stem from the pretraining strategy or the underlying architecture. Finally, No-GPT Ablation (see Fig. [ref:fig_3AS] (c)) replaces the pretrained LLM backbone (e.g., GPT-2 ) with randomly initialized self-attention layers to explore whether linguistic priors from a pretrained LLM actually contribute to neural dynamics decoding. These studies allow us to evaluate whether the increased complexity of the FM framework leads to tangible performance gains over traditional DL paradigms.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "[ref:fig_3AS] (a)) evaluates the effect of large-scale heterogeneous pretraining by comparing the full FM against a baseline pretrained solely on the target dataset."
+            },
+            {
+              "value": "3",
+              "context": "[ref:fig_3AS] (b)) isolates the effect of the self-supervised paradigm."
+            },
+            {
+              "value": "3",
+              "context": "[ref:fig_3AS] (c)) replaces the pretrained LLM backbone (e.g., GPT-2 ) with randomly initialized self-attention layers to explore whether linguistic priors from a pretrained LLM actually contribute to neural dynamics decoding."
+            },
+            {
+              "value": "2",
+              "context": "[ref:fig_3AS] (c)) replaces the pretrained LLM backbone (e.g., GPT-2 ) with randomly initialized self-attention layers to explore whether linguistic priors from a pretrained LLM actually contribute to neural dynamics decoding."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Neurophysiological Probing: Decoding the Foundation Model Logic",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "The proposed NNP framework is shown in Fig. [ref:fig_NPP].",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "Unlike traditional \"black-box\" evaluations, NPP systematically transforms input data across three fundamental dimensions to isolate the features that drive the decision-making mechanism of FMs. The framework first examines temporal dynamics by utilizing Fourier phase randomization to destroy phase-locked structures while strictly preserving spatial covariance and power spectra . This enables us to determine whether the FM leverages temporal dependencies when making decisions. To evaluate spatial topography, NPP injects signal-aware Gaussian noise into predefined ROIs to quantify the contribution of specific brain regions and assess alignment with known functional neuroanatomy. Finally, the framework assesses spectral significance through spectral ablation by selectively removing standard EEG frequency bands (e.g., Alpha, Delta and Beta). The resulting performance degradation quantifies the model’s reliance on frequency-specific features. By quantifying performance degradation under these controlled manipulations, NPP provides a rigorous diagnostic tool to evaluate whether FMs are learning meaningful neural representations. Detailed descriptions and pseudocode for each module are provided in Appendix [ref:Appendix_TPR]–[ref:Appendix_SA].",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "section",
+      "title": "Experiments",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Experimental Setup",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "Models. We evaluated and analyzed four recent state-of-the-art EEG foundation models, i.e., NeuroGPT (Full Model) , LaBraM-Base , NeuroLM-B , and EEGPT-Large , as well as representative traditional supervised models, including EEGNet , CSPNet , TS-SEFFNet , MSCFormer , and CTNet . Further details and summaries of the evaluated foundation models are provided in Appendix [ref:FMDetails].",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "Datasets and Experiment Details. Details are provided in Appendix [ref:ExpDetails].",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s010_t001",
+          "caption": "Performance comparison (Balanced Accuracy) across TUEV, TUAB, and BCI Competition IV-2b. Foundation models are denoted in italics",
+          "label": "tab:ba_performance",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\caption{Performance comparison (Balanced Accuracy) across TUEV, TUAB, and BCI Competition IV-2b. Foundation models are denoted in \\textit{italics}. The * symbol represents supervised baselines optimized via ASHA without default configuration calibration, while \\textdagger\\ denotes our full ASHA-driven benchmarking protocol. \\underline{Underlined values} indicate instances where the ASHA-optimized configuration outperformed the default settings. Results are reported as Mean $\\mu \\pm$ Standard Deviation $\\sigma$. The \\gold, \\silver~and \\bronze~results are highlighted. Additional metrics (Macro F1-score, Cohen’s kappa) and ASHA-optimized hyperparameters are provided in Appendix~\\ref{ExtendedRes} and~\\ref{ASHADetails}, respectively. Note that ASHA is restricted to supervised baselines for parity. Foundation EEG models have largely fixed hyperparameters from pre-training and high computational cost, limiting the applicability of ASHA.}\n\\label{tab:ba_performance}\n\\begin{tabular}{lcccc}\n\\toprule\n\\textbf{Model} & \\textbf{Params} & \\textbf{TUEV} & \\textbf{TUAB} & \\textbf{BCI IV 2b} \\\\\n\\midrule\nEEGNet*      & $\\approx$ 1.6k -- 9.4k & 0.261 $\\pm$ 0.041 & 0.781 $\\pm$ 0.008 & \\first{0.680 $\\pm$ 0.049} \\\\\nCSPNet*      & $\\approx$ 0.7k -- 25k & 0.386 $\\pm$ 0.078 & 0.779 $\\pm$ 0.005 & 0.625 $\\pm$ 0.074 \\\\\nTS-SEFFNet*   & $\\approx$ 321k -- 337k & \\third{0.486 $\\pm$ 0.009} & 0.796 $\\pm$ 0.004 & 0.630 $\\pm$ 0.070 \\\\\nMSCFormer*   & $\\approx$ 26k -- 1.1M & 0.340 $\\pm$ 0.039 & \\third{0.797 $\\pm$ 0.005}  & 0.639 $\\pm$ 0.058 \\\\\nCTNet*       & $\\approx$ 71k -- 150k & 0.271 $\\pm$ 0.021 & 0.784 $\\pm$ 0.010 & 0.639 $\\pm$ 0.083 \\\\\n\\midrule\nEEGNet\\textdagger      & $\\approx$ 1.6k -- 9.4k & \\underline{0.261 $\\pm$ 0.041} & \\underline{0.781 $\\pm$ 0.008} & \\underline{\\first{0.680 $\\pm$ 0.049}} \\\\\nCSPNet\\textdagger      & $\\approx$ 0.7k -- 25k  & 0.395 $\\pm$ 0.074             & \\underline{0.779 $\\pm$ 0.005} & \\underline{0.625 $\\pm$ 0.074} \\\\\nTS-SEFFNet\\textdagger   & $\\approx$ 321k -- 337k & \\underline{\\third{0.486 $\\pm$ 0.009}} & \\second{0.800 $\\pm$ 0.003}    & \\underline{0.630 $\\pm$ 0.070} \\\\\nMSCFormer\\textdagger   & $\\approx$ 26k -- 1.1M  & 0.426 $\\pm$ 0.012             & \\underline{\\third{0.797 $\\pm$ 0.005}} & \\underline{0.639 $\\pm$ 0.058} \\\\\nCTNet\\textdagger       & $\\approx$ 71k -- 150k  & \\underline{0.271 $\\pm$ 0.021} & 0.790 $\\pm$ 0.015             & \\underline{0.639 $\\pm$ 0.083} \\\\\n\\midrule\n\\textit{NeuroGPT}    & $\\approx$ 79.8M & 0.357 $\\pm$ 0.016 & 0.777 $\\pm$ 0.002 & \\third{0.645 $\\pm$ 0.069} \\\\\n\\textit{LaBraM-Base}      & $\\approx$ 5.8M & \\second{0.511 $\\pm$ 0.015} & \\first{0.803 $\\pm$ 0.007} & \\second{0.658 $\\pm$ 0.046} \\\\\n\\textit{NeuroLM-B}     & $\\approx$ 253M & 0.468 $\\pm$ 0.019 & 0.791 $\\pm$ 0.002                & 0.586 $\\pm$ 0.070 \\\\\n\\textit{EEGPT-Large}       & $\\approx$ 101M & \\first{0.537 $\\pm$ 0.019} & 0.792 $\\pm$ 0.009 & 0.577 $\\pm$ 0.095 \\\\\n\\bottomrule\n\\label{ASHABench}\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Performance comparison (Balanced Accuracy) across TUEV, TUAB, and BCI Competition IV-2b. Foundation models are denoted in italics\nModel | Params | TUEV | TUAB | BCI IV 2b\nEEGNet* | 1.6k -- 9.4k | 0.261 0.041 | 0.781 0.008 | 0.680 0.049\nCSPNet* | 0.7k -- 25k | 0.386 0.078 | 0.779 0.005 | 0.625 0.074\nTS-SEFFNet* | 321k -- 337k | 0.486 0.009 | 0.796 0.004 | 0.630 0.070\nMSCFormer* | 26k -- 1.1M | 0.340 0.039 | 0.797 0.005 | 0.639 0.058\nCTNet* | 71k -- 150k | 0.271 0.021 | 0.784 0.010 | 0.639 0.083\nEEGNet | 1.6k -- 9.4k | 0.261 0.041 | 0.781 0.008 | 0.680 0.049\nCSPNet | 0.7k -- 25k | 0.395 0.074 | 0.779 0.005 | 0.625 0.074\nTS-SEFFNet | 321k -- 337k | 0.486 0.009 | 0.800 0.003 | 0.630 0.070\nMSCFormer | 26k -- 1.1M | 0.426 0.012 | 0.797 0.005 | 0.639 0.058\nCTNet | 71k -- 150k | 0.271 0.021 | 0.790 0.015 | 0.639 0.083\nNeuroGPT | 79.8M | 0.357 0.016 | 0.777 0.002 | 0.645 0.069",
+          "rows": [
+            [
+              "Model",
+              "Params",
+              "TUEV",
+              "TUAB",
+              "BCI IV 2b"
+            ],
+            [
+              "EEGNet*",
+              "1.6k -- 9.4k",
+              "0.261 0.041",
+              "0.781 0.008",
+              "0.680 0.049"
+            ],
+            [
+              "CSPNet*",
+              "0.7k -- 25k",
+              "0.386 0.078",
+              "0.779 0.005",
+              "0.625 0.074"
+            ],
+            [
+              "TS-SEFFNet*",
+              "321k -- 337k",
+              "0.486 0.009",
+              "0.796 0.004",
+              "0.630 0.070"
+            ],
+            [
+              "MSCFormer*",
+              "26k -- 1.1M",
+              "0.340 0.039",
+              "0.797 0.005",
+              "0.639 0.058"
+            ],
+            [
+              "CTNet*",
+              "71k -- 150k",
+              "0.271 0.021",
+              "0.784 0.010",
+              "0.639 0.083"
+            ],
+            [
+              "EEGNet",
+              "1.6k -- 9.4k",
+              "0.261 0.041",
+              "0.781 0.008",
+              "0.680 0.049"
+            ],
+            [
+              "CSPNet",
+              "0.7k -- 25k",
+              "0.395 0.074",
+              "0.779 0.005",
+              "0.625 0.074"
+            ],
+            [
+              "TS-SEFFNet",
+              "321k -- 337k",
+              "0.486 0.009",
+              "0.800 0.003",
+              "0.630 0.070"
+            ],
+            [
+              "MSCFormer",
+              "26k -- 1.1M",
+              "0.426 0.012",
+              "0.797 0.005",
+              "0.639 0.058"
+            ],
+            [
+              "CTNet",
+              "71k -- 150k",
+              "0.271 0.021",
+              "0.790 0.015",
+              "0.639 0.083"
+            ],
+            [
+              "NeuroGPT",
+              "79.8M",
+              "0.357 0.016",
+              "0.777 0.002",
+              "0.645 0.069"
+            ],
+            [
+              "LaBraM-Base",
+              "5.8M",
+              "0.511 0.015",
+              "0.803 0.007",
+              "0.658 0.046"
+            ],
+            [
+              "NeuroLM-B",
+              "253M",
+              "0.468 0.019",
+              "0.791 0.002",
+              "0.586 0.070"
+            ],
+            [
+              "EEGPT-Large",
+              "101M",
+              "0.537 0.019",
+              "0.792 0.009",
+              "0.577 0.095"
+            ],
+            [
+              "ASHABench"
+            ]
+          ],
+          "numbers": [
+            "2",
+            "2",
+            "1.6",
+            "9.4",
+            "0.261",
+            "0.041",
+            "0.781",
+            "0.008",
+            "0.680",
+            "0.049",
+            "0.7",
+            "25",
+            "0.386",
+            "0.078",
+            "0.779",
+            "0.005",
+            "0.625",
+            "0.074",
+            "321",
+            "337",
+            "0.486",
+            "0.009",
+            "0.796",
+            "0.004",
+            "0.630",
+            "0.070",
+            "26",
+            "1.1",
+            "0.340",
+            "0.039",
+            "0.797",
+            "0.005",
+            "0.639",
+            "0.058",
+            "71",
+            "150",
+            "0.271",
+            "0.021",
+            "0.784",
+            "0.010",
+            "0.639",
+            "0.083",
+            "1.6",
+            "9.4",
+            "0.261",
+            "0.041",
+            "0.781",
+            "0.008",
+            "0.680",
+            "0.049",
+            "0.7",
+            "25",
+            "0.395",
+            "0.074",
+            "0.779",
+            "0.005",
+            "0.625",
+            "0.074",
+            "321",
+            "337",
+            "0.486",
+            "0.009",
+            "0.800",
+            "0.003",
+            "0.630",
+            "0.070",
+            "26",
+            "1.1",
+            "0.426",
+            "0.012",
+            "0.797",
+            "0.005",
+            "0.639",
+            "0.058",
+            "71",
+            "150",
+            "0.271",
+            "0.021",
+            "0.790",
+            "0.015",
+            "0.639",
+            "0.083",
+            "79.8",
+            "0.357",
+            "0.016",
+            "0.777",
+            "0.002",
+            "0.645",
+            "0.069",
+            "5.8",
+            "0.511",
+            "0.015",
+            "0.803",
+            "0.007",
+            "0.658",
+            "0.046",
+            "253",
+            "0.468",
+            "0.019",
+            "0.791",
+            "0.002",
+            "0.586",
+            "0.070",
+            "101",
+            "0.537",
+            "0.019",
+            "0.792",
+            "0.009",
+            "0.577",
+            "0.095"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Benchmarking ASHA-Optimized Baselines against EEG Foundation Models",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "We evaluate and analyze representative foundation models against ASHA-optimized supervised baselines. Based on the experimental results, we have several key observations.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "observationbox Observation 1 (Table [ref:tab:ba_performance] and [ref:ASHABench_extend]). While foundation models show superior performance on complex, large-scale clinical datasets like TUEV, properly tuned supervised baselines remain highly competitive. Specifically, on motor imagery (BCI IV 2b) and clinical abnormality (TUAB) tasks, the best-tuned baselines can match or even outperform foundation models, though they have much fewer parameters. observationbox",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "observationbox Observation 1 (Table [ref:tab:ba_performance] and [ref:ASHABench_extend])."
+            },
+            {
+              "value": "2",
+              "context": "Specifically, on motor imagery (BCI IV 2b) and clinical abnormality (TUAB) tasks, the best-tuned baselines can match or even outperform foundation models, though they have much fewer parameters."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p003",
+          "text": "As shown in Table [ref:ASHABench] and Appendix Table [ref:ASHABench_extend], well-tuned supervised baselines rank among the top three on three datasets across nearly all metrics, except for the F1 score on TUEV. On the small dataset (BCI IV 2b), a simple supervised baseline (EEGNet) achieves the best performance across all metrics, outperforming the best-performing foundation model by approximately 0.035, 0.02, and 0.069 in balanced accuracy, F1 score, and Cohen’s kappa, respectively. On large-scale clinical datasets (TUAB and TUEV), the best-performing supervised model (TS-SEFFNet) matches or even outperforms the top-performing foundation models (LaBraM and EEGPT), with a modest improvement of 0.008 in F1 score on TUAB. observationbox Observation 2 (Table [ref:tab_HoE]). Systematic hyperparameter optimization via ASHA generally yields substantial performance gains across three datasets. Although expert-tuned default hyperparameter settings occasionally outperform their ASHA-optimized counterparts in some cases, the differences are often small. This highlights the importance of careful hyperparameter tuning for supervised baselines when comparing foundation models with supervised baselines. observationbox",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "On the small dataset (BCI IV 2b), a simple supervised baseline (EEGNet) achieves the best performance across all metrics, outperforming the best-performing foundation model by approximately 0.035, 0.02, and 0.069 in balanced accuracy, F1 score, and Cohen’s kappa, respectively."
+            },
+            {
+              "value": "0.035",
+              "context": "On the small dataset (BCI IV 2b), a simple supervised baseline (EEGNet) achieves the best performance across all metrics, outperforming the best-performing foundation model by approximately 0.035, 0.02, and 0.069 in balanced accuracy, F1 score, and Cohen’s kappa, respectively."
+            },
+            {
+              "value": "0.02",
+              "context": "On the small dataset (BCI IV 2b), a simple supervised baseline (EEGNet) achieves the best performance across all metrics, outperforming the best-performing foundation model by approximately 0.035, 0.02, and 0.069 in balanced accuracy, F1 score, and Cohen’s kappa, respectively."
+            },
+            {
+              "value": "0.069",
+              "context": "On the small dataset (BCI IV 2b), a simple supervised baseline (EEGNet) achieves the best performance across all metrics, outperforming the best-performing foundation model by approximately 0.035, 0.02, and 0.069 in balanced accuracy, F1 score, and Cohen’s kappa, respectively."
+            },
+            {
+              "value": "0.008",
+              "context": "On large-scale clinical datasets (TUAB and TUEV), the best-performing supervised model (TS-SEFFNet) matches or even outperforms the top-performing foundation models (LaBraM and EEGPT), with a modest improvement of 0.008 in F1 score on TUAB."
+            },
+            {
+              "value": "2",
+              "context": "observationbox Observation 2 (Table [ref:tab_HoE])."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p004",
+          "text": "As shown in Table 2, while ASHA optimization occasionally leads to performance decreases, the majority of these decreases are subtle, frequently remaining below 0.01. For improved cases, ASHA optimization improves performance across most metrics on the three datasets compared to baselines with default hyperparameter settings. Specifically, the gains in balanced accuracy, F1 score, and Cohen’s kappa range from 0.028 to 0.074, 0.027 to 0.083, and 0.035 to 0.186, respectively. This underscores the importance of systematic hyperparameter tuning for supervised baselines. Since existing studies often omit or obscure tuning strategies when comparing foundation models to supervised baselines, they risk underestimating baseline performance and overestimating the relative gains of foundation models.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "As shown in Table 2, while ASHA optimization occasionally leads to performance decreases, the majority of these decreases are subtle, frequently remaining below 0.01."
+            },
+            {
+              "value": "0.01",
+              "context": "As shown in Table 2, while ASHA optimization occasionally leads to performance decreases, the majority of these decreases are subtle, frequently remaining below 0.01."
+            },
+            {
+              "value": "0.028",
+              "context": "Specifically, the gains in balanced accuracy, F1 score, and Cohen’s kappa range from 0.028 to 0.074, 0.027 to 0.083, and 0.035 to 0.186, respectively."
+            },
+            {
+              "value": "0.074",
+              "context": "Specifically, the gains in balanced accuracy, F1 score, and Cohen’s kappa range from 0.028 to 0.074, 0.027 to 0.083, and 0.035 to 0.186, respectively."
+            },
+            {
+              "value": "0.027",
+              "context": "Specifically, the gains in balanced accuracy, F1 score, and Cohen’s kappa range from 0.028 to 0.074, 0.027 to 0.083, and 0.035 to 0.186, respectively."
+            },
+            {
+              "value": "0.083",
+              "context": "Specifically, the gains in balanced accuracy, F1 score, and Cohen’s kappa range from 0.028 to 0.074, 0.027 to 0.083, and 0.035 to 0.186, respectively."
+            },
+            {
+              "value": "0.035",
+              "context": "Specifically, the gains in balanced accuracy, F1 score, and Cohen’s kappa range from 0.028 to 0.074, 0.027 to 0.083, and 0.035 to 0.186, respectively."
+            },
+            {
+              "value": "0.186",
+              "context": "Specifically, the gains in balanced accuracy, F1 score, and Cohen’s kappa range from 0.028 to 0.074, 0.027 to 0.083, and 0.035 to 0.186, respectively."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s011_t001",
+          "caption": "Hyperparameter Optimization Effectiveness. denotes the performance gain from using ASHA-optimized hyperparameters compared to default settings ( = ASHA-optimized",
+          "label": "Tab_ASHA_Effectiveness",
+          "raw_latex": "\\begin{table}[ht]\n\\centering\n\\small \n\\setlength{\\tabcolsep}{3pt} \n\\caption{Hyperparameter Optimization Effectiveness. $\\Delta$ denotes the performance gain from using ASHA-optimized hyperparameters compared to default settings ($\\Delta = \\text{ASHA-optimized} - \\text{Default}$).}\n\\label{Tab_ASHA_Effectiveness}\n\\begin{tabular}{l ccc ccc ccc}\n\\toprule\n\\multirow{2.5}{*}{\\textbf{Model}} & \\multicolumn{3}{c}{\\textbf{TUEV}} & \\multicolumn{3}{c}{\\textbf{TUAB}} & \\multicolumn{3}{c}{\\textbf{BCI IV 2b}} \\\\\n\\cmidrule(lr){2-4} \\cmidrule(lr){5-7} \\cmidrule(lr){8-10}\n& $\\Delta$BA & $\\Delta$F1 & $\\Delta$Kappa & $\\Delta$BA & $\\Delta$F1 & $\\Delta$Kappa & $\\Delta$BA & $\\Delta$F1 & $\\Delta$Kappa \\\\[0.5ex] \n\\midrule\nEEGNet    & +0.040 \\upred  & +0.055 \\upred  & +0.186 \\upred  & +0.062 \\upred  & +0.076 \\upred  & +0.121 \\upred  & +0.028 \\upred  & +0.027 \\upred  & +0.057 \\upred \\\\\nCSPNet    & -0.009 \\downgreen & -0.003 \\downgreen & -0.070 \\downgreen & +0.074 \\upred  & +0.083 \\upred  & +0.158 \\upred  & -0.005 \\downgreen & -0.005 \\downgreen & -0.011 \\downgreen \\\\\nTS-SEFFNet & +0.068 \\upred  & +0.067 \\upred  & +0.107 \\upred  & -0.004 \\downgreen & -0.004 \\downgreen & -0.007 \\downgreen & +0.071 \\upred  & +0.069 \\upred  & +0.143 \\upred \\\\\nMSCFormer & -0.086 \\downgreen & -0.074 \\downgreen & +0.035 \\upred  & +0.064 \\upred  & +0.064 \\upred  & +0.121 \\upred  & -0.026 \\downgreen & -0.024 \\downgreen & -0.051 \\downgreen \\\\\nCTNet     & +0.064 \\upred  & +0.061 \\upred  & +0.102 \\upred  & -0.006 \\downgreen & -0.007 \\downgreen & -0.010 \\downgreen & +0.040 \\upred  & +0.041 \\upred  & +0.080 \\upred \\\\\n\\bottomrule\n\\label{tab_HoE}\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Hyperparameter Optimization Effectiveness. denotes the performance gain from using ASHA-optimized hyperparameters compared to default settings ( = ASHA-optimized\n2.5 * Model | 3 c TUEV | 3 c TUAB | 3 c BCI IV 2b\n(lr) 2-4 (lr) 5-7 (lr) 8-10 | BA | F1 | Kappa | BA | F1 | Kappa | BA | F1 | Kappa\nEEGNet | +0.040 | +0.055 | +0.186 | +0.062 | +0.076 | +0.121 | +0.028 | +0.027 | +0.057\nCSPNet | -0.009 | -0.003 | -0.070 | +0.074 | +0.083 | +0.158 | -0.005 | -0.005 | -0.011\nTS-SEFFNet | +0.068 | +0.067 | +0.107 | -0.004 | -0.004 | -0.007 | +0.071 | +0.069 | +0.143\nMSCFormer | -0.086 | -0.074 | +0.035 | +0.064 | +0.064 | +0.121 | -0.026 | -0.024 | -0.051\nCTNet | +0.064 | +0.061 | +0.102 | -0.006 | -0.007 | -0.010 | +0.040 | +0.041 | +0.080\ntab_HoE",
+          "rows": [
+            [
+              "2.5 * Model",
+              "3 c TUEV",
+              "3 c TUAB",
+              "3 c BCI IV 2b"
+            ],
+            [
+              "(lr) 2-4 (lr) 5-7 (lr) 8-10",
+              "BA",
+              "F1",
+              "Kappa",
+              "BA",
+              "F1",
+              "Kappa",
+              "BA",
+              "F1",
+              "Kappa"
+            ],
+            [
+              "EEGNet",
+              "+0.040",
+              "+0.055",
+              "+0.186",
+              "+0.062",
+              "+0.076",
+              "+0.121",
+              "+0.028",
+              "+0.027",
+              "+0.057"
+            ],
+            [
+              "CSPNet",
+              "-0.009",
+              "-0.003",
+              "-0.070",
+              "+0.074",
+              "+0.083",
+              "+0.158",
+              "-0.005",
+              "-0.005",
+              "-0.011"
+            ],
+            [
+              "TS-SEFFNet",
+              "+0.068",
+              "+0.067",
+              "+0.107",
+              "-0.004",
+              "-0.004",
+              "-0.007",
+              "+0.071",
+              "+0.069",
+              "+0.143"
+            ],
+            [
+              "MSCFormer",
+              "-0.086",
+              "-0.074",
+              "+0.035",
+              "+0.064",
+              "+0.064",
+              "+0.121",
+              "-0.026",
+              "-0.024",
+              "-0.051"
+            ],
+            [
+              "CTNet",
+              "+0.064",
+              "+0.061",
+              "+0.102",
+              "-0.006",
+              "-0.007",
+              "-0.010",
+              "+0.040",
+              "+0.041",
+              "+0.080"
+            ],
+            [
+              "tab_HoE"
+            ]
+          ],
+          "numbers": [
+            "3",
+            "2.5",
+            "3",
+            "3",
+            "3",
+            "2",
+            "2",
+            "-4",
+            "5",
+            "-7",
+            "8",
+            "-10",
+            "0.5",
+            "+0.040",
+            "+0.055",
+            "+0.186",
+            "+0.062",
+            "+0.076",
+            "+0.121",
+            "+0.028",
+            "+0.027",
+            "+0.057",
+            "-0.009",
+            "-0.003",
+            "-0.070",
+            "+0.074",
+            "+0.083",
+            "+0.158",
+            "-0.005",
+            "-0.005",
+            "-0.011",
+            "+0.068",
+            "+0.067",
+            "+0.107",
+            "-0.004",
+            "-0.004",
+            "-0.007",
+            "+0.071",
+            "+0.069",
+            "+0.143",
+            "-0.086",
+            "-0.074",
+            "+0.035",
+            "+0.064",
+            "+0.064",
+            "+0.121",
+            "-0.026",
+            "-0.024",
+            "-0.051",
+            "+0.064",
+            "+0.061",
+            "+0.102",
+            "-0.006",
+            "-0.007",
+            "-0.010",
+            "+0.040",
+            "+0.041",
+            "+0.080"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "Paradigm-Level Ablation Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "To explore the effectiveness of key learning paradigms in foundation models, we conduct three paradigm-level ablation studies: Pretraining-source ablation, LLM-Rep ablation and No-GPT ablation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "observationbox Observation 3 on Pretraining-Source Ablation (Table [ref:Tab_PSAB]). The effectiveness of large-scale pretraining depends on both model architecture and dataset scale. Foundation models based on discrete tokenization (e.g., LaBraM, NeuroLM) rely heavily on large-scale pretraining, whereas continuous-representation models (e.g., NeuroGPT, EEGPT) achieve competitive performance with target-only pretraining. However, across all architectures, target-only pretraining leads to degraded performance on small datasets (e.g., BCI IV 2b), suggesting that sufficient data scale remains critical for effective foundation model pretraining.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "observationbox Observation 3 on Pretraining-Source Ablation (Table [ref:Tab_PSAB])."
+            },
+            {
+              "value": "2",
+              "context": "However, across all architectures, target-only pretraining leads to degraded performance on small datasets (e.g., BCI IV 2b), suggesting that sufficient data scale remains critical for effective foundation model pretraining."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p003",
+          "text": "Pretraining-Source Ablation. As shown in Table [ref:Tab_PSAB], pretraining only on target datasets (TUAB and TUEV) generally improves or maintains the performance for continuous-representation models (NeuroGPT and EEGPT), where their encoder part directly maps EEG signals into a continuous vector space. In contrast, LaBraM and NeuroLM consistently show performance degradation when only adopting the target dataset for pretraining across all metrics on these two datasets, with absolute decreases of at least 0.029 across all metrics. A possible explanation for this discrepancy is that LaBraM and NeuroLM use discrete tokenization, which needs diverse data to learn a sufficiently expressive codebook. In contrast, NeuroGPT and EEGPT process continuous representations directly. This allows them to directly model the temporal and spectral dynamics of the target distribution. Furthermore, all models show consistent performance degradation on BCI Competition IV-2b under target-only pretraining. The absolute decreases are at least 0.048 across all metrics. This degradation is likely because the limited dataset size is insufficient to support effective representation learning for large-scale foundation models.",
+          "numbers": [
+            {
+              "value": "0.029",
+              "context": "In contrast, LaBraM and NeuroLM consistently show performance degradation when only adopting the target dataset for pretraining across all metrics on these two datasets, with absolute decreases of at least 0.029 across all metrics."
+            },
+            {
+              "value": "2",
+              "context": "Furthermore, all models show consistent performance degradation on BCI Competition IV-2b under target-only pretraining."
+            },
+            {
+              "value": "0.048",
+              "context": "The absolute decreases are at least 0.048 across all metrics."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p004",
+          "text": "observationbox Observation 4 on LLM-Rep Ablation (Table [ref:Tab_LIAB]). When the target dataset is small (e.g., BCI IV 2b), FMs consistently outperform their ablated counterparts. This highlights the necessity of pretraining when deploying large-scale models in low-data regimes. Similarly, performance generally decreases on large datasets (e.g., TUEV and TUAB) after removing pretraining in FMs, though we observe a few cases where the ablated models maintain or even marginally improve performance.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "observationbox Observation 4 on LLM-Rep Ablation (Table [ref:Tab_LIAB])."
+            },
+            {
+              "value": "2",
+              "context": "When the target dataset is small (e.g., BCI IV 2b), FMs consistently outperform their ablated counterparts."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p005",
+          "text": "LLM-Rep Ablation. On BCI IV 2b, all ablated models exhibit consistent performance drops of at least 0.045 across all three metrics. This is likely because limited supervision in a small dataset makes models highly sensitive to initialization, while pretraining provides strong prior knowledge that improves convergence and generalization. For two larger target datasets, ablated models generally show performance degradation, although performance is occasionally maintained or even improved. For example, NeuroLM achieves modest gains of 0.01–0.02 in F1 score and Kappa on TUEV.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "On BCI IV 2b, all ablated models exhibit consistent performance drops of at least 0.045 across all three metrics."
+            },
+            {
+              "value": "0.045",
+              "context": "On BCI IV 2b, all ablated models exhibit consistent performance drops of at least 0.045 across all three metrics."
+            },
+            {
+              "value": "0.01",
+              "context": "For example, NeuroLM achieves modest gains of 0.01–0.02 in F1 score and Kappa on TUEV."
+            },
+            {
+              "value": "0.02",
+              "context": "For example, NeuroLM achieves modest gains of 0.01–0.02 in F1 score and Kappa on TUEV."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p006",
+          "text": "observationbox Observation 5 on No-GPT Ablation (Table [ref:Tab_GPT_Ablation]). The contribution of the pretrained linguistic model in current FMs depends on both model architecture and domain shift. For classification-via-generation FMs (e.g., NeuroLM), removing the pretrained linguistic component causes prediction collapse. For direct classification FMs (e.g., NeuroGPT), the pretrained GPT component improves generalization capabilities for out-of-domain tasks, while offering marginal impact on in-domain tasks.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "observationbox Observation 5 on No-GPT Ablation (Table [ref:Tab_GPT_Ablation])."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p007",
+          "text": "No-GPT Ablation. As shown in Table [ref:Tab_GPT_Ablation], the classification-via-generation FM (NeuroLM), which formulates prediction as conditional token generation (e.g., outputting ‘Yes/No’ for binary classification), suffers from prediction collapse (outputting empty strings) when the pretrained linguistic component is removed. This highlights the necessity of a pretrained linguistic backbone in this type of FM because linguistic knowledge guides the generation of valid textual class instructions. For the direct classification FM (NeuroGPT), which directly maps features to class probabilities, the pretrained GPT improves generalization on out-of-domain tasks (e.g., BCI IV 2b), yielding gains of over 0.025 across all metrics. However, it slightly degrades performance on in-domain tasks (e.g., TUEV and TUAB), with marginal decreases of 0.002–0.009 across metrics.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "For the direct classification FM (NeuroGPT), which directly maps features to class probabilities, the pretrained GPT improves generalization on out-of-domain tasks (e.g., BCI IV 2b), yielding gains of over 0.025 across all metrics."
+            },
+            {
+              "value": "0.025",
+              "context": "For the direct classification FM (NeuroGPT), which directly maps features to class probabilities, the pretrained GPT improves generalization on out-of-domain tasks (e.g., BCI IV 2b), yielding gains of over 0.025 across all metrics."
+            },
+            {
+              "value": "0.002",
+              "context": "However, it slightly degrades performance on in-domain tasks (e.g., TUEV and TUAB), with marginal decreases of 0.002–0.009 across metrics."
+            },
+            {
+              "value": "0.009",
+              "context": "However, it slightly degrades performance on in-domain tasks (e.g., TUEV and TUAB), with marginal decreases of 0.002–0.009 across metrics."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s012_t001",
+          "caption": "Performance gains from large-scale heterogeneous pretraining. denotes the performance difference between foundation models using large-scale pretraining and variants retrained only on target-domain data (Original - Target-only).",
+          "label": "Tab_PSAB",
+          "raw_latex": "\\begin{table}[ht]\n\\centering\n\\small \n\\setlength{\\tabcolsep}{3pt} \n\\caption{Performance gains from large-scale heterogeneous pretraining. $\\Delta$ denotes the performance difference between foundation models using large-scale pretraining and variants retrained only on target-domain data (Original $-$ Target-only).}\n\\label{Tab_PSAB}\n\\begin{tabular}{l ccc ccc ccc}\n\\toprule\n\\multirow{2.5}{*}{\\textbf{Model}} & \\multicolumn{3}{c}{\\textbf{TUEV}} & \\multicolumn{3}{c}{\\textbf{TUAB}} & \\multicolumn{3}{c}{\\textbf{BCI IV 2b}} \\\\\n\\cmidrule(lr){2-4} \\cmidrule(lr){5-7} \\cmidrule(lr){8-10}\n& $\\Delta$BA & $\\Delta$F1 & $\\Delta$Kappa & $\\Delta$BA & $\\Delta$F1 & $\\Delta$Kappa & $\\Delta$BA & $\\Delta$F1 & $\\Delta$Kappa \\\\[0.5ex] \n\\midrule\nNeuroGPT & -0.057 \\downgreen & -0.016 \\downgreen & -0.038 \\downgreen & +0.001 \\upred & +0.002 \\upred & +0.004 \\upred & +0.094 \\upred & +0.088 \\upred & +0.188 \\upred \\\\\nLaBram   & +0.152 \\upred  & +0.029 \\upred  & +0.052 \\upred  & +0.041 \\upred & +0.044 \\upred & +0.085 \\upred & +0.135 \\upred & +0.084 \\upred & +0.270 \\upred \\\\\nNeuroLM  & +0.061 \\upred  & +0.225 \\upred  & +0.181 \\upred  & +0.031 \\upred & +0.044 \\upred & +0.061 \\upred & +0.084 \\upred & +0.101 \\upred & +0.164 \\upred \\\\\nEEGPT    & -0.001 \\downgreen & -0.020 \\downgreen & -0.113 \\downgreen & -0.006 \\downgreen & +0.018 \\upred & -0.011 \\downgreen & +0.048 \\upred & +0.214 \\upred & +0.095 \\upred \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Performance gains from large-scale heterogeneous pretraining. denotes the performance difference between foundation models using large-scale pretraining and variants retrained only on target-domain data (Original - Target-only).\n2.5 * Model | 3 c TUEV | 3 c TUAB | 3 c BCI IV 2b\n(lr) 2-4 (lr) 5-7 (lr) 8-10 | BA | F1 | Kappa | BA | F1 | Kappa | BA | F1 | Kappa\nNeuroGPT | -0.057 | -0.016 | -0.038 | +0.001 | +0.002 | +0.004 | +0.094 | +0.088 | +0.188\nLaBram | +0.152 | +0.029 | +0.052 | +0.041 | +0.044 | +0.085 | +0.135 | +0.084 | +0.270\nNeuroLM | +0.061 | +0.225 | +0.181 | +0.031 | +0.044 | +0.061 | +0.084 | +0.101 | +0.164\nEEGPT | -0.001 | -0.020 | -0.113 | -0.006 | +0.018 | -0.011 | +0.048 | +0.214 | +0.095",
+          "rows": [
+            [
+              "2.5 * Model",
+              "3 c TUEV",
+              "3 c TUAB",
+              "3 c BCI IV 2b"
+            ],
+            [
+              "(lr) 2-4 (lr) 5-7 (lr) 8-10",
+              "BA",
+              "F1",
+              "Kappa",
+              "BA",
+              "F1",
+              "Kappa",
+              "BA",
+              "F1",
+              "Kappa"
+            ],
+            [
+              "NeuroGPT",
+              "-0.057",
+              "-0.016",
+              "-0.038",
+              "+0.001",
+              "+0.002",
+              "+0.004",
+              "+0.094",
+              "+0.088",
+              "+0.188"
+            ],
+            [
+              "LaBram",
+              "+0.152",
+              "+0.029",
+              "+0.052",
+              "+0.041",
+              "+0.044",
+              "+0.085",
+              "+0.135",
+              "+0.084",
+              "+0.270"
+            ],
+            [
+              "NeuroLM",
+              "+0.061",
+              "+0.225",
+              "+0.181",
+              "+0.031",
+              "+0.044",
+              "+0.061",
+              "+0.084",
+              "+0.101",
+              "+0.164"
+            ],
+            [
+              "EEGPT",
+              "-0.001",
+              "-0.020",
+              "-0.113",
+              "-0.006",
+              "+0.018",
+              "-0.011",
+              "+0.048",
+              "+0.214",
+              "+0.095"
+            ]
+          ],
+          "numbers": [
+            "3",
+            "2.5",
+            "3",
+            "3",
+            "3",
+            "2",
+            "2",
+            "-4",
+            "5",
+            "-7",
+            "8",
+            "-10",
+            "0.5",
+            "-0.057",
+            "-0.016",
+            "-0.038",
+            "+0.001",
+            "+0.002",
+            "+0.004",
+            "+0.094",
+            "+0.088",
+            "+0.188",
+            "+0.152",
+            "+0.029",
+            "+0.052",
+            "+0.041",
+            "+0.044",
+            "+0.085",
+            "+0.135",
+            "+0.084",
+            "+0.270",
+            "+0.061",
+            "+0.225",
+            "+0.181",
+            "+0.031",
+            "+0.044",
+            "+0.061",
+            "+0.084",
+            "+0.101",
+            "+0.164",
+            "-0.001",
+            "-0.020",
+            "-0.113",
+            "-0.006",
+            "+0.018",
+            "-0.011",
+            "+0.048",
+            "+0.214",
+            "+0.095"
+          ]
+        },
+        {
+          "table_id": "s012_t002",
+          "caption": "Performance gains from pretraining stages. denotes the performance difference between FMs and their supervised courtparts (Original - Ablated).",
+          "label": "Tab_LIAB",
+          "raw_latex": "\\begin{table}[ht]\n\\centering\n\\small \n\\setlength{\\tabcolsep}{3pt} \n\\caption{Performance gains from pretraining stages. $\\Delta$ denotes the performance difference between FMs and their supervised courtparts (Original $-$ Ablated).}\n\\label{Tab_LIAB}\n\\begin{tabular}{l ccc ccc ccc}\n\\toprule\n\\multirow{2.5}{*}{\\textbf{Model}} & \\multicolumn{3}{c}{\\textbf{TUEV}} & \\multicolumn{3}{c}{\\textbf{TUAB}} & \\multicolumn{3}{c}{\\textbf{BCI IV 2b}} \\\\\n\\cmidrule(lr){2-4} \\cmidrule(lr){5-7} \\cmidrule(lr){8-10}\n& $\\Delta$BA & $\\Delta$F1 & $\\Delta$Kappa & $\\Delta$BA & $\\Delta$F1 & $\\Delta$Kappa & $\\Delta$BA & $\\Delta$F1 & $\\Delta$Kappa \\\\[0.5ex] \n\\midrule\nNeuroGPT & +0.188 \\upred & +0.671 \\upred & +0.363 \\upred & +0.006 \\upred & +0.006 \\upred & -0.002 \\downgreen & +0.042 \\upred & +0.044 \\upred & +0.080 \\upred \\\\\nLaBram   & +0.041 \\upred   & +0.005 \\upred   & +0.011 \\upred   & +0.028 \\upred & +0.036 \\upred & +0.056 \\upred & +0.145 \\upred & +0.152 \\upred & +0.047 \\upred \\\\\nNeuroLM  & +0.044 \\upred   & -0.012 \\downgreen & -0.020 \\downgreen & +0.019 \\upred & +0.001 \\upred & +0.037 \\upred & +0.086 \\upred & +0.071 \\upred & +0.169 \\upred \\\\\nEEGPT    & +0.148 \\upred   & +0.159 \\upred   & +0.122 \\upred   & -0.003 \\downgreen & -0.002 \\downgreen & -0.005 \\downgreen & +0.057 \\upred & +0.208 \\upred & +0.114 \\upred \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Performance gains from pretraining stages. denotes the performance difference between FMs and their supervised courtparts (Original - Ablated).\n2.5 * Model | 3 c TUEV | 3 c TUAB | 3 c BCI IV 2b\n(lr) 2-4 (lr) 5-7 (lr) 8-10 | BA | F1 | Kappa | BA | F1 | Kappa | BA | F1 | Kappa\nNeuroGPT | +0.188 | +0.671 | +0.363 | +0.006 | +0.006 | -0.002 | +0.042 | +0.044 | +0.080\nLaBram | +0.041 | +0.005 | +0.011 | +0.028 | +0.036 | +0.056 | +0.145 | +0.152 | +0.047\nNeuroLM | +0.044 | -0.012 | -0.020 | +0.019 | +0.001 | +0.037 | +0.086 | +0.071 | +0.169\nEEGPT | +0.148 | +0.159 | +0.122 | -0.003 | -0.002 | -0.005 | +0.057 | +0.208 | +0.114",
+          "rows": [
+            [
+              "2.5 * Model",
+              "3 c TUEV",
+              "3 c TUAB",
+              "3 c BCI IV 2b"
+            ],
+            [
+              "(lr) 2-4 (lr) 5-7 (lr) 8-10",
+              "BA",
+              "F1",
+              "Kappa",
+              "BA",
+              "F1",
+              "Kappa",
+              "BA",
+              "F1",
+              "Kappa"
+            ],
+            [
+              "NeuroGPT",
+              "+0.188",
+              "+0.671",
+              "+0.363",
+              "+0.006",
+              "+0.006",
+              "-0.002",
+              "+0.042",
+              "+0.044",
+              "+0.080"
+            ],
+            [
+              "LaBram",
+              "+0.041",
+              "+0.005",
+              "+0.011",
+              "+0.028",
+              "+0.036",
+              "+0.056",
+              "+0.145",
+              "+0.152",
+              "+0.047"
+            ],
+            [
+              "NeuroLM",
+              "+0.044",
+              "-0.012",
+              "-0.020",
+              "+0.019",
+              "+0.001",
+              "+0.037",
+              "+0.086",
+              "+0.071",
+              "+0.169"
+            ],
+            [
+              "EEGPT",
+              "+0.148",
+              "+0.159",
+              "+0.122",
+              "-0.003",
+              "-0.002",
+              "-0.005",
+              "+0.057",
+              "+0.208",
+              "+0.114"
+            ]
+          ],
+          "numbers": [
+            "3",
+            "2.5",
+            "3",
+            "3",
+            "3",
+            "2",
+            "2",
+            "-4",
+            "5",
+            "-7",
+            "8",
+            "-10",
+            "0.5",
+            "+0.188",
+            "+0.671",
+            "+0.363",
+            "+0.006",
+            "+0.006",
+            "-0.002",
+            "+0.042",
+            "+0.044",
+            "+0.080",
+            "+0.041",
+            "+0.005",
+            "+0.011",
+            "+0.028",
+            "+0.036",
+            "+0.056",
+            "+0.145",
+            "+0.152",
+            "+0.047",
+            "+0.044",
+            "-0.012",
+            "-0.020",
+            "+0.019",
+            "+0.001",
+            "+0.037",
+            "+0.086",
+            "+0.071",
+            "+0.169",
+            "+0.148",
+            "+0.159",
+            "+0.122",
+            "-0.003",
+            "-0.002",
+            "-0.005",
+            "+0.057",
+            "+0.208",
+            "+0.114"
+          ]
+        },
+        {
+          "table_id": "s012_t003",
+          "caption": "Performance gains from a pretrained linguistic component in FMs. denotes the performance difference between FMs with a pretrained linguistic model and their ablated counterparts (Original - Ablated). The ablated NeuroLM fails to generate valid textual class instructions. Therefore, N/A* is used to report the performance difference. TUEV and TUAB are evaluated as in-domain tasks to maintain direct alignment with NeuroGPT's original TUH pretraining setup cui2024neurogpt",
+          "label": "Tab_GPT_Ablation",
+          "raw_latex": "\\begin{table}[ht]\n\\centering\n\\small \n\\setlength{\\tabcolsep}{3pt} \n\\caption{Performance gains from a pretrained linguistic component in FMs. $\\Delta$ denotes the performance difference between FMs with a pretrained linguistic model and their ablated counterparts (Original $-$ Ablated). The ablated NeuroLM fails to generate valid textual class instructions. Therefore, N/A* is used to report the performance difference. TUEV and TUAB are evaluated as in-domain tasks to maintain direct alignment with NeuroGPT's original TUH pretraining setup~\\cite{cui2024neurogpt}.}\n\\label{Tab_GPT_Ablation}\n\\begin{tabular}{l ccc ccc ccc}\n\\toprule\n\\multirow{2.5}{*}{\\textbf{Model}} & \\multicolumn{3}{c}{\\textbf{TUEV}} & \\multicolumn{3}{c}{\\textbf{TUAB}} & \\multicolumn{3}{c}{\\textbf{BCI IV 2b}} \\\\\n\\cmidrule(lr){2-4} \\cmidrule(lr){5-7} \\cmidrule(lr){8-10}\n& $\\Delta$BA & $\\Delta$F1 & $\\Delta$Kappa & $\\Delta$BA & $\\Delta$F1 & $\\Delta$Kappa & $\\Delta$BA & $\\Delta$F1 & $\\Delta$Kappa \\\\[0.5ex] \n\\midrule\nNeuroGPT & -0.009 \\downgreen & -0.009 \\downgreen & -0.008 \\downgreen & -0.002 \\downgreen & -0.002 \\downgreen & -0.004 \\downgreen & +0.027 \\upred & +0.029 \\upred & +0.049 \\upred \\\\\nNeuroLM  & N/A*    & N/A*    & N/A*    & N/A*    & N/A*    & N/A*    & N/A* & N/A* & N/A* \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Performance gains from a pretrained linguistic component in FMs. denotes the performance difference between FMs with a pretrained linguistic model and their ablated counterparts (Original - Ablated). The ablated NeuroLM fails to generate valid textual class instructions. Therefore, N/A* is used to report the performance difference. TUEV and TUAB are evaluated as in-domain tasks to maintain direct alignment with NeuroGPT's original TUH pretraining setup cui2024neurogpt\n2.5 * Model | 3 c TUEV | 3 c TUAB | 3 c BCI IV 2b\n(lr) 2-4 (lr) 5-7 (lr) 8-10 | BA | F1 | Kappa | BA | F1 | Kappa | BA | F1 | Kappa\nNeuroGPT | -0.009 | -0.009 | -0.008 | -0.002 | -0.002 | -0.004 | +0.027 | +0.029 | +0.049\nNeuroLM | N/A* | N/A* | N/A* | N/A* | N/A* | N/A* | N/A* | N/A* | N/A*",
+          "rows": [
+            [
+              "2.5 * Model",
+              "3 c TUEV",
+              "3 c TUAB",
+              "3 c BCI IV 2b"
+            ],
+            [
+              "(lr) 2-4 (lr) 5-7 (lr) 8-10",
+              "BA",
+              "F1",
+              "Kappa",
+              "BA",
+              "F1",
+              "Kappa",
+              "BA",
+              "F1",
+              "Kappa"
+            ],
+            [
+              "NeuroGPT",
+              "-0.009",
+              "-0.009",
+              "-0.008",
+              "-0.002",
+              "-0.002",
+              "-0.004",
+              "+0.027",
+              "+0.029",
+              "+0.049"
+            ],
+            [
+              "NeuroLM",
+              "N/A*",
+              "N/A*",
+              "N/A*",
+              "N/A*",
+              "N/A*",
+              "N/A*",
+              "N/A*",
+              "N/A*",
+              "N/A*"
+            ]
+          ],
+          "numbers": [
+            "3",
+            "024",
+            "2.5",
+            "3",
+            "3",
+            "3",
+            "2",
+            "2",
+            "-4",
+            "5",
+            "-7",
+            "8",
+            "-10",
+            "0.5",
+            "-0.009",
+            "-0.009",
+            "-0.008",
+            "-0.002",
+            "-0.002",
+            "-0.004",
+            "+0.027",
+            "+0.029",
+            "+0.049"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Neurophysiological Probing Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "To characterize the decision-making mechanisms of EEG foundation models, we utilize our NPP framework, which quantifies their reliance on specific physiological features through a comparative analysis of original EEG signals and systematically generated surrogate signals (e.g., phase-randomized, spatially perturbed, and spectrally ablated data).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "Observation 6 on phase-randomization analysis (Table [ref:Tab_NNP_PR]): phase-randomized surrogate signals consistently reduce all metrics across all evaluated FMs and datasets.",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "Observation 6 on phase-randomization analysis (Table [ref:Tab_NNP_PR]): phase-randomized surrogate signals consistently reduce all metrics across all evaluated FMs and datasets."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "The observed performance degradation across all models (see Table [ref:Tab_NNP_PR]) demonstrates that these FMs utilize temporal phase-locked structures for predictions, though the magnitude of reliance varies significantly across model architectures and datasets. Furthermore, our results show that continuous-representation models (NeuroGPT and EEGPT) exhibit greater performance degradation than discrete-representation models (LaBram and NeuroLM) for most cases. This highlights that continuous-representation models are more dependent on temporal phase-locked structures when making predictions.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p004",
+          "text": "Observation 7 on spatial perturbation analysis (Fig. [ref:fig_SP_Results]): FMs correctly focus on task-relevant areas, though they show varying levels of sensitivity and regional weighting.",
+          "numbers": [
+            {
+              "value": "7",
+              "context": "Observation 7 on spatial perturbation analysis (Fig."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p005",
+          "text": "FMs exhibit task-congruent regional focus, aligning with established neuroscientific findings. For example, injecting Gaussian noise into the EEG channels of the frontal and temporal lobes causes a substantial performance drop for seizure detection (TUEV), indicating FMs primarily focus on these regions for the task. This is highly consistent with clinical literature identifying the frontal and temporal lobes as critical in epilepsy . Furthermore, we observe varying degrees of spatial reliance across models. some FMs, such as EEGPT, show high absolute sensitivity values (up to 0.3) compared to NeuroLM (<0.02), suggesting they depend more heavily on localized spatial features for predictions.",
+          "numbers": [
+            {
+              "value": "0.3",
+              "context": "some FMs, such as EEGPT, show high absolute sensitivity values (up to 0.3) compared to NeuroLM (<0.02), suggesting they depend more heavily on localized spatial features for predictions."
+            },
+            {
+              "value": "0.02",
+              "context": "some FMs, such as EEGPT, show high absolute sensitivity values (up to 0.3) compared to NeuroLM (<0.02), suggesting they depend more heavily on localized spatial features for predictions."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p006",
+          "text": "Observation 8 on spectral ablation analysis (Fig. [ref:fig_SA_results]): FMs exhibit task-specific spectral sensitivity aligning with established neuroscientific findings.",
+          "numbers": [
+            {
+              "value": "8",
+              "context": "Observation 8 on spectral ablation analysis (Fig."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p007",
+          "text": "Our results show that all evaluated FMs rely heavily on the Delta frequency band for seizure detection (TUEV), consistent with recent clinical literature identifying slow-wave activity as a critical biomarker in epilepsy . Similarly, several FMs generally focus on Alpha and Beta rhythms, aligning with well-documented event-related desynchronization (ERD) associated with motor imagery. For FMs (e.g., EEGPT), they show high absolute sensitivity values (> 0.2) compared to NeuroGPT (<0.1), indicating that they depend more heavily on task-specific frequency bands for predictions.",
+          "numbers": [
+            {
+              "value": "0.2",
+              "context": "For FMs (e.g., EEGPT), they show high absolute sensitivity values (> 0.2) compared to NeuroGPT (<0.1), indicating that they depend more heavily on task-specific frequency bands for predictions."
+            },
+            {
+              "value": "0.1",
+              "context": "For FMs (e.g., EEGPT), they show high absolute sensitivity values (> 0.2) compared to NeuroGPT (<0.1), indicating that they depend more heavily on task-specific frequency bands for predictions."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s013_t001",
+          "caption": "Performance difference between original inputs and phase-randomized surrogate signals. denotes the performance difference (Original - Phase-randomized).",
+          "label": "Tab_NNP_PR",
+          "raw_latex": "\\begin{table}[ht]\n\\centering\n\\small \n\\setlength{\\tabcolsep}{3pt} \n\\caption{Performance difference between original inputs and phase-randomized surrogate signals. $\\Delta$ denotes the performance difference (Original $-$ Phase-randomized).}\n\\label{Tab_NNP_PR}\n\\begin{tabular}{l ccc ccc ccc}\n\\toprule\n\\multirow{2.5}{*}{\\textbf{Model}} & \\multicolumn{3}{c}{\\textbf{TUEV}} & \\multicolumn{3}{c}{\\textbf{TUAB}} & \\multicolumn{3}{c}{\\textbf{BCI IV 2b}} \\\\\n\\cmidrule(lr){2-4} \\cmidrule(lr){5-7} \\cmidrule(lr){8-10}\n& $\\Delta$BA & $\\Delta$F1 & $\\Delta$Kappa & $\\Delta$BA & $\\Delta$F1 & $\\Delta$Kappa & $\\Delta$BA & $\\Delta$F1 & $\\Delta$Kappa \\\\[0.5ex] \n\\midrule\nNeuroGPT & +0.160 \\upred & +0.123 \\upred & +0.300 \\upred & +0.064 \\upred & +0.065 \\upred & +0.128 \\upred & +0.146 \\upred & +0.174 \\upred & +0.290 \\upred \\\\\nLaBram   & +0.117 \\upred & +0.078 \\upred & +0.112 \\upred & +0.023 \\upred & +0.035 \\upred & +0.040 \\upred & +0.146 \\upred & +0.132 \\upred & +0.295 \\upred \\\\\nNeuroLM  & +0.058 \\upred & +0.032 \\upred & +0.061 \\upred & +0.028 \\upred & +0.051 \\upred & +0.050 \\upred & +0.141 \\upred & +0.148 \\upred & +0.29 \\upred \\\\\nEEGPT    & +0.128 \\upred & +0.112 \\upred & +0.122 \\upred & +0.058 \\upred & +0.060 \\upred & +0.112 \\upred & +0.032 \\upred & +0.018 \\upred & +0.063 \\upred \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Performance difference between original inputs and phase-randomized surrogate signals. denotes the performance difference (Original - Phase-randomized).\n2.5 * Model | 3 c TUEV | 3 c TUAB | 3 c BCI IV 2b\n(lr) 2-4 (lr) 5-7 (lr) 8-10 | BA | F1 | Kappa | BA | F1 | Kappa | BA | F1 | Kappa\nNeuroGPT | +0.160 | +0.123 | +0.300 | +0.064 | +0.065 | +0.128 | +0.146 | +0.174 | +0.290\nLaBram | +0.117 | +0.078 | +0.112 | +0.023 | +0.035 | +0.040 | +0.146 | +0.132 | +0.295\nNeuroLM | +0.058 | +0.032 | +0.061 | +0.028 | +0.051 | +0.050 | +0.141 | +0.148 | +0.29\nEEGPT | +0.128 | +0.112 | +0.122 | +0.058 | +0.060 | +0.112 | +0.032 | +0.018 | +0.063",
+          "rows": [
+            [
+              "2.5 * Model",
+              "3 c TUEV",
+              "3 c TUAB",
+              "3 c BCI IV 2b"
+            ],
+            [
+              "(lr) 2-4 (lr) 5-7 (lr) 8-10",
+              "BA",
+              "F1",
+              "Kappa",
+              "BA",
+              "F1",
+              "Kappa",
+              "BA",
+              "F1",
+              "Kappa"
+            ],
+            [
+              "NeuroGPT",
+              "+0.160",
+              "+0.123",
+              "+0.300",
+              "+0.064",
+              "+0.065",
+              "+0.128",
+              "+0.146",
+              "+0.174",
+              "+0.290"
+            ],
+            [
+              "LaBram",
+              "+0.117",
+              "+0.078",
+              "+0.112",
+              "+0.023",
+              "+0.035",
+              "+0.040",
+              "+0.146",
+              "+0.132",
+              "+0.295"
+            ],
+            [
+              "NeuroLM",
+              "+0.058",
+              "+0.032",
+              "+0.061",
+              "+0.028",
+              "+0.051",
+              "+0.050",
+              "+0.141",
+              "+0.148",
+              "+0.29"
+            ],
+            [
+              "EEGPT",
+              "+0.128",
+              "+0.112",
+              "+0.122",
+              "+0.058",
+              "+0.060",
+              "+0.112",
+              "+0.032",
+              "+0.018",
+              "+0.063"
+            ]
+          ],
+          "numbers": [
+            "3",
+            "2.5",
+            "3",
+            "3",
+            "3",
+            "2",
+            "2",
+            "-4",
+            "5",
+            "-7",
+            "8",
+            "-10",
+            "0.5",
+            "+0.160",
+            "+0.123",
+            "+0.300",
+            "+0.064",
+            "+0.065",
+            "+0.128",
+            "+0.146",
+            "+0.174",
+            "+0.290",
+            "+0.117",
+            "+0.078",
+            "+0.112",
+            "+0.023",
+            "+0.035",
+            "+0.040",
+            "+0.146",
+            "+0.132",
+            "+0.295",
+            "+0.058",
+            "+0.032",
+            "+0.061",
+            "+0.028",
+            "+0.051",
+            "+0.050",
+            "+0.141",
+            "+0.148",
+            "+0.29",
+            "+0.128",
+            "+0.112",
+            "+0.122",
+            "+0.058",
+            "+0.060",
+            "+0.112",
+            "+0.032",
+            "+0.018",
+            "+0.063"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "In this paper, we introduced EEG-FM-Audit, a comprehensive evaluation and analysis pipeline for EEG-FMs that ensures transparent and fair benchmarking, effective verification of the learning paradigms and rigorous interpretability analysis. By evaluating four leading FMs against tuned supervised baselines, we demonstrated that FMs do not yet hold a definitive advantage in EEG classification, and the effectiveness of their learning paradigms depends strongly on dataset scale and model architecture. Importantly, our analysis reveals that current FMs capture EEG properties consistent with established neuroscientific findings. Through the EEG-FM-Audit pipeline, we provide the community with a rigorous evaluative framework, ensuring that our findings directly inform the development of more robust and physiologically consistent EEG foundation models.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "section",
+      "title": "Appendix",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "section",
+      "title": "Pseudocode for the ASHA-Driven Baseline Benchmarking Protocol",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "algorithm [H] ASHA-driven baseline benchmarking protocol alg:generic_benchmarking algorithmic [1] Model M , Search Space , Data D , Strategy , Default HPs _ def Performance Metric =",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "algorithm [H] ASHA-driven baseline benchmarking protocol alg:generic_benchmarking algorithmic [1] Model M , Search Space , Data D , Strategy , Default HPs _ def Performance Metric ="
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p002",
+          "text": "iteration k \\ 1, , K\\ \\ D _ tr , D _ val , D _ ts \\ GetSplit ( D , , k) Static split or k -th fold M _ init InitializeWeights ( M , seed k) Stochastic initialization",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "iteration k \\ 1, , K\\ \\ D _ tr , D _ val , D _ ts \\ GetSplit ( D , , k) Static split or k -th fold M _ init InitializeWeights ( M , seed k) Stochastic initialization"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p003",
+          "text": "Stage 1: ASHA-Optimized HPs Search ^*_k ASHA-Tune ( M _ init , , D _ tr , D _ val ) Optimal HPs search",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Stage 1: ASHA-Optimized HPs Search ^*_k ASHA-Tune ( M _ init , , D _ tr , D _ val ) Optimal HPs search"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p004",
+          "text": "Stage 2: Full Re-Training \\& Benchmarking M _ ASHA , M _ def ParallelRetrain ( M _ init , \\ ^*_k, _ def \\ , D _ tr D _ val ) _k ( Assess ( M _ ASHA , D _ ts ), Assess ( M _ def , D _ ts ) ) Keep best results",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Stage 2: Full Re-Training \\& Benchmarking M _ ASHA , M _ def ParallelRetrain ( M _ init , \\ ^*_k, _ def \\ , D _ tr D _ val ) _k ( Assess ( M _ ASHA , D _ ts ), Assess ( M _ def , D _ ts ) ) Keep best results"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p005",
+          "text": "mean (\\ _k\\ ) std (\\ _k\\ ) Aggregated results algorithmic algorithm",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s016_p006",
+          "text": "Note that the partitioning strategy is selected based on dataset scale to ensure statistical reliability. For large-scale datasets (e.g., TUAB), we utilize a fixed holdout split with K=5 random initializations to assess model stability. For smaller datasets (e.g., BCI IV-2b), we employ a subject-wise nested leave-one-out cross-validation (LOOCV) to maximize data utilization while preventing subject-specific leakage for the first stage of our ASHA-driven benchmarking protocol.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "For large-scale datasets (e.g., TUAB), we utilize a fixed holdout split with K=5 random initializations to assess model stability."
+            },
+            {
+              "value": "2",
+              "context": "For smaller datasets (e.g., BCI IV-2b), we employ a subject-wise nested leave-one-out cross-validation (LOOCV) to maximize data utilization while preventing subject-specific leakage for the first stage of our ASHA-driven benchmarking protocol."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s016_t001",
+          "caption": "Definition of Mathematical Notation for Algorithm alg:generic_benchmarking",
+          "label": "tab:nomenclature",
+          "raw_latex": "\\begin{table}[H]\n\\centering\n\\caption{Definition of Mathematical Notation for Algorithm~\\ref{alg:generic_benchmarking}}\n\\label{tab:nomenclature}\n\\begin{tabularx}{\\textwidth}{@{} ll X @{}}\n\\toprule\n\\textbf{Symbol} & \\textbf{Definition} & \\textbf{Implementation Context} \\\\ \\midrule\n$\\mathcal{M}$ & Baseline Model & Supervised baselines (e.g., EEGNet, TS-SEFFNet). \\\\\n$\\Omega$ & Search Space & Multi-dimensional domain of tunable hyperparameters. \\\\\n$\\Gamma$ & Partitioning Strategy & Data-splitting strategy (e.g., fixed holdout vs. subject-wise nested leave-one-out cross-validation). \\\\\n$\\Theta_{def}$ & Default HPs & Standard hyperparameter configuration used as a baseline comparison in Stage 2. \\\\\n$\\Theta^*_k$ & Optimal Configuration & The top-performing hyperparameter set identified during Stage 1 for the $k$-th iteration. \\\\\n$K$ & Total Iterations & Number of random seeds (e.g., $K=5$) or subject-wise folds (e.g., $K=9$). \\\\\n$\\phi_k$ & Iteration Result & The highest metric score (Accuracy, F1, or Kappa) achieved between the ASHA and default models for the $k$-th run. \\\\\n$\\Phi$ & Aggregate Metric & Final benchmark performance reported as $\\mu \\pm \\sigma$. \\\\\n$\\mu$ & Arithmetic Mean & Average performance calculated across all $K$ iterations. \\\\\n$\\sigma$ & Standard Deviation & Statistical variability across all $K$ iterations. \\\\ \\bottomrule\n\\end{tabularx}\n\\end{table}",
+          "table_text": "caption: Definition of Mathematical Notation for Algorithm alg:generic_benchmarking",
+          "rows": [],
+          "numbers": [
+            "2",
+            "1",
+            "5",
+            "9"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "section",
+      "title": "Technical Implementation of Neurophysiological Probing Modules",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "subsection",
+      "title": "Temporal Probing Module",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "One of the claimed advantages of EEG foundation models is the ability of their transformer-based architectures to capture complex, long-term temporal dynamics . However, it remains unclear whether the decision-making of these models actually relies on true temporal dynamics. Thus, we develop a temporal probing module based on Fourier phase randomization sensitivity analysis . Specifically, given a multi-channel EEG signal X R ^ C T , we apply the Discrete Fourier Transform to obtain a complex-valued representation for each channel:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s018_p002",
+          "text": "where f means frequency bins. A_c(f) and _c(f) represent the amplitude and phase of channel c , respectively.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s018_p003",
+          "text": "To isolate the contribution of temporal structures, we generate a surrogate signal X by adding a shared random phase shift (f) U (0, 2 ) , independently sampled for each frequency:",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "To isolate the contribution of temporal structures, we generate a surrogate signal X by adding a shared random phase shift (f) U (0, 2 ) , independently sampled for each frequency:"
+            },
+            {
+              "value": "2",
+              "context": "To isolate the contribution of temporal structures, we generate a surrogate signal X by adding a shared random phase shift (f) U (0, 2 ) , independently sampled for each frequency:"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p004",
+          "text": "By adding an identical (f) to all C channels, the surrogate signal preserves the original frequency power and the spatial covariance matrix , but destroys the phase-locked temporal structure (see Fig. [ref:fig_NPP_PR]). Significant performance degradation on these surrogate data can indicate that a foundation model really relies on temporal dynamics for its decision-making. In contrast, minimal or negligible performance degradation suggests that the model is relatively insensitive to phase-based temporal structure and may rely on other signal features (e.g., static spectral or spatial features). The pseudocode for the Fourier phase randomization procedure and the explanation of the corresponding mathematical notation are presented in Algorithm [ref:alg:temporal_probing] and Table [ref:tab:probing_nomenclature], respectively. For the sake of clarity, we present the pseudocode for a single EEG signal, which can generalize directly to batched inputs.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s018_p005",
+          "text": "algorithm [H] Temporal Phase Randomization alg:temporal_probing algorithmic [1] Signal X R ^ C T , random seed s Surrogate signal X",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "algorithm [H] Temporal Phase Randomization alg:temporal_probing algorithmic [1] Signal X R ^ C T , random seed s Surrogate signal X"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p006",
+          "text": "Y rFFT ( X - X ) Obtain complex representation A e^ j Initialize generator with s and sample shared shift U (0, 2 )^ 1 f Y Y e^ j Add phase shift to all channels X irFFT ( Y ) + X Transform back and restore temporal mean",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Y rFFT ( X - X ) Obtain complex representation A e^ j Initialize generator with s and sample shared shift U (0, 2 )^ 1 f Y Y e^ j Add phase shift to all channels X irFFT ( Y ) + X Transform back and restore temporal mean"
+            },
+            {
+              "value": "2",
+              "context": "Y rFFT ( X - X ) Obtain complex representation A e^ j Initialize generator with s and sample shared shift U (0, 2 )^ 1 f Y Y e^ j Add phase shift to all channels X irFFT ( Y ) + X Transform back and restore temporal mean"
+            },
+            {
+              "value": "1",
+              "context": "Y rFFT ( X - X ) Obtain complex representation A e^ j Initialize generator with s and sample shared shift U (0, 2 )^ 1 f Y Y e^ j Add phase shift to all channels X irFFT ( Y ) + X Transform back and restore temporal mean"
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s018_t001",
+          "caption": "Mathematical Notation for Algorithm alg:temporal_probing",
+          "label": "tab:probing_nomenclature",
+          "raw_latex": "\\begin{table}[H]\n\\centering\n\\caption{Mathematical Notation for Algorithm \\ref{alg:temporal_probing}}\n\\label{tab:probing_nomenclature}\n\\begin{tabularx}{\\textwidth}{@{} ll X @{}}\n\\toprule\n\\textbf{Symbol} & \\textbf{Definition} & \\textbf{Implementation Context} \\\\ \\midrule\n$\\mathbf{X}, \\hat{\\mathbf{X}}$ & Signal Matrices & Input and surrogate EEG data $\\in \\mathbb{R}^{C \\times T}$. \\\\\n$\\bar{\\mathbf{X}}$ & Temporal Mean & Preserves the DC offset (mean) of the original signal. \\\\\n$\\mathbf{Y}, \\hat{\\mathbf{Y}}$ & Fourier Spectra & Complex-valued rFFT coefficients. \\\\\n$\\theta$ & Shared Phase Shift & A single random vector applied to all $C$ channels to preserve spatial covariance. \\\\\n$f$ & Frequency Bins & Number of real-valued frequency components ($\\lfloor T/2 \\rfloor + 1$). \\\\ \n$rFFT, irFFT$ & Fourier Operators & Forward and inverse real-valued Discrete Fourier Transform. \\\\\n$\\odot, e^{j(\\cdot)}$ & Complex Operations & Hadamard product and complex exponential phase shift. \\\\ \\bottomrule\n\\end{tabularx}\n\\end{table}",
+          "table_text": "caption: Mathematical Notation for Algorithm alg:temporal_probing",
+          "rows": [],
+          "numbers": [
+            "2",
+            "1"
+          ]
+        }
+      ],
+      "equations": [
+        {
+          "equation_id": "s018_e001",
+          "raw_latex": "\\begin{equation}\n\\label{eq:phase_representation1}\nX_c(f) = A_c(f) e^{j\\phi_c(f)}\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s018_e002",
+          "raw_latex": "\\begin{equation}\n\\label{eq:phase_representation2}\n\\hat{X}_c(f) = A_c(f) e^{j(\\phi_c(f) + \\theta(f))}\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s019",
+      "level": "subsection",
+      "title": "Spatial Probing Module.",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s019_p001",
+          "text": "Apart from temporal dynamics, the spatial topography of EEG signals is also a major carrier of neurophysiological information . Although current EEG foundation models utilize learnable spatial embeddings to consider topography, it is unclear how different brain regions causally contribute to their decision-making in different cognitive tasks. To address this, we developed a Spatial Probing Module based on Spatial Perturbation . Specifically, given a multi-channel EEG signal X R ^ C T , we define a binary mask M _r \\ 0, 1\\ ^C for a specific Region of Interest (ROI) r , where M_ c,r = 1 if channel c r , and 0 otherwise. We generate a surrogate signal X by injecting signal-aware Gaussian noise into the target ROI:",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Specifically, given a multi-channel EEG signal X R ^ C T , we define a binary mask M _r \\ 0, 1\\ ^C for a specific Region of Interest (ROI) r , where M_ c,r = 1 if channel c r , and 0 otherwise."
+            },
+            {
+              "value": "1",
+              "context": "Specifically, given a multi-channel EEG signal X R ^ C T , we define a binary mask M _r \\ 0, 1\\ ^C for a specific Region of Interest (ROI) r , where M_ c,r = 1 if channel c r , and 0 otherwise."
+            },
+            {
+              "value": "1",
+              "context": "Specifically, given a multi-channel EEG signal X R ^ C T , we define a binary mask M _r \\ 0, 1\\ ^C for a specific Region of Interest (ROI) r , where M_ c,r = 1 if channel c r , and 0 otherwise."
+            },
+            {
+              "value": "0",
+              "context": "Specifically, given a multi-channel EEG signal X R ^ C T , we define a binary mask M _r \\ 0, 1\\ ^C for a specific Region of Interest (ROI) r , where M_ c,r = 1 if channel c r , and 0 otherwise."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p002",
+          "text": "where _ X is the standard deviation of the input signal and is a tunable noise scaling factor. Z represents the standard normal noise. By quantifying the performance degradation across these regions, we can verify whether a foundation model's decision-making is driven by task-specific functional areas and evaluate whether these dependencies align with established neuroscientific findings. The pseudocode for the Spatial Perturbation procedure and the explanation of the corresponding mathematical notation are presented in Algorithm [ref:alg:spatial_probing] and Table [ref:tab:spatial_nomenclature], respectively. For the sake of clarity, we present the pseudocode for a single EEG signal, which can generalize directly to batched inputs.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p003",
+          "text": "algorithm [H] Spatial Perturbation alg:spatial_probing algorithmic [1] Signal X R ^ C T , ROI mask M _r , Noise level Perturbed surrogate signal X",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "algorithm [H] Spatial Perturbation alg:spatial_probing algorithmic [1] Signal X R ^ C T , ROI mask M _r , Noise level Perturbed surrogate signal X"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p004",
+          "text": "_ X std ( X ) Calculate signal standard deviation for scale-awareness Z Sample N (0, 1)^ C T Generate noise matched to signal amplitude X X + _ X ( M _r Z ) Inject scaled noise into target ROI channels",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "_ X std ( X ) Calculate signal standard deviation for scale-awareness Z Sample N (0, 1)^ C T Generate noise matched to signal amplitude X X + _ X ( M _r Z ) Inject scaled noise into target ROI channels"
+            },
+            {
+              "value": "1",
+              "context": "_ X std ( X ) Calculate signal standard deviation for scale-awareness Z Sample N (0, 1)^ C T Generate noise matched to signal amplitude X X + _ X ( M _r Z ) Inject scaled noise into target ROI channels"
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s019_t001",
+          "caption": "Mathematical Notation for Algorithm alg:spatial_probing",
+          "label": "tab:spatial_nomenclature",
+          "raw_latex": "\\begin{table}[H]\n\\centering\n\\caption{Mathematical Notation for Algorithm \\ref{alg:spatial_probing}}\n\\label{tab:spatial_nomenclature}\n\\begin{tabularx}{\\textwidth}{@{} ll X @{}}\n\\toprule\n\\textbf{Symbol} & \\textbf{Definition} & \\textbf{Implementation Context} \\\\ \\midrule\n$\\mathbf{X}, \\hat{\\mathbf{X}}$ & Signal Matrices & Input and surrogate EEG data $\\in \\mathbb{R}^{C \\times T}$. \\\\\n$\\mathbf{M}_r$ & ROI Mask & Binary vector defining the target scalp region. \\\\\n$\\sigma_{\\mathbf{X}}$ & Signal Scale & Standard deviation of $\\mathbf{X}$ to ensure noise is \"signal-aware\". \\\\\n$\\mathbf{Z}$ & Gaussian Noise & Stochastic noise matrix sampled from $\\mathcal{N}(0, 1)$. \\\\\n$\\lambda$ & Noise Level & Scaling factor (e.g., 0.5, 1.0, 2.0) for perturbation scale. \\\\\n$\\odot$ & Hadamard Product & Element-wise multiplication for spatial masking. \\\\ \\bottomrule\n\\end{tabularx}\n\\end{table}",
+          "table_text": "caption: Mathematical Notation for Algorithm alg:spatial_probing",
+          "rows": [],
+          "numbers": [
+            "0",
+            "1",
+            "0.5",
+            "1.0",
+            "2.0"
+          ]
+        }
+      ],
+      "equations": [
+        {
+          "equation_id": "s019_e001",
+          "raw_latex": "\\begin{equation}\n\\label{eq:spatial_perturbation}\n\\hat{\\mathbf{X}} = \\mathbf{X} + \\lambda \\cdot \\sigma_{\\mathbf{X}} \\cdot (\\mathbf{M}_r \\odot \\mathbf{Z}), \\quad \\mathbf{Z} \\sim \\mathcal{N}(0, 1) \n\\end{equation}",
+          "numbers": [
+            "0",
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s020",
+      "level": "subsection",
+      "title": "Spectral Probing Module.",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s020_p001",
+          "text": "Distinct oscillatory rhythms (e.g., alpha, beta) are widely used to interpret brain states in clinical neuroscience. However, it remains unclear whether EEG foundation models actually rely on these frequency-specific features for their decision-making process. To address this, we adopt a Spectral Probing Module based on Spectral Ablation (see Fig. [ref:fig_NPP_SM]). Specifically, given a multi-channel EEG signal X R ^ C T , we first compute its complex-valued spectral representation Y = rFFT ( X ) . Then we define a binary mask M _b \\ 0, 1\\ ^F for a specific physiological band b (e.g., Alpha: 8--13 Hz), where F = T/2 + 1 denotes the number of real-valued frequency bins. The mask is defined such that M_ b [k] = 0 if the k -th frequency bin lies within the target range [f_ low , f_ high ] , and 1 otherwise. The surrogate signal X is then reconstructed as:",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Then we define a binary mask M _b \\ 0, 1\\ ^F for a specific physiological band b (e.g., Alpha: 8--13 Hz), where F = T/2 + 1 denotes the number of real-valued frequency bins."
+            },
+            {
+              "value": "1",
+              "context": "Then we define a binary mask M _b \\ 0, 1\\ ^F for a specific physiological band b (e.g., Alpha: 8--13 Hz), where F = T/2 + 1 denotes the number of real-valued frequency bins."
+            },
+            {
+              "value": "8",
+              "context": "Then we define a binary mask M _b \\ 0, 1\\ ^F for a specific physiological band b (e.g., Alpha: 8--13 Hz), where F = T/2 + 1 denotes the number of real-valued frequency bins."
+            },
+            {
+              "value": "-13",
+              "context": "Then we define a binary mask M _b \\ 0, 1\\ ^F for a specific physiological band b (e.g., Alpha: 8--13 Hz), where F = T/2 + 1 denotes the number of real-valued frequency bins."
+            },
+            {
+              "value": "2",
+              "context": "Then we define a binary mask M _b \\ 0, 1\\ ^F for a specific physiological band b (e.g., Alpha: 8--13 Hz), where F = T/2 + 1 denotes the number of real-valued frequency bins."
+            },
+            {
+              "value": "1",
+              "context": "Then we define a binary mask M _b \\ 0, 1\\ ^F for a specific physiological band b (e.g., Alpha: 8--13 Hz), where F = T/2 + 1 denotes the number of real-valued frequency bins."
+            },
+            {
+              "value": "0",
+              "context": "The mask is defined such that M_ b [k] = 0 if the k -th frequency bin lies within the target range [f_ low , f_ high ] , and 1 otherwise."
+            },
+            {
+              "value": "1",
+              "context": "The mask is defined such that M_ b [k] = 0 if the k -th frequency bin lies within the target range [f_ low , f_ high ] , and 1 otherwise."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p002",
+          "text": "By quantifying the performance degradation of the foundation models on these ablated signals, we can evaluate the contribution of specific frequency bands and verify whether model dependencies align with established neuroscientific findings. The pseudocode for the Spectral Ablation procedure and the explanation of the corresponding mathematical notation are presented in Algorithm [ref:alg:spectral_probing] and Table [ref:tab:spectral_nomenclature], respectively. For the sake of clarity, we present the pseudocode for a single EEG signal, which can generalize directly to batched inputs.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s020_p003",
+          "text": "algorithm [H] Spectral Ablation alg:spectral_probing algorithmic [1] Signal X R ^ C T , Band range [f_ low , f_ high ] , Sampling rate f_s Spectrally ablated surrogate signal X",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "algorithm [H] Spectral Ablation alg:spectral_probing algorithmic [1] Signal X R ^ C T , Band range [f_ low , f_ high ] , Sampling rate f_s Spectrally ablated surrogate signal X"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p004",
+          "text": "F T/2 + 1 Determine number of real-valued frequency bins Y rFFT ( X ) Transform signal to the frequency domain M _b Initialize binary mask \\ 1\\ ^F M _b[k] 0 k s.t. f(k) [f_ low , f_ high ] Ablate target frequencies Y Y M _b Apply spectral mask X irFFT ( Y , n=T) Reconstruct signal with length T",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "F T/2 + 1 Determine number of real-valued frequency bins Y rFFT ( X ) Transform signal to the frequency domain M _b Initialize binary mask \\ 1\\ ^F M _b[k] 0 k s.t."
+            },
+            {
+              "value": "1",
+              "context": "F T/2 + 1 Determine number of real-valued frequency bins Y rFFT ( X ) Transform signal to the frequency domain M _b Initialize binary mask \\ 1\\ ^F M _b[k] 0 k s.t."
+            },
+            {
+              "value": "1",
+              "context": "F T/2 + 1 Determine number of real-valued frequency bins Y rFFT ( X ) Transform signal to the frequency domain M _b Initialize binary mask \\ 1\\ ^F M _b[k] 0 k s.t."
+            },
+            {
+              "value": "0",
+              "context": "F T/2 + 1 Determine number of real-valued frequency bins Y rFFT ( X ) Transform signal to the frequency domain M _b Initialize binary mask \\ 1\\ ^F M _b[k] 0 k s.t."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s020_t001",
+          "caption": "Mathematical Notation for Algorithm alg:spectral_probing",
+          "label": "tab:spectral_nomenclature",
+          "raw_latex": "\\begin{table}[H]\n\\centering\n\\caption{Mathematical Notation for Algorithm \\ref{alg:spectral_probing}}\n\\label{tab:spectral_nomenclature}\n\\begin{tabularx}{\\textwidth}{@{} ll X @{}}\n\\toprule\n\\textbf{Symbol} & \\textbf{Definition} & \\textbf{Implementation Context} \\\\ \\midrule\n$\\mathbf{X}, \\hat{\\mathbf{X}}$ & Signal Matrices & Original and spectrally ablated EEG signals in $\\mathbb{R}^{C \\times T}$. \\\\\n$\\mathbf{Y}, \\hat{\\mathbf{Y}}$ & Fourier Spectra & Complex-valued coefficients obtained via real-valued FFT. \\\\\n$F$ & Frequency Bins & Total number of frequency components, defined as $\\lfloor T/2 \\rfloor + 1$. \\\\\n$\\mathbf{M}_b$ & Binary Mask & Binary vector used to zero out specific frequency ranges. \\\\\n$\\odot$ & Hadamard Product & Element-wise multiplication to apply the ablation mask. \\\\ \\bottomrule\n\\end{tabularx}\n\\end{table}",
+          "table_text": "caption: Mathematical Notation for Algorithm alg:spectral_probing",
+          "rows": [],
+          "numbers": [
+            "2",
+            "1"
+          ]
+        }
+      ],
+      "equations": [
+        {
+          "equation_id": "s020_e001",
+          "raw_latex": "\\begin{equation}\n\\label{eq:spectral_ablation}\n\\hat{\\mathbf{X}} = \\text{irFFT}(\\mathbf{Y} \\odot \\mathbf{M}_b)\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s021",
+      "level": "section",
+      "title": "Details of Evaluated Foundation Models",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s021_p001",
+          "text": "This section summarizes four foundation models evaluated and analyzed in this paper.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s021_p002",
+          "text": "NeuroGPT : It is one of the pioneering LLM-inspired EEG decoding models, consisting of two training stages: Pretraining and Fine-Tuning (see Fig. [ref:fig_NeuroGPT]). Specifically, it is first pre-trained on large-scale EEG data using causal self-supervision to reconstruct masked tokens. This ensures that the prediction of future tokens considers the causal temporal relationship, thus improving the model's ability to capture fundamental spatio-temporal dynamics. Next, the pre-trained backbone is adapted for downstream BCI tasks by appending a linear classification head for supervised Fine-Tuning.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s021_p003",
+          "text": "LaBraM : It adopts a neural tokenization strategy and a transformer-based architecture to learn generalized features from massive heterogeneous datasets. Compared with NeuroGPT, LaBram adopts a more complex network architecture and learning paradigm (see Fig. [ref:fig_LaBram]). Its training pipeline can be partitioned into three stages. The first stage involves neural tokenizer training via Vector-Quantized Neural Spectrum Prediction. This aims to discretize continuous EEG signals into a sequence of compact neural tokens that can be processed by a Transformer network. The second stage performs self-supervised learning on large-scale unlabeled data. This aims to learn to predict hidden token IDs based on the surrounding spatio-temporal context. The final stage fine-tunes the pre-trained model to the specific downstream BCI tasks.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s021_p004",
+          "text": "NeuroLM : It integrates a pre-trained LLM with a text-aligned tokenizer to align brain signals with text, utilizing abundant text knowledge to enhance the semantic representation of EEG signals. It contains three training stages. The first stage is Neural Tokenizer Training (see Fig. [ref:fig_NeuroLM] (a)). A key difference from LaBraM's first stage is the inclusion of a text-alignment operation, ensuring EEG embeddings are compatible with the pre-trained text vocabulary. The second stage involves Multi-Channel Autoregressive Pre-Training (see Fig. [ref:fig_NeuroLM] (b)), which aims to capture the intrinsic spatiotemporal dynamics of EEG signals. The third stage implements Multi-Task Instruction Tuning (see Fig. [ref:fig_NeuroLM] (c)), which empowers the model to perform various downstream tasks by interpreting EEG signals through natural language prompts.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s021_p005",
+          "text": "EEGPT : It first adopts a novel Dual Self-Supervised Learning at Stage 1 (see Fig. [ref:fig_EEGPT]), which aims to better learn universal EEG representations by optimizing the reconstruction and alignment tasks jointly. Then, Linear-Probing is performed to adapt the pre-trained model to specific downstream tasks.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "EEGPT : It first adopts a novel Dual Self-Supervised Learning at Stage 1 (see Fig."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s022",
+      "level": "section",
+      "title": "Dataset and Experiment Details",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s022_p001",
+          "text": "Datasets. In our experiments, we use three EEG datasets: TUAB, TUEV, and BCI Competition IV-2b. TUAB is a large-scale clinical dataset designed for binary classification (abnormal vs. normal). This dataset contains total 409445 10-second EEG trials with 23 channels at 256 Hz. The TUEV dataset targets multi-class EEG event detection and contains six annotated event types, including epileptiform events (spikes and sharp waves, generalized periodic epileptiform discharges, and periodic lateralized epileptiform discharges) and non-epileptiform events (artifacts, eye movements, and background activity). It comprises 112,491 five-second trials recorded from 23 channels at 256 Hz. BCI Competition IV-2b is widely used for motor imagery classification (left hand vs. right hand). It includes data from nine subjects, each with five sessions (two training and three evaluation sessions). Each session contains 160 trials. EEG signals are recorded using three bipolar channels, along with three EOG channels, at a sampling rate of 250 Hz. For simplicity, we refer to BCI Competition IV-2b as BCI IV 2b.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "In our experiments, we use three EEG datasets: TUAB, TUEV, and BCI Competition IV-2b."
+            },
+            {
+              "value": "409445",
+              "context": "This dataset contains total 409445 10-second EEG trials with 23 channels at 256 Hz."
+            },
+            {
+              "value": "10",
+              "context": "This dataset contains total 409445 10-second EEG trials with 23 channels at 256 Hz."
+            },
+            {
+              "value": "23",
+              "context": "This dataset contains total 409445 10-second EEG trials with 23 channels at 256 Hz."
+            },
+            {
+              "value": "256",
+              "context": "This dataset contains total 409445 10-second EEG trials with 23 channels at 256 Hz."
+            },
+            {
+              "value": "112,491",
+              "context": "It comprises 112,491 five-second trials recorded from 23 channels at 256 Hz."
+            },
+            {
+              "value": "23",
+              "context": "It comprises 112,491 five-second trials recorded from 23 channels at 256 Hz."
+            },
+            {
+              "value": "256",
+              "context": "It comprises 112,491 five-second trials recorded from 23 channels at 256 Hz."
+            },
+            {
+              "value": "2",
+              "context": "BCI Competition IV-2b is widely used for motor imagery classification (left hand vs."
+            },
+            {
+              "value": "160",
+              "context": "Each session contains 160 trials."
+            },
+            {
+              "value": "250",
+              "context": "EEG signals are recorded using three bipolar channels, along with three EOG channels, at a sampling rate of 250 Hz."
+            },
+            {
+              "value": "2",
+              "context": "For simplicity, we refer to BCI Competition IV-2b as BCI IV 2b."
+            },
+            {
+              "value": "2",
+              "context": "For simplicity, we refer to BCI Competition IV-2b as BCI IV 2b."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p002",
+          "text": "-1.5em Experimental Details.For the two large-scale datasets (TUAB and TUEV), we follow the data splitting strategy used in prior representative works , dividing each dataset into training, validation, and test sets. To ensure robustness, each model is trained and evaluated five times using different random seeds, and the results are averaged across runs. We monitor balanced accuracy on validation data to decide the best model and then test the best model on test data. For the BCI Competition IV-2b dataset, due to its limited size (9 subjects), we adopt a leave-one-subject-out cross-validation (LOOCV) protocol. In each fold, data from 8 subjects are used for training, and the remaining subject is used for testing, until all subjects have been evaluated. To avoid data leakage, we train for a fixed number of epochs (100 for foundation models) on this dataset. In our experiments, we use the publicly available source code for the evaluated models. All experiments are conducted on two servers, equipped with 4 NVIDIA A100 GPUs and 8 NVIDIA A5000 GPUs, respectively.",
+          "numbers": [
+            {
+              "value": "-1.5",
+              "context": "-1.5em Experimental Details.For the two large-scale datasets (TUAB and TUEV), we follow the data splitting strategy used in prior representative works , dividing each dataset into training, validation, and test sets."
+            },
+            {
+              "value": "2",
+              "context": "For the BCI Competition IV-2b dataset, due to its limited size (9 subjects), we adopt a leave-one-subject-out cross-validation (LOOCV) protocol."
+            },
+            {
+              "value": "9",
+              "context": "For the BCI Competition IV-2b dataset, due to its limited size (9 subjects), we adopt a leave-one-subject-out cross-validation (LOOCV) protocol."
+            },
+            {
+              "value": "8",
+              "context": "In each fold, data from 8 subjects are used for training, and the remaining subject is used for testing, until all subjects have been evaluated."
+            },
+            {
+              "value": "100",
+              "context": "To avoid data leakage, we train for a fixed number of epochs (100 for foundation models) on this dataset."
+            },
+            {
+              "value": "4",
+              "context": "All experiments are conducted on two servers, equipped with 4 NVIDIA A100 GPUs and 8 NVIDIA A5000 GPUs, respectively."
+            },
+            {
+              "value": "00",
+              "context": "All experiments are conducted on two servers, equipped with 4 NVIDIA A100 GPUs and 8 NVIDIA A5000 GPUs, respectively."
+            },
+            {
+              "value": "8",
+              "context": "All experiments are conducted on two servers, equipped with 4 NVIDIA A100 GPUs and 8 NVIDIA A5000 GPUs, respectively."
+            },
+            {
+              "value": "000",
+              "context": "All experiments are conducted on two servers, equipped with 4 NVIDIA A100 GPUs and 8 NVIDIA A5000 GPUs, respectively."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s023",
+      "level": "section",
+      "title": "Extended Performance Metrics for ASHA-optimized Baseline and Foundation Models",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [
+        {
+          "table_id": "s023_t001",
+          "caption": "Comprehensive Evaluation of F1-Score and Cohen’s Kappa across TUEV, TUAB, and BCI IV 2b. The * symbol represents supervised baselines optimized via ASHA without default configuration calibration, while \\ denotes our full ASHA-driven benchmarking protocol. Underlined values",
+          "label": "tab:app_f1_kappa",
+          "raw_latex": "\\begin{table}[H] \n\\centering\n\\footnotesize \n\\setlength{\\tabcolsep}{5pt} \n\\caption{Comprehensive Evaluation of F1-Score and Cohen’s Kappa across TUEV, TUAB, and BCI IV 2b. The * symbol represents supervised baselines optimized via ASHA without default configuration calibration, while \\textdagger\\ denotes our full ASHA-driven benchmarking protocol. \\underline{Underlined values} indicate instances where the ASHA-optimized configuration outperformed the default settings. Foundation models are denoted in \\textit{italics}. The \\gold, \\silver~and \\bronze~results are highlighted.}\n\\label{tab:app_f1_kappa}\n\\begin{tabular}{l ccccc c}\n\\toprule\n\\multirow{2}{*}{\\textbf{Model}} & \\multicolumn{2}{c}{\\textbf{TUEV}} & \\multicolumn{2}{c}{\\textbf{TUAB}} & \\multicolumn{2}{c}{\\textbf{BCI IV 2b}} \\\\\n\\cmidrule(lr){2-3} \\cmidrule(lr){4-5} \\cmidrule(lr){6-7}\n& F1 & Kappa & F1 & Kappa & F1 & Kappa \\\\\n\\midrule\nEEGNet*   & 0.284 $\\pm$ 0.053 & 0.284 $\\pm$ 0.072 & 0.783 $\\pm$ 0.009 & 0.571 $\\pm$ 0.016 &  \\first{0.669 $\\pm$ 0.050} & \\first{0.359 $\\pm$ 0.099} \\\\\nCSPNet*      & 0.336 $\\pm$ 0.074 & 0.338 $\\pm$ 0.099 & 0.781 $\\pm$ 0.005 & 0.565 $\\pm$ 0.011 & 0.615 $\\pm$ 0.077 & 0.250 $\\pm$ 0.148 \\\\\nTS-SEFFNet*  & 0.496 $\\pm$ 0.009 & \\second{0.467 $\\pm$ 0.028} & \\second{0.798 $\\pm$ 0.004} & \\third{0.598 $\\pm$ 0.006} & 0.616 $\\pm$ 0.078 & 0.261 $\\pm$ 0.133 \\\\\nMSCFormer*   & 0.343 $\\pm$ 0.035 & 0.388 $\\pm$ 0.067 & \\third{0.797 $\\pm$ 0.005} & 0.594 $\\pm$ 0.011 & 0.628 $\\pm$ 0.061 & 0.278 $\\pm$ 0.115 \\\\\nCTNet*     & 0.271 $\\pm$ 0.021 & 0.193 $\\pm$ 0.009 & 0.785 $\\pm$ 0.010 & 0.575 $\\pm$ 0.018 & 0.630 $\\pm$ 0.091 & 0.279 $\\pm$ 0.166 \\\\\n\\midrule\nEEGNet\\textdagger  & \\underline{0.284 $\\pm$ 0.053} & \\underline{0.284 $\\pm$ 0.072} & \\underline{0.783 $\\pm$ 0.009} & \\underline{0.571 $\\pm$ 0.016} & \\textbf{\\underline{\\first{0.669 $\\pm$ 0.050}}} & \\first{\\underline{0.359 $\\pm$ 0.099}} \\\\\nCSPNet\\textdagger      & 0.339 $\\pm$ 0.041 & \\third{0.408 $\\pm$ 0.083} & \\underline{0.781 $\\pm$ 0.005} & \\underline{0.565 $\\pm$ 0.011} & \\underline{0.615 $\\pm$ 0.077} & \\underline{0.250 $\\pm$ 0.148} \\\\\nTS-SEFFNet\\textdagger  & \\underline{0.496 $\\pm$ 0.009} & \\underline{\\second{0.467 $\\pm$ 0.028}} & \\first{0.802 $\\pm$ 0.003} & \\second{0.605 $\\pm$ 0.008} & \\underline{0.616 $\\pm$ 0.078} & \\underline{0.261 $\\pm$ 0.133} \\\\\nMSCFormer\\textdagger  & 0.417 $\\pm$ 0.012 & \\underline{0.388 $\\pm$ 0.067} & \\underline{\\third{0.797{ $\\pm$ 0.005}}} & \\underline{0.594 $\\pm$ 0.011} & \\underline{0.628 $\\pm$ 0.061} & \\underline{0.278 $\\pm$ 0.115} \\\\\nCTNet\\textdagger     & \\underline{0.271 $\\pm$ 0.021} & \\underline{0.193 $\\pm$ 0.009} & 0.792 $\\pm$ 0.015 & 0.585 $\\pm$ 0.029 & \\underline{0.630 $\\pm$ 0.091} & \\underline{0.279 $\\pm$ 0.166} \\\\\n\\midrule\n\\textit{NeuroGPT}    & \\textbf{\\first{0.693 $\\pm$ 0.008}} & 0.360 $\\pm$ 0.020 & 0.781 $\\pm$ 0.001 & 0.558 $\\pm$ 0.003 & \\second{0.645 $\\pm$ 0.065} & \\third{0.290 $\\pm$ 0.130} \\\\\n\\textit{LaBraM}      & \\textbf{\\first{0.693 $\\pm$ 0.007}} & 0.402 $\\pm$ 0.012 & 0.782 $\\pm$ 0.008 & \\first{0.610 $\\pm$ 0.015} & \\third{0.641 $\\pm$ 0.054} & \\second{0.315 $\\pm$ 0.092} \\\\\n\\textit{NeuroLM}     & \\second{0.691 $\\pm$ 0.012} & 0.392 $\\pm$ 0.017 & 0.776 $\\pm$ 0.005 & 0.584 $\\pm$ 0.006 & 0.571 $\\pm$ 0.070 & 0.169 $\\pm$ 0.138 \\\\\n\\textit{EEGPT}       & \\third{0.510 $\\pm$ 0.023} & \\textbf{\\first{0.501 $\\pm$ 0.021}} & 0.794 $\\pm$ 0.003 & 0.589 $\\pm$ 0.007 & 0.546 $\\pm$ 0.035 & 0.096 $\\pm$ 0.077 \\\\\n\\bottomrule\n\\label{ASHABench_extend}\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Comprehensive Evaluation of F1-Score and Cohen’s Kappa across TUEV, TUAB, and BCI IV 2b. The * symbol represents supervised baselines optimized via ASHA without default configuration calibration, while \\ denotes our full ASHA-driven benchmarking protocol. Underlined values\n2 * Model | 2 c TUEV | 2 c TUAB | 2 c BCI IV 2b\n(lr) 2-3 (lr) 4-5 (lr) 6-7 | F1 | Kappa | F1 | Kappa | F1 | Kappa\nEEGNet* | 0.284 0.053 | 0.284 0.072 | 0.783 0.009 | 0.571 0.016 | 0.669 0.050 | 0.359 0.099\nCSPNet* | 0.336 0.074 | 0.338 0.099 | 0.781 0.005 | 0.565 0.011 | 0.615 0.077 | 0.250 0.148\nTS-SEFFNet* | 0.496 0.009 | 0.467 0.028 | 0.798 0.004 | 0.598 0.006 | 0.616 0.078 | 0.261 0.133\nMSCFormer* | 0.343 0.035 | 0.388 0.067 | 0.797 0.005 | 0.594 0.011 | 0.628 0.061 | 0.278 0.115\nCTNet* | 0.271 0.021 | 0.193 0.009 | 0.785 0.010 | 0.575 0.018 | 0.630 0.091 | 0.279 0.166\nEEGNet | 0.284 0.053 | 0.284 0.072 | 0.783 0.009 | 0.571 0.016 | 0.669 0.050 | 0.359 0.099\nCSPNet | 0.339 0.041 | 0.408 0.083 | 0.781 0.005 | 0.565 0.011 | 0.615 0.077 | 0.250 0.148\nTS-SEFFNet | 0.496 0.009 | 0.467 0.028 | 0.802 0.003 | 0.605 0.008 | 0.616 0.078 | 0.261 0.133\nMSCFormer | 0.417 0.012 | 0.388 0.067 | 0.797 0.005 | 0.594 0.011 | 0.628 0.061 | 0.278 0.115\nCTNet | 0.271 0.021 | 0.193 0.009 | 0.792 0.015 | 0.585 0.029 | 0.630 0.091 | 0.279 0.166",
+          "rows": [
+            [
+              "2 * Model",
+              "2 c TUEV",
+              "2 c TUAB",
+              "2 c BCI IV 2b"
+            ],
+            [
+              "(lr) 2-3 (lr) 4-5 (lr) 6-7",
+              "F1",
+              "Kappa",
+              "F1",
+              "Kappa",
+              "F1",
+              "Kappa"
+            ],
+            [
+              "EEGNet*",
+              "0.284 0.053",
+              "0.284 0.072",
+              "0.783 0.009",
+              "0.571 0.016",
+              "0.669 0.050",
+              "0.359 0.099"
+            ],
+            [
+              "CSPNet*",
+              "0.336 0.074",
+              "0.338 0.099",
+              "0.781 0.005",
+              "0.565 0.011",
+              "0.615 0.077",
+              "0.250 0.148"
+            ],
+            [
+              "TS-SEFFNet*",
+              "0.496 0.009",
+              "0.467 0.028",
+              "0.798 0.004",
+              "0.598 0.006",
+              "0.616 0.078",
+              "0.261 0.133"
+            ],
+            [
+              "MSCFormer*",
+              "0.343 0.035",
+              "0.388 0.067",
+              "0.797 0.005",
+              "0.594 0.011",
+              "0.628 0.061",
+              "0.278 0.115"
+            ],
+            [
+              "CTNet*",
+              "0.271 0.021",
+              "0.193 0.009",
+              "0.785 0.010",
+              "0.575 0.018",
+              "0.630 0.091",
+              "0.279 0.166"
+            ],
+            [
+              "EEGNet",
+              "0.284 0.053",
+              "0.284 0.072",
+              "0.783 0.009",
+              "0.571 0.016",
+              "0.669 0.050",
+              "0.359 0.099"
+            ],
+            [
+              "CSPNet",
+              "0.339 0.041",
+              "0.408 0.083",
+              "0.781 0.005",
+              "0.565 0.011",
+              "0.615 0.077",
+              "0.250 0.148"
+            ],
+            [
+              "TS-SEFFNet",
+              "0.496 0.009",
+              "0.467 0.028",
+              "0.802 0.003",
+              "0.605 0.008",
+              "0.616 0.078",
+              "0.261 0.133"
+            ],
+            [
+              "MSCFormer",
+              "0.417 0.012",
+              "0.388 0.067",
+              "0.797 0.005",
+              "0.594 0.011",
+              "0.628 0.061",
+              "0.278 0.115"
+            ],
+            [
+              "CTNet",
+              "0.271 0.021",
+              "0.193 0.009",
+              "0.792 0.015",
+              "0.585 0.029",
+              "0.630 0.091",
+              "0.279 0.166"
+            ],
+            [
+              "NeuroGPT",
+              "0.693 0.008",
+              "0.360 0.020",
+              "0.781 0.001",
+              "0.558 0.003",
+              "0.645 0.065",
+              "0.290 0.130"
+            ],
+            [
+              "LaBraM",
+              "0.693 0.007",
+              "0.402 0.012",
+              "0.782 0.008",
+              "0.610 0.015",
+              "0.641 0.054",
+              "0.315 0.092"
+            ],
+            [
+              "NeuroLM",
+              "0.691 0.012",
+              "0.392 0.017",
+              "0.776 0.005",
+              "0.584 0.006",
+              "0.571 0.070",
+              "0.169 0.138"
+            ],
+            [
+              "EEGPT",
+              "0.510 0.023",
+              "0.501 0.021",
+              "0.794 0.003",
+              "0.589 0.007",
+              "0.546 0.035",
+              "0.096 0.077"
+            ],
+            [
+              "ASHABench_extend"
+            ]
+          ],
+          "numbers": [
+            "5",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "-3",
+            "4",
+            "-5",
+            "6",
+            "-7",
+            "0.284",
+            "0.053",
+            "0.284",
+            "0.072",
+            "0.783",
+            "0.009",
+            "0.571",
+            "0.016",
+            "0.669",
+            "0.050",
+            "0.359",
+            "0.099",
+            "0.336",
+            "0.074",
+            "0.338",
+            "0.099",
+            "0.781",
+            "0.005",
+            "0.565",
+            "0.011",
+            "0.615",
+            "0.077",
+            "0.250",
+            "0.148",
+            "0.496",
+            "0.009",
+            "0.467",
+            "0.028",
+            "0.798",
+            "0.004",
+            "0.598",
+            "0.006",
+            "0.616",
+            "0.078",
+            "0.261",
+            "0.133",
+            "0.343",
+            "0.035",
+            "0.388",
+            "0.067",
+            "0.797",
+            "0.005",
+            "0.594",
+            "0.011",
+            "0.628",
+            "0.061",
+            "0.278",
+            "0.115",
+            "0.271",
+            "0.021",
+            "0.193",
+            "0.009",
+            "0.785",
+            "0.010",
+            "0.575",
+            "0.018",
+            "0.630",
+            "0.091",
+            "0.279",
+            "0.166",
+            "0.284",
+            "0.053",
+            "0.284",
+            "0.072",
+            "0.783",
+            "0.009",
+            "0.571",
+            "0.016",
+            "0.669",
+            "0.050",
+            "0.359",
+            "0.099",
+            "0.339",
+            "0.041",
+            "0.408",
+            "0.083",
+            "0.781",
+            "0.005",
+            "0.565",
+            "0.011",
+            "0.615",
+            "0.077",
+            "0.250",
+            "0.148",
+            "0.496",
+            "0.009",
+            "0.467",
+            "0.028",
+            "0.802",
+            "0.003",
+            "0.605",
+            "0.008",
+            "0.616",
+            "0.078",
+            "0.261",
+            "0.133",
+            "0.417",
+            "0.012",
+            "0.388",
+            "0.067",
+            "0.797",
+            "0.005",
+            "0.594",
+            "0.011",
+            "0.628",
+            "0.061",
+            "0.278",
+            "0.115",
+            "0.271",
+            "0.021",
+            "0.193",
+            "0.009",
+            "0.792",
+            "0.015",
+            "0.585",
+            "0.029",
+            "0.630",
+            "0.091",
+            "0.279",
+            "0.166",
+            "0.693",
+            "0.008",
+            "0.360",
+            "0.020",
+            "0.781",
+            "0.001",
+            "0.558",
+            "0.003",
+            "0.645",
+            "0.065",
+            "0.290",
+            "0.130",
+            "0.693",
+            "0.007",
+            "0.402",
+            "0.012",
+            "0.782",
+            "0.008",
+            "0.610",
+            "0.015",
+            "0.641",
+            "0.054",
+            "0.315",
+            "0.092",
+            "0.691",
+            "0.012",
+            "0.392",
+            "0.017",
+            "0.776",
+            "0.005",
+            "0.584",
+            "0.006",
+            "0.571",
+            "0.070",
+            "0.169",
+            "0.138",
+            "0.510",
+            "0.023",
+            "0.501",
+            "0.021",
+            "0.794",
+            "0.003",
+            "0.589",
+            "0.007",
+            "0.546",
+            "0.035",
+            "0.096",
+            "0.077"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s024",
+      "level": "section",
+      "title": "Best Hyperparameters from ASHA-driven Baseline Benchmarking",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s024_p001",
+          "text": "For each supervised baseline, we report the search space and the best hyperparameters identified in the first stage of our ASHA-driven benchmarking protocol in this section. Due to computational constraints, we restrict the search space to a set of key hyperparameters for each model. We ensure that the most influential configurations are covered.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s024_t001",
+          "caption": "Hyperparameter search space and best configuration for EEGNet",
+          "label": "tab:eegnet_tuev_hps",
+          "raw_latex": "\\begin{table*}[htbp]\n\\centering\n\\caption{Hyperparameter search space and best configuration for \\textbf{EEGNet} on \\textbf{TUEV}. $F_1$: the number of temporal filters; $D$: spatial depth multiplier; $K_{\\mathrm{temp}}$: temporal kernel size; $K_{\\mathrm{sep}}$: separable kernel size.}\n\\label{tab:eegnet_tuev_hps}\n\n\n\\vspace{0.1cm}\n\\begin{tabular}{l ccccc}\n\\toprule\n\\textbf{} & \\textbf{LR} & \\textbf{Weight Decay} & \\textbf{Batch Size} & \\textbf{Epochs} & \\textbf{Dropout} \\\\\n\\midrule\n\\textbf{Range} & $[10^{-4}, 10^{-2}]$ & $[10^{-5}, 10^{-2}]$ & \\{16, 32, 64\\} & \\{30, 50, 80\\} & \\{0.25, 0.5\\} \\\\\n\\midrule\n\\textbf{TUEV} & $9.17 \\times 10^{-4}$ & $5.43 \\times 10^{-5}$ & 64 & 50 & 0.25 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\vspace{0.4cm} \n\n\n\\begin{tabular}{l cccc}\n\\toprule\n\\textbf{} & $\\boldsymbol{F_1}$ & $\\boldsymbol{D}$ & $\\boldsymbol{K_{temp}}$ & $\\boldsymbol{K_{sep}}$ \\\\\n\\midrule\n\\textbf{Range} & \\{8, 16\\} & \\{1, 2\\} & \\{51, 101, 125, 151, 201\\} & \\{8, 15, 25, 35, 45\\} \\\\\n\\midrule\n\\textbf{TUEV} & 16 & 2 & 51 & 25 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\end{table*}",
+          "table_text": "caption: Hyperparameter search space and best configuration for EEGNet\nLR | Weight Decay | Batch Size | Epochs | Dropout\nRange | [10^ -4 , 10^ -2 ] | [10^ -5 , 10^ -2 ] | \\ 16, 32, 64\\ | \\ 30, 50, 80\\ | \\ 0.25, 0.5\\\nTUEV | 9.17 10^ -4 | 5.43 10^ -5 | 64 | 50 | 0.25",
+          "rows": [
+            [
+              "LR",
+              "Weight Decay",
+              "Batch Size",
+              "Epochs",
+              "Dropout"
+            ],
+            [
+              "Range",
+              "[10^ -4 , 10^ -2 ]",
+              "[10^ -5 , 10^ -2 ]",
+              "\\ 16, 32, 64\\",
+              "\\ 30, 50, 80\\",
+              "\\ 0.25, 0.5\\"
+            ],
+            [
+              "TUEV",
+              "9.17 10^ -4",
+              "5.43 10^ -5",
+              "64",
+              "50",
+              "0.25"
+            ]
+          ],
+          "numbers": [
+            "1",
+            "0.1",
+            "10",
+            "-4",
+            "10",
+            "-2",
+            "10",
+            "-5",
+            "10",
+            "-2",
+            "16",
+            "32",
+            "64",
+            "30",
+            "50",
+            "80",
+            "0.25",
+            "0.5",
+            "9.17",
+            "10",
+            "-4",
+            "5.43",
+            "10",
+            "-5",
+            "64",
+            "50",
+            "0.25",
+            "0.4",
+            "1",
+            "8",
+            "16",
+            "1",
+            "2",
+            "51",
+            "101",
+            "125",
+            "151",
+            "201",
+            "8",
+            "15",
+            "25",
+            "35",
+            "45",
+            "16",
+            "2",
+            "51",
+            "25"
+          ]
+        },
+        {
+          "table_id": "s024_t002",
+          "caption": "Hyperparameter search space and best configuration for EEGNet",
+          "label": "tab:eegnet_tuab_hps",
+          "raw_latex": "\\begin{table*}[htbp]\n\\centering\n\\caption{Hyperparameter search space and best configuration for \\textbf{EEGNet} on \\textbf{TUAB}.}\n\\label{tab:eegnet_tuab_hps}\n\n\n\\vspace{0.1cm}\n\\begin{tabular}{l ccccc}\n\\toprule\n\\textbf{} & \\textbf{LR} & \\textbf{Weight Decay} & \\textbf{Batch Size} & \\textbf{Epochs} & \\textbf{Dropout} \\\\\n\\midrule\n\\textbf{Range} & $[10^{-4}, 10^{-2}]$ & $[10^{-5}, 10^{-2}]$ & \\{16, 32, 64\\} & \\{50, 80, 100\\} & \\{0.25, 0.5\\} \\\\\n\\midrule\n\\textbf{TUAB} & $2.53 \\times 10^{-4}$ & $9.42 \\times 10^{-4}$ & 32 & 100 & 0.5 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\vspace{0.4cm} \n\n\n\\begin{tabular}{l cccc}\n\\toprule\n\\textbf{} & $\\boldsymbol{F_1}$ & $\\boldsymbol{D}$ & $\\boldsymbol{K_{temp}}$ & $\\boldsymbol{K_{sep}}$ \\\\\n\\midrule\n\\textbf{Range} & \\{8, 16\\} & \\{1, 2\\} & \\{51, 101, 125, 151, 201\\} & \\{8, 15, 25, 35, 45\\} \\\\\n\\midrule\n\\textbf{TUAB} & 16 & 1 & 101 & 35 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\end{table*}",
+          "table_text": "caption: Hyperparameter search space and best configuration for EEGNet\nLR | Weight Decay | Batch Size | Epochs | Dropout\nRange | [10^ -4 , 10^ -2 ] | [10^ -5 , 10^ -2 ] | \\ 16, 32, 64\\ | \\ 50, 80, 100\\ | \\ 0.25, 0.5\\\nTUAB | 2.53 10^ -4 | 9.42 10^ -4 | 32 | 100 | 0.5",
+          "rows": [
+            [
+              "LR",
+              "Weight Decay",
+              "Batch Size",
+              "Epochs",
+              "Dropout"
+            ],
+            [
+              "Range",
+              "[10^ -4 , 10^ -2 ]",
+              "[10^ -5 , 10^ -2 ]",
+              "\\ 16, 32, 64\\",
+              "\\ 50, 80, 100\\",
+              "\\ 0.25, 0.5\\"
+            ],
+            [
+              "TUAB",
+              "2.53 10^ -4",
+              "9.42 10^ -4",
+              "32",
+              "100",
+              "0.5"
+            ]
+          ],
+          "numbers": [
+            "0.1",
+            "10",
+            "-4",
+            "10",
+            "-2",
+            "10",
+            "-5",
+            "10",
+            "-2",
+            "16",
+            "32",
+            "64",
+            "50",
+            "80",
+            "100",
+            "0.25",
+            "0.5",
+            "2.53",
+            "10",
+            "-4",
+            "9.42",
+            "10",
+            "-4",
+            "32",
+            "100",
+            "0.5",
+            "0.4",
+            "1",
+            "8",
+            "16",
+            "1",
+            "2",
+            "51",
+            "101",
+            "125",
+            "151",
+            "201",
+            "8",
+            "15",
+            "25",
+            "35",
+            "45",
+            "16",
+            "1",
+            "101",
+            "35"
+          ]
+        },
+        {
+          "table_id": "s024_t003",
+          "caption": "Hyperparameter search space and best configuration per subject for EEGNet",
+          "label": "tab:eegnet_bci2b_loo_hps",
+          "raw_latex": "\\begin{table*}[htbp]\n\\centering\n\\caption{Hyperparameter search space and best configuration per subject for \\textbf{EEGNet} on \\textbf{BCI Competition IV-2b}.}\n\\label{tab:eegnet_bci2b_loo_hps}\n\n\n\\vspace{0.1cm}\n\\begin{tabular}{l ccccc}\n\\toprule\n\\textbf{} & \\textbf{LR} & \\textbf{Weight Decay} & \\textbf{Batch Size} & \\textbf{Epochs} & \\textbf{Dropout} \\\\\n\\midrule\n\\textbf{Range} & $[10^{-4}, 10^{-2}]$ & $[10^{-5}, 10^{-2}]$ & \\{16, 32, 64\\} & \\{50, 80, 100\\} & \\{0.25, 0.50\\} \\\\\n\\midrule\nS01 & $1.34 \\times 10^{-3}$ & $1.43 \\times 10^{-4}$ & 32 & 50 & 0.50 \\\\\nS02 & $1.08 \\times 10^{-3}$ & $9.36 \\times 10^{-4}$ & 16 & 80 & 0.25 \\\\\nS03 & $1.83 \\times 10^{-3}$ & $2.42 \\times 10^{-3}$ & 32 & 50 & 0.50 \\\\\nS04 & $1.53 \\times 10^{-3}$ & $1.38 \\times 10^{-5}$ & 64 & 100 & 0.25 \\\\\nS05 & $1.83 \\times 10^{-3}$ & $2.42 \\times 10^{-3}$ & 32 & 50 & 0.50 \\\\\nS06 & $3.42 \\times 10^{-4}$ & $8.51 \\times 10^{-3}$ & 32 & 100 & 0.25 \\\\\nS07 & $1.63 \\times 10^{-3}$ & $1.07 \\times 10^{-5}$ & 32 & 50 & 0.25 \\\\\nS08 & $1.53 \\times 10^{-3}$ & $1.38 \\times 10^{-5}$ & 64 & 100 & 0.25 \\\\\nS09 & $4.88 \\times 10^{-3}$ & $6.17 \\times 10^{-3}$ & 32 & 80 & 0.50 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\vspace{0.4cm} \n\n\n\\begin{tabular}{l cccc}\n\\toprule\n\\textbf{} & $\\boldsymbol{F_1}$ & $\\boldsymbol{D}$ & $\\boldsymbol{K_t}$ & $\\boldsymbol{K_s}$ \\\\\n\\midrule\n\\textbf{Range} & \\{8, 16\\} & \\{1, 2\\} & \\{51, 101, 125, 151, 201\\} & \\{8, 15, 25, 35, 45\\} \\\\\n\\midrule\nS01 & 16 & 2 & 151 & 35 \\\\\nS02 & 8 & 1 & 151 & 15 \\\\\nS03 & 8 & 2 & 51 & 45 \\\\\nS04 & 8 & 1 & 101 & 35 \\\\\nS05 & 8 & 2 & 51 & 45 \\\\\nS06 & 16 & 1 & 51 & 25 \\\\\nS07 & 8 & 1 & 101 & 15 \\\\\nS08 & 8 & 1 & 101 & 35 \\\\\nS09 & 8 & 2 & 101 & 25 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\end{table*}",
+          "table_text": "caption: Hyperparameter search space and best configuration per subject for EEGNet\nLR | Weight Decay | Batch Size | Epochs | Dropout\nRange | [10^ -4 , 10^ -2 ] | [10^ -5 , 10^ -2 ] | \\ 16, 32, 64\\ | \\ 50, 80, 100\\ | \\ 0.25, 0.50\\\nS01 | 1.34 10^ -3 | 1.43 10^ -4 | 32 | 50 | 0.50\nS02 | 1.08 10^ -3 | 9.36 10^ -4 | 16 | 80 | 0.25\nS03 | 1.83 10^ -3 | 2.42 10^ -3 | 32 | 50 | 0.50\nS04 | 1.53 10^ -3 | 1.38 10^ -5 | 64 | 100 | 0.25\nS05 | 1.83 10^ -3 | 2.42 10^ -3 | 32 | 50 | 0.50\nS06 | 3.42 10^ -4 | 8.51 10^ -3 | 32 | 100 | 0.25\nS07 | 1.63 10^ -3 | 1.07 10^ -5 | 32 | 50 | 0.25\nS08 | 1.53 10^ -3 | 1.38 10^ -5 | 64 | 100 | 0.25\nS09 | 4.88 10^ -3 | 6.17 10^ -3 | 32 | 80 | 0.50",
+          "rows": [
+            [
+              "LR",
+              "Weight Decay",
+              "Batch Size",
+              "Epochs",
+              "Dropout"
+            ],
+            [
+              "Range",
+              "[10^ -4 , 10^ -2 ]",
+              "[10^ -5 , 10^ -2 ]",
+              "\\ 16, 32, 64\\",
+              "\\ 50, 80, 100\\",
+              "\\ 0.25, 0.50\\"
+            ],
+            [
+              "S01",
+              "1.34 10^ -3",
+              "1.43 10^ -4",
+              "32",
+              "50",
+              "0.50"
+            ],
+            [
+              "S02",
+              "1.08 10^ -3",
+              "9.36 10^ -4",
+              "16",
+              "80",
+              "0.25"
+            ],
+            [
+              "S03",
+              "1.83 10^ -3",
+              "2.42 10^ -3",
+              "32",
+              "50",
+              "0.50"
+            ],
+            [
+              "S04",
+              "1.53 10^ -3",
+              "1.38 10^ -5",
+              "64",
+              "100",
+              "0.25"
+            ],
+            [
+              "S05",
+              "1.83 10^ -3",
+              "2.42 10^ -3",
+              "32",
+              "50",
+              "0.50"
+            ],
+            [
+              "S06",
+              "3.42 10^ -4",
+              "8.51 10^ -3",
+              "32",
+              "100",
+              "0.25"
+            ],
+            [
+              "S07",
+              "1.63 10^ -3",
+              "1.07 10^ -5",
+              "32",
+              "50",
+              "0.25"
+            ],
+            [
+              "S08",
+              "1.53 10^ -3",
+              "1.38 10^ -5",
+              "64",
+              "100",
+              "0.25"
+            ],
+            [
+              "S09",
+              "4.88 10^ -3",
+              "6.17 10^ -3",
+              "32",
+              "80",
+              "0.50"
+            ]
+          ],
+          "numbers": [
+            "2",
+            "0.1",
+            "10",
+            "-4",
+            "10",
+            "-2",
+            "10",
+            "-5",
+            "10",
+            "-2",
+            "16",
+            "32",
+            "64",
+            "50",
+            "80",
+            "100",
+            "0.25",
+            "0.50",
+            "1",
+            "1.34",
+            "10",
+            "-3",
+            "1.43",
+            "10",
+            "-4",
+            "32",
+            "50",
+            "0.50",
+            "2",
+            "1.08",
+            "10",
+            "-3",
+            "9.36",
+            "10",
+            "-4",
+            "16",
+            "80",
+            "0.25",
+            "3",
+            "1.83",
+            "10",
+            "-3",
+            "2.42",
+            "10",
+            "-3",
+            "32",
+            "50",
+            "0.50",
+            "4",
+            "1.53",
+            "10",
+            "-3",
+            "1.38",
+            "10",
+            "-5",
+            "64",
+            "100",
+            "0.25",
+            "5",
+            "1.83",
+            "10",
+            "-3",
+            "2.42",
+            "10",
+            "-3",
+            "32",
+            "50",
+            "0.50",
+            "6",
+            "3.42",
+            "10",
+            "-4",
+            "8.51",
+            "10",
+            "-3",
+            "32",
+            "100",
+            "0.25",
+            "7",
+            "1.63",
+            "10",
+            "-3",
+            "1.07",
+            "10",
+            "-5",
+            "32",
+            "50",
+            "0.25",
+            "8",
+            "1.53",
+            "10",
+            "-3",
+            "1.38",
+            "10",
+            "-5",
+            "64",
+            "100",
+            "0.25",
+            "9",
+            "4.88",
+            "10",
+            "-3",
+            "6.17",
+            "10",
+            "-3",
+            "32",
+            "80",
+            "0.50",
+            "0.4",
+            "1",
+            "8",
+            "16",
+            "1",
+            "2",
+            "51",
+            "101",
+            "125",
+            "151",
+            "201",
+            "8",
+            "15",
+            "25",
+            "35",
+            "45",
+            "1",
+            "16",
+            "2",
+            "151",
+            "35",
+            "2",
+            "8",
+            "1",
+            "151",
+            "15",
+            "3",
+            "8",
+            "2",
+            "51",
+            "45",
+            "4",
+            "8",
+            "1",
+            "101",
+            "35",
+            "5",
+            "8",
+            "2",
+            "51",
+            "45",
+            "6",
+            "16",
+            "1",
+            "51",
+            "25",
+            "7",
+            "8",
+            "1",
+            "101",
+            "15",
+            "8",
+            "8",
+            "1",
+            "101",
+            "35",
+            "9",
+            "8",
+            "2",
+            "101",
+            "25"
+          ]
+        },
+        {
+          "table_id": "s024_t004",
+          "caption": "Hyperparameter search space and best configuration for CSPNet",
+          "label": "tab:cspnet_tuev_hps",
+          "raw_latex": "\\begin{table*}[htbp]\n\\centering\n\\caption{Hyperparameter search space and best configuration for \\textbf{CSPNet} on \\textbf{TUEV}. $\\boldsymbol{F_s}$: spatial depth multiplier; $\\boldsymbol{F_t}$: number of temporal filters;  $\\boldsymbol{K_t}$: temporal kernel size; $\\boldsymbol{P_{\\mathrm{size}}}$: pooling size; $\\boldsymbol{P_{\\mathrm{stride}}}$: pooling stride.}\n\\label{tab:cspnet_tuev_hps}\n\n\n\\vspace{0.1cm}\n\\begin{tabular}{l ccccc}\n\\toprule\n\\textbf{} & \\textbf{LR} & \\textbf{Weight Decay} & \\textbf{Batch Size} & \\textbf{Epochs} & $\\boldsymbol{F_s}$ \\\\\n\\midrule\n\\textbf{Range} & $[10^{-4}, 10^{-2}]$ & $[10^{-5}, 10^{-2}]$ & \\{16, 32, 64, 128\\} & \\{50, 80, 100\\} & \\{2, 4\\} \\\\\n\\midrule\n\\textbf{TUEV} & $3.62 \\times 10^{-4}$ & $3.99 \\times 10^{-5}$ & 128 & 100 & 2 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\vspace{0.4cm} \n\n\n\\begin{tabular}{l ccccc}\n\\toprule\n\\textbf{} & \\textbf{Dropout} & $\\boldsymbol{F_t}$ & $\\boldsymbol{K_t}$ & $\\boldsymbol{P_{size}}$ & $\\boldsymbol{P_{stride}}$ \\\\\n\\midrule\n\\textbf{Range} & \\{0.25, 0.5, 0.75\\} & \\{10, 20, 30\\} & \\{15, 25, 35\\} & \\{50, 100\\} & \\{25, 50\\} \\\\\n\\midrule\n\\textbf{TUEV} & 0.5 & 30 & 15 & 100 & 50 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\end{table*}",
+          "table_text": "caption: Hyperparameter search space and best configuration for CSPNet\nLR | Weight Decay | Batch Size | Epochs | F_s\nRange | [10^ -4 , 10^ -2 ] | [10^ -5 , 10^ -2 ] | \\ 16, 32, 64, 128\\ | \\ 50, 80, 100\\ | \\ 2, 4\\\nTUEV | 3.62 10^ -4 | 3.99 10^ -5 | 128 | 100 | 2",
+          "rows": [
+            [
+              "LR",
+              "Weight Decay",
+              "Batch Size",
+              "Epochs",
+              "F_s"
+            ],
+            [
+              "Range",
+              "[10^ -4 , 10^ -2 ]",
+              "[10^ -5 , 10^ -2 ]",
+              "\\ 16, 32, 64, 128\\",
+              "\\ 50, 80, 100\\",
+              "\\ 2, 4\\"
+            ],
+            [
+              "TUEV",
+              "3.62 10^ -4",
+              "3.99 10^ -5",
+              "128",
+              "100",
+              "2"
+            ]
+          ],
+          "numbers": [
+            "0.1",
+            "10",
+            "-4",
+            "10",
+            "-2",
+            "10",
+            "-5",
+            "10",
+            "-2",
+            "16",
+            "32",
+            "64",
+            "128",
+            "50",
+            "80",
+            "100",
+            "2",
+            "4",
+            "3.62",
+            "10",
+            "-4",
+            "3.99",
+            "10",
+            "-5",
+            "128",
+            "100",
+            "2",
+            "0.4",
+            "0.25",
+            "0.5",
+            "0.75",
+            "10",
+            "20",
+            "30",
+            "15",
+            "25",
+            "35",
+            "50",
+            "100",
+            "25",
+            "50",
+            "0.5",
+            "30",
+            "15",
+            "100",
+            "50"
+          ]
+        },
+        {
+          "table_id": "s024_t005",
+          "caption": "Hyperparameter search space and best configuration for CSPNet",
+          "label": "tab:cspnet_tuab_hps",
+          "raw_latex": "\\begin{table*}[htbp]\n\\centering\n\\caption{Hyperparameter search space and best configuration for \\textbf{CSPNet} on \\textbf{TUAB}.}\n\\label{tab:cspnet_tuab_hps}\n\n\n\\vspace{0.1cm}\n\\begin{tabular}{l ccccc}\n\\toprule\n\\textbf{} & \\textbf{LR} & \\textbf{Weight Decay} & \\textbf{Batch Size} & \\textbf{Epochs} & $\\boldsymbol{F_s}$ \\\\\n\\midrule\n\\textbf{Range} & $[10^{-4}, 5 \\times 10^{-3}]$ & $[10^{-5}, 10^{-2}]$ & \\{32, 64, 128\\} & \\{50, 80, 100\\} & \\{2, 4\\} \\\\\n\\midrule\n\\textbf{TUAB} & $3.61 \\times 10^{-4}$ & $9.56 \\times 10^{-3}$ & 64 & 80 & 2 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\vspace{0.4cm} \n\n\n\\begin{tabular}{l ccccc}\n\\toprule\n\\textbf{} & \\textbf{Dropout} & $\\boldsymbol{F_t}$ & $\\boldsymbol{K_t}$ & $\\boldsymbol{P_{size}}$ & $\\boldsymbol{P_{stride}}$ \\\\\n\\midrule\n\\textbf{Range} & \\{0.25, 0.5, 0.75\\} & \\{10, 20, 30\\} & \\{15, 25, 35\\} & \\{50, 100\\} & \\{25, 50\\} \\\\\n\\midrule\n\\textbf{TUAB} & 0.25 & 10 & 15 & 50 & 50 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\end{table*}",
+          "table_text": "caption: Hyperparameter search space and best configuration for CSPNet\nLR | Weight Decay | Batch Size | Epochs | F_s\nRange | [10^ -4 , 5 10^ -3 ] | [10^ -5 , 10^ -2 ] | \\ 32, 64, 128\\ | \\ 50, 80, 100\\ | \\ 2, 4\\\nTUAB | 3.61 10^ -4 | 9.56 10^ -3 | 64 | 80 | 2",
+          "rows": [
+            [
+              "LR",
+              "Weight Decay",
+              "Batch Size",
+              "Epochs",
+              "F_s"
+            ],
+            [
+              "Range",
+              "[10^ -4 , 5 10^ -3 ]",
+              "[10^ -5 , 10^ -2 ]",
+              "\\ 32, 64, 128\\",
+              "\\ 50, 80, 100\\",
+              "\\ 2, 4\\"
+            ],
+            [
+              "TUAB",
+              "3.61 10^ -4",
+              "9.56 10^ -3",
+              "64",
+              "80",
+              "2"
+            ]
+          ],
+          "numbers": [
+            "0.1",
+            "10",
+            "-4",
+            "5",
+            "10",
+            "-3",
+            "10",
+            "-5",
+            "10",
+            "-2",
+            "32",
+            "64",
+            "128",
+            "50",
+            "80",
+            "100",
+            "2",
+            "4",
+            "3.61",
+            "10",
+            "-4",
+            "9.56",
+            "10",
+            "-3",
+            "64",
+            "80",
+            "2",
+            "0.4",
+            "0.25",
+            "0.5",
+            "0.75",
+            "10",
+            "20",
+            "30",
+            "15",
+            "25",
+            "35",
+            "50",
+            "100",
+            "25",
+            "50",
+            "0.25",
+            "10",
+            "15",
+            "50",
+            "50"
+          ]
+        },
+        {
+          "table_id": "s024_t006",
+          "caption": "Hyperparameter search space and best configuration per subject for CSPNet",
+          "label": "tab:cspnet_tuab_loo_hps",
+          "raw_latex": "\\begin{table*}[htbp]\n\\centering\n\\caption{Hyperparameter search space and best configuration per subject for \\textbf{CSPNet} on \\textbf{BCI Competition IV-2b}.}\n\\label{tab:cspnet_tuab_loo_hps}\n\n\n\\vspace{0.1cm}\n\\begin{tabular}{l cccc}\n\\toprule\n\\textbf{} & \\textbf{LR} & \\textbf{Weight Decay} & \\textbf{Batch Size} & \\textbf{Epochs} \\\\\n\\midrule\n\\textbf{Range} & $[10^{-4}, 10^{-2}]$ & $[10^{-5}, 10^{-2}]$ & \\{16, 32, 64, 128\\} & \\{20, 30, 40, 50, 100\\} \\\\\n\\midrule\nS01 & $1.35 \\times 10^{-3}$ & $1.41 \\times 10^{-3}$ & 64 & 30 \\\\\nS02 & $1.37 \\times 10^{-3}$ & $5.34 \\times 10^{-4}$ & 64 & 50 \\\\\nS03 & $1.92 \\times 10^{-3}$ & $1.79 \\times 10^{-5}$ & 128 & 50 \\\\\nS04 & $2.26 \\times 10^{-3}$ & $5.25 \\times 10^{-4}$ & 16 & 20 \\\\\nS05 & $5.61 \\times 10^{-4}$ & $7.11 \\times 10^{-3}$ & 64 & 100 \\\\\nS06 & $6.22 \\times 10^{-4}$ & $1.42 \\times 10^{-5}$ & 64 & 50 \\\\\nS07 & $2.47 \\times 10^{-3}$ & $7.71 \\times 10^{-4}$ & 16 & 50 \\\\\nS08 & $1.16 \\times 10^{-4}$ & $3.36 \\times 10^{-3}$ & 128 & 30 \\\\\nS09 & $6.76 \\times 10^{-3}$ & $3.55 \\times 10^{-3}$ & 128 & 30 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\vspace{0.4cm} \n\n\n\\begin{tabular}{l cccccc}\n\\toprule\n\\textbf{} & \\textbf{Dropout} & $\\boldsymbol{F_s}$ & $\\boldsymbol{F_t}$ & $\\boldsymbol{K_t}$ & $\\boldsymbol{P_{size}}$ & $\\boldsymbol{P_{stride}}$ \\\\\n\\midrule\n\\textbf{Range} & \\{0.25, 0.5, 0.75\\} & \\{2, 4\\} & \\{10, 20, 30\\} & \\{15, 25, 35\\} & \\{50, 100\\} & \\{25, 50\\} \\\\\n\\midrule\nS01 & 0.50 & 2 & 20 & 15 & 50 & 50 \\\\\nS02 & 0.75 & 2 & 20 & 15 & 100 & 50 \\\\\nS03 & 0.25 & 2 & 20 & 25 & 100 & 50 \\\\\nS04 & 0.75 & 2 & 10 & 35 & 50 & 50 \\\\\nS05 & 0.75 & 4 & 10 & 35 & 50 & 25 \\\\\nS06 & 0.50 & 4 & 20 & 25 & 50 & 25 \\\\\nS07 & 0.50 & 2 & 10 & 15 & 50 & 50 \\\\\nS08 & 0.75 & 4 & 20 & 25 & 100 & 25 \\\\\nS09 & 0.25 & 2 & 10 & 35 & 100 & 50 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\end{table*}",
+          "table_text": "caption: Hyperparameter search space and best configuration per subject for CSPNet\nLR | Weight Decay | Batch Size | Epochs\nRange | [10^ -4 , 10^ -2 ] | [10^ -5 , 10^ -2 ] | \\ 16, 32, 64, 128\\ | \\ 20, 30, 40, 50, 100\\\nS01 | 1.35 10^ -3 | 1.41 10^ -3 | 64 | 30\nS02 | 1.37 10^ -3 | 5.34 10^ -4 | 64 | 50\nS03 | 1.92 10^ -3 | 1.79 10^ -5 | 128 | 50\nS04 | 2.26 10^ -3 | 5.25 10^ -4 | 16 | 20\nS05 | 5.61 10^ -4 | 7.11 10^ -3 | 64 | 100\nS06 | 6.22 10^ -4 | 1.42 10^ -5 | 64 | 50\nS07 | 2.47 10^ -3 | 7.71 10^ -4 | 16 | 50\nS08 | 1.16 10^ -4 | 3.36 10^ -3 | 128 | 30\nS09 | 6.76 10^ -3 | 3.55 10^ -3 | 128 | 30",
+          "rows": [
+            [
+              "LR",
+              "Weight Decay",
+              "Batch Size",
+              "Epochs"
+            ],
+            [
+              "Range",
+              "[10^ -4 , 10^ -2 ]",
+              "[10^ -5 , 10^ -2 ]",
+              "\\ 16, 32, 64, 128\\",
+              "\\ 20, 30, 40, 50, 100\\"
+            ],
+            [
+              "S01",
+              "1.35 10^ -3",
+              "1.41 10^ -3",
+              "64",
+              "30"
+            ],
+            [
+              "S02",
+              "1.37 10^ -3",
+              "5.34 10^ -4",
+              "64",
+              "50"
+            ],
+            [
+              "S03",
+              "1.92 10^ -3",
+              "1.79 10^ -5",
+              "128",
+              "50"
+            ],
+            [
+              "S04",
+              "2.26 10^ -3",
+              "5.25 10^ -4",
+              "16",
+              "20"
+            ],
+            [
+              "S05",
+              "5.61 10^ -4",
+              "7.11 10^ -3",
+              "64",
+              "100"
+            ],
+            [
+              "S06",
+              "6.22 10^ -4",
+              "1.42 10^ -5",
+              "64",
+              "50"
+            ],
+            [
+              "S07",
+              "2.47 10^ -3",
+              "7.71 10^ -4",
+              "16",
+              "50"
+            ],
+            [
+              "S08",
+              "1.16 10^ -4",
+              "3.36 10^ -3",
+              "128",
+              "30"
+            ],
+            [
+              "S09",
+              "6.76 10^ -3",
+              "3.55 10^ -3",
+              "128",
+              "30"
+            ]
+          ],
+          "numbers": [
+            "2",
+            "0.1",
+            "10",
+            "-4",
+            "10",
+            "-2",
+            "10",
+            "-5",
+            "10",
+            "-2",
+            "16",
+            "32",
+            "64",
+            "128",
+            "20",
+            "30",
+            "40",
+            "50",
+            "100",
+            "1",
+            "1.35",
+            "10",
+            "-3",
+            "1.41",
+            "10",
+            "-3",
+            "64",
+            "30",
+            "2",
+            "1.37",
+            "10",
+            "-3",
+            "5.34",
+            "10",
+            "-4",
+            "64",
+            "50",
+            "3",
+            "1.92",
+            "10",
+            "-3",
+            "1.79",
+            "10",
+            "-5",
+            "128",
+            "50",
+            "4",
+            "2.26",
+            "10",
+            "-3",
+            "5.25",
+            "10",
+            "-4",
+            "16",
+            "20",
+            "5",
+            "5.61",
+            "10",
+            "-4",
+            "7.11",
+            "10",
+            "-3",
+            "64",
+            "100",
+            "6",
+            "6.22",
+            "10",
+            "-4",
+            "1.42",
+            "10",
+            "-5",
+            "64",
+            "50",
+            "7",
+            "2.47",
+            "10",
+            "-3",
+            "7.71",
+            "10",
+            "-4",
+            "16",
+            "50",
+            "8",
+            "1.16",
+            "10",
+            "-4",
+            "3.36",
+            "10",
+            "-3",
+            "128",
+            "30",
+            "9",
+            "6.76",
+            "10",
+            "-3",
+            "3.55",
+            "10",
+            "-3",
+            "128",
+            "30",
+            "0.4",
+            "0.25",
+            "0.5",
+            "0.75",
+            "2",
+            "4",
+            "10",
+            "20",
+            "30",
+            "15",
+            "25",
+            "35",
+            "50",
+            "100",
+            "25",
+            "50",
+            "1",
+            "0.50",
+            "2",
+            "20",
+            "15",
+            "50",
+            "50",
+            "2",
+            "0.75",
+            "2",
+            "20",
+            "15",
+            "100",
+            "50",
+            "3",
+            "0.25",
+            "2",
+            "20",
+            "25",
+            "100",
+            "50",
+            "4",
+            "0.75",
+            "2",
+            "10",
+            "35",
+            "50",
+            "50",
+            "5",
+            "0.75",
+            "4",
+            "10",
+            "35",
+            "50",
+            "25",
+            "6",
+            "0.50",
+            "4",
+            "20",
+            "25",
+            "50",
+            "25",
+            "7",
+            "0.50",
+            "2",
+            "10",
+            "15",
+            "50",
+            "50",
+            "8",
+            "0.75",
+            "4",
+            "20",
+            "25",
+            "100",
+            "25",
+            "9",
+            "0.25",
+            "2",
+            "10",
+            "35",
+            "100",
+            "50"
+          ]
+        },
+        {
+          "table_id": "s024_t007",
+          "caption": "Hyperparameter search space and best configuration for TSEFFNet",
+          "label": "tab:tseffnet_tuev_hps",
+          "raw_latex": "\\begin{table*}[htbp]\n\\centering\n\\caption{Hyperparameter search space and best configuration for \\textbf{TSEFFNet} on \\textbf{TUEV}. $\\alpha_{BN}$: batch normalization momentum; $r$: SE block reduction ratio.}\n\\label{tab:tseffnet_tuev_hps}\n\n\n\\vspace{0.1cm}\n\\begin{tabular}{l cccc}\n\\toprule\n\\textbf{} & \\textbf{LR} & \\textbf{Weight Decay} & \\textbf{Batch Size} & \\textbf{Epochs} \\\\\n\\midrule\n\\textbf{Range} & $[10^{-4}, 10^{-2}]$ & $[10^{-5}, 10^{-2}]$ & \\{16, 32, 64, 128\\} & \\{50, 80, 100\\} \\\\\n\\midrule\n\\textbf{TUEV} & $2.32 \\times 10^{-3}$ & $3.60 \\times 10^{-5}$ & 16 & 80 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\vspace{0.4cm} \n\n\n\\begin{tabular}{l ccc}\n\\toprule\n\\textbf{} & \\textbf{Dropout} & $\\boldsymbol{\\alpha_{BN}}$ & $\\boldsymbol{r}$ \\\\\n\\midrule\n\\textbf{Range} & \\{0.25, 0.5, 0.75\\} & \\{0.01, 0.1\\} & \\{4, 8\\} \\\\\n\\midrule\n\\textbf{TUEV} & 0.75 & 0.1 & 8 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\end{table*}",
+          "table_text": "caption: Hyperparameter search space and best configuration for TSEFFNet\nLR | Weight Decay | Batch Size | Epochs\nRange | [10^ -4 , 10^ -2 ] | [10^ -5 , 10^ -2 ] | \\ 16, 32, 64, 128\\ | \\ 50, 80, 100\\\nTUEV | 2.32 10^ -3 | 3.60 10^ -5 | 16 | 80",
+          "rows": [
+            [
+              "LR",
+              "Weight Decay",
+              "Batch Size",
+              "Epochs"
+            ],
+            [
+              "Range",
+              "[10^ -4 , 10^ -2 ]",
+              "[10^ -5 , 10^ -2 ]",
+              "\\ 16, 32, 64, 128\\",
+              "\\ 50, 80, 100\\"
+            ],
+            [
+              "TUEV",
+              "2.32 10^ -3",
+              "3.60 10^ -5",
+              "16",
+              "80"
+            ]
+          ],
+          "numbers": [
+            "0.1",
+            "10",
+            "-4",
+            "10",
+            "-2",
+            "10",
+            "-5",
+            "10",
+            "-2",
+            "16",
+            "32",
+            "64",
+            "128",
+            "50",
+            "80",
+            "100",
+            "2.32",
+            "10",
+            "-3",
+            "3.60",
+            "10",
+            "-5",
+            "16",
+            "80",
+            "0.4",
+            "0.25",
+            "0.5",
+            "0.75",
+            "0.01",
+            "0.1",
+            "4",
+            "8",
+            "0.75",
+            "0.1",
+            "8"
+          ]
+        },
+        {
+          "table_id": "s024_t008",
+          "caption": "Hyperparameter search space and best configuration for TSEFFNet",
+          "label": "tab:tseffnet_tuab_hps",
+          "raw_latex": "\\begin{table*}[htbp]\n\\centering\n\\caption{Hyperparameter search space and best configuration for \\textbf{TSEFFNet} on \\textbf{TUAB}.}\n\\label{tab:tseffnet_tuab_hps}\n\n\n\\vspace{0.1cm}\n\\begin{tabular}{l cccc}\n\\toprule\n\\textbf{} & \\textbf{LR} & \\textbf{Weight Decay} & \\textbf{Batch Size} & \\textbf{Epochs} \\\\\n\\midrule\n\\textbf{Range} & $[10^{-4}, 10^{-2}]$ & $[10^{-5}, 10^{-2}]$ & \\{16, 32, 64, 128\\} & \\{50, 80, 100\\} \\\\\n\\midrule\n\\textbf{TUAB} & $3.11 \\times 10^{-4}$ & $1.14 \\times 10^{-5}$ & 64 & 80 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\vspace{0.4cm} \n\n\n\\begin{tabular}{l ccc}\n\\toprule\n\\textbf{} & \\textbf{Dropout} & $\\boldsymbol{\\alpha_{BN}}$ & $\\boldsymbol{r}$ \\\\\n\\midrule\n\\textbf{Range} & \\{0.25, 0.5, 0.75\\} & \\{0.01, 0.1\\} & \\{4, 8\\} \\\\\n\\midrule\n\\textbf{TUAB} & 0.25 & 0.01 & 8 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\end{table*}",
+          "table_text": "caption: Hyperparameter search space and best configuration for TSEFFNet\nLR | Weight Decay | Batch Size | Epochs\nRange | [10^ -4 , 10^ -2 ] | [10^ -5 , 10^ -2 ] | \\ 16, 32, 64, 128\\ | \\ 50, 80, 100\\\nTUAB | 3.11 10^ -4 | 1.14 10^ -5 | 64 | 80",
+          "rows": [
+            [
+              "LR",
+              "Weight Decay",
+              "Batch Size",
+              "Epochs"
+            ],
+            [
+              "Range",
+              "[10^ -4 , 10^ -2 ]",
+              "[10^ -5 , 10^ -2 ]",
+              "\\ 16, 32, 64, 128\\",
+              "\\ 50, 80, 100\\"
+            ],
+            [
+              "TUAB",
+              "3.11 10^ -4",
+              "1.14 10^ -5",
+              "64",
+              "80"
+            ]
+          ],
+          "numbers": [
+            "0.1",
+            "10",
+            "-4",
+            "10",
+            "-2",
+            "10",
+            "-5",
+            "10",
+            "-2",
+            "16",
+            "32",
+            "64",
+            "128",
+            "50",
+            "80",
+            "100",
+            "3.11",
+            "10",
+            "-4",
+            "1.14",
+            "10",
+            "-5",
+            "64",
+            "80",
+            "0.4",
+            "0.25",
+            "0.5",
+            "0.75",
+            "0.01",
+            "0.1",
+            "4",
+            "8",
+            "0.25",
+            "0.01",
+            "8"
+          ]
+        },
+        {
+          "table_id": "s024_t009",
+          "caption": "Hyperparameter space and best configuration per subject for TS-SEFFNet",
+          "label": "tab:TS-SEFFNet_tuab_loo_hps",
+          "raw_latex": "\\begin{table*}[htbp]\n\\centering\n\\caption{Hyperparameter space and best configuration per subject for \\textbf{TS-SEFFNet} on \\textbf{BCI Competition IV-2b}.}\n\\label{tab:TS-SEFFNet_tuab_loo_hps}\n\n\n\\vspace{0.1cm}\n\\begin{tabular}{l cccc}\n\\toprule\n\\textbf{} & \\textbf{LR} & \\textbf{Weight Decay} & \\textbf{Batch Size} & \\textbf{Epochs} \\\\\n\\midrule\n\\textbf{Range} & $[10^{-4}, 10^{-2}]$ & $[10^{-5}, 10^{-2}]$ & \\{16, 32, 64, 128\\} & \\{20, 30, 40, 50, 100\\} \\\\\n\\midrule\nS01 & $1.46 \\times 10^{-4}$ & $3.22 \\times 10^{-4}$ & 32 & 40 \\\\\nS02 & $2.51 \\times 10^{-4}$ & $3.49 \\times 10^{-4}$ & 128 & 20 \\\\\nS03 & $1.66 \\times 10^{-4}$ & $4.83 \\times 10^{-5}$ & 32 & 20 \\\\\nS04 & $2.18 \\times 10^{-3}$ & $9.95 \\times 10^{-4}$ & 128 & 40 \\\\\nS05 & $1.18 \\times 10^{-4}$ & $2.49 \\times 10^{-4}$ & 64 & 100 \\\\\nS06 & $1.39 \\times 10^{-3}$ & $2.02 \\times 10^{-3}$ & 128 & 20 \\\\\nS07 & $1.18 \\times 10^{-4}$ & $2.49 \\times 10^{-4}$ & 64 & 100 \\\\\nS08 & $2.18 \\times 10^{-3}$ & $5.52 \\times 10^{-4}$ & 128 & 20 \\\\\nS09 & $2.36 \\times 10^{-4}$ & $4.76 \\times 10^{-3}$ & 64 & 30 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\vspace{0.4cm} \n\n\n\\begin{tabular}{l ccc}\n\\toprule\n\\textbf{} & \\textbf{Dropout} & $\\boldsymbol{\\alpha_{BN}}$ & $\\boldsymbol{r}$ \\\\\n\\midrule\n\\textbf{Range} & \\{0.25, 0.5, 0.75\\} & \\{0.01, 0.1\\} & \\{4, 8\\} \\\\\n\\midrule\nS01 & 0.75 & 0.01 & 4 \\\\\nS02 & 0.75 & 0.10 & 4 \\\\\nS03 & 0.25 & 0.10 & 4 \\\\\nS04 & 0.75 & 0.10 & 4 \\\\\nS05 & 0.50 & 0.01 & 8 \\\\\nS06 & 0.50 & 0.10 & 8 \\\\\nS07 & 0.50 & 0.01 & 8 \\\\\nS08 & 0.75 & 0.10 & 4 \\\\\nS09 & 0.75 & 0.01 & 4 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\end{table*}",
+          "table_text": "caption: Hyperparameter space and best configuration per subject for TS-SEFFNet\nLR | Weight Decay | Batch Size | Epochs\nRange | [10^ -4 , 10^ -2 ] | [10^ -5 , 10^ -2 ] | \\ 16, 32, 64, 128\\ | \\ 20, 30, 40, 50, 100\\\nS01 | 1.46 10^ -4 | 3.22 10^ -4 | 32 | 40\nS02 | 2.51 10^ -4 | 3.49 10^ -4 | 128 | 20\nS03 | 1.66 10^ -4 | 4.83 10^ -5 | 32 | 20\nS04 | 2.18 10^ -3 | 9.95 10^ -4 | 128 | 40\nS05 | 1.18 10^ -4 | 2.49 10^ -4 | 64 | 100\nS06 | 1.39 10^ -3 | 2.02 10^ -3 | 128 | 20\nS07 | 1.18 10^ -4 | 2.49 10^ -4 | 64 | 100\nS08 | 2.18 10^ -3 | 5.52 10^ -4 | 128 | 20\nS09 | 2.36 10^ -4 | 4.76 10^ -3 | 64 | 30",
+          "rows": [
+            [
+              "LR",
+              "Weight Decay",
+              "Batch Size",
+              "Epochs"
+            ],
+            [
+              "Range",
+              "[10^ -4 , 10^ -2 ]",
+              "[10^ -5 , 10^ -2 ]",
+              "\\ 16, 32, 64, 128\\",
+              "\\ 20, 30, 40, 50, 100\\"
+            ],
+            [
+              "S01",
+              "1.46 10^ -4",
+              "3.22 10^ -4",
+              "32",
+              "40"
+            ],
+            [
+              "S02",
+              "2.51 10^ -4",
+              "3.49 10^ -4",
+              "128",
+              "20"
+            ],
+            [
+              "S03",
+              "1.66 10^ -4",
+              "4.83 10^ -5",
+              "32",
+              "20"
+            ],
+            [
+              "S04",
+              "2.18 10^ -3",
+              "9.95 10^ -4",
+              "128",
+              "40"
+            ],
+            [
+              "S05",
+              "1.18 10^ -4",
+              "2.49 10^ -4",
+              "64",
+              "100"
+            ],
+            [
+              "S06",
+              "1.39 10^ -3",
+              "2.02 10^ -3",
+              "128",
+              "20"
+            ],
+            [
+              "S07",
+              "1.18 10^ -4",
+              "2.49 10^ -4",
+              "64",
+              "100"
+            ],
+            [
+              "S08",
+              "2.18 10^ -3",
+              "5.52 10^ -4",
+              "128",
+              "20"
+            ],
+            [
+              "S09",
+              "2.36 10^ -4",
+              "4.76 10^ -3",
+              "64",
+              "30"
+            ]
+          ],
+          "numbers": [
+            "2",
+            "0.1",
+            "10",
+            "-4",
+            "10",
+            "-2",
+            "10",
+            "-5",
+            "10",
+            "-2",
+            "16",
+            "32",
+            "64",
+            "128",
+            "20",
+            "30",
+            "40",
+            "50",
+            "100",
+            "1",
+            "1.46",
+            "10",
+            "-4",
+            "3.22",
+            "10",
+            "-4",
+            "32",
+            "40",
+            "2",
+            "2.51",
+            "10",
+            "-4",
+            "3.49",
+            "10",
+            "-4",
+            "128",
+            "20",
+            "3",
+            "1.66",
+            "10",
+            "-4",
+            "4.83",
+            "10",
+            "-5",
+            "32",
+            "20",
+            "4",
+            "2.18",
+            "10",
+            "-3",
+            "9.95",
+            "10",
+            "-4",
+            "128",
+            "40",
+            "5",
+            "1.18",
+            "10",
+            "-4",
+            "2.49",
+            "10",
+            "-4",
+            "64",
+            "100",
+            "6",
+            "1.39",
+            "10",
+            "-3",
+            "2.02",
+            "10",
+            "-3",
+            "128",
+            "20",
+            "7",
+            "1.18",
+            "10",
+            "-4",
+            "2.49",
+            "10",
+            "-4",
+            "64",
+            "100",
+            "8",
+            "2.18",
+            "10",
+            "-3",
+            "5.52",
+            "10",
+            "-4",
+            "128",
+            "20",
+            "9",
+            "2.36",
+            "10",
+            "-4",
+            "4.76",
+            "10",
+            "-3",
+            "64",
+            "30",
+            "0.4",
+            "0.25",
+            "0.5",
+            "0.75",
+            "0.01",
+            "0.1",
+            "4",
+            "8",
+            "1",
+            "0.75",
+            "0.01",
+            "4",
+            "2",
+            "0.75",
+            "0.10",
+            "4",
+            "3",
+            "0.25",
+            "0.10",
+            "4",
+            "4",
+            "0.75",
+            "0.10",
+            "4",
+            "5",
+            "0.50",
+            "0.01",
+            "8",
+            "6",
+            "0.50",
+            "0.10",
+            "8",
+            "7",
+            "0.50",
+            "0.01",
+            "8",
+            "8",
+            "0.75",
+            "0.10",
+            "4",
+            "9",
+            "0.75",
+            "0.01",
+            "4"
+          ]
+        },
+        {
+          "table_id": "s024_t010",
+          "caption": "Hyperparameter search space and best configuration for MSCFormer",
+          "label": "tab:mscformer_tuev_hps",
+          "raw_latex": "\\begin{table*}[htbp]\n\\centering\n\\caption{Hyperparameter search space and best configuration for \\textbf{MSCFormer} on the \\textbf{TUEV} dataset. $\\boldsymbol{F_1}$: number of temporal filters per branch; $\\boldsymbol{D}$: number of Transformer encoder layers; $\\boldsymbol{P_{size}}$: temporal pooling window size.}\n\\label{tab:mscformer_tuev_hps}\n\n\n\\vspace{0.1cm}\n\\begin{tabular}{l cccc}\n\\toprule\n\\textbf{} & \\textbf{LR} & \\textbf{Weight Decay} & \\textbf{Batch Size} & \\textbf{Epochs} \\\\\n\\midrule\n\\textbf{Range} & $[10^{-4}, 10^{-2}]$ & $[10^{-5}, 10^{-2}]$ & \\{16, 32, 64, 128\\} & \\{50, 80, 100\\} \\\\\n\\midrule\n\\textbf{TUEV} & $1.22 \\times 10^{-4}$ & $1.85 \\times 10^{-4}$ & 32 & 100 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\vspace{0.4cm} \n\n\n\\begin{tabular}{l cccc}\n\\toprule\n\\textbf{} & \\textbf{Dropout} & $\\boldsymbol{F_1}$ & $\\boldsymbol{D}$ & $\\boldsymbol{P_{size}}$ \\\\\n\\midrule\n\\textbf{Range} & \\{0.25, 0.5\\} & \\{8, 16, 32\\} & \\{1, 3, 5, 10, 12\\} & \\{45, 52, 60\\} \\\\\n\\midrule\n\\textbf{TUEV} & 0.25 & 32 & 3 & 52 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\end{table*}",
+          "table_text": "caption: Hyperparameter search space and best configuration for MSCFormer\nLR | Weight Decay | Batch Size | Epochs\nRange | [10^ -4 , 10^ -2 ] | [10^ -5 , 10^ -2 ] | \\ 16, 32, 64, 128\\ | \\ 50, 80, 100\\\nTUEV | 1.22 10^ -4 | 1.85 10^ -4 | 32 | 100",
+          "rows": [
+            [
+              "LR",
+              "Weight Decay",
+              "Batch Size",
+              "Epochs"
+            ],
+            [
+              "Range",
+              "[10^ -4 , 10^ -2 ]",
+              "[10^ -5 , 10^ -2 ]",
+              "\\ 16, 32, 64, 128\\",
+              "\\ 50, 80, 100\\"
+            ],
+            [
+              "TUEV",
+              "1.22 10^ -4",
+              "1.85 10^ -4",
+              "32",
+              "100"
+            ]
+          ],
+          "numbers": [
+            "1",
+            "0.1",
+            "10",
+            "-4",
+            "10",
+            "-2",
+            "10",
+            "-5",
+            "10",
+            "-2",
+            "16",
+            "32",
+            "64",
+            "128",
+            "50",
+            "80",
+            "100",
+            "1.22",
+            "10",
+            "-4",
+            "1.85",
+            "10",
+            "-4",
+            "32",
+            "100",
+            "0.4",
+            "1",
+            "0.25",
+            "0.5",
+            "8",
+            "16",
+            "32",
+            "1",
+            "3",
+            "5",
+            "10",
+            "12",
+            "45",
+            "52",
+            "60",
+            "0.25",
+            "32",
+            "3",
+            "52"
+          ]
+        },
+        {
+          "table_id": "s024_t011",
+          "caption": "Hyperparameter search space and best configuration for MSCFormer",
+          "label": "tab:mscformer_tuab_hps",
+          "raw_latex": "\\begin{table*}[htbp]\n\\centering\n\\caption{Hyperparameter search space and best configuration for \\textbf{MSCFormer} on the \\textbf{TUAB} dataset.}\n\\label{tab:mscformer_tuab_hps}\n\n\n\\vspace{0.1cm}\n\\begin{tabular}{l cccc}\n\\toprule\n\\textbf{} & \\textbf{LR} & \\textbf{Weight Decay} & \\textbf{Batch Size} & \\textbf{Epochs} \\\\\n\\midrule\n\\textbf{Range} & $[10^{-4}, 10^{-3}]$ & $[10^{-5}, 10^{-2}]$ & \\{16, 32, 64\\} & \\{50, 100\\} \\\\\n\\midrule\n\\textbf{TUAB} & $1.22 \\times 10^{-4}$ & $1.85 \\times 10^{-4}$ & 32 & 100 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\vspace{0.4cm} \n\n\n\\begin{tabular}{l cccc}\n\\toprule\n\\textbf{} & \\textbf{Dropout} & $\\boldsymbol{F_1}$ & $\\boldsymbol{D}$ & $\\boldsymbol{P_{size}}$ \\\\\n\\midrule\n\\textbf{Range} & \\{0.25, 0.5\\} & \\{16, 32\\} & \\{3, 6, 9\\} & \\{45, 52, 60\\} \\\\\n\\midrule\n\\textbf{TUAB} & 0.25 & 32 & 3 & 52 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\end{table*}",
+          "table_text": "caption: Hyperparameter search space and best configuration for MSCFormer\nLR | Weight Decay | Batch Size | Epochs\nRange | [10^ -4 , 10^ -3 ] | [10^ -5 , 10^ -2 ] | \\ 16, 32, 64\\ | \\ 50, 100\\\nTUAB | 1.22 10^ -4 | 1.85 10^ -4 | 32 | 100",
+          "rows": [
+            [
+              "LR",
+              "Weight Decay",
+              "Batch Size",
+              "Epochs"
+            ],
+            [
+              "Range",
+              "[10^ -4 , 10^ -3 ]",
+              "[10^ -5 , 10^ -2 ]",
+              "\\ 16, 32, 64\\",
+              "\\ 50, 100\\"
+            ],
+            [
+              "TUAB",
+              "1.22 10^ -4",
+              "1.85 10^ -4",
+              "32",
+              "100"
+            ]
+          ],
+          "numbers": [
+            "0.1",
+            "10",
+            "-4",
+            "10",
+            "-3",
+            "10",
+            "-5",
+            "10",
+            "-2",
+            "16",
+            "32",
+            "64",
+            "50",
+            "100",
+            "1.22",
+            "10",
+            "-4",
+            "1.85",
+            "10",
+            "-4",
+            "32",
+            "100",
+            "0.4",
+            "1",
+            "0.25",
+            "0.5",
+            "16",
+            "32",
+            "3",
+            "6",
+            "9",
+            "45",
+            "52",
+            "60",
+            "0.25",
+            "32",
+            "3",
+            "52"
+          ]
+        },
+        {
+          "table_id": "s024_t012",
+          "caption": "Hyperparameter search space and best configuration per subject for MSCFormer",
+          "label": "tab:mscformer_bci42b_loo_hps",
+          "raw_latex": "\\begin{table*}[htbp]\n\\centering\n\\caption{Hyperparameter search space and best configuration per subject for \\textbf{MSCFormer} on \\textbf{BCI Competition IV-2b}.}\n\\label{tab:mscformer_bci42b_loo_hps}\n\n\n\\vspace{0.1cm}\n\\begin{tabular}{l cccc}\n\\toprule\n\\textbf{} & \\textbf{LR} & \\textbf{Weight Decay} & \\textbf{Batch Size} & \\textbf{Epochs} \\\\\n\\midrule\n\\textbf{Range} & $[10^{-4}, 10^{-2}]$ & $[10^{-5}, 10^{-2}]$ & \\{16, 32, 64, 128\\} & \\{20, 30, 40, 50, 100\\} \\\\\n\\midrule\nS01 & $3.38 \\times 10^{-4}$ & $4.76 \\times 10^{-4}$ & 128 & 100 \\\\\nS02 & $4.33 \\times 10^{-4}$ & $2.14 \\times 10^{-5}$ & 16 & 40 \\\\\nS03 & $2.14 \\times 10^{-4}$ & $1.11 \\times 10^{-5}$ & 16 & 20 \\\\\nS04 & $1.19 \\times 10^{-3}$ & $9.55 \\times 10^{-5}$ & 128 & 100 \\\\\nS05 & $1.19 \\times 10^{-3}$ & $9.55 \\times 10^{-5}$ & 128 & 100 \\\\\nS06 & $5.99 \\times 10^{-4}$ & $6.52 \\times 10^{-5}$ & 16 & 30 \\\\\nS07 & $5.83 \\times 10^{-4}$ & $8.23 \\times 10^{-3}$ & 64 & 20 \\\\\nS08 & $6.31 \\times 10^{-4}$ & $1.38 \\times 10^{-5}$ & 128 & 40 \\\\\nS09 & $5.99 \\times 10^{-4}$ & $6.52 \\times 10^{-5}$ & 16 & 30 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\vspace{0.4cm} \n\n\n\\begin{tabular}{l cccc}\n\\toprule\n\\textbf{} & \\textbf{Dropout} & $\\boldsymbol{F_1}$ & $\\boldsymbol{D}$ & $\\boldsymbol{P_{size}}$ \\\\\n\\midrule\n\\textbf{Range} & \\{0.25, 0.5\\} & \\{8, 16, 32\\} & \\{1, 3, 5, 10, 12\\} & \\{45, 52, 60\\} \\\\\n\\midrule\nS01 & 0.50 & 32 & 1 & 45 \\\\\nS02 & 0.25 & 16 & 1 & 45 \\\\\nS03 & 0.25 & 32 & 5 & 60 \\\\\nS04 & 0.25 & 8 & 10 & 52 \\\\\nS05 & 0.25 & 8 & 10 & 52 \\\\\nS06 & 0.25 & 8 & 10 & 45 \\\\\nS07 & 0.25 & 8 & 3 & 60 \\\\\nS08 & 0.25 & 32 & 10 & 45 \\\\\nS09 & 0.25 & 8 & 10 & 45 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\end{table*}",
+          "table_text": "caption: Hyperparameter search space and best configuration per subject for MSCFormer\nLR | Weight Decay | Batch Size | Epochs\nRange | [10^ -4 , 10^ -2 ] | [10^ -5 , 10^ -2 ] | \\ 16, 32, 64, 128\\ | \\ 20, 30, 40, 50, 100\\\nS01 | 3.38 10^ -4 | 4.76 10^ -4 | 128 | 100\nS02 | 4.33 10^ -4 | 2.14 10^ -5 | 16 | 40\nS03 | 2.14 10^ -4 | 1.11 10^ -5 | 16 | 20\nS04 | 1.19 10^ -3 | 9.55 10^ -5 | 128 | 100\nS05 | 1.19 10^ -3 | 9.55 10^ -5 | 128 | 100\nS06 | 5.99 10^ -4 | 6.52 10^ -5 | 16 | 30\nS07 | 5.83 10^ -4 | 8.23 10^ -3 | 64 | 20\nS08 | 6.31 10^ -4 | 1.38 10^ -5 | 128 | 40\nS09 | 5.99 10^ -4 | 6.52 10^ -5 | 16 | 30",
+          "rows": [
+            [
+              "LR",
+              "Weight Decay",
+              "Batch Size",
+              "Epochs"
+            ],
+            [
+              "Range",
+              "[10^ -4 , 10^ -2 ]",
+              "[10^ -5 , 10^ -2 ]",
+              "\\ 16, 32, 64, 128\\",
+              "\\ 20, 30, 40, 50, 100\\"
+            ],
+            [
+              "S01",
+              "3.38 10^ -4",
+              "4.76 10^ -4",
+              "128",
+              "100"
+            ],
+            [
+              "S02",
+              "4.33 10^ -4",
+              "2.14 10^ -5",
+              "16",
+              "40"
+            ],
+            [
+              "S03",
+              "2.14 10^ -4",
+              "1.11 10^ -5",
+              "16",
+              "20"
+            ],
+            [
+              "S04",
+              "1.19 10^ -3",
+              "9.55 10^ -5",
+              "128",
+              "100"
+            ],
+            [
+              "S05",
+              "1.19 10^ -3",
+              "9.55 10^ -5",
+              "128",
+              "100"
+            ],
+            [
+              "S06",
+              "5.99 10^ -4",
+              "6.52 10^ -5",
+              "16",
+              "30"
+            ],
+            [
+              "S07",
+              "5.83 10^ -4",
+              "8.23 10^ -3",
+              "64",
+              "20"
+            ],
+            [
+              "S08",
+              "6.31 10^ -4",
+              "1.38 10^ -5",
+              "128",
+              "40"
+            ],
+            [
+              "S09",
+              "5.99 10^ -4",
+              "6.52 10^ -5",
+              "16",
+              "30"
+            ]
+          ],
+          "numbers": [
+            "2",
+            "2",
+            "0.1",
+            "10",
+            "-4",
+            "10",
+            "-2",
+            "10",
+            "-5",
+            "10",
+            "-2",
+            "16",
+            "32",
+            "64",
+            "128",
+            "20",
+            "30",
+            "40",
+            "50",
+            "100",
+            "1",
+            "3.38",
+            "10",
+            "-4",
+            "4.76",
+            "10",
+            "-4",
+            "128",
+            "100",
+            "2",
+            "4.33",
+            "10",
+            "-4",
+            "2.14",
+            "10",
+            "-5",
+            "16",
+            "40",
+            "3",
+            "2.14",
+            "10",
+            "-4",
+            "1.11",
+            "10",
+            "-5",
+            "16",
+            "20",
+            "4",
+            "1.19",
+            "10",
+            "-3",
+            "9.55",
+            "10",
+            "-5",
+            "128",
+            "100",
+            "5",
+            "1.19",
+            "10",
+            "-3",
+            "9.55",
+            "10",
+            "-5",
+            "128",
+            "100",
+            "6",
+            "5.99",
+            "10",
+            "-4",
+            "6.52",
+            "10",
+            "-5",
+            "16",
+            "30",
+            "7",
+            "5.83",
+            "10",
+            "-4",
+            "8.23",
+            "10",
+            "-3",
+            "64",
+            "20",
+            "8",
+            "6.31",
+            "10",
+            "-4",
+            "1.38",
+            "10",
+            "-5",
+            "128",
+            "40",
+            "9",
+            "5.99",
+            "10",
+            "-4",
+            "6.52",
+            "10",
+            "-5",
+            "16",
+            "30",
+            "0.4",
+            "1",
+            "0.25",
+            "0.5",
+            "8",
+            "16",
+            "32",
+            "1",
+            "3",
+            "5",
+            "10",
+            "12",
+            "45",
+            "52",
+            "60",
+            "1",
+            "0.50",
+            "32",
+            "1",
+            "45",
+            "2",
+            "0.25",
+            "16",
+            "1",
+            "45",
+            "3",
+            "0.25",
+            "32",
+            "5",
+            "60",
+            "4",
+            "0.25",
+            "8",
+            "10",
+            "52",
+            "5",
+            "0.25",
+            "8",
+            "10",
+            "52",
+            "6",
+            "0.25",
+            "8",
+            "10",
+            "45",
+            "7",
+            "0.25",
+            "8",
+            "3",
+            "60",
+            "8",
+            "0.25",
+            "32",
+            "10",
+            "45",
+            "9",
+            "0.25",
+            "8",
+            "10",
+            "45"
+          ]
+        },
+        {
+          "table_id": "s024_t013",
+          "caption": "Hyperparameter search space and best configuration for CTNet on the TUEV dataset. D",
+          "label": "tab:ctnet_tuev_hps",
+          "raw_latex": "\\begin{table*}[htbp]\n\\centering\n\\caption{Hyperparameter search space and best configuration for CTNet on the TUEV dataset. $\\boldsymbol{D}$: number of Transformer encoder layers; $\\boldsymbol{K_{eeg}}$: temporal convolution kernel size.}\n\\label{tab:ctnet_tuev_hps}\n\n\n\\vspace{0.1cm}\n\\begin{tabular}{l cccc}\n\\toprule\n\\textbf{} & \\textbf{LR} & \\textbf{Batch Size} & \\textbf{Epochs} & \\textbf{Dropout} \\\\\n\\midrule\n\\textbf{Range} & $[10^{-5}, 10^{-2}]$ & \\{16, 32, 64, 128\\} & \\{20, 30, 40, 50\\} & \\{0.25, 0.5\\} \\\\\n\\midrule\n\\textbf{TUEV} & $6.23 \\times 10^{-4}$ & 128 & 40 & 0.5 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\vspace{0.4cm} \n\n\n\\begin{tabular}{l cc}\n\\toprule\n\\textbf{} & $\\boldsymbol{D}$ & $\\boldsymbol{K_{eeg}}$ \\\\\n\\midrule\n\\textbf{Range} & \\{2, 4, 6\\} & \\{16, 32, 64\\} \\\\\n\\midrule\n\\textbf{TUEV} & 6 & 32 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\end{table*}",
+          "table_text": "caption: Hyperparameter search space and best configuration for CTNet on the TUEV dataset. D\nLR | Batch Size | Epochs | Dropout\nRange | [10^ -5 , 10^ -2 ] | \\ 16, 32, 64, 128\\ | \\ 20, 30, 40, 50\\ | \\ 0.25, 0.5\\\nTUEV | 6.23 10^ -4 | 128 | 40 | 0.5",
+          "rows": [
+            [
+              "LR",
+              "Batch Size",
+              "Epochs",
+              "Dropout"
+            ],
+            [
+              "Range",
+              "[10^ -5 , 10^ -2 ]",
+              "\\ 16, 32, 64, 128\\",
+              "\\ 20, 30, 40, 50\\",
+              "\\ 0.25, 0.5\\"
+            ],
+            [
+              "TUEV",
+              "6.23 10^ -4",
+              "128",
+              "40",
+              "0.5"
+            ]
+          ],
+          "numbers": [
+            "0.1",
+            "10",
+            "-5",
+            "10",
+            "-2",
+            "16",
+            "32",
+            "64",
+            "128",
+            "20",
+            "30",
+            "40",
+            "50",
+            "0.25",
+            "0.5",
+            "6.23",
+            "10",
+            "-4",
+            "128",
+            "40",
+            "0.5",
+            "0.4",
+            "2",
+            "4",
+            "6",
+            "16",
+            "32",
+            "64",
+            "6",
+            "32"
+          ]
+        },
+        {
+          "table_id": "s024_t014",
+          "caption": "Hyperparameter search space and best configuration for CTNet",
+          "label": "tab:ctnet_tuab_hps",
+          "raw_latex": "\\begin{table}[htbp]\n\\centering\n\\caption{Hyperparameter search space and best configuration for \\textbf{CTNet} on the \\textbf{TUAB} dataset.}\n\\label{tab:ctnet_tuab_hps}\n\n\n\\vspace{0.1cm}\n\\begin{tabular}{l cccc}\n\\toprule\n\\textbf{} & \\textbf{LR} & \\textbf{Batch Size} & \\textbf{Epochs} & \\textbf{Dropout} \\\\\n\\midrule\n\\textbf{Range} & $[10^{-5}, 10^{-2}]$ & \\{16, 32, 64\\} & \\{20, 30, 40, 50\\} & \\{0.25, 0.5\\} \\\\\n\\midrule\n\\textbf{TUAB} & $7.91 \\times 10^{-5}$ & 16 & 30 & 0.5 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\vspace{0.4cm} \n\n\n\\begin{tabular}{l cc}\n\\toprule\n\\textbf{} & $\\boldsymbol{D}$ & $\\boldsymbol{K_{eeg}}$ \\\\\n\\midrule\n\\textbf{Range} & \\{2, 4, 6\\} & \\{16, 32, 64\\} \\\\\n\\midrule\n\\textbf{TUAB} & 2 & 64 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\end{table}",
+          "table_text": "caption: Hyperparameter search space and best configuration for CTNet\nLR | Batch Size | Epochs | Dropout\nRange | [10^ -5 , 10^ -2 ] | \\ 16, 32, 64\\ | \\ 20, 30, 40, 50\\ | \\ 0.25, 0.5\\\nTUAB | 7.91 10^ -5 | 16 | 30 | 0.5",
+          "rows": [
+            [
+              "LR",
+              "Batch Size",
+              "Epochs",
+              "Dropout"
+            ],
+            [
+              "Range",
+              "[10^ -5 , 10^ -2 ]",
+              "\\ 16, 32, 64\\",
+              "\\ 20, 30, 40, 50\\",
+              "\\ 0.25, 0.5\\"
+            ],
+            [
+              "TUAB",
+              "7.91 10^ -5",
+              "16",
+              "30",
+              "0.5"
+            ]
+          ],
+          "numbers": [
+            "0.1",
+            "10",
+            "-5",
+            "10",
+            "-2",
+            "16",
+            "32",
+            "64",
+            "20",
+            "30",
+            "40",
+            "50",
+            "0.25",
+            "0.5",
+            "7.91",
+            "10",
+            "-5",
+            "16",
+            "30",
+            "0.5",
+            "0.4",
+            "2",
+            "4",
+            "6",
+            "16",
+            "32",
+            "64",
+            "2",
+            "64"
+          ]
+        },
+        {
+          "table_id": "s024_t015",
+          "caption": "Hyperparameter search space and best configuration per subject for CTNet",
+          "label": "tab:ctnet_bci42b_loo_hps",
+          "raw_latex": "\\begin{table}[htbp]\n\\centering\n\\caption{Hyperparameter search space and best configuration per subject for \\textbf{CTNet} on \\textbf{BCI Competition IV-2b}.}\n\\label{tab:ctnet_bci42b_loo_hps}\n\n\n\\vspace{0.1cm}\n\\begin{tabular}{l ccc}\n\\toprule\n\\textbf{} & \\textbf{LR} & \\textbf{Batch Size} & \\textbf{Epochs} \\\\\n\\midrule\n\\textbf{Range} & $[10^{-5}, 10^{-2}]$ & \\{16, 32, 64, 128\\} & \\{20, 30, 40, 50\\} \\\\\n\\midrule\nS01 & $5.29 \\times 10^{-5}$ & 128 & 50 \\\\\nS02 & $1.33 \\times 10^{-4}$ & 16 & 40 \\\\\nS03 & $4.24 \\times 10^{-4}$ & 64 & 40 \\\\\nS04 & $5.76 \\times 10^{-4}$ & 16 & 50 \\\\\nS05 & $3.65 \\times 10^{-4}$ & 32 & 50 \\\\\nS06 & $1.33 \\times 10^{-4}$ & 16 & 40 \\\\\nS07 & $3.75 \\times 10^{-4}$ & 128 & 20 \\\\\nS08 & $1.26 \\times 10^{-3}$ & 128 & 40 \\\\\nS09 & $3.65 \\times 10^{-4}$ & 32 & 50 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\vspace{0.4cm} \n\n\n\\begin{tabular}{l ccc}\n\\toprule\n\\textbf{} & \\textbf{Dropout} & $\\boldsymbol{D}$ & $\\boldsymbol{K_{eeg}}$ \\\\\n\\midrule\n\\textbf{Range} & \\{0.25, 0.5\\} & \\{2, 4, 6\\} & \\{16, 32, 64\\} \\\\\n\\midrule\nS01 & 0.50 & 2 & 32 \\\\\nS02 & 0.25 & 6 & 16 \\\\\nS03 & 0.50 & 4 & 64 \\\\\nS04 & 0.25 & 2 & 16 \\\\\nS05 & 0.50 & 2 & 16 \\\\\nS06 & 0.25 & 6 & 16 \\\\\nS07 & 0.25 & 2 & 64 \\\\\nS08 & 0.50 & 4 & 16 \\\\\nS09 & 0.50 & 2 & 16 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\end{table}",
+          "table_text": "caption: Hyperparameter search space and best configuration per subject for CTNet\nLR | Batch Size | Epochs\nRange | [10^ -5 , 10^ -2 ] | \\ 16, 32, 64, 128\\ | \\ 20, 30, 40, 50\\\nS01 | 5.29 10^ -5 | 128 | 50\nS02 | 1.33 10^ -4 | 16 | 40\nS03 | 4.24 10^ -4 | 64 | 40\nS04 | 5.76 10^ -4 | 16 | 50\nS05 | 3.65 10^ -4 | 32 | 50\nS06 | 1.33 10^ -4 | 16 | 40\nS07 | 3.75 10^ -4 | 128 | 20\nS08 | 1.26 10^ -3 | 128 | 40\nS09 | 3.65 10^ -4 | 32 | 50",
+          "rows": [
+            [
+              "LR",
+              "Batch Size",
+              "Epochs"
+            ],
+            [
+              "Range",
+              "[10^ -5 , 10^ -2 ]",
+              "\\ 16, 32, 64, 128\\",
+              "\\ 20, 30, 40, 50\\"
+            ],
+            [
+              "S01",
+              "5.29 10^ -5",
+              "128",
+              "50"
+            ],
+            [
+              "S02",
+              "1.33 10^ -4",
+              "16",
+              "40"
+            ],
+            [
+              "S03",
+              "4.24 10^ -4",
+              "64",
+              "40"
+            ],
+            [
+              "S04",
+              "5.76 10^ -4",
+              "16",
+              "50"
+            ],
+            [
+              "S05",
+              "3.65 10^ -4",
+              "32",
+              "50"
+            ],
+            [
+              "S06",
+              "1.33 10^ -4",
+              "16",
+              "40"
+            ],
+            [
+              "S07",
+              "3.75 10^ -4",
+              "128",
+              "20"
+            ],
+            [
+              "S08",
+              "1.26 10^ -3",
+              "128",
+              "40"
+            ],
+            [
+              "S09",
+              "3.65 10^ -4",
+              "32",
+              "50"
+            ]
+          ],
+          "numbers": [
+            "2",
+            "2",
+            "0.1",
+            "10",
+            "-5",
+            "10",
+            "-2",
+            "16",
+            "32",
+            "64",
+            "128",
+            "20",
+            "30",
+            "40",
+            "50",
+            "1",
+            "5.29",
+            "10",
+            "-5",
+            "128",
+            "50",
+            "2",
+            "1.33",
+            "10",
+            "-4",
+            "16",
+            "40",
+            "3",
+            "4.24",
+            "10",
+            "-4",
+            "64",
+            "40",
+            "4",
+            "5.76",
+            "10",
+            "-4",
+            "16",
+            "50",
+            "5",
+            "3.65",
+            "10",
+            "-4",
+            "32",
+            "50",
+            "6",
+            "1.33",
+            "10",
+            "-4",
+            "16",
+            "40",
+            "7",
+            "3.75",
+            "10",
+            "-4",
+            "128",
+            "20",
+            "8",
+            "1.26",
+            "10",
+            "-3",
+            "128",
+            "40",
+            "9",
+            "3.65",
+            "10",
+            "-4",
+            "32",
+            "50",
+            "0.4",
+            "0.25",
+            "0.5",
+            "2",
+            "4",
+            "6",
+            "16",
+            "32",
+            "64",
+            "1",
+            "0.50",
+            "2",
+            "32",
+            "2",
+            "0.25",
+            "6",
+            "16",
+            "3",
+            "0.50",
+            "4",
+            "64",
+            "4",
+            "0.25",
+            "2",
+            "16",
+            "5",
+            "0.50",
+            "2",
+            "16",
+            "6",
+            "0.25",
+            "6",
+            "16",
+            "7",
+            "0.25",
+            "2",
+            "64",
+            "8",
+            "0.50",
+            "4",
+            "16",
+            "9",
+            "0.50",
+            "2",
+            "16"
+          ]
+        }
+      ],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s005",
+    "s006",
+    "s007",
+    "s009",
+    "s010",
+    "s012",
+    "s013",
+    "s022"
+  ],
+  "stats": {
+    "tex_file_count": 2,
+    "section_count": 24,
+    "result_section_count": 8,
+    "paragraph_count": 64,
+    "table_count": 26,
+    "equation_count": 4,
+    "number_mention_count": 104
+  }
+}

@@ -1,0 +1,1977 @@
+{
+  "paper_id": "2603.14132v1",
+  "metadata": {
+    "arxiv_id": "2603.14132v1",
+    "title": "DualSwinFusionSeg: Multimodal Martian Landslide Segmentation via Dual Swin Transformer with Multi-Scale Fusion and UNet++",
+    "authors": [
+      "Shahriar Kabir",
+      "Abdullah Muhammed Amimul Ehsan",
+      "Istiak Ahmmed Rifti",
+      "Md Kaykobad Reza"
+    ],
+    "published": "2026-03-14T21:42:14Z",
+    "updated": "2026-03-14T21:42:14Z",
+    "summary": "Automated segmentation of Martian landslides, particularly in tectonically active regions such as Valles Marineris,is important for planetary geology, hazard assessment, and future robotic exploration. However, detecting landslides from planetary imagery is challenging due to the heterogeneous nature of available sensing modalities and the limited number of labeled samples. Each observation combines RGB imagery with geophysical measurements such as digital elevation models, slope maps, thermal inertia, and contextual grayscale imagery, which differ significantly in resolution and statistical properties. To address these challenges, we propose DualSwinFusionSeg, a multimodal segmentation architecture that separates modality-specific feature extraction and performs multi-scale cross-modal fusion. The model employs two parallel Swin Transformer V2 encoders to independently process RGB and auxiliary geophysical inputs, producing hierarchical feature representations. Corresponding features from the two streams are fused at multiple scales and decoded using a UNet++ decoder with dense nested skip connections to preserve fine boundary details. Extensive ablation studies evaluate modality contributions, loss functions, decoder architectures, and fusion strategies. Experiments on the MMLSv2 dataset from the PBVS 2026 Mars-LS Challenge show that modality-specific encoders and simple concatenation-based fusion improve segmentation accuracy under limited training data. The final model achieves 0.867 mIoU and 0.905 F1 on the development benchmark and 0.783 mIoU on the held-out test set, demonstrating strong performance for multimodal planetary surface segmentation.",
+    "categories": [
+      "cs.CV",
+      "cs.LG"
+    ],
+    "primary_category": "cs.CV",
+    "pdf_url": "https://arxiv.org/pdf/2603.14132v1",
+    "abs_url": "https://arxiv.org/abs/2603.14132v1",
+    "source_url": "https://arxiv.org/e-print/2603.14132",
+    "matched_query": "cat:cs.CV AND all:\"mAP\" AND all:\"ablation study\"",
+    "candidate_score": 9,
+    "matched_keywords": [
+      "ablation",
+      "accuracy",
+      "experiments",
+      "f1",
+      "map",
+      "significant"
+    ]
+  },
+  "source_archive": "paper_collection/source/2603.14132v1.tar.gz",
+  "main_tex": "main.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Landslides are among the most significant mass-wasting processes shaping the surfaces of rocky planetary bodies. On Mars, they modify crater walls, polar scarps, and volcanic flanks, providing valuable geomorphological evidence of subsurface volatiles and potential past liquid activity. Accurate mapping of these features is important for planetary geology, hazard assessment, and future robotic exploration. However, manual annotation of landslides from orbital imagery is time-consuming and difficult to scale to planetary-level analysis. Automated segmentation methods offer a practical solution but remain challenging due to severe class imbalance, large morphological variability across terrains, and the heterogeneous nature of multi-sensor observations.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "The PBVS 2026 Martian Landslide Segmentation (MARS-LS) Challenge addresses this problem using a multimodal remote sensing dataset designed for binary landslide segmentation. Each 128 128 GeoTIFF tile contains seven co-registered channels, including three RGB bands and four geophysical modalities: Digital Elevation Model (DEM), slope, THEMIS thermal inertia, and CTX grayscale context imagery. These modalities span dramatically different spatial resolutions, ranging from approximately 6 m for CTX grayscale imagery to approximately 232 m for the Viking RGB mosaic. Furthermore, only 531 labeled tiles are available for training and validation, placing the problem firmly in a small-data regime where effective multimodal feature representation and robust architectural design are critical.",
+          "numbers": [
+            {
+              "value": "2026",
+              "context": "The PBVS 2026 Martian Landslide Segmentation (MARS-LS) Challenge addresses this problem using a multimodal remote sensing dataset designed for binary landslide segmentation."
+            },
+            {
+              "value": "128",
+              "context": "Each 128 128 GeoTIFF tile contains seven co-registered channels, including three RGB bands and four geophysical modalities: Digital Elevation Model (DEM), slope, THEMIS thermal inertia, and CTX grayscale context imagery."
+            },
+            {
+              "value": "128",
+              "context": "Each 128 128 GeoTIFF tile contains seven co-registered channels, including three RGB bands and four geophysical modalities: Digital Elevation Model (DEM), slope, THEMIS thermal inertia, and CTX grayscale context imagery."
+            },
+            {
+              "value": "6",
+              "context": "These modalities span dramatically different spatial resolutions, ranging from approximately 6 m for CTX grayscale imagery to approximately 232 m for the Viking RGB mosaic."
+            },
+            {
+              "value": "232",
+              "context": "These modalities span dramatically different spatial resolutions, ranging from approximately 6 m for CTX grayscale imagery to approximately 232 m for the Viking RGB mosaic."
+            },
+            {
+              "value": "531",
+              "context": "Furthermore, only 531 labeled tiles are available for training and validation, placing the problem firmly in a small-data regime where effective multimodal feature representation and robust architectural design are critical."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "To address these challenges, we propose DualSwinFusionSeg, a multimodal segmentation framework that explicitly separates modality-specific feature extraction while enabling efficient cross-modal interaction. The model employs two parallel Swin Transformer V2-Small encoders that independently process RGB imagery and auxiliary geophysical inputs, producing hierarchical feature representations. Features from the two streams are fused at multiple pyramid levels using lightweight concatenation-projection modules and decoded using a UNet++ architecture with dense nested skip connections to preserve fine spatial details. To better understand design trade-offs under limited data, we conduct extensive ablation studies covering modality combinations, loss functions, decoder architectures, fusion strategies, attention modules, hybrid decoding designs, test-time augmentation, and exponential moving average training.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "The main contributions of this work are:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "[leftmargin=*, topsep=2pt, itemsep=1pt] A dual-encoder multimodal architecture that processes RGB and geophysical inputs using Swin Transformer V2 encoders and performs multi-scale feature fusion through lightweight concatenation-projection modules.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "[leftmargin=*, topsep=2pt, itemsep=1pt] A dual-encoder multimodal architecture that processes RGB and geophysical inputs using Swin Transformer V2 encoders and performs multi-scale feature fusion through lightweight concatenation-projection modules."
+            },
+            {
+              "value": "1",
+              "context": "[leftmargin=*, topsep=2pt, itemsep=1pt] A dual-encoder multimodal architecture that processes RGB and geophysical inputs using Swin Transformer V2 encoders and performs multi-scale feature fusion through lightweight concatenation-projection modules."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p006",
+          "text": "A decoder-agnostic multimodal segmentation framework with test-time augmentation, where the main proposed model uses a UNet++ decoder and achieves the best mIoU, while a hybrid SegFormer--UNet++ decoder is evaluated separately in ablation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p007",
+          "text": "A comprehensive multi-axis ablation study, providing insights into effective architectural choices for multimodal segmentation under small labeled training data constraints.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p008",
+          "text": "Our model achieves 0.867 mIoU (F1 = 0.905) on the development benchmark and 0.783 mIoU (F1 = 0.800) on the held-out test phase of the PBVS 2026 MARS-LS Challenge.",
+          "numbers": [
+            {
+              "value": "0.867",
+              "context": "Our model achieves 0.867 mIoU (F1 = 0.905) on the development benchmark and 0.783 mIoU (F1 = 0.800) on the held-out test phase of the PBVS 2026 MARS-LS Challenge."
+            },
+            {
+              "value": "0.905",
+              "context": "Our model achieves 0.867 mIoU (F1 = 0.905) on the development benchmark and 0.783 mIoU (F1 = 0.800) on the held-out test phase of the PBVS 2026 MARS-LS Challenge."
+            },
+            {
+              "value": "0.783",
+              "context": "Our model achieves 0.867 mIoU (F1 = 0.905) on the development benchmark and 0.783 mIoU (F1 = 0.800) on the held-out test phase of the PBVS 2026 MARS-LS Challenge."
+            },
+            {
+              "value": "0.800",
+              "context": "Our model achieves 0.867 mIoU (F1 = 0.905) on the development benchmark and 0.783 mIoU (F1 = 0.800) on the held-out test phase of the PBVS 2026 MARS-LS Challenge."
+            },
+            {
+              "value": "2026",
+              "context": "Our model achieves 0.867 mIoU (F1 = 0.905) on the development benchmark and 0.783 mIoU (F1 = 0.800) on the held-out test phase of the PBVS 2026 MARS-LS Challenge."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Related Work",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "sec:related Semantic Segmentation Architectures has evolved from early fully convolutional networks, which enabled pixel-wise prediction, to encoder--decoder models that better preserve spatial details through skip connections. Among them, U-Net became influential because of its simple design and effective multiscale feature aggregation. Later methods improved context modeling and boundary refinement. DeepLabv3+ combined atrous spatial pyramid pooling with an encoder--decoder framework for sharper segmentation, while UNet++ redesigned skip connections with nested dense pathways to reduce the semantic gap between encoder and decoder features. More recently, transformer-based models have shown strong results in dense prediction. Architectures such as SegFormer and Swin show that hierarchical transformers can capture long-range context while preserving multiscale structure. Together, these advances motivate the use of transformer encoders with multiscale decoders for challenging segmentation tasks.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p002",
+          "text": "Landslide Segmentation in Remote Sensing remains difficult because of large intra-class variability, complex terrain, and limited annotated data. The Landslide4Sense benchmark introduced a standardized multimodal dataset and showed that combining optical imagery with terrain features such as DEM and slope improves performance. Building on this, recent studies have explored stronger multimodal fusion and better representation learning. For example, AST-UNet enhances SwinUNet with attention mechanisms to improve boundary continuity and reduce noise. D2FLS-Net further proposes a dual-stage DEM-guided fusion transformer for more effective integration of terrain and image features. Another direction uses vision foundation models; TransLandSeg adapts a pretrained transformer. Martian Landslide Segmentation. Compared with terrestrial landslide detection, Martian landslide segmentation from orbital imagery is still relatively underexplored. One of the earliest works, MarsLS-Net , introduced both a multimodal architecture and a benchmark dataset for this task. More recently, MMLSv2 expanded this line of work with a seven-band multimodal dataset. These studies show that Martian landslide detection differs from Earth-based settings in two major ways: labeled data are extremely limited, and useful information is spread across heterogeneous modalities such as high-resolution imagery, elevation, and thermal measurements. This makes Mars a strong testbed for architectures that can balance modality-specific representation learning with efficient multimodal fusion.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "section",
+      "title": "Proposed Method",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "We introduce DualSwinFusionSeg, a multimodal binary segmentation model for heterogeneous, multi-resolution Mars orbital data. As shown in Figure [ref:fig:arch], it comprises: (i) two hierarchical vision transformer encoders extracting scale-wise features from RGB and auxiliary geophysical inputs; (ii) a cross-modal fusion module integrating the features at each scale; and (iii) a dense decoder predicting the segmentation mask. Prediction after feature fusion can be written as:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "where F^l is the fused feature at scale l and y ^ H W is the per-pixel landslide probability.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s003_e001",
+          "raw_latex": "\\begin{equation}\n\\hat{y}=\\sigma\\!\\left(\\mathrm{Up}\\!\\left(\\mathrm{Head}\\!\\left(\\mathrm{UNet{+}{+}}\\!\\left(\\{F^{l}\\}_{l=1}^{4}\\right)\\right)\\right)\\right)\n\\end{equation}",
+          "numbers": [
+            "1",
+            "4"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Input Representation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "sec:input Each 128 128 GeoTIFF tile contains seven co-registered channels derived from five instruments across four Mars orbital missions. Rather than treating them as a single tensor, we split them into two semantically coherent groups. The RGB tensor X^ rgb R ^ B 3 H W comprises bands 5–7 (red, green, blue) from the Viking colorized global mosaic ( 232 \\,m/pixel). The auxiliary tensor X^ aux R ^ B 4 H W contains THEMIS thermal inertia (band 1), slope (band 2), DEM (band 3), and CTX greyscale imagery (band 4), jointly encoding thermophysical properties, terrain geometry, and medium-resolution optical context ( 6 – 200 \\,m). Both tensors are resized to a common input size H W (default 128 128 ) and normalized in two steps: per-image, per-band percentile scaling ( P_1 -- P_ 99 to [0,1] ), followed by channel-wise standardization using dataset-level mean and standard deviation (Section [ref:sec:impl]).",
+          "numbers": [
+            {
+              "value": "128",
+              "context": "sec:input Each 128 128 GeoTIFF tile contains seven co-registered channels derived from five instruments across four Mars orbital missions."
+            },
+            {
+              "value": "128",
+              "context": "sec:input Each 128 128 GeoTIFF tile contains seven co-registered channels derived from five instruments across four Mars orbital missions."
+            },
+            {
+              "value": "3",
+              "context": "The RGB tensor X^ rgb R ^ B 3 H W comprises bands 5–7 (red, green, blue) from the Viking colorized global mosaic ( 232 \\,m/pixel)."
+            },
+            {
+              "value": "5",
+              "context": "The RGB tensor X^ rgb R ^ B 3 H W comprises bands 5–7 (red, green, blue) from the Viking colorized global mosaic ( 232 \\,m/pixel)."
+            },
+            {
+              "value": "7",
+              "context": "The RGB tensor X^ rgb R ^ B 3 H W comprises bands 5–7 (red, green, blue) from the Viking colorized global mosaic ( 232 \\,m/pixel)."
+            },
+            {
+              "value": "232",
+              "context": "The RGB tensor X^ rgb R ^ B 3 H W comprises bands 5–7 (red, green, blue) from the Viking colorized global mosaic ( 232 \\,m/pixel)."
+            },
+            {
+              "value": "4",
+              "context": "The auxiliary tensor X^ aux R ^ B 4 H W contains THEMIS thermal inertia (band 1), slope (band 2), DEM (band 3), and CTX greyscale imagery (band 4), jointly encoding thermophysical properties, terrain geometry, and medium-resolution optical context ( 6 – 200 \\,m)."
+            },
+            {
+              "value": "1",
+              "context": "The auxiliary tensor X^ aux R ^ B 4 H W contains THEMIS thermal inertia (band 1), slope (band 2), DEM (band 3), and CTX greyscale imagery (band 4), jointly encoding thermophysical properties, terrain geometry, and medium-resolution optical context ( 6 – 200 \\,m)."
+            },
+            {
+              "value": "2",
+              "context": "The auxiliary tensor X^ aux R ^ B 4 H W contains THEMIS thermal inertia (band 1), slope (band 2), DEM (band 3), and CTX greyscale imagery (band 4), jointly encoding thermophysical properties, terrain geometry, and medium-resolution optical context ( 6 – 200 \\,m)."
+            },
+            {
+              "value": "3",
+              "context": "The auxiliary tensor X^ aux R ^ B 4 H W contains THEMIS thermal inertia (band 1), slope (band 2), DEM (band 3), and CTX greyscale imagery (band 4), jointly encoding thermophysical properties, terrain geometry, and medium-resolution optical context ( 6 – 200 \\,m)."
+            },
+            {
+              "value": "4",
+              "context": "The auxiliary tensor X^ aux R ^ B 4 H W contains THEMIS thermal inertia (band 1), slope (band 2), DEM (band 3), and CTX greyscale imagery (band 4), jointly encoding thermophysical properties, terrain geometry, and medium-resolution optical context ( 6 – 200 \\,m)."
+            },
+            {
+              "value": "6",
+              "context": "The auxiliary tensor X^ aux R ^ B 4 H W contains THEMIS thermal inertia (band 1), slope (band 2), DEM (band 3), and CTX greyscale imagery (band 4), jointly encoding thermophysical properties, terrain geometry, and medium-resolution optical context ( 6 – 200 \\,m)."
+            },
+            {
+              "value": "200",
+              "context": "The auxiliary tensor X^ aux R ^ B 4 H W contains THEMIS thermal inertia (band 1), slope (band 2), DEM (band 3), and CTX greyscale imagery (band 4), jointly encoding thermophysical properties, terrain geometry, and medium-resolution optical context ( 6 – 200 \\,m)."
+            },
+            {
+              "value": "128",
+              "context": "Both tensors are resized to a common input size H W (default 128 128 ) and normalized in two steps: per-image, per-band percentile scaling ( P_1 -- P_ 99 to [0,1] ), followed by channel-wise standardization using dataset-level mean and standard deviation (Section [ref:sec:impl])."
+            },
+            {
+              "value": "128",
+              "context": "Both tensors are resized to a common input size H W (default 128 128 ) and normalized in two steps: per-image, per-band percentile scaling ( P_1 -- P_ 99 to [0,1] ), followed by channel-wise standardization using dataset-level mean and standard deviation (Section [ref:sec:impl])."
+            },
+            {
+              "value": "1",
+              "context": "Both tensors are resized to a common input size H W (default 128 128 ) and normalized in two steps: per-image, per-band percentile scaling ( P_1 -- P_ 99 to [0,1] ), followed by channel-wise standardization using dataset-level mean and standard deviation (Section [ref:sec:impl])."
+            },
+            {
+              "value": "99",
+              "context": "Both tensors are resized to a common input size H W (default 128 128 ) and normalized in two steps: per-image, per-band percentile scaling ( P_1 -- P_ 99 to [0,1] ), followed by channel-wise standardization using dataset-level mean and standard deviation (Section [ref:sec:impl])."
+            },
+            {
+              "value": "0,1",
+              "context": "Both tensors are resized to a common input size H W (default 128 128 ) and normalized in two steps: per-image, per-band percentile scaling ( P_1 -- P_ 99 to [0,1] ), followed by channel-wise standardization using dataset-level mean and standard deviation (Section [ref:sec:impl])."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Dual Swin Encoder",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "A single encoder struggles to reconcile RGB imagery and DEM/slope fields because their dynamic ranges, spatial frequencies, and pixel semantics differ. We therefore use two independent Swin Transformer V2-Small (SwinV2-S) backbones , producing separate hierarchical feature representations for each modality before fusion.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "Swin Transformer V2 backbone. SwinV2 computes self-attention in non-overlapping 8 8 windows, alternating regular and shifted windows for cross-window interaction. It uses log-spaced continuous position bias (Log-CPB) for relative positional encoding which generalizes better to unseen resolutions than the discrete bias of the original Swin . For 128 128 input, it outputs four stages with strides \\ 4,8,16,32\\ , channels \\ 96,192,384,768\\ , and map sizes \\ 32 32,16 16,8 8,4 4\\ . Both encoders use features\\_only=True and out\\_indices=(0,1,2,3). Although the checkpoint name is swinv2\\_small\\_window8\\_256, we set patch\\_embed.img\\_size=None and patch\\_embed.strict\\_img\\_size=False, enabling 128 128 inputs.",
+          "numbers": [
+            {
+              "value": "8",
+              "context": "SwinV2 computes self-attention in non-overlapping 8 8 windows, alternating regular and shifted windows for cross-window interaction."
+            },
+            {
+              "value": "8",
+              "context": "SwinV2 computes self-attention in non-overlapping 8 8 windows, alternating regular and shifted windows for cross-window interaction."
+            },
+            {
+              "value": "128",
+              "context": "For 128 128 input, it outputs four stages with strides \\ 4,8,16,32\\ , channels \\ 96,192,384,768\\ , and map sizes \\ 32 32,16 16,8 8,4 4\\ ."
+            },
+            {
+              "value": "128",
+              "context": "For 128 128 input, it outputs four stages with strides \\ 4,8,16,32\\ , channels \\ 96,192,384,768\\ , and map sizes \\ 32 32,16 16,8 8,4 4\\ ."
+            },
+            {
+              "value": "4,8",
+              "context": "For 128 128 input, it outputs four stages with strides \\ 4,8,16,32\\ , channels \\ 96,192,384,768\\ , and map sizes \\ 32 32,16 16,8 8,4 4\\ ."
+            },
+            {
+              "value": "16,32",
+              "context": "For 128 128 input, it outputs four stages with strides \\ 4,8,16,32\\ , channels \\ 96,192,384,768\\ , and map sizes \\ 32 32,16 16,8 8,4 4\\ ."
+            },
+            {
+              "value": "96,192",
+              "context": "For 128 128 input, it outputs four stages with strides \\ 4,8,16,32\\ , channels \\ 96,192,384,768\\ , and map sizes \\ 32 32,16 16,8 8,4 4\\ ."
+            },
+            {
+              "value": "384,768",
+              "context": "For 128 128 input, it outputs four stages with strides \\ 4,8,16,32\\ , channels \\ 96,192,384,768\\ , and map sizes \\ 32 32,16 16,8 8,4 4\\ ."
+            },
+            {
+              "value": "32",
+              "context": "For 128 128 input, it outputs four stages with strides \\ 4,8,16,32\\ , channels \\ 96,192,384,768\\ , and map sizes \\ 32 32,16 16,8 8,4 4\\ ."
+            },
+            {
+              "value": "32,16",
+              "context": "For 128 128 input, it outputs four stages with strides \\ 4,8,16,32\\ , channels \\ 96,192,384,768\\ , and map sizes \\ 32 32,16 16,8 8,4 4\\ ."
+            },
+            {
+              "value": "16,8",
+              "context": "For 128 128 input, it outputs four stages with strides \\ 4,8,16,32\\ , channels \\ 96,192,384,768\\ , and map sizes \\ 32 32,16 16,8 8,4 4\\ ."
+            },
+            {
+              "value": "8,4",
+              "context": "For 128 128 input, it outputs four stages with strides \\ 4,8,16,32\\ , channels \\ 96,192,384,768\\ , and map sizes \\ 32 32,16 16,8 8,4 4\\ ."
+            },
+            {
+              "value": "4",
+              "context": "For 128 128 input, it outputs four stages with strides \\ 4,8,16,32\\ , channels \\ 96,192,384,768\\ , and map sizes \\ 32 32,16 16,8 8,4 4\\ ."
+            },
+            {
+              "value": "0,1",
+              "context": "Both encoders use features\\_only=True and out\\_indices=(0,1,2,3)."
+            },
+            {
+              "value": "2,3",
+              "context": "Both encoders use features\\_only=True and out\\_indices=(0,1,2,3)."
+            },
+            {
+              "value": "256",
+              "context": "Although the checkpoint name is swinv2\\_small\\_window8\\_256, we set patch\\_embed.img\\_size=None and patch\\_embed.strict\\_img\\_size=False, enabling 128 128 inputs."
+            },
+            {
+              "value": "128",
+              "context": "Although the checkpoint name is swinv2\\_small\\_window8\\_256, we set patch\\_embed.img\\_size=None and patch\\_embed.strict\\_img\\_size=False, enabling 128 128 inputs."
+            },
+            {
+              "value": "128",
+              "context": "Although the checkpoint name is swinv2\\_small\\_window8\\_256, we set patch\\_embed.img\\_size=None and patch\\_embed.strict\\_img\\_size=False, enabling 128 128 inputs."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p003",
+          "text": "Encoder initialization. Both encoders load ImageNet-21k pretrained weights of swinv2\\_small\\_window8\\_256 from timm , each initialized independently from the same checkpoint. For the AUX encoder, the patch-embedding convolution W_0 R ^ 96 3 4 4 is replaced by W' R ^ 96 4 4 4 : channels 1--3 copy W_0 directly, and channel 4 is set to the per-position RGB mean, W'_ :,4,:,: = 1 3 _ c=1 ^ 3 W_ 0,:,c,:,: . This channel-mean warm initialization preserves pretrained spatial filters for the first three channels while providing a reasonable starting point for the CTX greyscale channel (band 4); all other transformer block weights remain unchanged from the pretrained checkpoint.",
+          "numbers": [
+            {
+              "value": "21",
+              "context": "Both encoders load ImageNet-21k pretrained weights of swinv2\\_small\\_window8\\_256 from timm , each initialized independently from the same checkpoint."
+            },
+            {
+              "value": "256",
+              "context": "Both encoders load ImageNet-21k pretrained weights of swinv2\\_small\\_window8\\_256 from timm , each initialized independently from the same checkpoint."
+            },
+            {
+              "value": "0",
+              "context": "For the AUX encoder, the patch-embedding convolution W_0 R ^ 96 3 4 4 is replaced by W' R ^ 96 4 4 4 : channels 1--3 copy W_0 directly, and channel 4 is set to the per-position RGB mean, W'_ :,4,:,: = 1 3 _ c=1 ^ 3 W_ 0,:,c,:,: ."
+            },
+            {
+              "value": "96",
+              "context": "For the AUX encoder, the patch-embedding convolution W_0 R ^ 96 3 4 4 is replaced by W' R ^ 96 4 4 4 : channels 1--3 copy W_0 directly, and channel 4 is set to the per-position RGB mean, W'_ :,4,:,: = 1 3 _ c=1 ^ 3 W_ 0,:,c,:,: ."
+            },
+            {
+              "value": "3",
+              "context": "For the AUX encoder, the patch-embedding convolution W_0 R ^ 96 3 4 4 is replaced by W' R ^ 96 4 4 4 : channels 1--3 copy W_0 directly, and channel 4 is set to the per-position RGB mean, W'_ :,4,:,: = 1 3 _ c=1 ^ 3 W_ 0,:,c,:,: ."
+            },
+            {
+              "value": "4",
+              "context": "For the AUX encoder, the patch-embedding convolution W_0 R ^ 96 3 4 4 is replaced by W' R ^ 96 4 4 4 : channels 1--3 copy W_0 directly, and channel 4 is set to the per-position RGB mean, W'_ :,4,:,: = 1 3 _ c=1 ^ 3 W_ 0,:,c,:,: ."
+            },
+            {
+              "value": "4",
+              "context": "For the AUX encoder, the patch-embedding convolution W_0 R ^ 96 3 4 4 is replaced by W' R ^ 96 4 4 4 : channels 1--3 copy W_0 directly, and channel 4 is set to the per-position RGB mean, W'_ :,4,:,: = 1 3 _ c=1 ^ 3 W_ 0,:,c,:,: ."
+            },
+            {
+              "value": "96",
+              "context": "For the AUX encoder, the patch-embedding convolution W_0 R ^ 96 3 4 4 is replaced by W' R ^ 96 4 4 4 : channels 1--3 copy W_0 directly, and channel 4 is set to the per-position RGB mean, W'_ :,4,:,: = 1 3 _ c=1 ^ 3 W_ 0,:,c,:,: ."
+            },
+            {
+              "value": "4",
+              "context": "For the AUX encoder, the patch-embedding convolution W_0 R ^ 96 3 4 4 is replaced by W' R ^ 96 4 4 4 : channels 1--3 copy W_0 directly, and channel 4 is set to the per-position RGB mean, W'_ :,4,:,: = 1 3 _ c=1 ^ 3 W_ 0,:,c,:,: ."
+            },
+            {
+              "value": "4",
+              "context": "For the AUX encoder, the patch-embedding convolution W_0 R ^ 96 3 4 4 is replaced by W' R ^ 96 4 4 4 : channels 1--3 copy W_0 directly, and channel 4 is set to the per-position RGB mean, W'_ :,4,:,: = 1 3 _ c=1 ^ 3 W_ 0,:,c,:,: ."
+            },
+            {
+              "value": "4",
+              "context": "For the AUX encoder, the patch-embedding convolution W_0 R ^ 96 3 4 4 is replaced by W' R ^ 96 4 4 4 : channels 1--3 copy W_0 directly, and channel 4 is set to the per-position RGB mean, W'_ :,4,:,: = 1 3 _ c=1 ^ 3 W_ 0,:,c,:,: ."
+            },
+            {
+              "value": "1",
+              "context": "For the AUX encoder, the patch-embedding convolution W_0 R ^ 96 3 4 4 is replaced by W' R ^ 96 4 4 4 : channels 1--3 copy W_0 directly, and channel 4 is set to the per-position RGB mean, W'_ :,4,:,: = 1 3 _ c=1 ^ 3 W_ 0,:,c,:,: ."
+            },
+            {
+              "value": "-3",
+              "context": "For the AUX encoder, the patch-embedding convolution W_0 R ^ 96 3 4 4 is replaced by W' R ^ 96 4 4 4 : channels 1--3 copy W_0 directly, and channel 4 is set to the per-position RGB mean, W'_ :,4,:,: = 1 3 _ c=1 ^ 3 W_ 0,:,c,:,: ."
+            },
+            {
+              "value": "0",
+              "context": "For the AUX encoder, the patch-embedding convolution W_0 R ^ 96 3 4 4 is replaced by W' R ^ 96 4 4 4 : channels 1--3 copy W_0 directly, and channel 4 is set to the per-position RGB mean, W'_ :,4,:,: = 1 3 _ c=1 ^ 3 W_ 0,:,c,:,: ."
+            },
+            {
+              "value": "4",
+              "context": "For the AUX encoder, the patch-embedding convolution W_0 R ^ 96 3 4 4 is replaced by W' R ^ 96 4 4 4 : channels 1--3 copy W_0 directly, and channel 4 is set to the per-position RGB mean, W'_ :,4,:,: = 1 3 _ c=1 ^ 3 W_ 0,:,c,:,: ."
+            },
+            {
+              "value": "4",
+              "context": "For the AUX encoder, the patch-embedding convolution W_0 R ^ 96 3 4 4 is replaced by W' R ^ 96 4 4 4 : channels 1--3 copy W_0 directly, and channel 4 is set to the per-position RGB mean, W'_ :,4,:,: = 1 3 _ c=1 ^ 3 W_ 0,:,c,:,: ."
+            },
+            {
+              "value": "1",
+              "context": "For the AUX encoder, the patch-embedding convolution W_0 R ^ 96 3 4 4 is replaced by W' R ^ 96 4 4 4 : channels 1--3 copy W_0 directly, and channel 4 is set to the per-position RGB mean, W'_ :,4,:,: = 1 3 _ c=1 ^ 3 W_ 0,:,c,:,: ."
+            },
+            {
+              "value": "3",
+              "context": "For the AUX encoder, the patch-embedding convolution W_0 R ^ 96 3 4 4 is replaced by W' R ^ 96 4 4 4 : channels 1--3 copy W_0 directly, and channel 4 is set to the per-position RGB mean, W'_ :,4,:,: = 1 3 _ c=1 ^ 3 W_ 0,:,c,:,: ."
+            },
+            {
+              "value": "1",
+              "context": "For the AUX encoder, the patch-embedding convolution W_0 R ^ 96 3 4 4 is replaced by W' R ^ 96 4 4 4 : channels 1--3 copy W_0 directly, and channel 4 is set to the per-position RGB mean, W'_ :,4,:,: = 1 3 _ c=1 ^ 3 W_ 0,:,c,:,: ."
+            },
+            {
+              "value": "3",
+              "context": "For the AUX encoder, the patch-embedding convolution W_0 R ^ 96 3 4 4 is replaced by W' R ^ 96 4 4 4 : channels 1--3 copy W_0 directly, and channel 4 is set to the per-position RGB mean, W'_ :,4,:,: = 1 3 _ c=1 ^ 3 W_ 0,:,c,:,: ."
+            },
+            {
+              "value": "0",
+              "context": "For the AUX encoder, the patch-embedding convolution W_0 R ^ 96 3 4 4 is replaced by W' R ^ 96 4 4 4 : channels 1--3 copy W_0 directly, and channel 4 is set to the per-position RGB mean, W'_ :,4,:,: = 1 3 _ c=1 ^ 3 W_ 0,:,c,:,: ."
+            },
+            {
+              "value": "4",
+              "context": "This channel-mean warm initialization preserves pretrained spatial filters for the first three channels while providing a reasonable starting point for the CTX greyscale channel (band 4); all other transformer block weights remain unchanged from the pretrained checkpoint."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Cross-Modal Feature Fusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "Let F_ RGB ^l, F_ aux ^l R ^ B C_l H_l W_l denote the feature maps from the two encoders at pyramid scale l\\! \\!\\ 1,2,3,4\\ , with C_l \\ 96,192,384,768\\ . The streams are fused via channel-wise concatenation followed by 1\\! \\!1 convolution:",
+          "numbers": [
+            {
+              "value": "1,2",
+              "context": "\\!\\ 1,2,3,4\\ , with C_l \\ 96,192,384,768\\ ."
+            },
+            {
+              "value": "3,4",
+              "context": "\\!\\ 1,2,3,4\\ , with C_l \\ 96,192,384,768\\ ."
+            },
+            {
+              "value": "96,192",
+              "context": "\\!\\ 1,2,3,4\\ , with C_l \\ 96,192,384,768\\ ."
+            },
+            {
+              "value": "384,768",
+              "context": "\\!\\ 1,2,3,4\\ , with C_l \\ 96,192,384,768\\ ."
+            },
+            {
+              "value": "1",
+              "context": "The streams are fused via channel-wise concatenation followed by 1\\!"
+            },
+            {
+              "value": "1",
+              "context": "\\!1 convolution:"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "where f_ ^l is a 1 1 convolution that reduces the 2C_l -channel tensor back to C_l . Four independent per-scale Conv( 1 1 )-BN-ReLU projections inside the decoder then map each scale to C = 256 channels at the decoder input. This design enables per-location channel mixing without spatial token interaction. Compared to cross-attention, it avoids the quadratic attention term O(N^2C_l) and uses pointwise-convolution compute O(NC_l^2) with O(C_l^2) parameters per scale.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "where f_ ^l is a 1 1 convolution that reduces the 2C_l -channel tensor back to C_l ."
+            },
+            {
+              "value": "1",
+              "context": "where f_ ^l is a 1 1 convolution that reduces the 2C_l -channel tensor back to C_l ."
+            },
+            {
+              "value": "2",
+              "context": "where f_ ^l is a 1 1 convolution that reduces the 2C_l -channel tensor back to C_l ."
+            },
+            {
+              "value": "1",
+              "context": "Four independent per-scale Conv( 1 1 )-BN-ReLU projections inside the decoder then map each scale to C = 256 channels at the decoder input."
+            },
+            {
+              "value": "1",
+              "context": "Four independent per-scale Conv( 1 1 )-BN-ReLU projections inside the decoder then map each scale to C = 256 channels at the decoder input."
+            },
+            {
+              "value": "256",
+              "context": "Four independent per-scale Conv( 1 1 )-BN-ReLU projections inside the decoder then map each scale to C = 256 channels at the decoder input."
+            },
+            {
+              "value": "2",
+              "context": "Compared to cross-attention, it avoids the quadratic attention term O(N^2C_l) and uses pointwise-convolution compute O(NC_l^2) with O(C_l^2) parameters per scale."
+            },
+            {
+              "value": "2",
+              "context": "Compared to cross-attention, it avoids the quadratic attention term O(N^2C_l) and uses pointwise-convolution compute O(NC_l^2) with O(C_l^2) parameters per scale."
+            },
+            {
+              "value": "2",
+              "context": "Compared to cross-attention, it avoids the quadratic attention term O(N^2C_l) and uses pointwise-convolution compute O(NC_l^2) with O(C_l^2) parameters per scale."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s006_e001",
+          "raw_latex": "\\begin{equation}\nF^l = f_\\theta^l\\big([F_\\text{RGB}^l \\;\\| \\; F_\\text{aux}^l]\\big),\n\\quad l = 1,\\dots,4,\n\\label{eq:fusion}\n\\end{equation}",
+          "numbers": [
+            "1",
+            "4"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Decoder Network and Classification Head",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "The fused feature pyramid \\ F^l\\ _ l=1 ^4 is decoded by UNet++ , which extends U-Net with dense nested skip connections that progressively transform encoder features before fusion. Formally, at node (i,j) :",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "The fused feature pyramid \\ F^l\\ _ l=1 ^4 is decoded by UNet++ , which extends U-Net with dense nested skip connections that progressively transform encoder features before fusion."
+            },
+            {
+              "value": "4",
+              "context": "The fused feature pyramid \\ F^l\\ _ l=1 ^4 is decoded by UNet++ , which extends U-Net with dense nested skip connections that progressively transform encoder features before fusion."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "where x ^ i,0 = Proj _i(F^ i+1 ) denotes the projected encoder feature at scale i \\ 0,1,2,3\\ , Up ( ) is bilinear upsampling, and H _ i,j is a block with two Conv(3 \\! \\! 3)-BatchNorm-ReLU layers. Deep supervision is disabled in default setting; only the final decoder output node (denoted x ^ 0,3 ) contributes to the loss. Prior to the dense nodes, four independent Conv( 1 1 )-BN-ReLU projections map each encoder scale \\ 96,192,384,768\\ to a common C = 256 -channel space. The final node x ^ 0,3 is refined by a Conv(3 3)-BN-ReLU followed by Dropout ( p=0.1 ), then a Conv(1 1) head outputs a single logit map, bilinearly upsampled to expected output resolution( 128\\! \\!128 ).",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "where x ^ i,0 = Proj _i(F^ i+1 ) denotes the projected encoder feature at scale i \\ 0,1,2,3\\ , Up ( ) is bilinear upsampling, and H _ i,j is a block with two Conv(3 \\!"
+            },
+            {
+              "value": "1",
+              "context": "where x ^ i,0 = Proj _i(F^ i+1 ) denotes the projected encoder feature at scale i \\ 0,1,2,3\\ , Up ( ) is bilinear upsampling, and H _ i,j is a block with two Conv(3 \\!"
+            },
+            {
+              "value": "0,1",
+              "context": "where x ^ i,0 = Proj _i(F^ i+1 ) denotes the projected encoder feature at scale i \\ 0,1,2,3\\ , Up ( ) is bilinear upsampling, and H _ i,j is a block with two Conv(3 \\!"
+            },
+            {
+              "value": "2,3",
+              "context": "where x ^ i,0 = Proj _i(F^ i+1 ) denotes the projected encoder feature at scale i \\ 0,1,2,3\\ , Up ( ) is bilinear upsampling, and H _ i,j is a block with two Conv(3 \\!"
+            },
+            {
+              "value": "3",
+              "context": "where x ^ i,0 = Proj _i(F^ i+1 ) denotes the projected encoder feature at scale i \\ 0,1,2,3\\ , Up ( ) is bilinear upsampling, and H _ i,j is a block with two Conv(3 \\!"
+            },
+            {
+              "value": "3",
+              "context": "3)-BatchNorm-ReLU layers."
+            },
+            {
+              "value": "0,3",
+              "context": "Deep supervision is disabled in default setting; only the final decoder output node (denoted x ^ 0,3 ) contributes to the loss."
+            },
+            {
+              "value": "1",
+              "context": "Prior to the dense nodes, four independent Conv( 1 1 )-BN-ReLU projections map each encoder scale \\ 96,192,384,768\\ to a common C = 256 -channel space."
+            },
+            {
+              "value": "1",
+              "context": "Prior to the dense nodes, four independent Conv( 1 1 )-BN-ReLU projections map each encoder scale \\ 96,192,384,768\\ to a common C = 256 -channel space."
+            },
+            {
+              "value": "96,192",
+              "context": "Prior to the dense nodes, four independent Conv( 1 1 )-BN-ReLU projections map each encoder scale \\ 96,192,384,768\\ to a common C = 256 -channel space."
+            },
+            {
+              "value": "384,768",
+              "context": "Prior to the dense nodes, four independent Conv( 1 1 )-BN-ReLU projections map each encoder scale \\ 96,192,384,768\\ to a common C = 256 -channel space."
+            },
+            {
+              "value": "256",
+              "context": "Prior to the dense nodes, four independent Conv( 1 1 )-BN-ReLU projections map each encoder scale \\ 96,192,384,768\\ to a common C = 256 -channel space."
+            },
+            {
+              "value": "0,3",
+              "context": "The final node x ^ 0,3 is refined by a Conv(3 3)-BN-ReLU followed by Dropout ( p=0.1 ), then a Conv(1 1) head outputs a single logit map, bilinearly upsampled to expected output resolution( 128\\!"
+            },
+            {
+              "value": "3",
+              "context": "The final node x ^ 0,3 is refined by a Conv(3 3)-BN-ReLU followed by Dropout ( p=0.1 ), then a Conv(1 1) head outputs a single logit map, bilinearly upsampled to expected output resolution( 128\\!"
+            },
+            {
+              "value": "3",
+              "context": "The final node x ^ 0,3 is refined by a Conv(3 3)-BN-ReLU followed by Dropout ( p=0.1 ), then a Conv(1 1) head outputs a single logit map, bilinearly upsampled to expected output resolution( 128\\!"
+            },
+            {
+              "value": "0.1",
+              "context": "The final node x ^ 0,3 is refined by a Conv(3 3)-BN-ReLU followed by Dropout ( p=0.1 ), then a Conv(1 1) head outputs a single logit map, bilinearly upsampled to expected output resolution( 128\\!"
+            },
+            {
+              "value": "1",
+              "context": "The final node x ^ 0,3 is refined by a Conv(3 3)-BN-ReLU followed by Dropout ( p=0.1 ), then a Conv(1 1) head outputs a single logit map, bilinearly upsampled to expected output resolution( 128\\!"
+            },
+            {
+              "value": "1",
+              "context": "The final node x ^ 0,3 is refined by a Conv(3 3)-BN-ReLU followed by Dropout ( p=0.1 ), then a Conv(1 1) head outputs a single logit map, bilinearly upsampled to expected output resolution( 128\\!"
+            },
+            {
+              "value": "128",
+              "context": "The final node x ^ 0,3 is refined by a Conv(3 3)-BN-ReLU followed by Dropout ( p=0.1 ), then a Conv(1 1) head outputs a single logit map, bilinearly upsampled to expected output resolution( 128\\!"
+            },
+            {
+              "value": "128",
+              "context": "\\!128 )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "The network has 113\\,M parameters: two SwinV2-S encoders (49\\,M each), fusion layers (1.6\\,M), and the UNet++ decoder (13.9\\,M).",
+          "numbers": [
+            {
+              "value": "113",
+              "context": "The network has 113\\,M parameters: two SwinV2-S encoders (49\\,M each), fusion layers (1.6\\,M), and the UNet++ decoder (13.9\\,M)."
+            },
+            {
+              "value": "49",
+              "context": "The network has 113\\,M parameters: two SwinV2-S encoders (49\\,M each), fusion layers (1.6\\,M), and the UNet++ decoder (13.9\\,M)."
+            },
+            {
+              "value": "1.6",
+              "context": "The network has 113\\,M parameters: two SwinV2-S encoders (49\\,M each), fusion layers (1.6\\,M), and the UNet++ decoder (13.9\\,M)."
+            },
+            {
+              "value": "13.9",
+              "context": "The network has 113\\,M parameters: two SwinV2-S encoders (49\\,M each), fusion layers (1.6\\,M), and the UNet++ decoder (13.9\\,M)."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s007_e001",
+          "raw_latex": "\\begin{equation}\n\\mathbf{x}^{i,j}=\\mathcal{H}_{i,j}\\!\\left(\\mathrm{Cat}\\!\\left(\\{\\mathbf{x}^{i,k}\\}_{k=0}^{j-1},\\,\\mathrm{Up}(\\mathbf{x}^{i+1,j-1})\\right)\\right),\\quad j\\ge1,\n\\label{eq:unetpp}\n\\end{equation}",
+          "numbers": [
+            "0",
+            "1",
+            "1",
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Training Objective",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "We train the network with a composite loss combining class-weighted Binary Cross-Entropy (BCE) and soft Dice:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "where w^+ = N_ neg /N_ pos 1.86 compensates for the 35\\% foreground ratio, and p _i = (z_i) is the predicted probability. The soft Dice loss is",
+          "numbers": [
+            {
+              "value": "1.86",
+              "context": "where w^+ = N_ neg /N_ pos 1.86 compensates for the 35\\% foreground ratio, and p _i = (z_i) is the predicted probability."
+            },
+            {
+              "value": "35",
+              "context": "where w^+ = N_ neg /N_ pos 1.86 compensates for the 35\\% foreground ratio, and p _i = (z_i) is the predicted probability."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p003",
+          "text": "BCE provides stable per-pixel gradients to prevent collapse to background, while Dice directly maximizes intersection-over-union, aligning training with mIoU evaluation. Ablations over ten alternative losses (Section [ref:sec:loss_ablation]) show this combination consistently outperforms each term alone and other variants including focal, Tversky, soft-IoU, and boundary Dice losses. Table [ref:tab:training] shows choices of hyper parameters during training.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s008_e001",
+          "raw_latex": "\\begin{equation}\n\\mathcal{L} = \\tfrac{1}{2}\\mathcal{L}_\\mathrm{BCE}(w^+) + \\tfrac{1}{2}\\mathcal{L}_\\mathrm{Dice},\n\\label{eq:loss}\n\\end{equation}",
+          "numbers": [
+            "1",
+            "2",
+            "1",
+            "2"
+          ]
+        },
+        {
+          "equation_id": "s008_e002",
+          "raw_latex": "\\begin{equation}\n\\mathcal{L}_\\mathrm{Dice} = 1 - \\frac{2\\sum_i \\hat{p}_i y_i }{\\sum_i \\hat{p}_i + \\sum_i y_i + \\varepsilon}, \\quad \\varepsilon=10^{-7}.\n\\label{eq:dice}\n\\end{equation}",
+          "numbers": [
+            "1",
+            "2",
+            "10",
+            "-7"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s009",
+      "level": "section",
+      "title": "Experimental Results",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "PBVS 2026 MARS-LS Dataset",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "The MARS-LS challenge dataset is based on MMLSv2 and provides co-registered 128 128 GeoTIFF tiles with pixel-wise binary landslide masks. Each tile contains seven aligned channels: thermal inertia (band 1; THEMIS, 100\\,m/pixel), slope (band 2; derived from DEM), DEM (band 3; MOLA blended with HRSC, 200\\,m/pixel), grayscale imagery (band 4; CTX, 6\\,m/pixel), and RGB basemap channels (bands 5-7; Viking colorized global mosaic, 232\\,m/pixel). This heterogeneous, multi-source input motivates the dual-encoder design in Section [ref:sec:method].",
+          "numbers": [
+            {
+              "value": "128",
+              "context": "The MARS-LS challenge dataset is based on MMLSv2 and provides co-registered 128 128 GeoTIFF tiles with pixel-wise binary landslide masks."
+            },
+            {
+              "value": "128",
+              "context": "The MARS-LS challenge dataset is based on MMLSv2 and provides co-registered 128 128 GeoTIFF tiles with pixel-wise binary landslide masks."
+            },
+            {
+              "value": "1",
+              "context": "Each tile contains seven aligned channels: thermal inertia (band 1; THEMIS, 100\\,m/pixel), slope (band 2; derived from DEM), DEM (band 3; MOLA blended with HRSC, 200\\,m/pixel), grayscale imagery (band 4; CTX, 6\\,m/pixel), and RGB basemap channels (bands 5-7; Viking colorized global mosaic, 232\\,m/pixel)."
+            },
+            {
+              "value": "100",
+              "context": "Each tile contains seven aligned channels: thermal inertia (band 1; THEMIS, 100\\,m/pixel), slope (band 2; derived from DEM), DEM (band 3; MOLA blended with HRSC, 200\\,m/pixel), grayscale imagery (band 4; CTX, 6\\,m/pixel), and RGB basemap channels (bands 5-7; Viking colorized global mosaic, 232\\,m/pixel)."
+            },
+            {
+              "value": "2",
+              "context": "Each tile contains seven aligned channels: thermal inertia (band 1; THEMIS, 100\\,m/pixel), slope (band 2; derived from DEM), DEM (band 3; MOLA blended with HRSC, 200\\,m/pixel), grayscale imagery (band 4; CTX, 6\\,m/pixel), and RGB basemap channels (bands 5-7; Viking colorized global mosaic, 232\\,m/pixel)."
+            },
+            {
+              "value": "3",
+              "context": "Each tile contains seven aligned channels: thermal inertia (band 1; THEMIS, 100\\,m/pixel), slope (band 2; derived from DEM), DEM (band 3; MOLA blended with HRSC, 200\\,m/pixel), grayscale imagery (band 4; CTX, 6\\,m/pixel), and RGB basemap channels (bands 5-7; Viking colorized global mosaic, 232\\,m/pixel)."
+            },
+            {
+              "value": "200",
+              "context": "Each tile contains seven aligned channels: thermal inertia (band 1; THEMIS, 100\\,m/pixel), slope (band 2; derived from DEM), DEM (band 3; MOLA blended with HRSC, 200\\,m/pixel), grayscale imagery (band 4; CTX, 6\\,m/pixel), and RGB basemap channels (bands 5-7; Viking colorized global mosaic, 232\\,m/pixel)."
+            },
+            {
+              "value": "4",
+              "context": "Each tile contains seven aligned channels: thermal inertia (band 1; THEMIS, 100\\,m/pixel), slope (band 2; derived from DEM), DEM (band 3; MOLA blended with HRSC, 200\\,m/pixel), grayscale imagery (band 4; CTX, 6\\,m/pixel), and RGB basemap channels (bands 5-7; Viking colorized global mosaic, 232\\,m/pixel)."
+            },
+            {
+              "value": "6",
+              "context": "Each tile contains seven aligned channels: thermal inertia (band 1; THEMIS, 100\\,m/pixel), slope (band 2; derived from DEM), DEM (band 3; MOLA blended with HRSC, 200\\,m/pixel), grayscale imagery (band 4; CTX, 6\\,m/pixel), and RGB basemap channels (bands 5-7; Viking colorized global mosaic, 232\\,m/pixel)."
+            },
+            {
+              "value": "5",
+              "context": "Each tile contains seven aligned channels: thermal inertia (band 1; THEMIS, 100\\,m/pixel), slope (band 2; derived from DEM), DEM (band 3; MOLA blended with HRSC, 200\\,m/pixel), grayscale imagery (band 4; CTX, 6\\,m/pixel), and RGB basemap channels (bands 5-7; Viking colorized global mosaic, 232\\,m/pixel)."
+            },
+            {
+              "value": "-7",
+              "context": "Each tile contains seven aligned channels: thermal inertia (band 1; THEMIS, 100\\,m/pixel), slope (band 2; derived from DEM), DEM (band 3; MOLA blended with HRSC, 200\\,m/pixel), grayscale imagery (band 4; CTX, 6\\,m/pixel), and RGB basemap channels (bands 5-7; Viking colorized global mosaic, 232\\,m/pixel)."
+            },
+            {
+              "value": "232",
+              "context": "Each tile contains seven aligned channels: thermal inertia (band 1; THEMIS, 100\\,m/pixel), slope (band 2; derived from DEM), DEM (band 3; MOLA blended with HRSC, 200\\,m/pixel), grayscale imagery (band 4; CTX, 6\\,m/pixel), and RGB basemap channels (bands 5-7; Viking colorized global mosaic, 232\\,m/pixel)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "Dataset splits and class statistics. The official development data comprises 465 labelled training tiles and 66 labelled validation tiles. The positive-class weight, w^+ = N_ neg /N_ pos 1.86 , computed from the training tiles, accounts for moderate class imbalance, with foreground pixels averaging 35.4\\% across the training set.",
+          "numbers": [
+            {
+              "value": "465",
+              "context": "The official development data comprises 465 labelled training tiles and 66 labelled validation tiles."
+            },
+            {
+              "value": "66",
+              "context": "The official development data comprises 465 labelled training tiles and 66 labelled validation tiles."
+            },
+            {
+              "value": "1.86",
+              "context": "The positive-class weight, w^+ = N_ neg /N_ pos 1.86 , computed from the training tiles, accounts for moderate class imbalance, with foreground pixels averaging 35.4\\% across the training set."
+            },
+            {
+              "value": "35.4",
+              "context": "The positive-class weight, w^+ = N_ neg /N_ pos 1.86 , computed from the training tiles, accounts for moderate class imbalance, with foreground pixels averaging 35.4\\% across the training set."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p003",
+          "text": "Preprocessing. A two-stage normalization pipeline is applied consistently during training and inference to ensure stable input statistics. Stage 1: each tile-channel is clipped to its [P_1, P_ 99 ] percentile range and linearly rescaled to [0,1] , mitigating sensor artifacts and extreme terrain outliers. Stage 2: dataset-level z-score standardization, x' = (x - _c)/( _c + ) , is applied using channel-wise statistics computed solely from the training tiles.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Stage 1: each tile-channel is clipped to its [P_1, P_ 99 ] percentile range and linearly rescaled to [0,1] , mitigating sensor artifacts and extreme terrain outliers."
+            },
+            {
+              "value": "1",
+              "context": "Stage 1: each tile-channel is clipped to its [P_1, P_ 99 ] percentile range and linearly rescaled to [0,1] , mitigating sensor artifacts and extreme terrain outliers."
+            },
+            {
+              "value": "99",
+              "context": "Stage 1: each tile-channel is clipped to its [P_1, P_ 99 ] percentile range and linearly rescaled to [0,1] , mitigating sensor artifacts and extreme terrain outliers."
+            },
+            {
+              "value": "0,1",
+              "context": "Stage 1: each tile-channel is clipped to its [P_1, P_ 99 ] percentile range and linearly rescaled to [0,1] , mitigating sensor artifacts and extreme terrain outliers."
+            },
+            {
+              "value": "2",
+              "context": "Stage 2: dataset-level z-score standardization, x' = (x - _c)/( _c + ) , is applied using channel-wise statistics computed solely from the training tiles."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s010_t001",
+          "caption": "Training hyperparameters used across all experiments.",
+          "label": "tab:training",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\caption{Training hyperparameters used across all experiments.}\n\\label{tab:training}\n\\small\n\\setlength{\\tabcolsep}{4pt}\n\\begin{tabular}{@{}lc lc@{}}\n\\toprule\nHyperparameter & Value & Hyperparameter & Value \\\\\n\\midrule\nOptimiser       & AdamW              & Epochs / fold  & 50 \\\\\nLearning rate   & $2{\\times}10^{-4}$ & Batch size     & 16 \\\\\nWeight decay    & $10^{-4}$          & Precision      & FP16 \\\\\nLR warm-up      & 3 epochs           & LR schedule    & Cosine \\\\\nEMA decay ($\\gamma$) & 0.995         & CV folds       & 5 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Training hyperparameters used across all experiments.",
+          "rows": [],
+          "numbers": [
+            "4",
+            "50",
+            "2",
+            "10",
+            "-4",
+            "16",
+            "10",
+            "-4",
+            "6",
+            "3",
+            "0.995",
+            "5"
+          ]
+        },
+        {
+          "table_id": "s010_t002",
+          "caption": "Official CodaBench evaluation for the final submission.",
+          "label": "tab:codabench",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\caption{Official CodaBench evaluation for the final submission.}\n\\label{tab:codabench}\n\\small\n\\setlength{\\tabcolsep}{4pt}\n\\begin{tabular}{@{}lcccccc@{}}\n\\toprule\nPhase & mIoU & IoU$_\\text{fg}$ & IoU$_\\text{bg}$ & F1 & Prec. & Recall \\\\\n\\midrule\nDevelopment & 0.867 & 0.827 & 0.907 & 0.905 & 0.900 & 0.911 \\\\\nTest        & 0.783 & 0.677 & 0.890 & 0.800 & 0.760 & 0.860 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Official CodaBench evaluation for the final submission.",
+          "rows": [],
+          "numbers": [
+            "4",
+            "0.867",
+            "0.827",
+            "0.907",
+            "0.905",
+            "0.900",
+            "0.911",
+            "0.783",
+            "0.677",
+            "0.890",
+            "0.800",
+            "0.760",
+            "0.860"
+          ]
+        },
+        {
+          "table_id": "s010_t003",
+          "caption": "Progressive improvement across experimental configurations. Metrics marked ( ) are single-fold results on the competition validation split; all other entries are official CodaBench leaderboard scores. Configurations marked ( ) are novel architecture explorations that provide design insights but do not surpass the final UNet++ configuration on mIoU.",
+          "label": "tab:progression",
+          "raw_latex": "\\begin{table*}[t]\n\\centering\n\\caption{Progressive improvement across experimental configurations.\nMetrics marked (\\dag) are single-fold results on the competition validation\nsplit; all other entries are official CodaBench leaderboard scores.\nConfigurations marked ($\\star$) are novel architecture explorations that\nprovide design insights but do not surpass the final UNet++ configuration\non mIoU.}\n\\label{tab:progression}\n\\small\n\\setlength{\\tabcolsep}{9pt}\n\\begin{tabular}{@{}lcc@{}}\n\\toprule\nConfiguration & mIoU & F1 \\\\\n\\midrule\nSwinTiny + FPN, RGB + DEM (4 channels)\\dag                                   & 0.672 & - \\\\\nSwinTiny + FPN, all 7 channels\\dag                                           & 0.743 & 0.821 \\\\\nSwinTiny + FPN, class-weighted BCE + Dice\\dag                                & 0.762 & 0.840 \\\\\nMMSFormer~\\cite{reza2024mmsformer} (B2+B1 encoders), all 7 channels\\dag             & 0.716 & - \\\\\nDualSwinTiny + FPN, gated cross-modal fusion\\dag                             & 0.793 & 0.848 \\\\\nSwinTiny + FPN (CodaBench development leaderboard)                           & 0.837 & 0.884 \\\\\nDualSwinV2-S + UNet++, weighted-sum cross-modal fusion\\dag                   & 0.824 & 0.868 \\\\\nDualSwinV2-S + FPN, concatenation-based cross-modal fusion\\dag               & 0.836 & 0.878 \\\\\n$\\star$ DualSwinV2-S + Hybrid Decoder (single-fold)\\dag                      & 0.828 & \\textbf{0.877} \\\\\n$\\star$ DualSwinV2-S + Hybrid Decoder + channel attention (5-fold CV)\\dag    & $0.805\\pm0.004$ & $0.872\\pm0.004$ \\\\\n\\textbf{DualSwinV2-S + UNet++, 5-fold ensemble (development)}                & \\textbf{0.867} & 0.905 \\\\\n\\textbf{DualSwinV2-S + UNet++, 5-fold ensemble (test)}                       & \\textbf{0.783} & 0.800 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: Progressive improvement across experimental configurations. Metrics marked ( ) are single-fold results on the competition validation split; all other entries are official CodaBench leaderboard scores. Configurations marked ( ) are novel architecture explorations that provide design insights but do not surpass the final UNet++ configuration on mIoU.",
+          "rows": [],
+          "numbers": [
+            "9",
+            "4",
+            "0.672",
+            "7",
+            "0.743",
+            "0.821",
+            "0.762",
+            "0.840",
+            "024",
+            "7",
+            "0.716",
+            "0.793",
+            "0.848",
+            "0.837",
+            "0.884",
+            "0.824",
+            "0.868",
+            "0.836",
+            "0.878",
+            "0.828",
+            "0.877",
+            "5",
+            "0.805",
+            "004",
+            "0.872",
+            "004",
+            "5",
+            "0.867",
+            "0.905",
+            "5",
+            "0.783",
+            "0.800"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Implementation Details",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "Hardware and software. All experiments were conducted on Kaggle computational notebooks using 4 vCPUs (Intel Xeon @ 2.00\\,GHz), 31\\,GiB system RAM, and 2 NVIDIA Tesla T4 GPUs (16\\,GiB VRAM each; CUDA 13.0). The implementation is based on Python 3.12, PyTorch 2.9+cu126, the timm model library for SwinV2 backbone loading, Albumentations for online data augmentation, and rasterio for GeoTIFF input/output.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "All experiments were conducted on Kaggle computational notebooks using 4 vCPUs (Intel Xeon @ 2.00\\,GHz), 31\\,GiB system RAM, and 2 NVIDIA Tesla T4 GPUs (16\\,GiB VRAM each; CUDA 13.0)."
+            },
+            {
+              "value": "2.00",
+              "context": "All experiments were conducted on Kaggle computational notebooks using 4 vCPUs (Intel Xeon @ 2.00\\,GHz), 31\\,GiB system RAM, and 2 NVIDIA Tesla T4 GPUs (16\\,GiB VRAM each; CUDA 13.0)."
+            },
+            {
+              "value": "31",
+              "context": "All experiments were conducted on Kaggle computational notebooks using 4 vCPUs (Intel Xeon @ 2.00\\,GHz), 31\\,GiB system RAM, and 2 NVIDIA Tesla T4 GPUs (16\\,GiB VRAM each; CUDA 13.0)."
+            },
+            {
+              "value": "2",
+              "context": "All experiments were conducted on Kaggle computational notebooks using 4 vCPUs (Intel Xeon @ 2.00\\,GHz), 31\\,GiB system RAM, and 2 NVIDIA Tesla T4 GPUs (16\\,GiB VRAM each; CUDA 13.0)."
+            },
+            {
+              "value": "16",
+              "context": "All experiments were conducted on Kaggle computational notebooks using 4 vCPUs (Intel Xeon @ 2.00\\,GHz), 31\\,GiB system RAM, and 2 NVIDIA Tesla T4 GPUs (16\\,GiB VRAM each; CUDA 13.0)."
+            },
+            {
+              "value": "13.0",
+              "context": "All experiments were conducted on Kaggle computational notebooks using 4 vCPUs (Intel Xeon @ 2.00\\,GHz), 31\\,GiB system RAM, and 2 NVIDIA Tesla T4 GPUs (16\\,GiB VRAM each; CUDA 13.0)."
+            },
+            {
+              "value": "3.12",
+              "context": "The implementation is based on Python 3.12, PyTorch 2.9+cu126, the timm model library for SwinV2 backbone loading, Albumentations for online data augmentation, and rasterio for GeoTIFF input/output."
+            },
+            {
+              "value": "2.9",
+              "context": "The implementation is based on Python 3.12, PyTorch 2.9+cu126, the timm model library for SwinV2 backbone loading, Albumentations for online data augmentation, and rasterio for GeoTIFF input/output."
+            },
+            {
+              "value": "26",
+              "context": "The implementation is based on Python 3.12, PyTorch 2.9+cu126, the timm model library for SwinV2 backbone loading, Albumentations for online data augmentation, and rasterio for GeoTIFF input/output."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "Data augmentation. To mitigate overfitting on the limited training set, online augmentation is applied during training. Geometric transformations are applied jointly to all input channels and the segmentation mask to preserve spatial consistency. Photometric transformations are restricted to RGB, as altering geophysical channels (DEM, Slope, Thermal) would distort their physically meaningful values (Table [ref:tab:augmentation]).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p003",
+          "text": "Optimisation. All models are trained with the AdamW optimizer under mixed-precision (FP16). A 3-epoch linear learning-rate warm-up is followed by cosine annealing for the remaining epochs. An exponential moving average (EMA) of model weights with decay = 0.995 is maintained throughout training. After each epoch, both instantaneous and EMA weights are evaluated on the held-out fold, and the checkpoint with higher mIoU is retained.",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "All models are trained with the AdamW optimizer under mixed-precision (FP16)."
+            },
+            {
+              "value": "3",
+              "context": "A 3-epoch linear learning-rate warm-up is followed by cosine annealing for the remaining epochs."
+            },
+            {
+              "value": "0.995",
+              "context": "An exponential moving average (EMA) of model weights with decay = 0.995 is maintained throughout training."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p004",
+          "text": "Ensemble inference and test-time augmentation. For inference, the five fold-best checkpoints predictions are combined via ensemble averaging: each test tile is processed by all five models, and the resulting probability maps are averaged pixel-wise. Four-view test-time augmentation (TTA) is applied, processing the original tile and three transformed versions (horizontal flip, vertical flip, 90^ rotation) through the ensemble, producing 5 \\! \\! 4 = 20 probability maps per tile. These maps are averaged and thresholded at = 0.51 to yield the final binary mask.",
+          "numbers": [
+            {
+              "value": "90",
+              "context": "Four-view test-time augmentation (TTA) is applied, processing the original tile and three transformed versions (horizontal flip, vertical flip, 90^ rotation) through the ensemble, producing 5 \\!"
+            },
+            {
+              "value": "5",
+              "context": "Four-view test-time augmentation (TTA) is applied, processing the original tile and three transformed versions (horizontal flip, vertical flip, 90^ rotation) through the ensemble, producing 5 \\!"
+            },
+            {
+              "value": "4",
+              "context": "4 = 20 probability maps per tile."
+            },
+            {
+              "value": "20",
+              "context": "4 = 20 probability maps per tile."
+            },
+            {
+              "value": "0.51",
+              "context": "These maps are averaged and thresholded at = 0.51 to yield the final binary mask."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s011_t001",
+          "caption": "Online data augmentation pipeline applied during training.",
+          "label": "tab:augmentation",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\caption{Online data augmentation pipeline applied during training.}\n\\label{tab:augmentation}\n\\small\n\\setlength{\\tabcolsep}{3pt}\n\\begin{tabular}{@{}lp{2.2cm}p{3.0cm}@{}}\n\\toprule\nType & Transform & Setting \\\\\n\\midrule\n\\multirow{3}{*}{Geometric}\n  & Horizontal / Vertical flip   & $p = 0.5$ each \\\\\n  & Random rotation($90^\\circ$) & $p = 0.5$ \\\\\n  & Affine transform             & $\\pm5\\%$ shift, $[0.9,1.1]\\!\\times$ scale, $\\pm20^\\circ$, $p{=}0.5$ \\\\\n\\midrule\n\\multirow{3}{*}{\\parbox{1.4cm}{Photometric\\\\(RGB only)}}\n  & Gaussian blur            & kernel $3$--$7$, $\\sigma$ auto, $p{=}0.15$ \\\\\n  & Brightness \\& Contrast  & limit $\\pm0.2$ each, $p{=}0.3$ \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Online data augmentation pipeline applied during training.",
+          "rows": [],
+          "numbers": [
+            "3",
+            "2.2",
+            "3.0",
+            "3",
+            "0.5",
+            "90",
+            "0.5",
+            "0.9",
+            "1.1",
+            "0",
+            "0.5",
+            "3",
+            "1.4",
+            "3",
+            "7",
+            "0.15",
+            "2",
+            "0.3"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "Main Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "Table [ref:tab:codabench] presents the official metrics from the PBVS 2026 CodaBench evaluation server for the submitted model. The final model achieves mIoU\\,=\\,0.867 and F1\\,=\\,0.905 on the development phase, and mIoU\\,=\\,0.783 and F1\\,=\\,0.800 on the held-out test phase. The development score notably exceeds the 5-fold cross-validation mean (mIoU\\,=\\,0.84) primarily because the 20-prediction ensemble (5 folds 4 TTA views) combined with EMA weight averaging substantially reduces prediction variance relative to any single fold checkpoint.",
+          "numbers": [
+            {
+              "value": "2026",
+              "context": "Table [ref:tab:codabench] presents the official metrics from the PBVS 2026 CodaBench evaluation server for the submitted model."
+            },
+            {
+              "value": "0.867",
+              "context": "The final model achieves mIoU\\,=\\,0.867 and F1\\,=\\,0.905 on the development phase, and mIoU\\,=\\,0.783 and F1\\,=\\,0.800 on the held-out test phase."
+            },
+            {
+              "value": "0.905",
+              "context": "The final model achieves mIoU\\,=\\,0.867 and F1\\,=\\,0.905 on the development phase, and mIoU\\,=\\,0.783 and F1\\,=\\,0.800 on the held-out test phase."
+            },
+            {
+              "value": "0.783",
+              "context": "The final model achieves mIoU\\,=\\,0.867 and F1\\,=\\,0.905 on the development phase, and mIoU\\,=\\,0.783 and F1\\,=\\,0.800 on the held-out test phase."
+            },
+            {
+              "value": "0.800",
+              "context": "The final model achieves mIoU\\,=\\,0.867 and F1\\,=\\,0.905 on the development phase, and mIoU\\,=\\,0.783 and F1\\,=\\,0.800 on the held-out test phase."
+            },
+            {
+              "value": "5",
+              "context": "The development score notably exceeds the 5-fold cross-validation mean (mIoU\\,=\\,0.84) primarily because the 20-prediction ensemble (5 folds 4 TTA views) combined with EMA weight averaging substantially reduces prediction variance relative to any single fold checkpoint."
+            },
+            {
+              "value": "0.84",
+              "context": "The development score notably exceeds the 5-fold cross-validation mean (mIoU\\,=\\,0.84) primarily because the 20-prediction ensemble (5 folds 4 TTA views) combined with EMA weight averaging substantially reduces prediction variance relative to any single fold checkpoint."
+            },
+            {
+              "value": "20",
+              "context": "The development score notably exceeds the 5-fold cross-validation mean (mIoU\\,=\\,0.84) primarily because the 20-prediction ensemble (5 folds 4 TTA views) combined with EMA weight averaging substantially reduces prediction variance relative to any single fold checkpoint."
+            },
+            {
+              "value": "5",
+              "context": "The development score notably exceeds the 5-fold cross-validation mean (mIoU\\,=\\,0.84) primarily because the 20-prediction ensemble (5 folds 4 TTA views) combined with EMA weight averaging substantially reduces prediction variance relative to any single fold checkpoint."
+            },
+            {
+              "value": "4",
+              "context": "The development score notably exceeds the 5-fold cross-validation mean (mIoU\\,=\\,0.84) primarily because the 20-prediction ensemble (5 folds 4 TTA views) combined with EMA weight averaging substantially reduces prediction variance relative to any single fold checkpoint."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "The mIoU \\, = \\,0.084 gap between development and test phases is consistent with domain shift rather than training-set overfitting. Notably, the precision drop ( 0.900\\! \\!0.760 ) exceeds the recall drop ( 0.911\\! \\!0.860 ), indicating that the model retains sensitivity to landslide deposits but generates more false positives on geologically similar features in the test domain. Table [ref:tab:progression] traces the step-by-step mIoU improvement from the initial baseline to the final submission, demonstrating a consistent progression driven by each architectural and training decision.",
+          "numbers": [
+            {
+              "value": "0.084",
+              "context": "The mIoU \\, = \\,0.084 gap between development and test phases is consistent with domain shift rather than training-set overfitting."
+            },
+            {
+              "value": "0.900",
+              "context": "Notably, the precision drop ( 0.900\\!"
+            },
+            {
+              "value": "0.760",
+              "context": "\\!0.760 ) exceeds the recall drop ( 0.911\\!"
+            },
+            {
+              "value": "0.911",
+              "context": "\\!0.760 ) exceeds the recall drop ( 0.911\\!"
+            },
+            {
+              "value": "0.860",
+              "context": "\\!0.860 ), indicating that the model retains sensitivity to landslide deposits but generates more false positives on geologically similar features in the test domain."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p003",
+          "text": "Figure [ref:fig:qualitative] shows representative qualitative results, highlighting predicted masks against ground truth.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Ablation Studies",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "A systematic ablation study was conducted to isolate the contribution of each design decision. Each ablation varies a single component while holding all others fixed at their best-known settings.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "subsubsection",
+      "title": "Ablation study on modality combinations.",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "sec:modality_ablation A SwinTiny+FPN model ( 33\\,M parameters) is trained with different subsets of the seven input channels to quantify the marginal contribution of each sensing modality (Table [ref:tab:modality]).",
+          "numbers": [
+            {
+              "value": "33",
+              "context": "sec:modality_ablation A SwinTiny+FPN model ( 33\\,M parameters) is trained with different subsets of the seven input channels to quantify the marginal contribution of each sensing modality (Table [ref:tab:modality])."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p002",
+          "text": "Terrain geometry channels (DEM and Slope) contribute most to segmentation accuracy. A typical Martian landslide exhibits a steep source scarp (high slope magnitude) directly adjacent to a gently inclined depositional fan (low slope magnitude)--a morphological signature that is largely albedo-independent and therefore detectable even when the RGB channels show low contrast. Thermal inertia provides a weaker discriminative signal at its native 100\\,m resolution, but its combination with the remaining channels reduces false positives on rocky outcrops, which share high slope values with landslide scarps but differ in thermal properties. The full 7-channel configuration achieves the highest mIoU and Dice, confirming that each sensing modality contributes independent and complementary information.",
+          "numbers": [
+            {
+              "value": "100",
+              "context": "Thermal inertia provides a weaker discriminative signal at its native 100\\,m resolution, but its combination with the remaining channels reduces false positives on rocky outcrops, which share high slope values with landslide scarps but differ in thermal properties."
+            },
+            {
+              "value": "7",
+              "context": "The full 7-channel configuration achieves the highest mIoU and Dice, confirming that each sensing modality contributes independent and complementary information."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s014_t001",
+          "caption": "Ablation study on modality combinations.",
+          "label": "tab:modality",
+          "raw_latex": "\\begin{table}[H]\n\\centering\n\\caption{Ablation study on modality combinations.}\n\\label{tab:modality}\n\\small\n\\setlength{\\tabcolsep}{4pt}\n\\begin{tabular}{@{}p{3.4cm}ccc@{}}\n\\toprule\nModalities & Channels & Val mIoU & Val Dice \\\\\n\\midrule\nRGB + DEM           & 4 & 0.672 & 0.758 \\\\\nRGB + Thermal       & 4 & 0.661 & 0.750 \\\\\nRGB + DEM + Slope   & 5 & 0.721 & 0.798 \\\\\nRGB + DEM + Thermal & 5 & 0.691 & 0.778 \\\\\nAll 7 channels      & 7 & \\textbf{0.743} & \\textbf{0.821} \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Ablation study on modality combinations.",
+          "rows": [],
+          "numbers": [
+            "4",
+            "3.4",
+            "4",
+            "0.672",
+            "0.758",
+            "4",
+            "0.661",
+            "0.750",
+            "5",
+            "0.721",
+            "0.798",
+            "5",
+            "0.691",
+            "0.778",
+            "7",
+            "7",
+            "0.743",
+            "0.821"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "subsubsection",
+      "title": "Ablation study on loss fucntion",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "L _4 (class-weighted BCE combined with soft Dice) achieves the best mIoU and the lowest fold-to-fold variance (Table [ref:tab:loss]). While Soft-IoU ( L _7 ) records a higher single-fold peak, it shows substantially greater instability across folds ,a well-known characteristic of loss functions whose gradients saturate near the optimum when training sets are small . Boundary Dice ( L _ 10 ) performs worst because up-weighting boundary pixels amplifies annotation noise present at the deposit perimeters in this dataset. The complementary roles of the two terms BCE providing per-pixel gradient stability and Dice providing a direct mIoU proxy justify the equal-weight combination selected for all subsequent experiments.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "L _4 (class-weighted BCE combined with soft Dice) achieves the best mIoU and the lowest fold-to-fold variance (Table [ref:tab:loss])."
+            },
+            {
+              "value": "7",
+              "context": "While Soft-IoU ( L _7 ) records a higher single-fold peak, it shows substantially greater instability across folds ,a well-known characteristic of loss functions whose gradients saturate near the optimum when training sets are small ."
+            },
+            {
+              "value": "10",
+              "context": "Boundary Dice ( L _ 10 ) performs worst because up-weighting boundary pixels amplifies annotation noise present at the deposit perimeters in this dataset."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s015_t001",
+          "caption": "Ablation study on the loss function.",
+          "label": "tab:loss",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\caption{Ablation study on the loss function.}\n\\label{tab:loss}\n\\small\n\\setlength{\\tabcolsep}{4pt}\n\\begin{tabular}{@{}p{0.55cm}p{3.2cm}cc@{}}\n\\toprule\nID & Loss function & Val mIoU & Val Dice \\\\\n\\midrule\n$\\mathcal{L}_1$ & BCE                                           & 0.728 & 0.806 \\\\\n$\\mathcal{L}_2$ & Dice                                          & 0.752 & 0.833 \\\\\n$\\mathcal{L}_3$ & BCE + Dice                                    & 0.758 & 0.833 \\\\\n$\\mathcal{L}_4$ & BCE($w^+$) + Dice                             & \\textbf{0.762} & \\textbf{0.840} \\\\\n$\\mathcal{L}_5$ & Focal~\\cite{lin2017focal}                & 0.744 & 0.818 \\\\\n$\\mathcal{L}_6$ & Focal + Dice                                  & 0.748 & 0.827 \\\\\n$\\mathcal{L}_7$ & Soft-IoU                                      & 0.779 & 0.851 \\\\\n$\\mathcal{L}_8$ & BCE + Soft-IoU                                & 0.751 & 0.827 \\\\\n$\\mathcal{L}_9$ & Tversky ($\\alpha\\!=\\!0.3$)~\\cite{salehi2017tversky} & 0.747 & 0.827 \\\\\n$\\mathcal{L}_{10}$ & Dice + Boundary Dice                       & 0.704 & 0.790 \\\\\n$\\mathcal{L}_{11}$ & Dice + Lovasz ~\\cite{berman2018lovasz}      & 0.757 & 0.829 \\\\\n$\\mathcal{L}_{12}$ & BCE($w^+$)+Dice+Lovasz                          & 0.760 & 0.846 \\\\\n\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Ablation study on the loss function.",
+          "rows": [],
+          "numbers": [
+            "4",
+            "0.55",
+            "3.2",
+            "1",
+            "0.728",
+            "0.806",
+            "2",
+            "0.752",
+            "0.833",
+            "3",
+            "0.758",
+            "0.833",
+            "4",
+            "0.762",
+            "0.840",
+            "5",
+            "017",
+            "0.744",
+            "0.818",
+            "6",
+            "0.748",
+            "0.827",
+            "7",
+            "0.779",
+            "0.851",
+            "8",
+            "0.751",
+            "0.827",
+            "9",
+            "0.3",
+            "017",
+            "0.747",
+            "0.827",
+            "10",
+            "0.704",
+            "0.790",
+            "11",
+            "018",
+            "0.757",
+            "0.829",
+            "12",
+            "0.760",
+            "0.846"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "subsubsection",
+      "title": "Baseline and dual-encoder",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "The MMSFormer baseline achieves a validation mIoU of 0.716--4.6 percentage points below the SwinTiny+FPN single-encoder baseline (0.762). MMSFormer's cross-modal transformer attention was designed and evaluated on indoor RGB-D scenes where modality co-occurrence is highly structured; its inductive biases do not transfer to planetary multi-spectral data where the seven channels arise from physically unrelated sensing phenomena. Separating feature extraction into two independent encoder streams (DualSwinTiny + FPN with gated cross-modal fusion) raises validation mIoU to 0.793, a gain of + 3.1 percentage points over the single-encoder SwinTiny+FPN baseline. This confirms that modality-specific feature extraction, performed prior to any cross-modal integration, is the primary driver of Stage II improvement.",
+          "numbers": [
+            {
+              "value": "0.716",
+              "context": "The MMSFormer baseline achieves a validation mIoU of 0.716--4.6 percentage points below the SwinTiny+FPN single-encoder baseline (0.762)."
+            },
+            {
+              "value": "-4.6 percent",
+              "context": "The MMSFormer baseline achieves a validation mIoU of 0.716--4.6 percentage points below the SwinTiny+FPN single-encoder baseline (0.762)."
+            },
+            {
+              "value": "0.762",
+              "context": "The MMSFormer baseline achieves a validation mIoU of 0.716--4.6 percentage points below the SwinTiny+FPN single-encoder baseline (0.762)."
+            },
+            {
+              "value": "0.793",
+              "context": "Separating feature extraction into two independent encoder streams (DualSwinTiny + FPN with gated cross-modal fusion) raises validation mIoU to 0.793, a gain of + 3.1 percentage points over the single-encoder SwinTiny+FPN baseline."
+            },
+            {
+              "value": "3.1 percent",
+              "context": "Separating feature extraction into two independent encoder streams (DualSwinTiny + FPN with gated cross-modal fusion) raises validation mIoU to 0.793, a gain of + 3.1 percentage points over the single-encoder SwinTiny+FPN baseline."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s016_t001",
+          "caption": "Ablation study on the decoder choice.",
+          "label": "tab:decoder",
+          "raw_latex": "\\begin{table}[H]\n\\centering\n\\caption{Ablation study on the decoder choice.}\n\\label{tab:decoder}\n\\small\n\\setlength{\\tabcolsep}{5pt}\n\\begin{tabular}{@{}lcc@{}}\n\\toprule\nDecoder & Val mIoU & Val F1 \\\\\n\\midrule\nFPN~\\cite{lin2017feature}                      & 0.800 & 0.849 \\\\\nUPerNet~\\cite{xiao2018unified}             & 0.818 & 0.865 \\\\\nSegFormer MLP~\\cite{xie2021segformer}      & 0.806 & 0.857 \\\\\nDeepLabV3+~\\cite{chen2018encoder}       & 0.801 & 0.846 \\\\\nUNet++~\\cite{zhou2018unet++}               & \\textbf{0.824} & \\textbf{0.868} \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Ablation study on the decoder choice.",
+          "rows": [],
+          "numbers": [
+            "5",
+            "017",
+            "0.800",
+            "0.849",
+            "018",
+            "0.818",
+            "0.865",
+            "021",
+            "0.806",
+            "0.857",
+            "018",
+            "0.801",
+            "0.846",
+            "018",
+            "0.824",
+            "0.868"
+          ]
+        },
+        {
+          "table_id": "s016_t002",
+          "caption": "Ablation study on cross-modal fusion strategy.",
+          "label": "tab:fusion",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\caption{Ablation study on cross-modal fusion strategy.}\n\\label{tab:fusion}\n\\small\n\\setlength{\\tabcolsep}{4pt}\n\\begin{tabular}{@{}llcc@{}}\n\\toprule\nDecoder & Cross-modal fusion & mIoU & F1 \\\\\n\\midrule\nFPN     & Concatenation-based & \\textbf{0.836} & \\textbf{0.878} \\\\\nUPerNet & Concatenation-based & 0.822 & 0.867 \\\\\nUNet++  & Concatenation-based & 0.814 & 0.857 \\\\\nUNet++  & Weighted-sum        & 0.803 & 0.850 \\\\\nUPerNet & Weighted-sum        & 0.824 & 0.868 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Ablation study on cross-modal fusion strategy.",
+          "rows": [],
+          "numbers": [
+            "4",
+            "0.836",
+            "0.878",
+            "0.822",
+            "0.867",
+            "0.814",
+            "0.857",
+            "0.803",
+            "0.850",
+            "0.824",
+            "0.868"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "subsubsection",
+      "title": "Decoder and cross-modal fusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "Two complementary ablations are conducted using the larger SwinV2-Small backbone ( 113 \\,M total parameters): (i) a decoder ablation with fixed weighted-sum cross-modal fusion comparing five decoder architectures (Table [ref:tab:decoder]); and (ii) a fusion ablation comparing two cross-modal fusion strategies across multiple decoder choices (Table [ref:tab:fusion]).",
+          "numbers": [
+            {
+              "value": "113",
+              "context": "Two complementary ablations are conducted using the larger SwinV2-Small backbone ( 113 \\,M total parameters): (i) a decoder ablation with fixed weighted-sum cross-modal fusion comparing five decoder architectures (Table [ref:tab:decoder]); and (ii) a fusion ablation comparing two cross-modal fusion strategies across multiple decoder choices (Table [ref:tab:fusion])."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p002",
+          "text": "UNet++ achieves the highest mIoU in the decoder-only comparison owing to its dense nested skip pathways, which allow boundary-level cues at every encoder scale to propagate directly to the output without being bottlenecked by a single skip connection per resolution level. Although FPN records a marginally higher mIoU with concatenation-based fusion in Table [ref:tab:fusion], UNet++ exhibits lower fold-to-fold variance in 5-fold cross-validation, making it the more reliable choice for the final submission. Concatenation-based cross-modal fusion consistently surpasses weighted-sum fusion across all tested decoders ( + 0.011 mIoU on average), confirming that a learned full-rank linear interaction between RGB and auxiliary feature spaces is more expressive than a fixed scalar weighting.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "Although FPN records a marginally higher mIoU with concatenation-based fusion in Table [ref:tab:fusion], UNet++ exhibits lower fold-to-fold variance in 5-fold cross-validation, making it the more reliable choice for the final submission."
+            },
+            {
+              "value": "0.011",
+              "context": "Concatenation-based cross-modal fusion consistently surpasses weighted-sum fusion across all tested decoders ( + 0.011 mIoU on average), confirming that a learned full-rank linear interaction between RGB and auxiliary feature spaces is more expressive than a fixed scalar weighting."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "subsubsection",
+      "title": "Architecture explorations",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "Hybrid SegFormer-UNet++ Decoder. Analysis of per-tile predictions from the Stage III UNet++ model reveals a recurring failure mode: large, spatially diffuse landslide deposits are segmented incompletely, with isolated foreground fragments rather than continuous connected regions. This is attributed to the local nature of UNet++ skip connections, which prioritise high-frequency boundary cues over long-range scene context. A Hybrid Decoder is therefore constructed by running a UNet++ graph and a SegFormer MLP head in parallel on the shared fused feature pyramid. The UNet++ path captures fine-grained boundary detail via dense skip connections, while the SegFormer path projects all four pyramid levels to a shared channel width with independent 1 1 convolutions, upsamples them to the finest scale, and aggregates them through a single 1 1 fusion, improving recall on large, diffuse deposits. The two decoder outputs are aligned to the same spatial resolution and fused by a learned 1 1 conv + BN-ReLU + SE gate before the classification head.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "The UNet++ path captures fine-grained boundary detail via dense skip connections, while the SegFormer path projects all four pyramid levels to a shared channel width with independent 1 1 convolutions, upsamples them to the finest scale, and aggregates them through a single 1 1 fusion, improving recall on large, diffuse deposits."
+            },
+            {
+              "value": "1",
+              "context": "The UNet++ path captures fine-grained boundary detail via dense skip connections, while the SegFormer path projects all four pyramid levels to a shared channel width with independent 1 1 convolutions, upsamples them to the finest scale, and aggregates them through a single 1 1 fusion, improving recall on large, diffuse deposits."
+            },
+            {
+              "value": "1",
+              "context": "The UNet++ path captures fine-grained boundary detail via dense skip connections, while the SegFormer path projects all four pyramid levels to a shared channel width with independent 1 1 convolutions, upsamples them to the finest scale, and aggregates them through a single 1 1 fusion, improving recall on large, diffuse deposits."
+            },
+            {
+              "value": "1",
+              "context": "The UNet++ path captures fine-grained boundary detail via dense skip connections, while the SegFormer path projects all four pyramid levels to a shared channel width with independent 1 1 convolutions, upsamples them to the finest scale, and aggregates them through a single 1 1 fusion, improving recall on large, diffuse deposits."
+            },
+            {
+              "value": "1",
+              "context": "The two decoder outputs are aligned to the same spatial resolution and fused by a learned 1 1 conv + BN-ReLU + SE gate before the classification head."
+            },
+            {
+              "value": "1",
+              "context": "The two decoder outputs are aligned to the same spatial resolution and fused by a learned 1 1 conv + BN-ReLU + SE gate before the classification head."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p002",
+          "text": "Table [ref:tab:hybrid] quantifies the precision-recall trade-off in a controlled single-fold evaluation. The Hybrid Decoder achieves a higher F1 score (0.877 vs.\\ 0.872) by raising recall from 0.850 to 0.899 through the SegFormer global path, at the cost of a moderate precision reduction (0.895 to 0.856) and a small mIoU penalty (0.836 to 0.828). Since mIoU is the primary MARS-LS ranking metric, plain UNet++ is used for final submission. However, when F1 or coverage recall is prioritized, the Hybrid Decoder is preferred.",
+          "numbers": [
+            {
+              "value": "0.877",
+              "context": "The Hybrid Decoder achieves a higher F1 score (0.877 vs.\\ 0.872) by raising recall from 0.850 to 0.899 through the SegFormer global path, at the cost of a moderate precision reduction (0.895 to 0.856) and a small mIoU penalty (0.836 to 0.828)."
+            },
+            {
+              "value": "0.872",
+              "context": "The Hybrid Decoder achieves a higher F1 score (0.877 vs.\\ 0.872) by raising recall from 0.850 to 0.899 through the SegFormer global path, at the cost of a moderate precision reduction (0.895 to 0.856) and a small mIoU penalty (0.836 to 0.828)."
+            },
+            {
+              "value": "0.850",
+              "context": "The Hybrid Decoder achieves a higher F1 score (0.877 vs.\\ 0.872) by raising recall from 0.850 to 0.899 through the SegFormer global path, at the cost of a moderate precision reduction (0.895 to 0.856) and a small mIoU penalty (0.836 to 0.828)."
+            },
+            {
+              "value": "0.899",
+              "context": "The Hybrid Decoder achieves a higher F1 score (0.877 vs.\\ 0.872) by raising recall from 0.850 to 0.899 through the SegFormer global path, at the cost of a moderate precision reduction (0.895 to 0.856) and a small mIoU penalty (0.836 to 0.828)."
+            },
+            {
+              "value": "0.895",
+              "context": "The Hybrid Decoder achieves a higher F1 score (0.877 vs.\\ 0.872) by raising recall from 0.850 to 0.899 through the SegFormer global path, at the cost of a moderate precision reduction (0.895 to 0.856) and a small mIoU penalty (0.836 to 0.828)."
+            },
+            {
+              "value": "0.856",
+              "context": "The Hybrid Decoder achieves a higher F1 score (0.877 vs.\\ 0.872) by raising recall from 0.850 to 0.899 through the SegFormer global path, at the cost of a moderate precision reduction (0.895 to 0.856) and a small mIoU penalty (0.836 to 0.828)."
+            },
+            {
+              "value": "0.836",
+              "context": "The Hybrid Decoder achieves a higher F1 score (0.877 vs.\\ 0.872) by raising recall from 0.850 to 0.899 through the SegFormer global path, at the cost of a moderate precision reduction (0.895 to 0.856) and a small mIoU penalty (0.836 to 0.828)."
+            },
+            {
+              "value": "0.828",
+              "context": "The Hybrid Decoder achieves a higher F1 score (0.877 vs.\\ 0.872) by raising recall from 0.850 to 0.899 through the SegFormer global path, at the cost of a moderate precision reduction (0.895 to 0.856) and a small mIoU penalty (0.836 to 0.828)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p003",
+          "text": "Channel Attention Mechanisms. Building on the Hybrid Decoder, the effect of channel attention modules is investigated by inserting them at three positions: at the input level prior to the encoders (IA), within the encoder feature hierarchy (IE), and at the decoder output (DO). Three attention mechanisms are compared: Efficient Channel Attention (ECA) , Squeeze-and-Excitation (SE) , and Convolutional Block Attention Module (CBAM) . Table [ref:tab:attention] reports 5-fold cross-validation mIoU and F1.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "Table [ref:tab:attention] reports 5-fold cross-validation mIoU and F1."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p004",
+          "text": "All attention configurations achieve CV mIoU in the narrow range 0.802-0.806; a spread of only 0.004 points, smaller than the across-fold standard deviation of most runs. This tight clustering indicates that, given a training set of 465 tiles, the additional parameters introduced by channel attention modules do not provide a generalizable signal beyond the base concatenation-based fusion. Input-level gating (E11-E13) performs marginally worse than encoder-level gating alone (E10-a, E10-b), suggesting that applying attention prior to the dual encoders partially disrupts the modality-specific feature statistics that the dual-encoder design is intended to preserve. Channel attention is expected to provide consistent gains when the training set is substantially larger ( 10 k tiles) and when modality quality varies substantially across samples.",
+          "numbers": [
+            {
+              "value": "0.802",
+              "context": "All attention configurations achieve CV mIoU in the narrow range 0.802-0.806; a spread of only 0.004 points, smaller than the across-fold standard deviation of most runs."
+            },
+            {
+              "value": "-0.806",
+              "context": "All attention configurations achieve CV mIoU in the narrow range 0.802-0.806; a spread of only 0.004 points, smaller than the across-fold standard deviation of most runs."
+            },
+            {
+              "value": "0.004",
+              "context": "All attention configurations achieve CV mIoU in the narrow range 0.802-0.806; a spread of only 0.004 points, smaller than the across-fold standard deviation of most runs."
+            },
+            {
+              "value": "465",
+              "context": "This tight clustering indicates that, given a training set of 465 tiles, the additional parameters introduced by channel attention modules do not provide a generalizable signal beyond the base concatenation-based fusion."
+            },
+            {
+              "value": "1",
+              "context": "Input-level gating (E11-E13) performs marginally worse than encoder-level gating alone (E10-a, E10-b), suggesting that applying attention prior to the dual encoders partially disrupts the modality-specific feature statistics that the dual-encoder design is intended to preserve."
+            },
+            {
+              "value": "3",
+              "context": "Input-level gating (E11-E13) performs marginally worse than encoder-level gating alone (E10-a, E10-b), suggesting that applying attention prior to the dual encoders partially disrupts the modality-specific feature statistics that the dual-encoder design is intended to preserve."
+            },
+            {
+              "value": "0",
+              "context": "Input-level gating (E11-E13) performs marginally worse than encoder-level gating alone (E10-a, E10-b), suggesting that applying attention prior to the dual encoders partially disrupts the modality-specific feature statistics that the dual-encoder design is intended to preserve."
+            },
+            {
+              "value": "0",
+              "context": "Input-level gating (E11-E13) performs marginally worse than encoder-level gating alone (E10-a, E10-b), suggesting that applying attention prior to the dual encoders partially disrupts the modality-specific feature statistics that the dual-encoder design is intended to preserve."
+            },
+            {
+              "value": "10",
+              "context": "Channel attention is expected to provide consistent gains when the training set is substantially larger ( 10 k tiles) and when modality quality varies substantially across samples."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p005",
+          "text": "Late Fusion Ablation. We compare our proposed mid-fusion architecture against a late-fusion variant that maintains separate encoder-decoder pipelines per modality and merges predictions via a learnable -blend: y = ( ) L_ rgb + (1- ( )) L_ aux . Despite doubling the decoder parameters, late fusion yields only a marginal mIoU difference ( 0.8415 0.008 vs.\\ 0.8421 0.007 ), well within the standard-deviation overlap across 5-fold CV. Notably, the learned blending weight converges to _ rgb 0.48 across all folds, indicating near-equal modality reliance with a slight preference for auxiliary channels (DEM, slope), while the precision--recall trade-off shifts toward fewer false positives ( +1 pp precision) at the cost of reduced recall ( -0.9 pp).",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We compare our proposed mid-fusion architecture against a late-fusion variant that maintains separate encoder-decoder pipelines per modality and merges predictions via a learnable -blend: y = ( ) L_ rgb + (1- ( )) L_ aux ."
+            },
+            {
+              "value": "0.8415",
+              "context": "Despite doubling the decoder parameters, late fusion yields only a marginal mIoU difference ( 0.8415 0.008 vs.\\ 0.8421 0.007 ), well within the standard-deviation overlap across 5-fold CV."
+            },
+            {
+              "value": "0.008",
+              "context": "Despite doubling the decoder parameters, late fusion yields only a marginal mIoU difference ( 0.8415 0.008 vs.\\ 0.8421 0.007 ), well within the standard-deviation overlap across 5-fold CV."
+            },
+            {
+              "value": "0.8421",
+              "context": "Despite doubling the decoder parameters, late fusion yields only a marginal mIoU difference ( 0.8415 0.008 vs.\\ 0.8421 0.007 ), well within the standard-deviation overlap across 5-fold CV."
+            },
+            {
+              "value": "0.007",
+              "context": "Despite doubling the decoder parameters, late fusion yields only a marginal mIoU difference ( 0.8415 0.008 vs.\\ 0.8421 0.007 ), well within the standard-deviation overlap across 5-fold CV."
+            },
+            {
+              "value": "5",
+              "context": "Despite doubling the decoder parameters, late fusion yields only a marginal mIoU difference ( 0.8415 0.008 vs.\\ 0.8421 0.007 ), well within the standard-deviation overlap across 5-fold CV."
+            },
+            {
+              "value": "0.48",
+              "context": "Notably, the learned blending weight converges to _ rgb 0.48 across all folds, indicating near-equal modality reliance with a slight preference for auxiliary channels (DEM, slope), while the precision--recall trade-off shifts toward fewer false positives ( +1 pp precision) at the cost of reduced recall ( -0.9 pp)."
+            },
+            {
+              "value": "+1 pp",
+              "context": "Notably, the learned blending weight converges to _ rgb 0.48 across all folds, indicating near-equal modality reliance with a slight preference for auxiliary channels (DEM, slope), while the precision--recall trade-off shifts toward fewer false positives ( +1 pp precision) at the cost of reduced recall ( -0.9 pp)."
+            },
+            {
+              "value": "-0.9 pp",
+              "context": "Notably, the learned blending weight converges to _ rgb 0.48 across all folds, indicating near-equal modality reliance with a slight preference for auxiliary channels (DEM, slope), while the precision--recall trade-off shifts toward fewer false positives ( +1 pp precision) at the cost of reduced recall ( -0.9 pp)."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s018_t001",
+          "caption": "Hybrid decoder vs.\\ plain UNet++.",
+          "label": "tab:hybrid",
+          "raw_latex": "\\begin{table}[H]\n\\centering\n\\caption{Hybrid decoder vs.\\ plain UNet++.}\n\\label{tab:hybrid}\n\\small\n\\setlength{\\tabcolsep}{3pt}\n\\begin{tabular}{@{}lcccccc@{}}\n\\toprule\nDecoder & mIoU & IoU$_\\text{fg}$ & IoU$_\\text{bg}$ & Prec. & Recall & F1 \\\\\n\\midrule\nUNet++ & \\textbf{0.836} & \\textbf{0.776} & \\textbf{0.895} & \\textbf{0.895} & 0.850 & 0.872 \\\\\nHybrid & 0.828          & 0.769          & 0.887          & 0.856          & \\textbf{0.899} & \\textbf{0.877} \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Hybrid decoder vs.\\ plain UNet++.",
+          "rows": [],
+          "numbers": [
+            "3",
+            "0.836",
+            "0.776",
+            "0.895",
+            "0.895",
+            "0.850",
+            "0.872",
+            "0.828",
+            "0.769",
+            "0.887",
+            "0.856",
+            "0.899",
+            "0.877"
+          ]
+        },
+        {
+          "table_id": "s018_t002",
+          "caption": "Ablation study on channel attention. IA\\,=\\,input-level attention; IE\\,=\\,intra-encoder attention; DO\\,=\\,decoder-output attention.",
+          "label": "tab:attention",
+          "raw_latex": "\\begin{table*}[t]\n\\centering\n\\caption{Ablation study on channel attention.\nIA\\,=\\,input-level attention; IE\\,=\\,intra-encoder attention;\nDO\\,=\\,decoder-output attention.}\n\\label{tab:attention}\n\\small\n\\setlength{\\tabcolsep}{7pt}\n\\begin{tabular}{@{}lccclcc@{}}\n\\toprule\nConfig. & IA & IE & DO & Attention-gated fusion & CV mIoU & CV F1 \\\\\n\\midrule\nE10-a & -  & ECA & -   & ECA-gated  & $0.806 \\pm 0.009$ & $0.873 \\pm 0.009$ \\\\\nE10-b & -  & ECA & -   & CBAM-gated & $0.805 \\pm 0.008$ & $0.872 \\pm 0.009$ \\\\\nE11   & ECA & ECA & CBAM & CBAM-gated & $0.802 \\pm 0.011$ & $0.871 \\pm 0.010$ \\\\\nE12   & ECA & ECA & ECA  & ECA-gated  & $0.805 \\pm 0.008$ & $0.872 \\pm 0.008$ \\\\\nE13   & ECA & ECA & SE   & SE-gated   & $0.803 \\pm 0.006$ & $0.871 \\pm 0.007$ \\\\\nE9    & ECA & SE  & CBAM & ECA-gated  & $0.805 \\pm 0.008$ & $0.872 \\pm 0.008$ \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: Ablation study on channel attention. IA\\,=\\,input-level attention; IE\\,=\\,intra-encoder attention; DO\\,=\\,decoder-output attention.",
+          "rows": [],
+          "numbers": [
+            "7",
+            "0",
+            "0.806",
+            "0.009",
+            "0.873",
+            "0.009",
+            "0",
+            "0.805",
+            "0.008",
+            "0.872",
+            "0.009",
+            "1",
+            "0.802",
+            "0.011",
+            "0.871",
+            "0.010",
+            "2",
+            "0.805",
+            "0.008",
+            "0.872",
+            "0.008",
+            "3",
+            "0.803",
+            "0.006",
+            "0.871",
+            "0.007",
+            "0.805",
+            "0.008",
+            "0.872",
+            "0.008"
+          ]
+        },
+        {
+          "table_id": "s018_t003",
+          "caption": "Ablation study on test-time augmentation.",
+          "label": "tab:tta",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\caption{Ablation study on test-time augmentation.}\n\\label{tab:tta}\n\\small\n\\setlength{\\tabcolsep}{6pt}\n\\begin{tabular}{@{}lccc@{}}\n\\toprule\nTTA Strategy & Val mIoU & $\\Delta$mIoU & Inf.\\ time \\\\\n\\midrule\nNo TTA                            & 0.8278 & $+$0.0000 & 0.9\\,s \\\\\nHorizontal flip                   & 0.8272 & $-$0.0006 & 1.0\\,s \\\\\nVertical flip                     & 0.8276 & $-$0.0002 & 1.0\\,s \\\\\n\\textbf{H-flip + V-flip (2-view)} & \\textbf{0.8283} & $+$0.0005 & 1.2\\,s \\\\\n4-view ($90^\\circ$ rotations)     & 0.8271 & $-$0.0007 & 1.2\\,s \\\\\n8-view (D4 symmetry group)        & 0.8231 & $-$0.0047 & 1.5\\,s \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Ablation study on test-time augmentation.",
+          "rows": [],
+          "numbers": [
+            "6",
+            "0.8278",
+            "0.0000",
+            "0.9",
+            "0.8272",
+            "0.0006",
+            "1.0",
+            "0.8276",
+            "0.0002",
+            "1.0",
+            "2",
+            "0.8283",
+            "0.0005",
+            "1.2",
+            "4",
+            "90",
+            "0.8271",
+            "0.0007",
+            "1.2",
+            "8",
+            "0.8231",
+            "0.0047",
+            "1.5"
+          ]
+        },
+        {
+          "table_id": "s018_t004",
+          "caption": "EMA vs.\\ standard training.",
+          "label": "tab:ema",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\caption{EMA vs.\\ standard training.}\n\\label{tab:ema}\n\\small\n\\setlength{\\tabcolsep}{8pt}\n\\begin{tabular}{@{}lccc@{}}\n\\toprule\nTraining configuration & Val mIoU & Val F1 & Best epoch \\\\\n\\midrule\nEMA ($\\gamma = 0.995$) & \\textbf{0.8278} & \\textbf{0.8692} & 28 \\\\\nStandard (no EMA)      & 0.8178          & 0.8611          & 12 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: EMA vs.\\ standard training.",
+          "rows": [],
+          "numbers": [
+            "8",
+            "0.995",
+            "0.8278",
+            "0.8692",
+            "28",
+            "0.8178",
+            "0.8611",
+            "12"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "subsubsection",
+      "title": "Inference - Test-Time Augmentation Ablation",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s019_p001",
+          "text": "On a single model, TTA provides marginal gains or slight degradation (Table [ref:tab:tta]) depending on the transform type. Rotation-based augmentations reduce accuracy because they alter the orientation of DEM gradient and slope features; the model has been trained on orbital tiles and learns direction-sensitive filters for the typical slope of equatorial Martian terrain. Horizontal and vertical flips are approximately equivariant to the morphological landslide signature and yield marginal improvement. In the 5-fold ensemble setting, 4-view TTA is applied to reduce inter-fold prediction variance across the 20-model average, where the noise-averaging effect over independent model predictions outweighs the marginal single-model degradation.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "In the 5-fold ensemble setting, 4-view TTA is applied to reduce inter-fold prediction variance across the 20-model average, where the noise-averaging effect over independent model predictions outweighs the marginal single-model degradation."
+            },
+            {
+              "value": "4",
+              "context": "In the 5-fold ensemble setting, 4-view TTA is applied to reduce inter-fold prediction variance across the 20-model average, where the noise-averaging effect over independent model predictions outweighs the marginal single-model degradation."
+            },
+            {
+              "value": "20",
+              "context": "In the 5-fold ensemble setting, 4-view TTA is applied to reduce inter-fold prediction variance across the 20-model average, where the noise-averaging effect over independent model predictions outweighs the marginal single-model degradation."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s020",
+      "level": "subsubsection",
+      "title": "Training - Exponential Moving Average Ablation",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s020_p001",
+          "text": "EMA yields +0.010 mIoU and shifts best checkpoint from epoch 12 to 28 (Table [ref:tab:ema]). Without EMA, validation mIoU peaks early and then fluctuates as late-stage gradient updates produce high-frequency oscillations around the loss minimum--a well-known pathology of training on small datasets. The EMA model is robust to these short-term perturbations because it tracks a long-horizon parameter average: a decay factor = 0.995 corresponds to an effective window of 1/(1- ) = 200 update steps, approximately 6.7 epochs at the training batch size of 16 on 465 tiles. This allows the network to continue benefiting from informative gradient updates before the checkpoint is frozen.",
+          "numbers": [
+            {
+              "value": "+0.010",
+              "context": "EMA yields +0.010 mIoU and shifts best checkpoint from epoch 12 to 28 (Table [ref:tab:ema])."
+            },
+            {
+              "value": "12",
+              "context": "EMA yields +0.010 mIoU and shifts best checkpoint from epoch 12 to 28 (Table [ref:tab:ema])."
+            },
+            {
+              "value": "28",
+              "context": "EMA yields +0.010 mIoU and shifts best checkpoint from epoch 12 to 28 (Table [ref:tab:ema])."
+            },
+            {
+              "value": "0.995",
+              "context": "The EMA model is robust to these short-term perturbations because it tracks a long-horizon parameter average: a decay factor = 0.995 corresponds to an effective window of 1/(1- ) = 200 update steps, approximately 6.7 epochs at the training batch size of 16 on 465 tiles."
+            },
+            {
+              "value": "1",
+              "context": "The EMA model is robust to these short-term perturbations because it tracks a long-horizon parameter average: a decay factor = 0.995 corresponds to an effective window of 1/(1- ) = 200 update steps, approximately 6.7 epochs at the training batch size of 16 on 465 tiles."
+            },
+            {
+              "value": "1",
+              "context": "The EMA model is robust to these short-term perturbations because it tracks a long-horizon parameter average: a decay factor = 0.995 corresponds to an effective window of 1/(1- ) = 200 update steps, approximately 6.7 epochs at the training batch size of 16 on 465 tiles."
+            },
+            {
+              "value": "200",
+              "context": "The EMA model is robust to these short-term perturbations because it tracks a long-horizon parameter average: a decay factor = 0.995 corresponds to an effective window of 1/(1- ) = 200 update steps, approximately 6.7 epochs at the training batch size of 16 on 465 tiles."
+            },
+            {
+              "value": "6.7",
+              "context": "The EMA model is robust to these short-term perturbations because it tracks a long-horizon parameter average: a decay factor = 0.995 corresponds to an effective window of 1/(1- ) = 200 update steps, approximately 6.7 epochs at the training batch size of 16 on 465 tiles."
+            },
+            {
+              "value": "16",
+              "context": "The EMA model is robust to these short-term perturbations because it tracks a long-horizon parameter average: a decay factor = 0.995 corresponds to an effective window of 1/(1- ) = 200 update steps, approximately 6.7 epochs at the training batch size of 16 on 465 tiles."
+            },
+            {
+              "value": "465",
+              "context": "The EMA model is robust to these short-term perturbations because it tracks a long-horizon parameter average: a decay factor = 0.995 corresponds to an effective window of 1/(1- ) = 200 update steps, approximately 6.7 epochs at the training batch size of 16 on 465 tiles."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s021",
+      "level": "section",
+      "title": "Discussion and Future Direction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s021_p001",
+          "text": "Our dual-encoder architecture preserves modality-specific inductive biases by preventing the premature merging of fundamentally different features, isolating RGB visual features from the low-level gradient statistics of DEM and Slope channels. This separation yields a +2.6\\% mIoU improvement over single-encoder baselines and a +4.1\\% gain over MMSFormer . Additionally, on our limited dataset , static concat fusion avoids the overfitting inherent to ECA-gated fusion, which introduces 1 M parameters per scale. We also identify a precision-recall tradeoff between decoder architectures. The dense nested skip connections of UNet++ propagate fine spatial details for precise boundary localization, maximizing mIoU for the MARS-LS competition. In contrast, our Hybrid SegFormer-UNet++ Decoder aggregates global context to improve the recall. This results in a superior F1 score with only a minor mIoU penalty ( -0.8\\% ), making the Hybrid model the recommended architecture for recall-critical applications like hazard inventories. Despite strong development metrics (mIoU=0.867), our model exhibits a generalization gap on the held-out test phase (mIoU=0.783, =0.084). Drops in both precision ( 0.900\\! \\!0.760 ) and recall ( 0.911\\! \\!0.860 ) indicate domain shift caused by target tiles originating from a different distribution. While our 5-fold ensemble and EMA weight averaging mitigate variance, the model still struggles with structural ambiguities unresolvable at a 128\\! \\!128 -pixel context, including flat dust-covered albedos, zero-slope ancient landslides, and circular crater rims mimicking fresh scarps. Future work will address these spatial limitations and cross-instrument domain adaptation to align features at their native resolutions. Scaling the Hybrid Decoder to larger datasets ( > 10 k tiles) will improve generalization without overfitting.",
+          "numbers": [
+            {
+              "value": "+2.6",
+              "context": "This separation yields a +2.6\\% mIoU improvement over single-encoder baselines and a +4.1\\% gain over MMSFormer ."
+            },
+            {
+              "value": "+4.1",
+              "context": "This separation yields a +2.6\\% mIoU improvement over single-encoder baselines and a +4.1\\% gain over MMSFormer ."
+            },
+            {
+              "value": "1",
+              "context": "Additionally, on our limited dataset , static concat fusion avoids the overfitting inherent to ECA-gated fusion, which introduces 1 M parameters per scale."
+            },
+            {
+              "value": "-0.8",
+              "context": "This results in a superior F1 score with only a minor mIoU penalty ( -0.8\\% ), making the Hybrid model the recommended architecture for recall-critical applications like hazard inventories."
+            },
+            {
+              "value": "0.867",
+              "context": "Despite strong development metrics (mIoU=0.867), our model exhibits a generalization gap on the held-out test phase (mIoU=0.783, =0.084)."
+            },
+            {
+              "value": "0.783",
+              "context": "Despite strong development metrics (mIoU=0.867), our model exhibits a generalization gap on the held-out test phase (mIoU=0.783, =0.084)."
+            },
+            {
+              "value": "0.084",
+              "context": "Despite strong development metrics (mIoU=0.867), our model exhibits a generalization gap on the held-out test phase (mIoU=0.783, =0.084)."
+            },
+            {
+              "value": "0.900",
+              "context": "Drops in both precision ( 0.900\\!"
+            },
+            {
+              "value": "0.760",
+              "context": "\\!0.760 ) and recall ( 0.911\\!"
+            },
+            {
+              "value": "0.911",
+              "context": "\\!0.760 ) and recall ( 0.911\\!"
+            },
+            {
+              "value": "0.860",
+              "context": "\\!0.860 ) indicate domain shift caused by target tiles originating from a different distribution."
+            },
+            {
+              "value": "5",
+              "context": "While our 5-fold ensemble and EMA weight averaging mitigate variance, the model still struggles with structural ambiguities unresolvable at a 128\\!"
+            },
+            {
+              "value": "128",
+              "context": "While our 5-fold ensemble and EMA weight averaging mitigate variance, the model still struggles with structural ambiguities unresolvable at a 128\\!"
+            },
+            {
+              "value": "128",
+              "context": "\\!128 -pixel context, including flat dust-covered albedos, zero-slope ancient landslides, and circular crater rims mimicking fresh scarps."
+            },
+            {
+              "value": "10",
+              "context": "Scaling the Hybrid Decoder to larger datasets ( > 10 k tiles) will improve generalization without overfitting."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s022",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s022_p001",
+          "text": "We presented DualSwinFusionSeg, a dual-encoder architecture for Martian landslide segmentation from seven-band orbital remote sensing imagery. The model processes RGB and auxiliary geophysical modalities using separate encoders, fuses the resulting multi-scale feature pyramids through lightweight concat modules, and reconstructs boundary-sensitive segmentation masks using a UNet++ decoder. Through a 13-configuration ablation study, we show that separating RGB and geophysical streams from the earliest layers substantially improves performance, providing a +2.6\\% mIoU gain over single-encoder fusion. We also find that simple concat–project fusion is more effective than gated alternatives. While a Hybrid SegFormer-UNet++ decoder achieves the best F1 score by balancing precision and recall, the plain UNet++ configuration yields the highest mIoU, highlighting a trade-off between segmentation metrics. The final model achieves 0.867 mIoU and 0.905 F1 on the PBVS 2026 MARS-LS development benchmark, and 0.783 mIoU on the held-out test set, demonstrating the effectiveness of modality-specific encoding and lightweight multimodal fusion for planetary surface segmentation.",
+          "numbers": [
+            {
+              "value": "13",
+              "context": "Through a 13-configuration ablation study, we show that separating RGB and geophysical streams from the earliest layers substantially improves performance, providing a +2.6\\% mIoU gain over single-encoder fusion."
+            },
+            {
+              "value": "+2.6",
+              "context": "Through a 13-configuration ablation study, we show that separating RGB and geophysical streams from the earliest layers substantially improves performance, providing a +2.6\\% mIoU gain over single-encoder fusion."
+            },
+            {
+              "value": "0.867",
+              "context": "The final model achieves 0.867 mIoU and 0.905 F1 on the PBVS 2026 MARS-LS development benchmark, and 0.783 mIoU on the held-out test set, demonstrating the effectiveness of modality-specific encoding and lightweight multimodal fusion for planetary surface segmentation."
+            },
+            {
+              "value": "0.905",
+              "context": "The final model achieves 0.867 mIoU and 0.905 F1 on the PBVS 2026 MARS-LS development benchmark, and 0.783 mIoU on the held-out test set, demonstrating the effectiveness of modality-specific encoding and lightweight multimodal fusion for planetary surface segmentation."
+            },
+            {
+              "value": "2026",
+              "context": "The final model achieves 0.867 mIoU and 0.905 F1 on the PBVS 2026 MARS-LS development benchmark, and 0.783 mIoU on the held-out test set, demonstrating the effectiveness of modality-specific encoding and lightweight multimodal fusion for planetary surface segmentation."
+            },
+            {
+              "value": "0.783",
+              "context": "The final model achieves 0.867 mIoU and 0.905 F1 on the PBVS 2026 MARS-LS development benchmark, and 0.783 mIoU on the held-out test set, demonstrating the effectiveness of modality-specific encoding and lightweight multimodal fusion for planetary surface segmentation."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p002",
+          "text": "document get arXiv to do 4 passes: Label(s) may have changed. Rerun",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "document get arXiv to do 4 passes: Label(s) may have changed."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s009",
+    "s010",
+    "s011",
+    "s012",
+    "s013",
+    "s014",
+    "s015",
+    "s019",
+    "s020"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 22,
+    "result_section_count": 9,
+    "paragraph_count": 51,
+    "table_count": 12,
+    "equation_count": 5,
+    "number_mention_count": 249
+  }
+}

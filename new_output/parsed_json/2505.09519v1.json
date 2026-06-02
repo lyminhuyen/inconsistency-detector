@@ -1,0 +1,2496 @@
+{
+  "paper_id": "2505.09519v1",
+  "metadata": {
+    "arxiv_id": "2505.09519v1",
+    "title": "PT-MoE: An Efficient Finetuning Framework for Integrating Mixture-of-Experts into Prompt Tuning",
+    "authors": [
+      "Zongqian Li",
+      "Yixuan Su",
+      "Nigel Collier"
+    ],
+    "published": "2025-05-14T16:16:36Z",
+    "updated": "2025-05-14T16:16:36Z",
+    "summary": "Parameter-efficient fine-tuning (PEFT) methods have shown promise in adapting large language models, yet existing approaches exhibit counter-intuitive phenomena: integrating router into prompt tuning (PT) increases training efficiency yet does not improve performance universally; parameter reduction through matrix decomposition can improve performance in specific domains. Motivated by these observations and the modular nature of PT, we propose PT-MoE, a novel framework that integrates matrix decomposition with mixture-of-experts (MoE) routing for efficient PT. Results across 17 datasets demonstrate that PT-MoE achieves state-of-the-art performance in both question answering (QA) and mathematical problem solving tasks, improving F1 score by 1.49 points over PT and 2.13 points over LoRA in QA tasks, while enhancing mathematical accuracy by 10.75 points over PT and 0.44 points over LoRA, all while using 25% fewer parameters than LoRA. Our analysis reveals that while PT methods generally excel in QA tasks and LoRA-based methods in math datasets, the integration of matrix decomposition and MoE in PT-MoE yields complementary benefits: decomposition enables efficient parameter sharing across experts while MoE provides dynamic adaptation, collectively enabling PT-MoE to demonstrate cross-task consistency and generalization abilities. These findings, along with ablation studies on routing mechanisms and architectural components, provide insights for future PEFT methods.",
+    "categories": [
+      "cs.CL"
+    ],
+    "primary_category": "cs.CL",
+    "pdf_url": "https://arxiv.org/pdf/2505.09519v1",
+    "abs_url": "https://arxiv.org/abs/2505.09519v1",
+    "source_url": "https://arxiv.org/e-print/2505.09519",
+    "matched_query": "cat:cs.CL AND all:\"F1\" AND all:\"ablation study\"",
+    "candidate_score": 10,
+    "matched_keywords": [
+      "ablation",
+      "accuracy",
+      "f1",
+      "percentage_pattern",
+      "results"
+    ]
+  },
+  "source_archive": "paper_collection/source/2505.09519v1.tar.gz",
+  "main_tex": "acl_latex.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Large language models (LLMs) have shown remarkable capabilities but require improvements in efficiency across data , training, and inference . PEFT methods address training efficiency challenge by updating only a small subset of parameters . Prompt tuning (PT) stands out among PEFT approaches with its unique advantages: minimizing trainable parameters through soft prompt optimization, enabling modular utilization through task-specific prompts without model modifications, and supporting flexible knowledge composition . These properties make it effective for low-resource and multi-task applications where efficient adaptation is essential.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "Despite these advantages, we observe two counter-intuitive phenomena in prompt tuning. First, integrating router into prompt tuning does not decrease training efficiency yet improves performance in specific domains rather than universally (SMoP vs PT in Table [ref:mrqa-f1]), suggesting domain-dependent optimization dynamics. Second, decomposing soft prompts into low-rank matrices, while reducing parameters, can surprisingly improve model performance in specific areas (DPT vs PT in Table [ref:math]). These phenomena indicate that the relationship between parameter efficiency and model effectiveness in prompt tuning is more nuanced than previously understood, motivating the need for a more sophisticated approach to prompt optimization.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "Based on these observations, we propose a novel framework, Prompt Tuning with Efficient Mixture-of-Experts (PT-MoE), that combines matrix decomposition with MoE routing. As shown in Figure [ref:cover_figure], our approach not only achieves state-of-the-art performance, but also uses minimal trainable parameters and moderate training steps.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "Novel finetuning framework: We propose PT-MoE, integrating matrix decomposition with MoE for prompt tuning. Our framework achieves state-of-the-art performance with fewer parameters while outperforming either method alone, demonstrating their complementary benefits.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "Design dynamics: We thoroughly analyze key variables influencing the performance of PT-MoE, including prompt length, expert count, trainable parameters, routing mechanisms, and model size. Findings provide design guidelines for future parameter-efficient tuning approaches.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p006",
+          "text": "Comprehensive analysis: We provide detailed empirical studies across diverse tasks, including QA and mathematical problem solving, establishing a basis for future work in efficient finetuning methods.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p007",
+          "text": "The remainder of this paper is organized as follows: Section [ref:Related Work] reviews related work in prompt tuning, covering both direct tuning approaches and transfer learning methods. Section [ref:Methods] presents our PT-MoE framework, detailing the matrix decomposition strategy, dynamic router design, and training methodology. Section [ref:Experimental Design] describes our experimental design across QA and mathematical problem-solving tasks. Section [ref:Results] presents comprehensive results, including detailed ablation studies analyzing the influence of prompt length, parameter count, expert number, routing mechanisms, and model size, followed by efficiency analysis. Section [ref:Conclusions] concludes with key findings and future directions.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Related Work",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "To contextualize our approach, we review existing prompt tuning methods, which fall into two categories: direct prompt tuning approaches focusing on architectural innovations, and transfer learning methods enabling cross-task knowledge sharing.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p002",
+          "text": "Direct prompt tuning methods have developed into four main branches: (1) General approaches that directly optimize prompt parameters, including Prompt Tuning that prepends trainable vectors to input while freezing the language model , XPrompt that employs hierarchical structured pruning to identify and retain important prompt tokens , and P-Tuning v2 that introduces deep prompts across all transformer layers ; (2) Encoder-based methods that leverage additional modules, such as P-Tuning that incorporates an encoder to learn dependencies between continuous embeddings , Residual Prompt Tuning (RPT) that employs a residual part with down/up-projection layers for stable optimization , and Prefix Tuning that prepends trainable key-value pairs at each layer through a reparameterization section ; (3) Decomposition methods that decompose prompt embeddings, including Decomposed Prompt Tuning (DPT) that applies low-rank matrix decomposition to reduce parameter count , and DePT that combines shorter soft prompts with low-rank updates to word embeddings ; and (4) MoE approaches such as Sparse Mixture-of-Prompts (SMoP) that employs multiple shorter prompts with a dynamic router to route inputs to the most suitable soft prompt .",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Direct prompt tuning methods have developed into four main branches: (1) General approaches that directly optimize prompt parameters, including Prompt Tuning that prepends trainable vectors to input while freezing the language model , XPrompt that employs hierarchical structured pruning to identify and retain important prompt tokens , and P-Tuning v2 that introduces deep prompts across all transformer layers ; (2) Encoder-based methods that leverage additional modules, such as P-Tuning that incorporates an encoder to learn dependencies between continuous embeddings , Residual Prompt Tuning (RPT) that employs a residual part with down/up-projection layers for stable optimization , and Prefix Tuning that prepends trainable key-value pairs at each layer through a reparameterization section ; (3) Decomposition methods that decompose prompt embeddings, including Decomposed Prompt Tuning (DPT) that applies low-rank matrix decomposition to reduce parameter count , and DePT that combines shorter soft prompts with low-rank updates to word embeddings ; and (4) MoE approaches such as Sparse Mixture-of-Prompts (SMoP) that employs multiple shorter prompts with a dynamic router to route inputs to the most suitable soft prompt ."
+            },
+            {
+              "value": "2",
+              "context": "Direct prompt tuning methods have developed into four main branches: (1) General approaches that directly optimize prompt parameters, including Prompt Tuning that prepends trainable vectors to input while freezing the language model , XPrompt that employs hierarchical structured pruning to identify and retain important prompt tokens , and P-Tuning v2 that introduces deep prompts across all transformer layers ; (2) Encoder-based methods that leverage additional modules, such as P-Tuning that incorporates an encoder to learn dependencies between continuous embeddings , Residual Prompt Tuning (RPT) that employs a residual part with down/up-projection layers for stable optimization , and Prefix Tuning that prepends trainable key-value pairs at each layer through a reparameterization section ; (3) Decomposition methods that decompose prompt embeddings, including Decomposed Prompt Tuning (DPT) that applies low-rank matrix decomposition to reduce parameter count , and DePT that combines shorter soft prompts with low-rank updates to word embeddings ; and (4) MoE approaches such as Sparse Mixture-of-Prompts (SMoP) that employs multiple shorter prompts with a dynamic router to route inputs to the most suitable soft prompt ."
+            },
+            {
+              "value": "3",
+              "context": "Direct prompt tuning methods have developed into four main branches: (1) General approaches that directly optimize prompt parameters, including Prompt Tuning that prepends trainable vectors to input while freezing the language model , XPrompt that employs hierarchical structured pruning to identify and retain important prompt tokens , and P-Tuning v2 that introduces deep prompts across all transformer layers ; (2) Encoder-based methods that leverage additional modules, such as P-Tuning that incorporates an encoder to learn dependencies between continuous embeddings , Residual Prompt Tuning (RPT) that employs a residual part with down/up-projection layers for stable optimization , and Prefix Tuning that prepends trainable key-value pairs at each layer through a reparameterization section ; (3) Decomposition methods that decompose prompt embeddings, including Decomposed Prompt Tuning (DPT) that applies low-rank matrix decomposition to reduce parameter count , and DePT that combines shorter soft prompts with low-rank updates to word embeddings ; and (4) MoE approaches such as Sparse Mixture-of-Prompts (SMoP) that employs multiple shorter prompts with a dynamic router to route inputs to the most suitable soft prompt ."
+            },
+            {
+              "value": "4",
+              "context": "Direct prompt tuning methods have developed into four main branches: (1) General approaches that directly optimize prompt parameters, including Prompt Tuning that prepends trainable vectors to input while freezing the language model , XPrompt that employs hierarchical structured pruning to identify and retain important prompt tokens , and P-Tuning v2 that introduces deep prompts across all transformer layers ; (2) Encoder-based methods that leverage additional modules, such as P-Tuning that incorporates an encoder to learn dependencies between continuous embeddings , Residual Prompt Tuning (RPT) that employs a residual part with down/up-projection layers for stable optimization , and Prefix Tuning that prepends trainable key-value pairs at each layer through a reparameterization section ; (3) Decomposition methods that decompose prompt embeddings, including Decomposed Prompt Tuning (DPT) that applies low-rank matrix decomposition to reduce parameter count , and DePT that combines shorter soft prompts with low-rank updates to word embeddings ; and (4) MoE approaches such as Sparse Mixture-of-Prompts (SMoP) that employs multiple shorter prompts with a dynamic router to route inputs to the most suitable soft prompt ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p003",
+          "text": "Transfer learning approaches in prompt tuning have developed into three categories: (1) General approaches that directly transfer prompt knowledge, including SPoT that introduces both generic transfer through multi-task pre-training and targeted transfer via task similarity matching , and ATTEMPT that dynamically combines multiple source prompts through an attention-based mixing mechanism with instance-level adaptation ; (2) Encoder-based methods that facilitate knowledge transfer through additional modules, such as TransPrompt that employs parallel task-specific and universal encoders with balancing mechanisms for obtaining both task-dependent and task-agnostic knowledge , and Cross-Task Prompt Tuning (CTPT) that leverages multi-head attention for cross-task knowledge transfer with dimension reduction and derivative-free optimization ; and (3) Decomposition methods exemplified by Multitask Prompt Tuning (MPT) that decomposes prompts into shared and task-specific components through knowledge distillation, enabling efficient transfer while preserving task-specific adaptability through a rank-one decomposition strategy .",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Transfer learning approaches in prompt tuning have developed into three categories: (1) General approaches that directly transfer prompt knowledge, including SPoT that introduces both generic transfer through multi-task pre-training and targeted transfer via task similarity matching , and ATTEMPT that dynamically combines multiple source prompts through an attention-based mixing mechanism with instance-level adaptation ; (2) Encoder-based methods that facilitate knowledge transfer through additional modules, such as TransPrompt that employs parallel task-specific and universal encoders with balancing mechanisms for obtaining both task-dependent and task-agnostic knowledge , and Cross-Task Prompt Tuning (CTPT) that leverages multi-head attention for cross-task knowledge transfer with dimension reduction and derivative-free optimization ; and (3) Decomposition methods exemplified by Multitask Prompt Tuning (MPT) that decomposes prompts into shared and task-specific components through knowledge distillation, enabling efficient transfer while preserving task-specific adaptability through a rank-one decomposition strategy ."
+            },
+            {
+              "value": "2",
+              "context": "Transfer learning approaches in prompt tuning have developed into three categories: (1) General approaches that directly transfer prompt knowledge, including SPoT that introduces both generic transfer through multi-task pre-training and targeted transfer via task similarity matching , and ATTEMPT that dynamically combines multiple source prompts through an attention-based mixing mechanism with instance-level adaptation ; (2) Encoder-based methods that facilitate knowledge transfer through additional modules, such as TransPrompt that employs parallel task-specific and universal encoders with balancing mechanisms for obtaining both task-dependent and task-agnostic knowledge , and Cross-Task Prompt Tuning (CTPT) that leverages multi-head attention for cross-task knowledge transfer with dimension reduction and derivative-free optimization ; and (3) Decomposition methods exemplified by Multitask Prompt Tuning (MPT) that decomposes prompts into shared and task-specific components through knowledge distillation, enabling efficient transfer while preserving task-specific adaptability through a rank-one decomposition strategy ."
+            },
+            {
+              "value": "3",
+              "context": "Transfer learning approaches in prompt tuning have developed into three categories: (1) General approaches that directly transfer prompt knowledge, including SPoT that introduces both generic transfer through multi-task pre-training and targeted transfer via task similarity matching , and ATTEMPT that dynamically combines multiple source prompts through an attention-based mixing mechanism with instance-level adaptation ; (2) Encoder-based methods that facilitate knowledge transfer through additional modules, such as TransPrompt that employs parallel task-specific and universal encoders with balancing mechanisms for obtaining both task-dependent and task-agnostic knowledge , and Cross-Task Prompt Tuning (CTPT) that leverages multi-head attention for cross-task knowledge transfer with dimension reduction and derivative-free optimization ; and (3) Decomposition methods exemplified by Multitask Prompt Tuning (MPT) that decomposes prompts into shared and task-specific components through knowledge distillation, enabling efficient transfer while preserving task-specific adaptability through a rank-one decomposition strategy ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "section",
+      "title": "Methods",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "Building upon the insights from prior work, we propose a new parameter-efficient prompt tuning framework, PT-MoE, shown in Figure [ref:method] and Algorithm [ref:pseudocode].",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "Framework Overview. PT-MoE integrates matrix decomposition and dynamic routing. Given an input sequence x , our framework first generates routing weights w through a router R : w = R( x ) . These weights determine the selection among N decomposed prompts, where each prompt P _i is decomposed as P _i = A _i B , with A _i being prompt-specific and B being shared across all prompts. The final soft prompt P is computed as P = _ i=1 ^ N w_i A _i B , which is then prepended to the input sequence for the frozen language model.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "The final soft prompt P is computed as P = _ i=1 ^ N w_i A _i B , which is then prepended to the input sequence for the frozen language model."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p003",
+          "text": "algorithm [t!] Pseudo code of PT-MoE algorithmic [1] Base model M ; input batch X = x_1,...,x_b ; parameters \\\\ -0.51cm Notation: b - batch size; s - sequence length; n - number of prompts; k - tokens per prompt; d - low-rank dimension; h - hidden dimension \\\\ batch x X Get input embeddings E = M _ embed (x) \\\\ where E R ^ b s h \\\\ Calculate mean embeddings \\\\ = mean (E, dim =1) where R ^ b h \\\\ Compute router logits l = W + b \\\\ where W R ^ n h , b R ^ n , l R ^ b n \\\\ Get router weights \\\\ w = softmax (l) where w R ^ b n each sample j in batch Find indices of top-k weights: \\\\ i_ topk = argsort (w_j)[-k:] \\\\ Zero all weights except top-k: \\\\ w_j[i] = 0 for all i i_ topk \\\\ Initialize prompt embeddings \\\\ P = 0, P R ^ b k d \\\\ each weight w_i in w Compute weighted prompts \\\\ P = P + w_i A_i where A_i R ^ k d \\\\ Project to model dimension \\\\ P = P B where B R ^ d h \\\\ Combine with input: C = concat (P, E) \\\\ where C R ^ b (k+s) h \\\\ Generate through base model: y = M (C) \\\\ Model predictions y algorithmic pseudocode algorithm",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "algorithm [t!] Pseudo code of PT-MoE algorithmic [1] Base model M ; input batch X = x_1,...,x_b ; parameters \\\\ -0.51cm Notation: b - batch size; s - sequence length; n - number of prompts; k - tokens per prompt; d - low-rank dimension; h - hidden dimension \\\\ batch x X Get input embeddings E = M _ embed (x) \\\\ where E R ^ b s h \\\\ Calculate mean embeddings \\\\ = mean (E, dim =1) where R ^ b h \\\\ Compute router logits l = W + b \\\\ where W R ^ n h , b R ^ n , l R ^ b n \\\\ Get router weights \\\\ w = softmax (l) where w R ^ b n each sample j in batch Find indices of top-k weights: \\\\ i_ topk = argsort (w_j)[-k:] \\\\ Zero all weights except top-k: \\\\ w_j[i] = 0 for all i i_ topk \\\\ Initialize prompt embeddings \\\\ P = 0, P R ^ b k d \\\\ each weight w_i in w Compute weighted prompts \\\\ P = P + w_i A_i where A_i R ^ k d \\\\ Project to model dimension \\\\ P = P B where B R ^ d h \\\\ Combine with input: C = concat (P, E) \\\\ where C R ^ b (k+s) h \\\\ Generate through base model: y = M (C) \\\\ Model predictions y algorithmic pseudocode algorithm"
+            },
+            {
+              "value": "1",
+              "context": "algorithm [t!] Pseudo code of PT-MoE algorithmic [1] Base model M ; input batch X = x_1,...,x_b ; parameters \\\\ -0.51cm Notation: b - batch size; s - sequence length; n - number of prompts; k - tokens per prompt; d - low-rank dimension; h - hidden dimension \\\\ batch x X Get input embeddings E = M _ embed (x) \\\\ where E R ^ b s h \\\\ Calculate mean embeddings \\\\ = mean (E, dim =1) where R ^ b h \\\\ Compute router logits l = W + b \\\\ where W R ^ n h , b R ^ n , l R ^ b n \\\\ Get router weights \\\\ w = softmax (l) where w R ^ b n each sample j in batch Find indices of top-k weights: \\\\ i_ topk = argsort (w_j)[-k:] \\\\ Zero all weights except top-k: \\\\ w_j[i] = 0 for all i i_ topk \\\\ Initialize prompt embeddings \\\\ P = 0, P R ^ b k d \\\\ each weight w_i in w Compute weighted prompts \\\\ P = P + w_i A_i where A_i R ^ k d \\\\ Project to model dimension \\\\ P = P B where B R ^ d h \\\\ Combine with input: C = concat (P, E) \\\\ where C R ^ b (k+s) h \\\\ Generate through base model: y = M (C) \\\\ Model predictions y algorithmic pseudocode algorithm"
+            },
+            {
+              "value": "-0.51",
+              "context": "algorithm [t!] Pseudo code of PT-MoE algorithmic [1] Base model M ; input batch X = x_1,...,x_b ; parameters \\\\ -0.51cm Notation: b - batch size; s - sequence length; n - number of prompts; k - tokens per prompt; d - low-rank dimension; h - hidden dimension \\\\ batch x X Get input embeddings E = M _ embed (x) \\\\ where E R ^ b s h \\\\ Calculate mean embeddings \\\\ = mean (E, dim =1) where R ^ b h \\\\ Compute router logits l = W + b \\\\ where W R ^ n h , b R ^ n , l R ^ b n \\\\ Get router weights \\\\ w = softmax (l) where w R ^ b n each sample j in batch Find indices of top-k weights: \\\\ i_ topk = argsort (w_j)[-k:] \\\\ Zero all weights except top-k: \\\\ w_j[i] = 0 for all i i_ topk \\\\ Initialize prompt embeddings \\\\ P = 0, P R ^ b k d \\\\ each weight w_i in w Compute weighted prompts \\\\ P = P + w_i A_i where A_i R ^ k d \\\\ Project to model dimension \\\\ P = P B where B R ^ d h \\\\ Combine with input: C = concat (P, E) \\\\ where C R ^ b (k+s) h \\\\ Generate through base model: y = M (C) \\\\ Model predictions y algorithmic pseudocode algorithm"
+            },
+            {
+              "value": "1",
+              "context": "algorithm [t!] Pseudo code of PT-MoE algorithmic [1] Base model M ; input batch X = x_1,...,x_b ; parameters \\\\ -0.51cm Notation: b - batch size; s - sequence length; n - number of prompts; k - tokens per prompt; d - low-rank dimension; h - hidden dimension \\\\ batch x X Get input embeddings E = M _ embed (x) \\\\ where E R ^ b s h \\\\ Calculate mean embeddings \\\\ = mean (E, dim =1) where R ^ b h \\\\ Compute router logits l = W + b \\\\ where W R ^ n h , b R ^ n , l R ^ b n \\\\ Get router weights \\\\ w = softmax (l) where w R ^ b n each sample j in batch Find indices of top-k weights: \\\\ i_ topk = argsort (w_j)[-k:] \\\\ Zero all weights except top-k: \\\\ w_j[i] = 0 for all i i_ topk \\\\ Initialize prompt embeddings \\\\ P = 0, P R ^ b k d \\\\ each weight w_i in w Compute weighted prompts \\\\ P = P + w_i A_i where A_i R ^ k d \\\\ Project to model dimension \\\\ P = P B where B R ^ d h \\\\ Combine with input: C = concat (P, E) \\\\ where C R ^ b (k+s) h \\\\ Generate through base model: y = M (C) \\\\ Model predictions y algorithmic pseudocode algorithm"
+            },
+            {
+              "value": "0",
+              "context": "algorithm [t!] Pseudo code of PT-MoE algorithmic [1] Base model M ; input batch X = x_1,...,x_b ; parameters \\\\ -0.51cm Notation: b - batch size; s - sequence length; n - number of prompts; k - tokens per prompt; d - low-rank dimension; h - hidden dimension \\\\ batch x X Get input embeddings E = M _ embed (x) \\\\ where E R ^ b s h \\\\ Calculate mean embeddings \\\\ = mean (E, dim =1) where R ^ b h \\\\ Compute router logits l = W + b \\\\ where W R ^ n h , b R ^ n , l R ^ b n \\\\ Get router weights \\\\ w = softmax (l) where w R ^ b n each sample j in batch Find indices of top-k weights: \\\\ i_ topk = argsort (w_j)[-k:] \\\\ Zero all weights except top-k: \\\\ w_j[i] = 0 for all i i_ topk \\\\ Initialize prompt embeddings \\\\ P = 0, P R ^ b k d \\\\ each weight w_i in w Compute weighted prompts \\\\ P = P + w_i A_i where A_i R ^ k d \\\\ Project to model dimension \\\\ P = P B where B R ^ d h \\\\ Combine with input: C = concat (P, E) \\\\ where C R ^ b (k+s) h \\\\ Generate through base model: y = M (C) \\\\ Model predictions y algorithmic pseudocode algorithm"
+            },
+            {
+              "value": "0",
+              "context": "algorithm [t!] Pseudo code of PT-MoE algorithmic [1] Base model M ; input batch X = x_1,...,x_b ; parameters \\\\ -0.51cm Notation: b - batch size; s - sequence length; n - number of prompts; k - tokens per prompt; d - low-rank dimension; h - hidden dimension \\\\ batch x X Get input embeddings E = M _ embed (x) \\\\ where E R ^ b s h \\\\ Calculate mean embeddings \\\\ = mean (E, dim =1) where R ^ b h \\\\ Compute router logits l = W + b \\\\ where W R ^ n h , b R ^ n , l R ^ b n \\\\ Get router weights \\\\ w = softmax (l) where w R ^ b n each sample j in batch Find indices of top-k weights: \\\\ i_ topk = argsort (w_j)[-k:] \\\\ Zero all weights except top-k: \\\\ w_j[i] = 0 for all i i_ topk \\\\ Initialize prompt embeddings \\\\ P = 0, P R ^ b k d \\\\ each weight w_i in w Compute weighted prompts \\\\ P = P + w_i A_i where A_i R ^ k d \\\\ Project to model dimension \\\\ P = P B where B R ^ d h \\\\ Combine with input: C = concat (P, E) \\\\ where C R ^ b (k+s) h \\\\ Generate through base model: y = M (C) \\\\ Model predictions y algorithmic pseudocode algorithm"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p004",
+          "text": "Matrix Decomposition. To achieve parameter efficiency, we decompose each prompt matrix P _i R ^ T H into a prompt-specific matrix A _i R ^ T R and a shared matrix B R ^ R H , where T , H , and R denote the prompt length, hidden dimension, and low-rank dimension respectively. This reduces parameters from O(NTH) to O(NTR + RH) for N prompts. The low-rank dimension R is either manually determined or computed to maintain parameter efficiency. For initialization, we first transform task-relevant text into word embeddings E R ^ T H , then perform SVD: E = U V ^ . Each A _i is initialized as U :R R ^ 1/2 and the shared B as R ^ 1/2 V _ R: ^ , where subscript R indicates truncation to the first R components. This approach ensures the initial prompts have task-relevant information while maintaining the parameter efficiency of decomposition.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Each A _i is initialized as U :R R ^ 1/2 and the shared B as R ^ 1/2 V _ R: ^ , where subscript R indicates truncation to the first R components."
+            },
+            {
+              "value": "2",
+              "context": "Each A _i is initialized as U :R R ^ 1/2 and the shared B as R ^ 1/2 V _ R: ^ , where subscript R indicates truncation to the first R components."
+            },
+            {
+              "value": "1",
+              "context": "Each A _i is initialized as U :R R ^ 1/2 and the shared B as R ^ 1/2 V _ R: ^ , where subscript R indicates truncation to the first R components."
+            },
+            {
+              "value": "2",
+              "context": "Each A _i is initialized as U :R R ^ 1/2 and the shared B as R ^ 1/2 V _ R: ^ , where subscript R indicates truncation to the first R components."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p005",
+          "text": "Dynamic Router. The router adaptively selects prompts based on input context. Given an input sequence embedding x R ^ H (obtained by averaging token embeddings), the router computes logits through a linear projection: l = W x + b , where W R ^ N H and b R ^ N . During training, we apply multiplicative Gaussian noise to encourage exploration: l ' = l (1 + ) , where N (0, ^2) . The routing weights are computed as w = softmax ( l ') 1 _ argmax , where 1 _ argmax is a one-hot vector with 1 at the position of the maximum value. This hard selection strategy reduces overlap between prompts while maintaining end-to-end differentiability through straight-through estimation.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "During training, we apply multiplicative Gaussian noise to encourage exploration: l ' = l (1 + ) , where N (0, ^2) ."
+            },
+            {
+              "value": "0",
+              "context": "During training, we apply multiplicative Gaussian noise to encourage exploration: l ' = l (1 + ) , where N (0, ^2) ."
+            },
+            {
+              "value": "2",
+              "context": "During training, we apply multiplicative Gaussian noise to encourage exploration: l ' = l (1 + ) , where N (0, ^2) ."
+            },
+            {
+              "value": "1",
+              "context": "The routing weights are computed as w = softmax ( l ') 1 _ argmax , where 1 _ argmax is a one-hot vector with 1 at the position of the maximum value."
+            },
+            {
+              "value": "1",
+              "context": "The routing weights are computed as w = softmax ( l ') 1 _ argmax , where 1 _ argmax is a one-hot vector with 1 at the position of the maximum value."
+            },
+            {
+              "value": "1",
+              "context": "The routing weights are computed as w = softmax ( l ') 1 _ argmax , where 1 _ argmax is a one-hot vector with 1 at the position of the maximum value."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p006",
+          "text": "Training and Prediction. During training, we optimize both the router parameters and decomposed prompt matrices while keeping the base model frozen. For language model training, we use negative log-likelihood loss computed only on non-prompt positions using a binary mask: L = - _ t M p(y_t|x_ <t ) , where M denotes non-prompt positions. We employ AdamW optimizer with warmup followed by a constant learning rate schedule, and gradient accumulation for stable optimization. At inference, noise is not added in the router, ensuring deterministic prompt selection.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s003_t001",
+          "caption": "Overview of training and evaluation datasets",
+          "label": "tab:datasets",
+          "raw_latex": "\\begin{table*}[t!]\n\\centering\n\\small\n\\begin{tabular}{p{0.1\\textwidth}p{0.80\\textwidth}}\n\\hline\n\\multicolumn{2}{l}{\\textbf{MRQA (Extractive QA)}} \\\\\nIn-domain & SQuAD \\citep{rajpurkar-etal-2016-squad}, TriviaQA \\citep{joshi-etal-2017-triviaqa}, SearchQA \\citep{dunn2017searchqanewqadataset}, HotpotQA \\citep{yang-etal-2018-hotpotqa}, NaturalQuestions \\citep{kwiatkowski-etal-2019-natural} \\\\\nOut-of-domain & BioASQ \\citep{partalas2013results}, DROP \\citep{dua-etal-2019-drop}, DuoRC \\citep{saha-etal-2018-duorc}, RACE \\citep{lai-etal-2017-race}, RelationExtraction \\citep{levy2017zero}, TextbookQA \\citep{8100054} \\vspace{0.5em} \\\\\n\\hline\n\\multicolumn{2}{l}{\\textbf{Mathematics (Problem Solving)}} \\\\\nIn-domain & GSM8K \\citep{cobbe2021trainingverifierssolvemath} \\\\\nOut-of-domain & SVAMP: Subtraction, Addition, Common-Division, Multiplication \\citep{patel-etal-2021-nlp}; ASDIV \\citep{miao-etal-2020-diverse}; MAWPS \\citep{koncel-kedziorski-etal-2016-mawps}; MATH\\_PROBLEMS \\citep{math-problems} \\\\\n\\hline\n\\end{tabular}\n\\caption{Overview of training and evaluation \\textbf{datasets} that span two task categories: extractive QA (MRQA benchmark with 12 QA datasets) and mathematical problem solving (GSM8K and specific mathematical datasets). For each category, datasets are divided into in-domain sets used for training, validation, and evaluation, and out-of-domain sets used exclusively for testing generalization ability.}\n\\label{tab:datasets}\n\\end{table*}",
+          "table_text": "caption: Overview of training and evaluation datasets",
+          "rows": [],
+          "numbers": [
+            "0.1",
+            "0.80",
+            "2",
+            "2016",
+            "2017",
+            "017",
+            "2018",
+            "2019",
+            "013",
+            "2019",
+            "2018",
+            "2017",
+            "017",
+            "8100054",
+            "0.5",
+            "2",
+            "021",
+            "2021",
+            "2020",
+            "2016",
+            "12"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "section",
+      "title": "Experimental Design",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Datasets",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "We complete evaluations across 17 diverse datasets, as shown in Table [ref:tab:datasets], where in-domain datasets are split into training, validation, and test sets, while out-of-domain datasets are used exclusively for testing. For QA, we utilize 12 MRQA datasets , with in-domain sets like SQuAD testing information extraction abilities and out-of-domain sets like DROP evaluating domain adaptation. For mathematical problem solving, we use GSM8K from MetaMath as our in-domain dataset, complemented by specific out-of-domain datasets including all the subsets of SVAMP , ASDIV , MAWPS , and MATHPROBLEMS .",
+          "numbers": [
+            {
+              "value": "17",
+              "context": "We complete evaluations across 17 diverse datasets, as shown in Table [ref:tab:datasets], where in-domain datasets are split into training, validation, and test sets, while out-of-domain datasets are used exclusively for testing."
+            },
+            {
+              "value": "12",
+              "context": "For QA, we utilize 12 MRQA datasets , with in-domain sets like SQuAD testing information extraction abilities and out-of-domain sets like DROP evaluating domain adaptation."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Gold Standard and Baselines",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "We employ full model fine-tuning as our gold standard, which updates all parameters but requires substantial computational resources. Our baselines All methods are controlled to have similar parameter budgets, with detailed configurations shown in Table [ref:method-parameters] of the Appendix. include typical methods from prompt tuning categories: For direct prompt tuning, we select (1) PT from general approaches, (2) DPT from decomposition methods, and (3) SMoP from MoE approaches. While transfer learning methods like (4) ATTEMPT typically involve multi-turn training, we also evaluate its architecture under similar training for comprehensive comparison. We additionally compare other PEFT methods including (5) LoRA and (6) HydraLoRA, with HydraLoRA adopting a MoE-like architecture that uses a shared down-projection matrix and multiple routed up-projection matrices. These two LoRA-based methods require model architecture modifications unlike the modular nature of prompt tuning methods.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "include typical methods from prompt tuning categories: For direct prompt tuning, we select (1) PT from general approaches, (2) DPT from decomposition methods, and (3) SMoP from MoE approaches."
+            },
+            {
+              "value": "2",
+              "context": "include typical methods from prompt tuning categories: For direct prompt tuning, we select (1) PT from general approaches, (2) DPT from decomposition methods, and (3) SMoP from MoE approaches."
+            },
+            {
+              "value": "3",
+              "context": "include typical methods from prompt tuning categories: For direct prompt tuning, we select (1) PT from general approaches, (2) DPT from decomposition methods, and (3) SMoP from MoE approaches."
+            },
+            {
+              "value": "4",
+              "context": "While transfer learning methods like (4) ATTEMPT typically involve multi-turn training, we also evaluate its architecture under similar training for comprehensive comparison."
+            },
+            {
+              "value": "5",
+              "context": "We additionally compare other PEFT methods including (5) LoRA and (6) HydraLoRA, with HydraLoRA adopting a MoE-like architecture that uses a shared down-projection matrix and multiple routed up-projection matrices."
+            },
+            {
+              "value": "6",
+              "context": "We additionally compare other PEFT methods including (5) LoRA and (6) HydraLoRA, with HydraLoRA adopting a MoE-like architecture that uses a shared down-projection matrix and multiple routed up-projection matrices."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Evaluation Metrices",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "We employ task-specific evaluation metrics. For extractive QA tasks from MRQA, we adopt two metrics: F1 score, which evaluates the token-level overlap between predicted and ground truth answer spans, balancing precision and recall; and Exact Match (EM), which measures the percentage of predictions that exactly match the ground truth. For mathematical problem solving tasks, we use accuracy, defined as the percentage of correctly solved problems with exact answer matches.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s007_t001",
+          "caption": "Evaluation results (F1 scores) for various PEFT methods on MRQA datasets. SQ: SQuAD; News: NewsQA; Tri: TriviaQA; Srch: SearchQA; HP: HotpotQA; NQ: NaturalQuestions; BSQ: BioASQ; DP: DROP; DRC: DuoRC; RC: RACE; RE: RelationExtraction; TB: TextbookQA. The bold values indicate the best performance among prompt tuning-based methods.",
+          "label": "mrqa-f1",
+          "raw_latex": "\\begin{table*}[t!]\n\\centering\n\\scriptsize\n\\begin{tabular}{ccccccccccccccc}\n\\hline\n\\multirow{2}{*}{\\textbf{Method}} & \\textbf{\\#} & \\multicolumn{6}{c}{\\textbf{In-domain}} & \\multicolumn{6}{c}{\\textbf{Out-of-domain}} & \\multirow{2}{*}{\\textbf{Avg.}} \\\\\n& \\textbf{para.} & SQ & News & Tri & Srch & HP & NQ & \\multicolumn{1}{|c}{BSQ} & DP & DRC & RC & RE & TB & \\\\\n\\hline\nFT & 1.2B & 78.76 & 48.69 & 71.04 & 71.35 & 72.96 & 67.56 & 70.19 & 43.87 & 48.11 & 43.44 & 81.60 & 52.71 & 62.52 \\\\\n\\hline\nLoRA & 106k & 69.82 & 39.91 & 70.61 & 55.56 & 63.29 & 65.92 & 65.38 & 35.25 & 43.69 & 38.04 & 74.09 & 52.00 & 56.13 \\\\\nHydraLoRA & 278k & 74.24 & 44.05 & 71.38 & 60.13 & 64.02 & 66.31 & 68.76 & 34.38 & 44.36 & 40.00 & 77.97 & 52.44 & 58.17 \\\\\n\\hline\nPT & 81k & 72.31 & 48.18 & 65.93 & 49.74 & 58.69 & 62.18 & 68.59 & 40.39 & 43.30 & 42.10 & 82.43 & 47.34 & 56.77 \\\\\nDPT & 81k & 70.99 & 48.42 & 65.41 & 46.94 & 58.49 & 61.65 & 65.56 & 38.80 & 43.64 & 41.89 & 80.85 & 46.62 & 55.77 \\\\\nSMoP & 86k & 74.15 & \\textbf{48.96} & 66.13 & 41.08 & 58.96 & 61.17 & 68.59 & 39.92 & 42.07 & 42.34 & 83.73 & \\textbf{47.85} & 56.25 \\\\\nATTEMPT & 90k & \\textbf{74.22} & 48.18 & 65.31 & 37.64 & 60.18 & 59.59 & 66.69 & 45.32 & 42.86 & \\textbf{43.01} & \\textbf{84.11} & 46.91 & 56.17 \\\\\n\\textbf{PT-MoE} & \\textbf{80k} & 73.85 & 48.24 & \\textbf{67.34} & \\textbf{51.33} & \\textbf{62.16} & \\textbf{62.95} & \\textbf{69.33} & \\textbf{48.02} & \\textbf{43.96} & 42.51 & 83.70 & 45.71 & \\textbf{58.26} \\\\\n\\hline\n\\end{tabular}\n\\caption{Evaluation results (F1 scores) for various PEFT methods on MRQA datasets. SQ: SQuAD; News: NewsQA; Tri: TriviaQA; Srch: SearchQA; HP: HotpotQA; NQ: NaturalQuestions; BSQ: BioASQ; DP: DROP; DRC: DuoRC; RC: RACE; RE: RelationExtraction; TB: TextbookQA. The bold values indicate the best performance among prompt tuning-based methods.}\n\\label{mrqa-f1}\n\\end{table*}",
+          "table_text": "caption: Evaluation results (F1 scores) for various PEFT methods on MRQA datasets. SQ: SQuAD; News: NewsQA; Tri: TriviaQA; Srch: SearchQA; HP: HotpotQA; NQ: NaturalQuestions; BSQ: BioASQ; DP: DROP; DRC: DuoRC; RC: RACE; RE: RelationExtraction; TB: TextbookQA. The bold values indicate the best performance among prompt tuning-based methods.\n2 * Method | \\# | 6 c In-domain | 6 c Out-of-domain | 2 * Avg.\npara. | SQ | News | Tri | Srch | HP | NQ | BSQ | DP | DRC | RC | RE | TB\nFT | 1.2B | 78.76 | 48.69 | 71.04 | 71.35 | 72.96 | 67.56 | 70.19 | 43.87 | 48.11 | 43.44 | 81.60 | 52.71 | 62.52\nLoRA | 106k | 69.82 | 39.91 | 70.61 | 55.56 | 63.29 | 65.92 | 65.38 | 35.25 | 43.69 | 38.04 | 74.09 | 52.00 | 56.13\nHydraLoRA | 278k | 74.24 | 44.05 | 71.38 | 60.13 | 64.02 | 66.31 | 68.76 | 34.38 | 44.36 | 40.00 | 77.97 | 52.44 | 58.17\nPT | 81k | 72.31 | 48.18 | 65.93 | 49.74 | 58.69 | 62.18 | 68.59 | 40.39 | 43.30 | 42.10 | 82.43 | 47.34 | 56.77\nDPT | 81k | 70.99 | 48.42 | 65.41 | 46.94 | 58.49 | 61.65 | 65.56 | 38.80 | 43.64 | 41.89 | 80.85 | 46.62 | 55.77\nSMoP | 86k | 74.15 | 48.96 | 66.13 | 41.08 | 58.96 | 61.17 | 68.59 | 39.92 | 42.07 | 42.34 | 83.73 | 47.85 | 56.25\nATTEMPT | 90k | 74.22 | 48.18 | 65.31 | 37.64 | 60.18 | 59.59 | 66.69 | 45.32 | 42.86 | 43.01 | 84.11 | 46.91 | 56.17\nPT-MoE | 80k | 73.85 | 48.24 | 67.34 | 51.33 | 62.16 | 62.95 | 69.33 | 48.02 | 43.96 | 42.51 | 83.70 | 45.71 | 58.26",
+          "rows": [
+            [
+              "2 * Method",
+              "\\#",
+              "6 c In-domain",
+              "6 c Out-of-domain",
+              "2 * Avg."
+            ],
+            [
+              "para.",
+              "SQ",
+              "News",
+              "Tri",
+              "Srch",
+              "HP",
+              "NQ",
+              "BSQ",
+              "DP",
+              "DRC",
+              "RC",
+              "RE",
+              "TB"
+            ],
+            [
+              "FT",
+              "1.2B",
+              "78.76",
+              "48.69",
+              "71.04",
+              "71.35",
+              "72.96",
+              "67.56",
+              "70.19",
+              "43.87",
+              "48.11",
+              "43.44",
+              "81.60",
+              "52.71",
+              "62.52"
+            ],
+            [
+              "LoRA",
+              "106k",
+              "69.82",
+              "39.91",
+              "70.61",
+              "55.56",
+              "63.29",
+              "65.92",
+              "65.38",
+              "35.25",
+              "43.69",
+              "38.04",
+              "74.09",
+              "52.00",
+              "56.13"
+            ],
+            [
+              "HydraLoRA",
+              "278k",
+              "74.24",
+              "44.05",
+              "71.38",
+              "60.13",
+              "64.02",
+              "66.31",
+              "68.76",
+              "34.38",
+              "44.36",
+              "40.00",
+              "77.97",
+              "52.44",
+              "58.17"
+            ],
+            [
+              "PT",
+              "81k",
+              "72.31",
+              "48.18",
+              "65.93",
+              "49.74",
+              "58.69",
+              "62.18",
+              "68.59",
+              "40.39",
+              "43.30",
+              "42.10",
+              "82.43",
+              "47.34",
+              "56.77"
+            ],
+            [
+              "DPT",
+              "81k",
+              "70.99",
+              "48.42",
+              "65.41",
+              "46.94",
+              "58.49",
+              "61.65",
+              "65.56",
+              "38.80",
+              "43.64",
+              "41.89",
+              "80.85",
+              "46.62",
+              "55.77"
+            ],
+            [
+              "SMoP",
+              "86k",
+              "74.15",
+              "48.96",
+              "66.13",
+              "41.08",
+              "58.96",
+              "61.17",
+              "68.59",
+              "39.92",
+              "42.07",
+              "42.34",
+              "83.73",
+              "47.85",
+              "56.25"
+            ],
+            [
+              "ATTEMPT",
+              "90k",
+              "74.22",
+              "48.18",
+              "65.31",
+              "37.64",
+              "60.18",
+              "59.59",
+              "66.69",
+              "45.32",
+              "42.86",
+              "43.01",
+              "84.11",
+              "46.91",
+              "56.17"
+            ],
+            [
+              "PT-MoE",
+              "80k",
+              "73.85",
+              "48.24",
+              "67.34",
+              "51.33",
+              "62.16",
+              "62.95",
+              "69.33",
+              "48.02",
+              "43.96",
+              "42.51",
+              "83.70",
+              "45.71",
+              "58.26"
+            ]
+          ],
+          "numbers": [
+            "2",
+            "6",
+            "6",
+            "2",
+            "1",
+            "1.2",
+            "78.76",
+            "48.69",
+            "71.04",
+            "71.35",
+            "72.96",
+            "67.56",
+            "70.19",
+            "43.87",
+            "48.11",
+            "43.44",
+            "81.60",
+            "52.71",
+            "62.52",
+            "106",
+            "69.82",
+            "39.91",
+            "70.61",
+            "55.56",
+            "63.29",
+            "65.92",
+            "65.38",
+            "35.25",
+            "43.69",
+            "38.04",
+            "74.09",
+            "52.00",
+            "56.13",
+            "278",
+            "74.24",
+            "44.05",
+            "71.38",
+            "60.13",
+            "64.02",
+            "66.31",
+            "68.76",
+            "34.38",
+            "44.36",
+            "40.00",
+            "77.97",
+            "52.44",
+            "58.17",
+            "81",
+            "72.31",
+            "48.18",
+            "65.93",
+            "49.74",
+            "58.69",
+            "62.18",
+            "68.59",
+            "40.39",
+            "43.30",
+            "42.10",
+            "82.43",
+            "47.34",
+            "56.77",
+            "81",
+            "70.99",
+            "48.42",
+            "65.41",
+            "46.94",
+            "58.49",
+            "61.65",
+            "65.56",
+            "38.80",
+            "43.64",
+            "41.89",
+            "80.85",
+            "46.62",
+            "55.77",
+            "86",
+            "74.15",
+            "48.96",
+            "66.13",
+            "41.08",
+            "58.96",
+            "61.17",
+            "68.59",
+            "39.92",
+            "42.07",
+            "42.34",
+            "83.73",
+            "47.85",
+            "56.25",
+            "90",
+            "74.22",
+            "48.18",
+            "65.31",
+            "37.64",
+            "60.18",
+            "59.59",
+            "66.69",
+            "45.32",
+            "42.86",
+            "43.01",
+            "84.11",
+            "46.91",
+            "56.17",
+            "80",
+            "73.85",
+            "48.24",
+            "67.34",
+            "51.33",
+            "62.16",
+            "62.95",
+            "69.33",
+            "48.02",
+            "43.96",
+            "42.51",
+            "83.70",
+            "45.71",
+            "58.26"
+          ]
+        },
+        {
+          "table_id": "s007_t002",
+          "caption": "Evaluation results (Exact Match) for MRQA datasets.",
+          "label": "mrqa-em",
+          "raw_latex": "\\begin{table*}[t!]\n\\centering\n\\scriptsize\n\\begin{tabular}{ccccccccccccccc}\n\\hline\n\\multirow{2}{*}{\\textbf{Method}} & \\textbf{\\#} & \\multicolumn{6}{c}{\\textbf{In-domain}} & \\multicolumn{6}{c}{\\textbf{Out-of-domain}} & \\multirow{2}{*}{\\textbf{Avg.}} \\\\\n& \\textbf{para.} & SQ & News & Tri & Srch & HP & NQ & \\multicolumn{1}{|c}{BSQ} & DP & DRC & RC & RE & TB & \\\\\n\\hline\nFT & 1.2B & 65.28 & 32.76 & 62.29 & 61.50 & 56.19 & 50.45 & 49.06 & 32.26 & 38.84 & 29.52 & 66.99 & 43.71 & 49.07 \\\\\n\\hline\nLoRA & 106k & 56.26 & 25.26 & 64.11 & 46.10 & 47.48 & 49.54 & 42.02 & 25.48 & 33.24 & 24.92 & 58.58 & 44.17 & 43.09 \\\\\nHydraLoRA & 278k & 61.63 & 27.80 & 64.32 & 50.06 & 47.73 & 49.59 & 44.01 & 24.75 & 33.57 & 26.11 & 62.68 & 43.97 & 44.69 \\\\\n\\hline\nPT & 81k & 61.25 & 32.62 & 59.49 & 42.40 & 44.45 & 47.28 & 51.79 & 30.60 & 34.64 & 29.82 & 72.45 & 39.52 & 45.52 \\\\\nDPT & 81k & 58.49 & \\textbf{32.88} & 58.56 & 39.65 & 44.33 & 46.54 & 49.46 & 28.74 & 35.64 & 30.26 & 70.48 & 38.72 & 44.48 \\\\\nSMoP & 86k & 63.15 & 32.81 & 59.48 & 34.51 & 43.80 & 46.39 & 50.06 & 29.94 & 34.11 & 30.56 & 74.59 & \\textbf{40.25} & 44.97 \\\\\nATTEMPT & 90k & \\textbf{63.71} & 32.50 & 58.71 & 31.24 & 45.77 & 45.66 & 49.26 & 36.06 & 34.84 & 30.41 & \\textbf{75.13} & 39.52 & 45.23 \\\\\n\\textbf{PT-MoE} & \\textbf{80k} & 63.34 & 32.85 & \\textbf{60.87} & \\textbf{43.98} & \\textbf{47.29} & \\textbf{48.18} & \\textbf{52.06} & \\textbf{37.12} & \\textbf{35.64} & \\textbf{31.75} & 74.18 & 38.25 & \\textbf{47.13} \\\\\n\\hline\n\\end{tabular}\n\\caption{Evaluation results (Exact Match) for MRQA datasets.}\n\\label{mrqa-em}\n\\end{table*}",
+          "table_text": "caption: Evaluation results (Exact Match) for MRQA datasets.\n2 * Method | \\# | 6 c In-domain | 6 c Out-of-domain | 2 * Avg.\npara. | SQ | News | Tri | Srch | HP | NQ | BSQ | DP | DRC | RC | RE | TB\nFT | 1.2B | 65.28 | 32.76 | 62.29 | 61.50 | 56.19 | 50.45 | 49.06 | 32.26 | 38.84 | 29.52 | 66.99 | 43.71 | 49.07\nLoRA | 106k | 56.26 | 25.26 | 64.11 | 46.10 | 47.48 | 49.54 | 42.02 | 25.48 | 33.24 | 24.92 | 58.58 | 44.17 | 43.09\nHydraLoRA | 278k | 61.63 | 27.80 | 64.32 | 50.06 | 47.73 | 49.59 | 44.01 | 24.75 | 33.57 | 26.11 | 62.68 | 43.97 | 44.69\nPT | 81k | 61.25 | 32.62 | 59.49 | 42.40 | 44.45 | 47.28 | 51.79 | 30.60 | 34.64 | 29.82 | 72.45 | 39.52 | 45.52\nDPT | 81k | 58.49 | 32.88 | 58.56 | 39.65 | 44.33 | 46.54 | 49.46 | 28.74 | 35.64 | 30.26 | 70.48 | 38.72 | 44.48\nSMoP | 86k | 63.15 | 32.81 | 59.48 | 34.51 | 43.80 | 46.39 | 50.06 | 29.94 | 34.11 | 30.56 | 74.59 | 40.25 | 44.97\nATTEMPT | 90k | 63.71 | 32.50 | 58.71 | 31.24 | 45.77 | 45.66 | 49.26 | 36.06 | 34.84 | 30.41 | 75.13 | 39.52 | 45.23\nPT-MoE | 80k | 63.34 | 32.85 | 60.87 | 43.98 | 47.29 | 48.18 | 52.06 | 37.12 | 35.64 | 31.75 | 74.18 | 38.25 | 47.13",
+          "rows": [
+            [
+              "2 * Method",
+              "\\#",
+              "6 c In-domain",
+              "6 c Out-of-domain",
+              "2 * Avg."
+            ],
+            [
+              "para.",
+              "SQ",
+              "News",
+              "Tri",
+              "Srch",
+              "HP",
+              "NQ",
+              "BSQ",
+              "DP",
+              "DRC",
+              "RC",
+              "RE",
+              "TB"
+            ],
+            [
+              "FT",
+              "1.2B",
+              "65.28",
+              "32.76",
+              "62.29",
+              "61.50",
+              "56.19",
+              "50.45",
+              "49.06",
+              "32.26",
+              "38.84",
+              "29.52",
+              "66.99",
+              "43.71",
+              "49.07"
+            ],
+            [
+              "LoRA",
+              "106k",
+              "56.26",
+              "25.26",
+              "64.11",
+              "46.10",
+              "47.48",
+              "49.54",
+              "42.02",
+              "25.48",
+              "33.24",
+              "24.92",
+              "58.58",
+              "44.17",
+              "43.09"
+            ],
+            [
+              "HydraLoRA",
+              "278k",
+              "61.63",
+              "27.80",
+              "64.32",
+              "50.06",
+              "47.73",
+              "49.59",
+              "44.01",
+              "24.75",
+              "33.57",
+              "26.11",
+              "62.68",
+              "43.97",
+              "44.69"
+            ],
+            [
+              "PT",
+              "81k",
+              "61.25",
+              "32.62",
+              "59.49",
+              "42.40",
+              "44.45",
+              "47.28",
+              "51.79",
+              "30.60",
+              "34.64",
+              "29.82",
+              "72.45",
+              "39.52",
+              "45.52"
+            ],
+            [
+              "DPT",
+              "81k",
+              "58.49",
+              "32.88",
+              "58.56",
+              "39.65",
+              "44.33",
+              "46.54",
+              "49.46",
+              "28.74",
+              "35.64",
+              "30.26",
+              "70.48",
+              "38.72",
+              "44.48"
+            ],
+            [
+              "SMoP",
+              "86k",
+              "63.15",
+              "32.81",
+              "59.48",
+              "34.51",
+              "43.80",
+              "46.39",
+              "50.06",
+              "29.94",
+              "34.11",
+              "30.56",
+              "74.59",
+              "40.25",
+              "44.97"
+            ],
+            [
+              "ATTEMPT",
+              "90k",
+              "63.71",
+              "32.50",
+              "58.71",
+              "31.24",
+              "45.77",
+              "45.66",
+              "49.26",
+              "36.06",
+              "34.84",
+              "30.41",
+              "75.13",
+              "39.52",
+              "45.23"
+            ],
+            [
+              "PT-MoE",
+              "80k",
+              "63.34",
+              "32.85",
+              "60.87",
+              "43.98",
+              "47.29",
+              "48.18",
+              "52.06",
+              "37.12",
+              "35.64",
+              "31.75",
+              "74.18",
+              "38.25",
+              "47.13"
+            ]
+          ],
+          "numbers": [
+            "2",
+            "6",
+            "6",
+            "2",
+            "1",
+            "1.2",
+            "65.28",
+            "32.76",
+            "62.29",
+            "61.50",
+            "56.19",
+            "50.45",
+            "49.06",
+            "32.26",
+            "38.84",
+            "29.52",
+            "66.99",
+            "43.71",
+            "49.07",
+            "106",
+            "56.26",
+            "25.26",
+            "64.11",
+            "46.10",
+            "47.48",
+            "49.54",
+            "42.02",
+            "25.48",
+            "33.24",
+            "24.92",
+            "58.58",
+            "44.17",
+            "43.09",
+            "278",
+            "61.63",
+            "27.80",
+            "64.32",
+            "50.06",
+            "47.73",
+            "49.59",
+            "44.01",
+            "24.75",
+            "33.57",
+            "26.11",
+            "62.68",
+            "43.97",
+            "44.69",
+            "81",
+            "61.25",
+            "32.62",
+            "59.49",
+            "42.40",
+            "44.45",
+            "47.28",
+            "51.79",
+            "30.60",
+            "34.64",
+            "29.82",
+            "72.45",
+            "39.52",
+            "45.52",
+            "81",
+            "58.49",
+            "32.88",
+            "58.56",
+            "39.65",
+            "44.33",
+            "46.54",
+            "49.46",
+            "28.74",
+            "35.64",
+            "30.26",
+            "70.48",
+            "38.72",
+            "44.48",
+            "86",
+            "63.15",
+            "32.81",
+            "59.48",
+            "34.51",
+            "43.80",
+            "46.39",
+            "50.06",
+            "29.94",
+            "34.11",
+            "30.56",
+            "74.59",
+            "40.25",
+            "44.97",
+            "90",
+            "63.71",
+            "32.50",
+            "58.71",
+            "31.24",
+            "45.77",
+            "45.66",
+            "49.26",
+            "36.06",
+            "34.84",
+            "30.41",
+            "75.13",
+            "39.52",
+            "45.23",
+            "80",
+            "63.34",
+            "32.85",
+            "60.87",
+            "43.98",
+            "47.29",
+            "48.18",
+            "52.06",
+            "37.12",
+            "35.64",
+            "31.75",
+            "74.18",
+            "38.25",
+            "47.13"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Models",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "We get our main results using LLaMA-3.2-1B-Instruct as the base model for fine-tuning methods . For ablation studies on model size, we additionally employ LLaMA-3.2-3B-Instruct.",
+          "numbers": [
+            {
+              "value": "3.2",
+              "context": "We get our main results using LLaMA-3.2-1B-Instruct as the base model for fine-tuning methods ."
+            },
+            {
+              "value": "-1",
+              "context": "We get our main results using LLaMA-3.2-1B-Instruct as the base model for fine-tuning methods ."
+            },
+            {
+              "value": "3.2",
+              "context": "For ablation studies on model size, we additionally employ LLaMA-3.2-3B-Instruct."
+            },
+            {
+              "value": "-3",
+              "context": "For ablation studies on model size, we additionally employ LLaMA-3.2-3B-Instruct."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "section",
+      "title": "Results",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Question Answering",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "The results on MRQA datasets shown in Table [ref:mrqa-f1] and [ref:mrqa-em] demonstrate the effectiveness of PT-MoE across various QA tasks. We highlight seven key findings: (1) PT-MoE achieves superior overall performance with an average F1 score of 58.26\\%, outperforming SMoP (56.25\\%) by 2.01 points and the standard PT (56.77\\%) by 1.49 points, establishing a new state-of-the-art on the MRQA benchmark. (2) This improvement is further validated by Exact Match metrics, where PT-MoE demonstrates even more gains (47.13\\% for average, outperforming SMoP and PT by 2.16 and 1.61 points respectively). (3) PT-MoE exhibits strong generalization abilities across both in-domain and out-of-domain scenarios. It achieves the highest performance on four out of six in-domain datasets and three out of six out-of-domain datasets. (4) The stability of PT-MoE is evidenced by consistent improvements over PT across 11 out of 12 datasets, with only marginal decreases in the RACE dataset. In contrast, SMoP shows performance decrease on 5 datasets compared to PT. (5) Individual architectural components show limited gains: both matrix decomposition (DPT, 55.77\\% F1) and MoE (SMoP, 56.25\\% F1) underperform standard prompt tuning (PT, 56.77\\% F1). (6) PT-MoE's integration of matrix decomposition and MoE yields complementary benefits, outperforming both DPT and SMoP by 2.49 and 2.01 points for F1 respectively. This improvement over individual approaches proves the mutually beneficial nature of these methods. (7) Notably, while PT-MoE achieves lower overall performance than FT, it reaches comparable or even higher scores than FT on specific datasets such as DROP (48.02\\% vs 43.87\\% F1) while using only 80K parameters compared to FT's 1.2B. These results collectively validate the effectiveness of the architectural design of PT-MoE and demonstrate its superior performance in accuracy and generalization across diverse QA scenarios.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We highlight seven key findings: (1) PT-MoE achieves superior overall performance with an average F1 score of 58.26\\%, outperforming SMoP (56.25\\%) by 2.01 points and the standard PT (56.77\\%) by 1.49 points, establishing a new state-of-the-art on the MRQA benchmark."
+            },
+            {
+              "value": "58.26",
+              "context": "We highlight seven key findings: (1) PT-MoE achieves superior overall performance with an average F1 score of 58.26\\%, outperforming SMoP (56.25\\%) by 2.01 points and the standard PT (56.77\\%) by 1.49 points, establishing a new state-of-the-art on the MRQA benchmark."
+            },
+            {
+              "value": "56.25",
+              "context": "We highlight seven key findings: (1) PT-MoE achieves superior overall performance with an average F1 score of 58.26\\%, outperforming SMoP (56.25\\%) by 2.01 points and the standard PT (56.77\\%) by 1.49 points, establishing a new state-of-the-art on the MRQA benchmark."
+            },
+            {
+              "value": "2.01",
+              "context": "We highlight seven key findings: (1) PT-MoE achieves superior overall performance with an average F1 score of 58.26\\%, outperforming SMoP (56.25\\%) by 2.01 points and the standard PT (56.77\\%) by 1.49 points, establishing a new state-of-the-art on the MRQA benchmark."
+            },
+            {
+              "value": "56.77",
+              "context": "We highlight seven key findings: (1) PT-MoE achieves superior overall performance with an average F1 score of 58.26\\%, outperforming SMoP (56.25\\%) by 2.01 points and the standard PT (56.77\\%) by 1.49 points, establishing a new state-of-the-art on the MRQA benchmark."
+            },
+            {
+              "value": "1.49",
+              "context": "We highlight seven key findings: (1) PT-MoE achieves superior overall performance with an average F1 score of 58.26\\%, outperforming SMoP (56.25\\%) by 2.01 points and the standard PT (56.77\\%) by 1.49 points, establishing a new state-of-the-art on the MRQA benchmark."
+            },
+            {
+              "value": "2",
+              "context": "(2) This improvement is further validated by Exact Match metrics, where PT-MoE demonstrates even more gains (47.13\\% for average, outperforming SMoP and PT by 2.16 and 1.61 points respectively)."
+            },
+            {
+              "value": "47.13",
+              "context": "(2) This improvement is further validated by Exact Match metrics, where PT-MoE demonstrates even more gains (47.13\\% for average, outperforming SMoP and PT by 2.16 and 1.61 points respectively)."
+            },
+            {
+              "value": "2.16",
+              "context": "(2) This improvement is further validated by Exact Match metrics, where PT-MoE demonstrates even more gains (47.13\\% for average, outperforming SMoP and PT by 2.16 and 1.61 points respectively)."
+            },
+            {
+              "value": "1.61",
+              "context": "(2) This improvement is further validated by Exact Match metrics, where PT-MoE demonstrates even more gains (47.13\\% for average, outperforming SMoP and PT by 2.16 and 1.61 points respectively)."
+            },
+            {
+              "value": "3",
+              "context": "(3) PT-MoE exhibits strong generalization abilities across both in-domain and out-of-domain scenarios."
+            },
+            {
+              "value": "4",
+              "context": "(4) The stability of PT-MoE is evidenced by consistent improvements over PT across 11 out of 12 datasets, with only marginal decreases in the RACE dataset."
+            },
+            {
+              "value": "11",
+              "context": "(4) The stability of PT-MoE is evidenced by consistent improvements over PT across 11 out of 12 datasets, with only marginal decreases in the RACE dataset."
+            },
+            {
+              "value": "12",
+              "context": "(4) The stability of PT-MoE is evidenced by consistent improvements over PT across 11 out of 12 datasets, with only marginal decreases in the RACE dataset."
+            },
+            {
+              "value": "5",
+              "context": "In contrast, SMoP shows performance decrease on 5 datasets compared to PT."
+            },
+            {
+              "value": "5",
+              "context": "(5) Individual architectural components show limited gains: both matrix decomposition (DPT, 55.77\\% F1) and MoE (SMoP, 56.25\\% F1) underperform standard prompt tuning (PT, 56.77\\% F1)."
+            },
+            {
+              "value": "55.77",
+              "context": "(5) Individual architectural components show limited gains: both matrix decomposition (DPT, 55.77\\% F1) and MoE (SMoP, 56.25\\% F1) underperform standard prompt tuning (PT, 56.77\\% F1)."
+            },
+            {
+              "value": "56.25",
+              "context": "(5) Individual architectural components show limited gains: both matrix decomposition (DPT, 55.77\\% F1) and MoE (SMoP, 56.25\\% F1) underperform standard prompt tuning (PT, 56.77\\% F1)."
+            },
+            {
+              "value": "56.77",
+              "context": "(5) Individual architectural components show limited gains: both matrix decomposition (DPT, 55.77\\% F1) and MoE (SMoP, 56.25\\% F1) underperform standard prompt tuning (PT, 56.77\\% F1)."
+            },
+            {
+              "value": "6",
+              "context": "(6) PT-MoE's integration of matrix decomposition and MoE yields complementary benefits, outperforming both DPT and SMoP by 2.49 and 2.01 points for F1 respectively."
+            },
+            {
+              "value": "2.49",
+              "context": "(6) PT-MoE's integration of matrix decomposition and MoE yields complementary benefits, outperforming both DPT and SMoP by 2.49 and 2.01 points for F1 respectively."
+            },
+            {
+              "value": "2.01",
+              "context": "(6) PT-MoE's integration of matrix decomposition and MoE yields complementary benefits, outperforming both DPT and SMoP by 2.49 and 2.01 points for F1 respectively."
+            },
+            {
+              "value": "7",
+              "context": "(7) Notably, while PT-MoE achieves lower overall performance than FT, it reaches comparable or even higher scores than FT on specific datasets such as DROP (48.02\\% vs 43.87\\% F1) while using only 80K parameters compared to FT's 1.2B."
+            },
+            {
+              "value": "48.02",
+              "context": "(7) Notably, while PT-MoE achieves lower overall performance than FT, it reaches comparable or even higher scores than FT on specific datasets such as DROP (48.02\\% vs 43.87\\% F1) while using only 80K parameters compared to FT's 1.2B."
+            },
+            {
+              "value": "43.87",
+              "context": "(7) Notably, while PT-MoE achieves lower overall performance than FT, it reaches comparable or even higher scores than FT on specific datasets such as DROP (48.02\\% vs 43.87\\% F1) while using only 80K parameters compared to FT's 1.2B."
+            },
+            {
+              "value": "80",
+              "context": "(7) Notably, while PT-MoE achieves lower overall performance than FT, it reaches comparable or even higher scores than FT on specific datasets such as DROP (48.02\\% vs 43.87\\% F1) while using only 80K parameters compared to FT's 1.2B."
+            },
+            {
+              "value": "1.2",
+              "context": "(7) Notably, while PT-MoE achieves lower overall performance than FT, it reaches comparable or even higher scores than FT on specific datasets such as DROP (48.02\\% vs 43.87\\% F1) while using only 80K parameters compared to FT's 1.2B."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s010_t001",
+          "caption": "Accuracy (\\%) on mathematical problem-solving",
+          "label": "math",
+          "raw_latex": "\\begin{table*}[t!]\n\\centering\n\\scriptsize\n\\begin{tabular}{cccccccccccc}\n\\hline\n\\multirow{2}{*}{\\textbf{Method}} & \\textbf{\\#} & \\multicolumn{1}{c}{\\textbf{In-domain}} & \\multicolumn{8}{c}{\\textbf{Out-of-domain}} & \\multirow{2}{*}{\\textbf{Average}} \\\\\n & \\textbf{para.} & GSM8K & \\multicolumn{1}{|c}{Subtraction} & Addition & Division & Multiplication & SVAMP & ASDIV & MAWPS & MP500 & \\\\\n\\hline\nFT & 1.2B & 58.15 & 68.75 & 64.40 & 62.50 & 48.48 & 61.03 & 86.04 & 82.53 & 30.60 & 63.67 \\\\\n\\hline\nLoRA & 106k & 41.77 & 67.50 & 61.01 & 52.08 & 33.33 & 53.48 & 73.42 & 70.70 & 43.00 & 56.47 \\\\\nHydraLoRA & 278k & 41.31 & 57.50 & 62.71 & 52.08 & 39.39 & 52.92 & 74.08 & 76.05 & 33.40 & 55.55 \\\\\n\\hline\nPT & 81k & 34.11 & 41.87 & 50.84 & 66.66 & 33.33 & 48.18 & 60.13 & 57.18 & 31.20 & 46.16 \\\\\nDecomp. PT & 81k & 26.08 & 43.12 & 35.59 & 64.58 & 27.27 & 42.64 & 56.14 & 43.09 & 18.20 & 37.23 \\\\\nSMoP & 86k & 27.97 & 38.12 & 35.59 & 33.33 & 33.33 & 35.09 & 49.50 & 65.91 & 26.80 & 41.05 \\\\\nATTEMPT & 90k & 27.36 & 40.00 & 35.59 & 37.50 & 27.27 & 35.09 & 24.91 & 49.01 & 14.60 & 30.19 \\\\\n\\textbf{PT-MoE} & \\textbf{80k} & \\textbf{35.63} & \\textbf{55.62} & \\textbf{55.93} & \\textbf{79.16} & \\textbf{36.36} & \\textbf{56.77} & \\textbf{77.74} & \\textbf{71.83} & \\textbf{42.60} & \\textbf{56.91} \\\\\n\\hline\n\\end{tabular}\n\\caption{Accuracy (\\%) on \\textbf{mathematical problem-solving} tasks with the number of trainable parameters shown in the second column. The first four out-of-domain datasets are from the SVAMP dataset. MP500 denotes the first 500 questions from MATH\\_PROBLEMS.}\n\\label{math}\n\\end{table*}",
+          "table_text": "caption: Accuracy (\\%) on mathematical problem-solving\n2 * Method | \\# | 1 c In-domain | 8 c Out-of-domain | 2 * Average\npara. | GSM8K | Subtraction | Addition | Division | Multiplication | SVAMP | ASDIV | MAWPS | MP500\nFT | 1.2B | 58.15 | 68.75 | 64.40 | 62.50 | 48.48 | 61.03 | 86.04 | 82.53 | 30.60 | 63.67\nLoRA | 106k | 41.77 | 67.50 | 61.01 | 52.08 | 33.33 | 53.48 | 73.42 | 70.70 | 43.00 | 56.47\nHydraLoRA | 278k | 41.31 | 57.50 | 62.71 | 52.08 | 39.39 | 52.92 | 74.08 | 76.05 | 33.40 | 55.55\nPT | 81k | 34.11 | 41.87 | 50.84 | 66.66 | 33.33 | 48.18 | 60.13 | 57.18 | 31.20 | 46.16\nDecomp. PT | 81k | 26.08 | 43.12 | 35.59 | 64.58 | 27.27 | 42.64 | 56.14 | 43.09 | 18.20 | 37.23\nSMoP | 86k | 27.97 | 38.12 | 35.59 | 33.33 | 33.33 | 35.09 | 49.50 | 65.91 | 26.80 | 41.05\nATTEMPT | 90k | 27.36 | 40.00 | 35.59 | 37.50 | 27.27 | 35.09 | 24.91 | 49.01 | 14.60 | 30.19\nPT-MoE | 80k | 35.63 | 55.62 | 55.93 | 79.16 | 36.36 | 56.77 | 77.74 | 71.83 | 42.60 | 56.91",
+          "rows": [
+            [
+              "2 * Method",
+              "\\#",
+              "1 c In-domain",
+              "8 c Out-of-domain",
+              "2 * Average"
+            ],
+            [
+              "para.",
+              "GSM8K",
+              "Subtraction",
+              "Addition",
+              "Division",
+              "Multiplication",
+              "SVAMP",
+              "ASDIV",
+              "MAWPS",
+              "MP500"
+            ],
+            [
+              "FT",
+              "1.2B",
+              "58.15",
+              "68.75",
+              "64.40",
+              "62.50",
+              "48.48",
+              "61.03",
+              "86.04",
+              "82.53",
+              "30.60",
+              "63.67"
+            ],
+            [
+              "LoRA",
+              "106k",
+              "41.77",
+              "67.50",
+              "61.01",
+              "52.08",
+              "33.33",
+              "53.48",
+              "73.42",
+              "70.70",
+              "43.00",
+              "56.47"
+            ],
+            [
+              "HydraLoRA",
+              "278k",
+              "41.31",
+              "57.50",
+              "62.71",
+              "52.08",
+              "39.39",
+              "52.92",
+              "74.08",
+              "76.05",
+              "33.40",
+              "55.55"
+            ],
+            [
+              "PT",
+              "81k",
+              "34.11",
+              "41.87",
+              "50.84",
+              "66.66",
+              "33.33",
+              "48.18",
+              "60.13",
+              "57.18",
+              "31.20",
+              "46.16"
+            ],
+            [
+              "Decomp. PT",
+              "81k",
+              "26.08",
+              "43.12",
+              "35.59",
+              "64.58",
+              "27.27",
+              "42.64",
+              "56.14",
+              "43.09",
+              "18.20",
+              "37.23"
+            ],
+            [
+              "SMoP",
+              "86k",
+              "27.97",
+              "38.12",
+              "35.59",
+              "33.33",
+              "33.33",
+              "35.09",
+              "49.50",
+              "65.91",
+              "26.80",
+              "41.05"
+            ],
+            [
+              "ATTEMPT",
+              "90k",
+              "27.36",
+              "40.00",
+              "35.59",
+              "37.50",
+              "27.27",
+              "35.09",
+              "24.91",
+              "49.01",
+              "14.60",
+              "30.19"
+            ],
+            [
+              "PT-MoE",
+              "80k",
+              "35.63",
+              "55.62",
+              "55.93",
+              "79.16",
+              "36.36",
+              "56.77",
+              "77.74",
+              "71.83",
+              "42.60",
+              "56.91"
+            ]
+          ],
+          "numbers": [
+            "2",
+            "1",
+            "8",
+            "2",
+            "1",
+            "00",
+            "1.2",
+            "58.15",
+            "68.75",
+            "64.40",
+            "62.50",
+            "48.48",
+            "61.03",
+            "86.04",
+            "82.53",
+            "30.60",
+            "63.67",
+            "106",
+            "41.77",
+            "67.50",
+            "61.01",
+            "52.08",
+            "33.33",
+            "53.48",
+            "73.42",
+            "70.70",
+            "43.00",
+            "56.47",
+            "278",
+            "41.31",
+            "57.50",
+            "62.71",
+            "52.08",
+            "39.39",
+            "52.92",
+            "74.08",
+            "76.05",
+            "33.40",
+            "55.55",
+            "81",
+            "34.11",
+            "41.87",
+            "50.84",
+            "66.66",
+            "33.33",
+            "48.18",
+            "60.13",
+            "57.18",
+            "31.20",
+            "46.16",
+            "81",
+            "26.08",
+            "43.12",
+            "35.59",
+            "64.58",
+            "27.27",
+            "42.64",
+            "56.14",
+            "43.09",
+            "18.20",
+            "37.23",
+            "86",
+            "27.97",
+            "38.12",
+            "35.59",
+            "33.33",
+            "33.33",
+            "35.09",
+            "49.50",
+            "65.91",
+            "26.80",
+            "41.05",
+            "90",
+            "27.36",
+            "40.00",
+            "35.59",
+            "37.50",
+            "27.27",
+            "35.09",
+            "24.91",
+            "49.01",
+            "14.60",
+            "30.19",
+            "80",
+            "35.63",
+            "55.62",
+            "55.93",
+            "79.16",
+            "36.36",
+            "56.77",
+            "77.74",
+            "71.83",
+            "42.60",
+            "56.91",
+            "00",
+            "500"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Mathematical Problem Solving",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "The results on mathematical tasks reveal several characteristics compared to QA tasks. We highlight six key findings: (1) PT-MoE achieves state-of-the-art performance with an average accuracy of 56.91\\%, improving upon PT (46.16\\%) by 10.75 points, demonstrating its effectiveness in mathematical reasoning. (2) The benefits of MoE integration shows method-dependent characteristics: in prompt tuning approaches, PT-MoE and SMoP show different changes over PT (by +10.75 and -5.11 points respectively); when applied to LoRA methods, HydraLoRA shows slightly performance decrease compared to LoRA. (3) LoRA-based methods demonstrate advantages in mathematical tasks compared to their performance in QA. While LoRA underperformed PT by 5.36 points in MRQA, it outperforms PT by 10.31 points in mathematical tasks, indicating task-specific strengths of different PEFT approaches. (4) PT-MoE demonstrates unique cross-task consistency: while prompt tuning methods excel in QA tasks and LoRA-based methods in mathematical tasks, PT-MoE achieves the highest average performance in both domains, indicating robust adaptability across different problem types. (5) While PEFT methods consistently underperform full fine-tuning, the performance gap is larger in mathematical tasks compared to QA tasks, with a wider performance range among different methods. Notably, PT-MoE achieves comparable or higher performance to full fine-tuning on specific datasets such as Division and MP500. (6) PT-MoE demonstrates superior parameter efficiency, achieving higher performance than LoRA while using only 75\\% of its parameters (80k vs 106k), and outperforming HydraLoRA which uses 3.5 times more parameters. These findings highlight both the unique challenges of mathematical tasks and the robust adaptability of PT-MoE across different problem domains.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We highlight six key findings: (1) PT-MoE achieves state-of-the-art performance with an average accuracy of 56.91\\%, improving upon PT (46.16\\%) by 10.75 points, demonstrating its effectiveness in mathematical reasoning."
+            },
+            {
+              "value": "56.91",
+              "context": "We highlight six key findings: (1) PT-MoE achieves state-of-the-art performance with an average accuracy of 56.91\\%, improving upon PT (46.16\\%) by 10.75 points, demonstrating its effectiveness in mathematical reasoning."
+            },
+            {
+              "value": "46.16",
+              "context": "We highlight six key findings: (1) PT-MoE achieves state-of-the-art performance with an average accuracy of 56.91\\%, improving upon PT (46.16\\%) by 10.75 points, demonstrating its effectiveness in mathematical reasoning."
+            },
+            {
+              "value": "10.75",
+              "context": "We highlight six key findings: (1) PT-MoE achieves state-of-the-art performance with an average accuracy of 56.91\\%, improving upon PT (46.16\\%) by 10.75 points, demonstrating its effectiveness in mathematical reasoning."
+            },
+            {
+              "value": "2",
+              "context": "(2) The benefits of MoE integration shows method-dependent characteristics: in prompt tuning approaches, PT-MoE and SMoP show different changes over PT (by +10.75 and -5.11 points respectively); when applied to LoRA methods, HydraLoRA shows slightly performance decrease compared to LoRA."
+            },
+            {
+              "value": "+10.75",
+              "context": "(2) The benefits of MoE integration shows method-dependent characteristics: in prompt tuning approaches, PT-MoE and SMoP show different changes over PT (by +10.75 and -5.11 points respectively); when applied to LoRA methods, HydraLoRA shows slightly performance decrease compared to LoRA."
+            },
+            {
+              "value": "-5.11",
+              "context": "(2) The benefits of MoE integration shows method-dependent characteristics: in prompt tuning approaches, PT-MoE and SMoP show different changes over PT (by +10.75 and -5.11 points respectively); when applied to LoRA methods, HydraLoRA shows slightly performance decrease compared to LoRA."
+            },
+            {
+              "value": "3",
+              "context": "(3) LoRA-based methods demonstrate advantages in mathematical tasks compared to their performance in QA."
+            },
+            {
+              "value": "5.36",
+              "context": "While LoRA underperformed PT by 5.36 points in MRQA, it outperforms PT by 10.31 points in mathematical tasks, indicating task-specific strengths of different PEFT approaches."
+            },
+            {
+              "value": "10.31",
+              "context": "While LoRA underperformed PT by 5.36 points in MRQA, it outperforms PT by 10.31 points in mathematical tasks, indicating task-specific strengths of different PEFT approaches."
+            },
+            {
+              "value": "4",
+              "context": "(4) PT-MoE demonstrates unique cross-task consistency: while prompt tuning methods excel in QA tasks and LoRA-based methods in mathematical tasks, PT-MoE achieves the highest average performance in both domains, indicating robust adaptability across different problem types."
+            },
+            {
+              "value": "5",
+              "context": "(5) While PEFT methods consistently underperform full fine-tuning, the performance gap is larger in mathematical tasks compared to QA tasks, with a wider performance range among different methods."
+            },
+            {
+              "value": "00",
+              "context": "Notably, PT-MoE achieves comparable or higher performance to full fine-tuning on specific datasets such as Division and MP500."
+            },
+            {
+              "value": "6",
+              "context": "(6) PT-MoE demonstrates superior parameter efficiency, achieving higher performance than LoRA while using only 75\\% of its parameters (80k vs 106k), and outperforming HydraLoRA which uses 3.5 times more parameters."
+            },
+            {
+              "value": "75",
+              "context": "(6) PT-MoE demonstrates superior parameter efficiency, achieving higher performance than LoRA while using only 75\\% of its parameters (80k vs 106k), and outperforming HydraLoRA which uses 3.5 times more parameters."
+            },
+            {
+              "value": "80",
+              "context": "(6) PT-MoE demonstrates superior parameter efficiency, achieving higher performance than LoRA while using only 75\\% of its parameters (80k vs 106k), and outperforming HydraLoRA which uses 3.5 times more parameters."
+            },
+            {
+              "value": "106",
+              "context": "(6) PT-MoE demonstrates superior parameter efficiency, achieving higher performance than LoRA while using only 75\\% of its parameters (80k vs 106k), and outperforming HydraLoRA which uses 3.5 times more parameters."
+            },
+            {
+              "value": "3.5",
+              "context": "(6) PT-MoE demonstrates superior parameter efficiency, achieving higher performance than LoRA while using only 75\\% of its parameters (80k vs 106k), and outperforming HydraLoRA which uses 3.5 times more parameters."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s011_t001",
+          "caption": "A case study",
+          "label": "example-table",
+          "raw_latex": "\\begin{table*}[t!]\n\\centering\n\\tiny\n\\begin{tabular}{p{0.3\\textwidth} p{0.3\\textwidth} p{0.3\\textwidth}}\n\\hline\n\\multicolumn{3}{p{0.9\\textwidth}}{\\textbf{Question:} Let $f(y) = y^4 -3y^3 +y - 3$ and $g(y) = y^3 + 7y^2 -2$. Find $f(y) + g(y)$.  Write your answer as a polynomial with terms of decreasing degree. \\textbf{Standard Answer:} $y^4-2y^3+7y^2+y-5$} \\\\\n\\hline\n\\multicolumn{1}{p{0.3\\textwidth}}{\\textbf{Original:}\n\n\\#\\# Step 1: Identify the polynomials f(y) and g(y)\n\nThe polynomial f(y) is given as $f(y) = y^4 -3y^3 +y - 3$ and the polynomial g(y) is given as $g(y) = y^3 + 7y^2 -2$.\n\n\\#\\# Step 2: Add the polynomials f(y) and g(y)\n\nTo find the sum of f(y) and g(y), we need to add the corresponding terms of each polynomial.\n\n\\#\\# Step 3: Perform the addition\n\n$f(y) + g(y) = (y^4 -3y^3 +y - 3) + (y^3 + 7y^2 -2)$\n\n\\#\\# Step 4: Combine like terms\n\nCombine the terms with the same degree to simplify the expression.\n\n\\#\\# Step 5: Simplify the expression\n\n$f(y) + g(y) = y^4 -3y^3 + y^3 + 7y^2 - 2 \\textcolor{orange}{- 3}$\n\n\\#\\# Step 6: Combine like terms\n\nCombine the terms with the same degree.\n\n\\#\\# Step 7: Simplify the expression\n\n$f(y) + g(y) = y^4 -2y^3 + 7y^2 \\textcolor{red}{-2}$\n\n\\#\\# Step 8: Write the final answer\n\nThe final answer is: $y^4 -2y^3 + 7y^2 \\textcolor{red}{-2}$\n} & \n\\multicolumn{1}{p{0.3\\textwidth}}{\\textbf{Prompt Tuning:}\n\n\\#\\# Step 1:  To find the sum of the two polynomials $f(y)$ and $g(y)$, we need to add their corresponding terms.\n\n\\#\\# Step 2:  The polynomial $f(y) = y^4 - 3y^3 + y - 3$ has terms of degree 4, 3, 2, and 1, while the polynomial $g(y) = y^3 + 7y^2 - 2$ has terms of degree 3, 2, and 1.\n\n\\#\\# Step 3:  When we add these two polynomials, we need to combine like terms, which means adding the coefficients of terms with the same degree.\n\n\\#\\# Step 4:  The terms with degree 4 are $y^4$ and $\\textcolor{blue}{y^4}$, so their sum is $\\textcolor{red}{2y^4}$.\n\n\\#\\# Step 5:  The terms with degree 3 are $-3y^3$ and $\\textcolor{blue}{-3y^3}$, so their sum is $\\textcolor{red}{-6y^3}$.\n\n\\#\\# Step 6:  The terms with degree 2 are $\\textcolor{red}{y}$ and $7y^2$, so their sum is $7y^2$.\n\n\\#\\# Step 7:  The terms with degree \\textcolor{red}{1} are $\\textcolor{blue}{1}$ and $\\textcolor{blue}{-2}$, so their sum is $\\textcolor{red}{-1}$.\n\n\\#\\# Step 8:  Therefore, the sum of the two polynomials $f(y)$ and $g(y)$ is $\\textcolor{red}{2y^4 - 6y^3} + 7y^2 \\textcolor{red}{- 1}$.\n\n\\#\\# Step 9:  The answer is $\\textcolor{red}{2y^4 - 6y^3} + 7y^2 \\textcolor{red}{- 1}$.\n\n} & \n\\multicolumn{1}{p{0.3\\textwidth}}{\\textbf{PT-MoE:} \n\n\\#\\# Step 1: Identify the polynomials f(y) and g(y)\n\nThe given polynomials are $f(y) = y^4 -3y^3 +y - 3$ and $g(y) = y^3 + 7y^2 -2$.\n\n\\#\\# Step 2: Add the polynomials f(y) and g(y)\n\nTo find $f(y) + g(y)$, we need to add the corresponding terms of the two polynomials.\n\n\\#\\# Step 3: Perform the addition\n\n$f(y) + g(y) = (y^4 -3y^3 +y - 3) + (y^3 + 7y^2 -2)$\n\n\\#\\# Step 4: Combine like terms\n\nCombine the terms with the same degree of y: $y^4 + (y^3 -3y^3) + (y^3 + 7y^2) + (y - 3) -2$\n\n\\#\\# Step 5: Simplify the expression\n\nSimplify the expression by combining the coefficients of like terms: $y^4 -2y^3 + 7y^2 + y - 5$\n\n\\#\\# Step 6: Write the final expression\n\nThe expression $f(y) + g(y)$ is $y^4 -2y^3 + 7y^2 + y - 5$.\n\n\\#\\# Note: $y$ is the variable, and the answer is $y^4 -2y^3 + 7y^2 + y - 5$.} \\\\\n\\hline\n\\end{tabular}\n\\caption{A \\textbf{case study} comparing three solution approaches (Original, Prompt Tuning, and PT-MoE) for a polynomial addition problem. Errors in the outputs are highlighted in \\textcolor{red}{red} (incorrect terms), \\textcolor{orange}{orange} (missing terms), and \\textcolor{blue}{blue} (hallucinated terms).}\n\\label{example-table}\n\\end{table*}",
+          "table_text": "caption: A case study",
+          "rows": [],
+          "numbers": [
+            "0.3",
+            "0.3",
+            "0.3",
+            "3",
+            "0.9",
+            "4",
+            "-3",
+            "3",
+            "3",
+            "3",
+            "7",
+            "2",
+            "-2",
+            "4",
+            "-2",
+            "3",
+            "+7",
+            "2",
+            "5",
+            "1",
+            "0.3",
+            "1",
+            "4",
+            "-3",
+            "3",
+            "3",
+            "3",
+            "7",
+            "2",
+            "-2",
+            "2",
+            "3",
+            "4",
+            "-3",
+            "3",
+            "3",
+            "3",
+            "7",
+            "2",
+            "-2",
+            "4",
+            "5",
+            "4",
+            "-3",
+            "3",
+            "3",
+            "7",
+            "2",
+            "2",
+            "3",
+            "6",
+            "7",
+            "4",
+            "-2",
+            "3",
+            "7",
+            "2",
+            "-2",
+            "8",
+            "4",
+            "-2",
+            "3",
+            "7",
+            "2",
+            "-2",
+            "1",
+            "0.3",
+            "1",
+            "2",
+            "4",
+            "3",
+            "3",
+            "3",
+            "4",
+            "3",
+            "2",
+            "1",
+            "3",
+            "7",
+            "2",
+            "2",
+            "3",
+            "2",
+            "1",
+            "3",
+            "4",
+            "4",
+            "4",
+            "4",
+            "2",
+            "4",
+            "5",
+            "3",
+            "-3",
+            "3",
+            "-3",
+            "3",
+            "-6",
+            "3",
+            "6",
+            "2",
+            "7",
+            "2",
+            "7",
+            "2",
+            "7",
+            "1",
+            "1",
+            "-2",
+            "-1",
+            "8",
+            "2",
+            "4",
+            "6",
+            "3",
+            "7",
+            "2",
+            "1",
+            "9",
+            "2",
+            "4",
+            "6",
+            "3",
+            "7",
+            "2",
+            "1",
+            "1",
+            "0.3",
+            "1",
+            "4",
+            "-3",
+            "3",
+            "3",
+            "3",
+            "7",
+            "2",
+            "-2",
+            "2",
+            "3",
+            "4",
+            "-3",
+            "3",
+            "3",
+            "3",
+            "7",
+            "2",
+            "-2",
+            "4",
+            "4",
+            "3",
+            "-3",
+            "3",
+            "3",
+            "7",
+            "2",
+            "3",
+            "-2",
+            "5",
+            "4",
+            "-2",
+            "3",
+            "7",
+            "2",
+            "5",
+            "6",
+            "4",
+            "-2",
+            "3",
+            "7",
+            "2",
+            "5",
+            "4",
+            "-2",
+            "3",
+            "7",
+            "2",
+            "5"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "Case Study",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "To better understand the performance characteristics of PT-MoE, we present a detailed case study of polynomial addition in Table [ref:example-table]. In this example, the response of the base model exhibits information loss, specifically omitting the linear term during simplification steps, leading to an incorrect final result. The conventional prompt tuning approach exhibits hallucinations and conceptual errors, particularly in degree identification and term combination, resulting in wrong terms like 2y^4 and -6y^3 . PT-MoE maintains information completeness throughout the solution process and avoids hallucinations, ultimately producing the correct polynomial expression. Notably, PT-MoE achieves this with a more concise solution process, demonstrating efficient problem-solving steps while maintaining accuracy.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "The conventional prompt tuning approach exhibits hallucinations and conceptual errors, particularly in degree identification and term combination, resulting in wrong terms like 2y^4 and -6y^3 ."
+            },
+            {
+              "value": "4",
+              "context": "The conventional prompt tuning approach exhibits hallucinations and conceptual errors, particularly in degree identification and term combination, resulting in wrong terms like 2y^4 and -6y^3 ."
+            },
+            {
+              "value": "-6",
+              "context": "The conventional prompt tuning approach exhibits hallucinations and conceptual errors, particularly in degree identification and term combination, resulting in wrong terms like 2y^4 and -6y^3 ."
+            },
+            {
+              "value": "3",
+              "context": "The conventional prompt tuning approach exhibits hallucinations and conceptual errors, particularly in degree identification and term combination, resulting in wrong terms like 2y^4 and -6y^3 ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Ablation Studies",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "To comprehensively evaluate the design choices in PT-MoE, we conduct ablation studies on five influencing variables: soft prompt length, trainable parameters, number of experts, routing mechanisms, and model size. For each variable, we keep other variables fixed at their default values (soft prompt length=40, trainable parameters 80K, number of experts=2, probationary-selective routing, 1B base model) while varying the target component to identify its influence on model performance.",
+          "numbers": [
+            {
+              "value": "40",
+              "context": "For each variable, we keep other variables fixed at their default values (soft prompt length=40, trainable parameters 80K, number of experts=2, probationary-selective routing, 1B base model) while varying the target component to identify its influence on model performance."
+            },
+            {
+              "value": "80",
+              "context": "For each variable, we keep other variables fixed at their default values (soft prompt length=40, trainable parameters 80K, number of experts=2, probationary-selective routing, 1B base model) while varying the target component to identify its influence on model performance."
+            },
+            {
+              "value": "2",
+              "context": "For each variable, we keep other variables fixed at their default values (soft prompt length=40, trainable parameters 80K, number of experts=2, probationary-selective routing, 1B base model) while varying the target component to identify its influence on model performance."
+            },
+            {
+              "value": "1",
+              "context": "For each variable, we keep other variables fixed at their default values (soft prompt length=40, trainable parameters 80K, number of experts=2, probationary-selective routing, 1B base model) while varying the target component to identify its influence on model performance."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "Soft prompt length. We evaluate prompt lengths ranging from 20 to 80 tokens (Figure [ref:as] Left). Three consistent observations appear: (1) In-domain performance exceeds out-of-domain across all lengths, maintaining a 5-6\\% F1 score margin; (2) Both domains achieve optimal performance at 40 tokens, with peak F1 scores of 60.66\\% and 55.28\\% respectively; and (3) Performance in both domains follows a similar trend, improving up to 40 tokens then decreasing. These findings indicate that the optimal prompt length is domain-agnostic, though the absolute performance levels remain domain-dependent.",
+          "numbers": [
+            {
+              "value": "20",
+              "context": "We evaluate prompt lengths ranging from 20 to 80 tokens (Figure [ref:as] Left)."
+            },
+            {
+              "value": "80",
+              "context": "We evaluate prompt lengths ranging from 20 to 80 tokens (Figure [ref:as] Left)."
+            },
+            {
+              "value": "1",
+              "context": "Three consistent observations appear: (1) In-domain performance exceeds out-of-domain across all lengths, maintaining a 5-6\\% F1 score margin; (2) Both domains achieve optimal performance at 40 tokens, with peak F1 scores of 60.66\\% and 55.28\\% respectively; and (3) Performance in both domains follows a similar trend, improving up to 40 tokens then decreasing."
+            },
+            {
+              "value": "5",
+              "context": "Three consistent observations appear: (1) In-domain performance exceeds out-of-domain across all lengths, maintaining a 5-6\\% F1 score margin; (2) Both domains achieve optimal performance at 40 tokens, with peak F1 scores of 60.66\\% and 55.28\\% respectively; and (3) Performance in both domains follows a similar trend, improving up to 40 tokens then decreasing."
+            },
+            {
+              "value": "-6",
+              "context": "Three consistent observations appear: (1) In-domain performance exceeds out-of-domain across all lengths, maintaining a 5-6\\% F1 score margin; (2) Both domains achieve optimal performance at 40 tokens, with peak F1 scores of 60.66\\% and 55.28\\% respectively; and (3) Performance in both domains follows a similar trend, improving up to 40 tokens then decreasing."
+            },
+            {
+              "value": "2",
+              "context": "Three consistent observations appear: (1) In-domain performance exceeds out-of-domain across all lengths, maintaining a 5-6\\% F1 score margin; (2) Both domains achieve optimal performance at 40 tokens, with peak F1 scores of 60.66\\% and 55.28\\% respectively; and (3) Performance in both domains follows a similar trend, improving up to 40 tokens then decreasing."
+            },
+            {
+              "value": "40",
+              "context": "Three consistent observations appear: (1) In-domain performance exceeds out-of-domain across all lengths, maintaining a 5-6\\% F1 score margin; (2) Both domains achieve optimal performance at 40 tokens, with peak F1 scores of 60.66\\% and 55.28\\% respectively; and (3) Performance in both domains follows a similar trend, improving up to 40 tokens then decreasing."
+            },
+            {
+              "value": "60.66",
+              "context": "Three consistent observations appear: (1) In-domain performance exceeds out-of-domain across all lengths, maintaining a 5-6\\% F1 score margin; (2) Both domains achieve optimal performance at 40 tokens, with peak F1 scores of 60.66\\% and 55.28\\% respectively; and (3) Performance in both domains follows a similar trend, improving up to 40 tokens then decreasing."
+            },
+            {
+              "value": "55.28",
+              "context": "Three consistent observations appear: (1) In-domain performance exceeds out-of-domain across all lengths, maintaining a 5-6\\% F1 score margin; (2) Both domains achieve optimal performance at 40 tokens, with peak F1 scores of 60.66\\% and 55.28\\% respectively; and (3) Performance in both domains follows a similar trend, improving up to 40 tokens then decreasing."
+            },
+            {
+              "value": "3",
+              "context": "Three consistent observations appear: (1) In-domain performance exceeds out-of-domain across all lengths, maintaining a 5-6\\% F1 score margin; (2) Both domains achieve optimal performance at 40 tokens, with peak F1 scores of 60.66\\% and 55.28\\% respectively; and (3) Performance in both domains follows a similar trend, improving up to 40 tokens then decreasing."
+            },
+            {
+              "value": "40",
+              "context": "Three consistent observations appear: (1) In-domain performance exceeds out-of-domain across all lengths, maintaining a 5-6\\% F1 score margin; (2) Both domains achieve optimal performance at 40 tokens, with peak F1 scores of 60.66\\% and 55.28\\% respectively; and (3) Performance in both domains follows a similar trend, improving up to 40 tokens then decreasing."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "Number of experts. We investigate the influence of expert count by varying it from 1 to 8 (Figure [ref:as] Center left). There are three key points: (1) Single-expert configuration yields the poorest performance (58.90\\% and 52.64\\% F1 for in-domain and out-of-domain), demonstrating the necessity of MoE; (2) Performance exhibits an initial increase followed by decrease, with in-domain peaking at N=2 (60.66\\% F1) and out-of-domain at N=4 (55.84\\% F1), suggesting different optimal routing abilities for each domain; (3) In-domain tasks consistently outperform out-of-domain scenarios by a 4-6\\% F1 margin across all expert counts. These observations demonstrate that the optimal number of experts varies by domain type and highlight the importance of balancing expert focus with routing difficulty.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We investigate the influence of expert count by varying it from 1 to 8 (Figure [ref:as] Center left)."
+            },
+            {
+              "value": "8",
+              "context": "We investigate the influence of expert count by varying it from 1 to 8 (Figure [ref:as] Center left)."
+            },
+            {
+              "value": "1",
+              "context": "There are three key points: (1) Single-expert configuration yields the poorest performance (58.90\\% and 52.64\\% F1 for in-domain and out-of-domain), demonstrating the necessity of MoE; (2) Performance exhibits an initial increase followed by decrease, with in-domain peaking at N=2 (60.66\\% F1) and out-of-domain at N=4 (55.84\\% F1), suggesting different optimal routing abilities for each domain; (3) In-domain tasks consistently outperform out-of-domain scenarios by a 4-6\\% F1 margin across all expert counts."
+            },
+            {
+              "value": "58.90",
+              "context": "There are three key points: (1) Single-expert configuration yields the poorest performance (58.90\\% and 52.64\\% F1 for in-domain and out-of-domain), demonstrating the necessity of MoE; (2) Performance exhibits an initial increase followed by decrease, with in-domain peaking at N=2 (60.66\\% F1) and out-of-domain at N=4 (55.84\\% F1), suggesting different optimal routing abilities for each domain; (3) In-domain tasks consistently outperform out-of-domain scenarios by a 4-6\\% F1 margin across all expert counts."
+            },
+            {
+              "value": "52.64",
+              "context": "There are three key points: (1) Single-expert configuration yields the poorest performance (58.90\\% and 52.64\\% F1 for in-domain and out-of-domain), demonstrating the necessity of MoE; (2) Performance exhibits an initial increase followed by decrease, with in-domain peaking at N=2 (60.66\\% F1) and out-of-domain at N=4 (55.84\\% F1), suggesting different optimal routing abilities for each domain; (3) In-domain tasks consistently outperform out-of-domain scenarios by a 4-6\\% F1 margin across all expert counts."
+            },
+            {
+              "value": "2",
+              "context": "There are three key points: (1) Single-expert configuration yields the poorest performance (58.90\\% and 52.64\\% F1 for in-domain and out-of-domain), demonstrating the necessity of MoE; (2) Performance exhibits an initial increase followed by decrease, with in-domain peaking at N=2 (60.66\\% F1) and out-of-domain at N=4 (55.84\\% F1), suggesting different optimal routing abilities for each domain; (3) In-domain tasks consistently outperform out-of-domain scenarios by a 4-6\\% F1 margin across all expert counts."
+            },
+            {
+              "value": "2",
+              "context": "There are three key points: (1) Single-expert configuration yields the poorest performance (58.90\\% and 52.64\\% F1 for in-domain and out-of-domain), demonstrating the necessity of MoE; (2) Performance exhibits an initial increase followed by decrease, with in-domain peaking at N=2 (60.66\\% F1) and out-of-domain at N=4 (55.84\\% F1), suggesting different optimal routing abilities for each domain; (3) In-domain tasks consistently outperform out-of-domain scenarios by a 4-6\\% F1 margin across all expert counts."
+            },
+            {
+              "value": "60.66",
+              "context": "There are three key points: (1) Single-expert configuration yields the poorest performance (58.90\\% and 52.64\\% F1 for in-domain and out-of-domain), demonstrating the necessity of MoE; (2) Performance exhibits an initial increase followed by decrease, with in-domain peaking at N=2 (60.66\\% F1) and out-of-domain at N=4 (55.84\\% F1), suggesting different optimal routing abilities for each domain; (3) In-domain tasks consistently outperform out-of-domain scenarios by a 4-6\\% F1 margin across all expert counts."
+            },
+            {
+              "value": "4",
+              "context": "There are three key points: (1) Single-expert configuration yields the poorest performance (58.90\\% and 52.64\\% F1 for in-domain and out-of-domain), demonstrating the necessity of MoE; (2) Performance exhibits an initial increase followed by decrease, with in-domain peaking at N=2 (60.66\\% F1) and out-of-domain at N=4 (55.84\\% F1), suggesting different optimal routing abilities for each domain; (3) In-domain tasks consistently outperform out-of-domain scenarios by a 4-6\\% F1 margin across all expert counts."
+            },
+            {
+              "value": "55.84",
+              "context": "There are three key points: (1) Single-expert configuration yields the poorest performance (58.90\\% and 52.64\\% F1 for in-domain and out-of-domain), demonstrating the necessity of MoE; (2) Performance exhibits an initial increase followed by decrease, with in-domain peaking at N=2 (60.66\\% F1) and out-of-domain at N=4 (55.84\\% F1), suggesting different optimal routing abilities for each domain; (3) In-domain tasks consistently outperform out-of-domain scenarios by a 4-6\\% F1 margin across all expert counts."
+            },
+            {
+              "value": "3",
+              "context": "There are three key points: (1) Single-expert configuration yields the poorest performance (58.90\\% and 52.64\\% F1 for in-domain and out-of-domain), demonstrating the necessity of MoE; (2) Performance exhibits an initial increase followed by decrease, with in-domain peaking at N=2 (60.66\\% F1) and out-of-domain at N=4 (55.84\\% F1), suggesting different optimal routing abilities for each domain; (3) In-domain tasks consistently outperform out-of-domain scenarios by a 4-6\\% F1 margin across all expert counts."
+            },
+            {
+              "value": "4",
+              "context": "There are three key points: (1) Single-expert configuration yields the poorest performance (58.90\\% and 52.64\\% F1 for in-domain and out-of-domain), demonstrating the necessity of MoE; (2) Performance exhibits an initial increase followed by decrease, with in-domain peaking at N=2 (60.66\\% F1) and out-of-domain at N=4 (55.84\\% F1), suggesting different optimal routing abilities for each domain; (3) In-domain tasks consistently outperform out-of-domain scenarios by a 4-6\\% F1 margin across all expert counts."
+            },
+            {
+              "value": "-6",
+              "context": "There are three key points: (1) Single-expert configuration yields the poorest performance (58.90\\% and 52.64\\% F1 for in-domain and out-of-domain), demonstrating the necessity of MoE; (2) Performance exhibits an initial increase followed by decrease, with in-domain peaking at N=2 (60.66\\% F1) and out-of-domain at N=4 (55.84\\% F1), suggesting different optimal routing abilities for each domain; (3) In-domain tasks consistently outperform out-of-domain scenarios by a 4-6\\% F1 margin across all expert counts."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p004",
+          "text": "Trainable parameters. We vary the parameter count from 18K to 163K to analyze its influence on model performance (Figure [ref:as] Center Right). Three key observations appear: (1) Performance consistently improves with increasing parameters, from 57.51\\% to 61.04\\% F1 for in-domain and 53.96\\% to 55.38\\% F1 for out-of-domain tasks, and notably maintains stability without decrease even at higher parameter counts, differing from conventional prompt tuning methods; (2) While both in-domain and out-of-domain tasks show increasing trend, they exhibit different parameter dependence behaviours, in-domain tasks demonstrate rapid improvement before 80K parameters, while out-of-domain tasks show accelerated growth in the 40K-80K range; (3) In-domain performance maintains a consistent advantage over out-of-domain tasks across all parameter ranges, with F1 scores differing by approximately 4-6\\%. These findings show that PT-MoE effectively leverages additional parameters to achieve continuous performance gains.",
+          "numbers": [
+            {
+              "value": "18",
+              "context": "We vary the parameter count from 18K to 163K to analyze its influence on model performance (Figure [ref:as] Center Right)."
+            },
+            {
+              "value": "163",
+              "context": "We vary the parameter count from 18K to 163K to analyze its influence on model performance (Figure [ref:as] Center Right)."
+            },
+            {
+              "value": "1",
+              "context": "Three key observations appear: (1) Performance consistently improves with increasing parameters, from 57.51\\% to 61.04\\% F1 for in-domain and 53.96\\% to 55.38\\% F1 for out-of-domain tasks, and notably maintains stability without decrease even at higher parameter counts, differing from conventional prompt tuning methods; (2) While both in-domain and out-of-domain tasks show increasing trend, they exhibit different parameter dependence behaviours, in-domain tasks demonstrate rapid improvement before 80K parameters, while out-of-domain tasks show accelerated growth in the 40K-80K range; (3) In-domain performance maintains a consistent advantage over out-of-domain tasks across all parameter ranges, with F1 scores differing by approximately 4-6\\%."
+            },
+            {
+              "value": "57.51",
+              "context": "Three key observations appear: (1) Performance consistently improves with increasing parameters, from 57.51\\% to 61.04\\% F1 for in-domain and 53.96\\% to 55.38\\% F1 for out-of-domain tasks, and notably maintains stability without decrease even at higher parameter counts, differing from conventional prompt tuning methods; (2) While both in-domain and out-of-domain tasks show increasing trend, they exhibit different parameter dependence behaviours, in-domain tasks demonstrate rapid improvement before 80K parameters, while out-of-domain tasks show accelerated growth in the 40K-80K range; (3) In-domain performance maintains a consistent advantage over out-of-domain tasks across all parameter ranges, with F1 scores differing by approximately 4-6\\%."
+            },
+            {
+              "value": "61.04",
+              "context": "Three key observations appear: (1) Performance consistently improves with increasing parameters, from 57.51\\% to 61.04\\% F1 for in-domain and 53.96\\% to 55.38\\% F1 for out-of-domain tasks, and notably maintains stability without decrease even at higher parameter counts, differing from conventional prompt tuning methods; (2) While both in-domain and out-of-domain tasks show increasing trend, they exhibit different parameter dependence behaviours, in-domain tasks demonstrate rapid improvement before 80K parameters, while out-of-domain tasks show accelerated growth in the 40K-80K range; (3) In-domain performance maintains a consistent advantage over out-of-domain tasks across all parameter ranges, with F1 scores differing by approximately 4-6\\%."
+            },
+            {
+              "value": "53.96",
+              "context": "Three key observations appear: (1) Performance consistently improves with increasing parameters, from 57.51\\% to 61.04\\% F1 for in-domain and 53.96\\% to 55.38\\% F1 for out-of-domain tasks, and notably maintains stability without decrease even at higher parameter counts, differing from conventional prompt tuning methods; (2) While both in-domain and out-of-domain tasks show increasing trend, they exhibit different parameter dependence behaviours, in-domain tasks demonstrate rapid improvement before 80K parameters, while out-of-domain tasks show accelerated growth in the 40K-80K range; (3) In-domain performance maintains a consistent advantage over out-of-domain tasks across all parameter ranges, with F1 scores differing by approximately 4-6\\%."
+            },
+            {
+              "value": "55.38",
+              "context": "Three key observations appear: (1) Performance consistently improves with increasing parameters, from 57.51\\% to 61.04\\% F1 for in-domain and 53.96\\% to 55.38\\% F1 for out-of-domain tasks, and notably maintains stability without decrease even at higher parameter counts, differing from conventional prompt tuning methods; (2) While both in-domain and out-of-domain tasks show increasing trend, they exhibit different parameter dependence behaviours, in-domain tasks demonstrate rapid improvement before 80K parameters, while out-of-domain tasks show accelerated growth in the 40K-80K range; (3) In-domain performance maintains a consistent advantage over out-of-domain tasks across all parameter ranges, with F1 scores differing by approximately 4-6\\%."
+            },
+            {
+              "value": "2",
+              "context": "Three key observations appear: (1) Performance consistently improves with increasing parameters, from 57.51\\% to 61.04\\% F1 for in-domain and 53.96\\% to 55.38\\% F1 for out-of-domain tasks, and notably maintains stability without decrease even at higher parameter counts, differing from conventional prompt tuning methods; (2) While both in-domain and out-of-domain tasks show increasing trend, they exhibit different parameter dependence behaviours, in-domain tasks demonstrate rapid improvement before 80K parameters, while out-of-domain tasks show accelerated growth in the 40K-80K range; (3) In-domain performance maintains a consistent advantage over out-of-domain tasks across all parameter ranges, with F1 scores differing by approximately 4-6\\%."
+            },
+            {
+              "value": "80",
+              "context": "Three key observations appear: (1) Performance consistently improves with increasing parameters, from 57.51\\% to 61.04\\% F1 for in-domain and 53.96\\% to 55.38\\% F1 for out-of-domain tasks, and notably maintains stability without decrease even at higher parameter counts, differing from conventional prompt tuning methods; (2) While both in-domain and out-of-domain tasks show increasing trend, they exhibit different parameter dependence behaviours, in-domain tasks demonstrate rapid improvement before 80K parameters, while out-of-domain tasks show accelerated growth in the 40K-80K range; (3) In-domain performance maintains a consistent advantage over out-of-domain tasks across all parameter ranges, with F1 scores differing by approximately 4-6\\%."
+            },
+            {
+              "value": "40",
+              "context": "Three key observations appear: (1) Performance consistently improves with increasing parameters, from 57.51\\% to 61.04\\% F1 for in-domain and 53.96\\% to 55.38\\% F1 for out-of-domain tasks, and notably maintains stability without decrease even at higher parameter counts, differing from conventional prompt tuning methods; (2) While both in-domain and out-of-domain tasks show increasing trend, they exhibit different parameter dependence behaviours, in-domain tasks demonstrate rapid improvement before 80K parameters, while out-of-domain tasks show accelerated growth in the 40K-80K range; (3) In-domain performance maintains a consistent advantage over out-of-domain tasks across all parameter ranges, with F1 scores differing by approximately 4-6\\%."
+            },
+            {
+              "value": "80",
+              "context": "Three key observations appear: (1) Performance consistently improves with increasing parameters, from 57.51\\% to 61.04\\% F1 for in-domain and 53.96\\% to 55.38\\% F1 for out-of-domain tasks, and notably maintains stability without decrease even at higher parameter counts, differing from conventional prompt tuning methods; (2) While both in-domain and out-of-domain tasks show increasing trend, they exhibit different parameter dependence behaviours, in-domain tasks demonstrate rapid improvement before 80K parameters, while out-of-domain tasks show accelerated growth in the 40K-80K range; (3) In-domain performance maintains a consistent advantage over out-of-domain tasks across all parameter ranges, with F1 scores differing by approximately 4-6\\%."
+            },
+            {
+              "value": "3",
+              "context": "Three key observations appear: (1) Performance consistently improves with increasing parameters, from 57.51\\% to 61.04\\% F1 for in-domain and 53.96\\% to 55.38\\% F1 for out-of-domain tasks, and notably maintains stability without decrease even at higher parameter counts, differing from conventional prompt tuning methods; (2) While both in-domain and out-of-domain tasks show increasing trend, they exhibit different parameter dependence behaviours, in-domain tasks demonstrate rapid improvement before 80K parameters, while out-of-domain tasks show accelerated growth in the 40K-80K range; (3) In-domain performance maintains a consistent advantage over out-of-domain tasks across all parameter ranges, with F1 scores differing by approximately 4-6\\%."
+            },
+            {
+              "value": "4",
+              "context": "Three key observations appear: (1) Performance consistently improves with increasing parameters, from 57.51\\% to 61.04\\% F1 for in-domain and 53.96\\% to 55.38\\% F1 for out-of-domain tasks, and notably maintains stability without decrease even at higher parameter counts, differing from conventional prompt tuning methods; (2) While both in-domain and out-of-domain tasks show increasing trend, they exhibit different parameter dependence behaviours, in-domain tasks demonstrate rapid improvement before 80K parameters, while out-of-domain tasks show accelerated growth in the 40K-80K range; (3) In-domain performance maintains a consistent advantage over out-of-domain tasks across all parameter ranges, with F1 scores differing by approximately 4-6\\%."
+            },
+            {
+              "value": "-6",
+              "context": "Three key observations appear: (1) Performance consistently improves with increasing parameters, from 57.51\\% to 61.04\\% F1 for in-domain and 53.96\\% to 55.38\\% F1 for out-of-domain tasks, and notably maintains stability without decrease even at higher parameter counts, differing from conventional prompt tuning methods; (2) While both in-domain and out-of-domain tasks show increasing trend, they exhibit different parameter dependence behaviours, in-domain tasks demonstrate rapid improvement before 80K parameters, while out-of-domain tasks show accelerated growth in the 40K-80K range; (3) In-domain performance maintains a consistent advantage over out-of-domain tasks across all parameter ranges, with F1 scores differing by approximately 4-6\\%."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p005",
+          "text": "Routing mechanisms. We examine two key routing design choices (Figure [ref:as] Right): selective routing, which uses only the highest-weighted expert versus non-selective routing that utilizes all experts with their respective weights, and probationary routing, which multiplies the output by the router's selection probability versus non-probationary routing that uses original outputs. Our results show four key findings: (1) The combination of selective and probationary routing (S, P) consistently outperforms other configurations (NS, P and S, NP) across both in-domain (60.66\\% vs 59.24\\% and 58.78\\% F1) and out-of-domain tasks (55.28\\% vs 53.41\\% and 52.64\\% F1), suggesting the complementary benefits of focused expert utilization and confidence-based output; (2) Probationary routing demonstrates superior performance over its non-probationary counterpart, indicating the value of incorporating router confidence in the final output; (3) Under probationary conditions, selective routing achieves 1.42\\% higher F1 score while reducing utilized parameters compared to non-selective routing, highlighting the effectiveness and efficiency of domain-specific knowledge; (4) All routing configurations maintain higher performance on in-domain tasks compared to out-of-domain scenarios, though the relative performance rankings remain consistent across domains. These findings collectively demonstrate that the selective probationary routing mechanism achieves an optimal balance between model performance and computational efficiency.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Our results show four key findings: (1) The combination of selective and probationary routing (S, P) consistently outperforms other configurations (NS, P and S, NP) across both in-domain (60.66\\% vs 59.24\\% and 58.78\\% F1) and out-of-domain tasks (55.28\\% vs 53.41\\% and 52.64\\% F1), suggesting the complementary benefits of focused expert utilization and confidence-based output; (2) Probationary routing demonstrates superior performance over its non-probationary counterpart, indicating the value of incorporating router confidence in the final output; (3) Under probationary conditions, selective routing achieves 1.42\\% higher F1 score while reducing utilized parameters compared to non-selective routing, highlighting the effectiveness and efficiency of domain-specific knowledge; (4) All routing configurations maintain higher performance on in-domain tasks compared to out-of-domain scenarios, though the relative performance rankings remain consistent across domains."
+            },
+            {
+              "value": "60.66",
+              "context": "Our results show four key findings: (1) The combination of selective and probationary routing (S, P) consistently outperforms other configurations (NS, P and S, NP) across both in-domain (60.66\\% vs 59.24\\% and 58.78\\% F1) and out-of-domain tasks (55.28\\% vs 53.41\\% and 52.64\\% F1), suggesting the complementary benefits of focused expert utilization and confidence-based output; (2) Probationary routing demonstrates superior performance over its non-probationary counterpart, indicating the value of incorporating router confidence in the final output; (3) Under probationary conditions, selective routing achieves 1.42\\% higher F1 score while reducing utilized parameters compared to non-selective routing, highlighting the effectiveness and efficiency of domain-specific knowledge; (4) All routing configurations maintain higher performance on in-domain tasks compared to out-of-domain scenarios, though the relative performance rankings remain consistent across domains."
+            },
+            {
+              "value": "59.24",
+              "context": "Our results show four key findings: (1) The combination of selective and probationary routing (S, P) consistently outperforms other configurations (NS, P and S, NP) across both in-domain (60.66\\% vs 59.24\\% and 58.78\\% F1) and out-of-domain tasks (55.28\\% vs 53.41\\% and 52.64\\% F1), suggesting the complementary benefits of focused expert utilization and confidence-based output; (2) Probationary routing demonstrates superior performance over its non-probationary counterpart, indicating the value of incorporating router confidence in the final output; (3) Under probationary conditions, selective routing achieves 1.42\\% higher F1 score while reducing utilized parameters compared to non-selective routing, highlighting the effectiveness and efficiency of domain-specific knowledge; (4) All routing configurations maintain higher performance on in-domain tasks compared to out-of-domain scenarios, though the relative performance rankings remain consistent across domains."
+            },
+            {
+              "value": "58.78",
+              "context": "Our results show four key findings: (1) The combination of selective and probationary routing (S, P) consistently outperforms other configurations (NS, P and S, NP) across both in-domain (60.66\\% vs 59.24\\% and 58.78\\% F1) and out-of-domain tasks (55.28\\% vs 53.41\\% and 52.64\\% F1), suggesting the complementary benefits of focused expert utilization and confidence-based output; (2) Probationary routing demonstrates superior performance over its non-probationary counterpart, indicating the value of incorporating router confidence in the final output; (3) Under probationary conditions, selective routing achieves 1.42\\% higher F1 score while reducing utilized parameters compared to non-selective routing, highlighting the effectiveness and efficiency of domain-specific knowledge; (4) All routing configurations maintain higher performance on in-domain tasks compared to out-of-domain scenarios, though the relative performance rankings remain consistent across domains."
+            },
+            {
+              "value": "55.28",
+              "context": "Our results show four key findings: (1) The combination of selective and probationary routing (S, P) consistently outperforms other configurations (NS, P and S, NP) across both in-domain (60.66\\% vs 59.24\\% and 58.78\\% F1) and out-of-domain tasks (55.28\\% vs 53.41\\% and 52.64\\% F1), suggesting the complementary benefits of focused expert utilization and confidence-based output; (2) Probationary routing demonstrates superior performance over its non-probationary counterpart, indicating the value of incorporating router confidence in the final output; (3) Under probationary conditions, selective routing achieves 1.42\\% higher F1 score while reducing utilized parameters compared to non-selective routing, highlighting the effectiveness and efficiency of domain-specific knowledge; (4) All routing configurations maintain higher performance on in-domain tasks compared to out-of-domain scenarios, though the relative performance rankings remain consistent across domains."
+            },
+            {
+              "value": "53.41",
+              "context": "Our results show four key findings: (1) The combination of selective and probationary routing (S, P) consistently outperforms other configurations (NS, P and S, NP) across both in-domain (60.66\\% vs 59.24\\% and 58.78\\% F1) and out-of-domain tasks (55.28\\% vs 53.41\\% and 52.64\\% F1), suggesting the complementary benefits of focused expert utilization and confidence-based output; (2) Probationary routing demonstrates superior performance over its non-probationary counterpart, indicating the value of incorporating router confidence in the final output; (3) Under probationary conditions, selective routing achieves 1.42\\% higher F1 score while reducing utilized parameters compared to non-selective routing, highlighting the effectiveness and efficiency of domain-specific knowledge; (4) All routing configurations maintain higher performance on in-domain tasks compared to out-of-domain scenarios, though the relative performance rankings remain consistent across domains."
+            },
+            {
+              "value": "52.64",
+              "context": "Our results show four key findings: (1) The combination of selective and probationary routing (S, P) consistently outperforms other configurations (NS, P and S, NP) across both in-domain (60.66\\% vs 59.24\\% and 58.78\\% F1) and out-of-domain tasks (55.28\\% vs 53.41\\% and 52.64\\% F1), suggesting the complementary benefits of focused expert utilization and confidence-based output; (2) Probationary routing demonstrates superior performance over its non-probationary counterpart, indicating the value of incorporating router confidence in the final output; (3) Under probationary conditions, selective routing achieves 1.42\\% higher F1 score while reducing utilized parameters compared to non-selective routing, highlighting the effectiveness and efficiency of domain-specific knowledge; (4) All routing configurations maintain higher performance on in-domain tasks compared to out-of-domain scenarios, though the relative performance rankings remain consistent across domains."
+            },
+            {
+              "value": "2",
+              "context": "Our results show four key findings: (1) The combination of selective and probationary routing (S, P) consistently outperforms other configurations (NS, P and S, NP) across both in-domain (60.66\\% vs 59.24\\% and 58.78\\% F1) and out-of-domain tasks (55.28\\% vs 53.41\\% and 52.64\\% F1), suggesting the complementary benefits of focused expert utilization and confidence-based output; (2) Probationary routing demonstrates superior performance over its non-probationary counterpart, indicating the value of incorporating router confidence in the final output; (3) Under probationary conditions, selective routing achieves 1.42\\% higher F1 score while reducing utilized parameters compared to non-selective routing, highlighting the effectiveness and efficiency of domain-specific knowledge; (4) All routing configurations maintain higher performance on in-domain tasks compared to out-of-domain scenarios, though the relative performance rankings remain consistent across domains."
+            },
+            {
+              "value": "3",
+              "context": "Our results show four key findings: (1) The combination of selective and probationary routing (S, P) consistently outperforms other configurations (NS, P and S, NP) across both in-domain (60.66\\% vs 59.24\\% and 58.78\\% F1) and out-of-domain tasks (55.28\\% vs 53.41\\% and 52.64\\% F1), suggesting the complementary benefits of focused expert utilization and confidence-based output; (2) Probationary routing demonstrates superior performance over its non-probationary counterpart, indicating the value of incorporating router confidence in the final output; (3) Under probationary conditions, selective routing achieves 1.42\\% higher F1 score while reducing utilized parameters compared to non-selective routing, highlighting the effectiveness and efficiency of domain-specific knowledge; (4) All routing configurations maintain higher performance on in-domain tasks compared to out-of-domain scenarios, though the relative performance rankings remain consistent across domains."
+            },
+            {
+              "value": "1.42",
+              "context": "Our results show four key findings: (1) The combination of selective and probationary routing (S, P) consistently outperforms other configurations (NS, P and S, NP) across both in-domain (60.66\\% vs 59.24\\% and 58.78\\% F1) and out-of-domain tasks (55.28\\% vs 53.41\\% and 52.64\\% F1), suggesting the complementary benefits of focused expert utilization and confidence-based output; (2) Probationary routing demonstrates superior performance over its non-probationary counterpart, indicating the value of incorporating router confidence in the final output; (3) Under probationary conditions, selective routing achieves 1.42\\% higher F1 score while reducing utilized parameters compared to non-selective routing, highlighting the effectiveness and efficiency of domain-specific knowledge; (4) All routing configurations maintain higher performance on in-domain tasks compared to out-of-domain scenarios, though the relative performance rankings remain consistent across domains."
+            },
+            {
+              "value": "4",
+              "context": "Our results show four key findings: (1) The combination of selective and probationary routing (S, P) consistently outperforms other configurations (NS, P and S, NP) across both in-domain (60.66\\% vs 59.24\\% and 58.78\\% F1) and out-of-domain tasks (55.28\\% vs 53.41\\% and 52.64\\% F1), suggesting the complementary benefits of focused expert utilization and confidence-based output; (2) Probationary routing demonstrates superior performance over its non-probationary counterpart, indicating the value of incorporating router confidence in the final output; (3) Under probationary conditions, selective routing achieves 1.42\\% higher F1 score while reducing utilized parameters compared to non-selective routing, highlighting the effectiveness and efficiency of domain-specific knowledge; (4) All routing configurations maintain higher performance on in-domain tasks compared to out-of-domain scenarios, though the relative performance rankings remain consistent across domains."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p006",
+          "text": "Model size. We conduct additional studies using a 3B version of the base model, comparing PT-MoE with PT and the MoE-integrated method, SMoP (Table [ref:math-3b]). Three key findings are found: (1) PT-MoE maintains its advantage at larger sizes, achieving the highest average accuracy of 71.11\\%, outperforming standard PT (66.43\\%) and SMoP (69.61\\%). (2) SMoP shows size-dependent behaviour: while underperforming PT on the 1B model (56.77\\% vs 56.25\\%), it outperforms PT on the 3B model (69.61\\% vs 66.43\\%). (3) PT-MoE demonstrates robust performance by outperforming the baselines on three out of five mathematical datasets. These findings collectively validate the size-independence and stability of PT-MoE across different model sizes.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "We conduct additional studies using a 3B version of the base model, comparing PT-MoE with PT and the MoE-integrated method, SMoP (Table [ref:math-3b])."
+            },
+            {
+              "value": "3",
+              "context": "We conduct additional studies using a 3B version of the base model, comparing PT-MoE with PT and the MoE-integrated method, SMoP (Table [ref:math-3b])."
+            },
+            {
+              "value": "1",
+              "context": "Three key findings are found: (1) PT-MoE maintains its advantage at larger sizes, achieving the highest average accuracy of 71.11\\%, outperforming standard PT (66.43\\%) and SMoP (69.61\\%)."
+            },
+            {
+              "value": "71.11",
+              "context": "Three key findings are found: (1) PT-MoE maintains its advantage at larger sizes, achieving the highest average accuracy of 71.11\\%, outperforming standard PT (66.43\\%) and SMoP (69.61\\%)."
+            },
+            {
+              "value": "66.43",
+              "context": "Three key findings are found: (1) PT-MoE maintains its advantage at larger sizes, achieving the highest average accuracy of 71.11\\%, outperforming standard PT (66.43\\%) and SMoP (69.61\\%)."
+            },
+            {
+              "value": "69.61",
+              "context": "Three key findings are found: (1) PT-MoE maintains its advantage at larger sizes, achieving the highest average accuracy of 71.11\\%, outperforming standard PT (66.43\\%) and SMoP (69.61\\%)."
+            },
+            {
+              "value": "2",
+              "context": "(2) SMoP shows size-dependent behaviour: while underperforming PT on the 1B model (56.77\\% vs 56.25\\%), it outperforms PT on the 3B model (69.61\\% vs 66.43\\%)."
+            },
+            {
+              "value": "1",
+              "context": "(2) SMoP shows size-dependent behaviour: while underperforming PT on the 1B model (56.77\\% vs 56.25\\%), it outperforms PT on the 3B model (69.61\\% vs 66.43\\%)."
+            },
+            {
+              "value": "56.77",
+              "context": "(2) SMoP shows size-dependent behaviour: while underperforming PT on the 1B model (56.77\\% vs 56.25\\%), it outperforms PT on the 3B model (69.61\\% vs 66.43\\%)."
+            },
+            {
+              "value": "56.25",
+              "context": "(2) SMoP shows size-dependent behaviour: while underperforming PT on the 1B model (56.77\\% vs 56.25\\%), it outperforms PT on the 3B model (69.61\\% vs 66.43\\%)."
+            },
+            {
+              "value": "3",
+              "context": "(2) SMoP shows size-dependent behaviour: while underperforming PT on the 1B model (56.77\\% vs 56.25\\%), it outperforms PT on the 3B model (69.61\\% vs 66.43\\%)."
+            },
+            {
+              "value": "69.61",
+              "context": "(2) SMoP shows size-dependent behaviour: while underperforming PT on the 1B model (56.77\\% vs 56.25\\%), it outperforms PT on the 3B model (69.61\\% vs 66.43\\%)."
+            },
+            {
+              "value": "66.43",
+              "context": "(2) SMoP shows size-dependent behaviour: while underperforming PT on the 1B model (56.77\\% vs 56.25\\%), it outperforms PT on the 3B model (69.61\\% vs 66.43\\%)."
+            },
+            {
+              "value": "3",
+              "context": "(3) PT-MoE demonstrates robust performance by outperforming the baselines on three out of five mathematical datasets."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s013_t001",
+          "caption": "Performance comparison (accuracy \\%) of standard and MoE-based prompt tuning methods on mathematical problem solving tasks using a 3B",
+          "label": "math-3b",
+          "raw_latex": "\\begin{table}[t!]\n\\centering\n\\small\n\\begin{tabular}{c@{\\hspace{1cm}}c@{\\hspace{1cm}}c@{\\hspace{1cm}}c}\n\\hline\n & \\textbf{PT} & \\textbf{SMoP} & \\textbf{PT-MoE} \\\\\n\\hline\nGSM8K & 56.70 & \\textbf{61.78} & 59.74 \\\\\nSVAMP & 69.36 & \\textbf{74.69} & 72.81 \\\\\nASDIV & 76.41 & 80.06 & \\textbf{81.39} \\\\\nMAWPS & 70.70 & 70.70 & \\textbf{78.02} \\\\\nMP500 & 59.00 & 60.80 & \\textbf{63.60} \\\\\n\\hline\nAverage & 66.43 & 69.61 & \\textbf{71.11} \\\\\n\\hline\n\\end{tabular}\n\\caption{Performance comparison (accuracy \\%) of standard and MoE-based prompt tuning methods on mathematical problem solving tasks using a \\textbf{3B} base model.}\n\\label{math-3b}\n\\end{table}",
+          "table_text": "caption: Performance comparison (accuracy \\%) of standard and MoE-based prompt tuning methods on mathematical problem solving tasks using a 3B",
+          "rows": [],
+          "numbers": [
+            "1",
+            "1",
+            "1",
+            "56.70",
+            "61.78",
+            "59.74",
+            "69.36",
+            "74.69",
+            "72.81",
+            "76.41",
+            "80.06",
+            "81.39",
+            "70.70",
+            "70.70",
+            "78.02",
+            "00",
+            "59.00",
+            "60.80",
+            "63.60",
+            "66.43",
+            "69.61",
+            "71.11",
+            "3",
+            "3"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "subsection",
+      "title": "Efficiency Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "Results in Figure [ref:efficiency] demonstrate PT-MoE's efficiency across both computational and parametric aspects. PT-MoE achieves the highest performance with only moderate training steps and minimal parameters (80k). In contrast, LoRA and HydraLoRA require more parameters and training steps to achieve comparable performance. Other prompt tuning methods such as PT, SMoP, and DPT converge fast but achieve lower performance, suggesting a potential trade-off between training efficiency and model effectiveness. These results validate that PT-MoE balances the computational cost, parameter efficiency, and model performance.",
+          "numbers": [
+            {
+              "value": "80",
+              "context": "PT-MoE achieves the highest performance with only moderate training steps and minimal parameters (80k)."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "section",
+      "title": "Conclusions",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "This work introduces PT-MoE, a novel parameter-efficient framework that integrates matrix decomposition with MoE routing for prompt tuning. Our results across 17 datasets demonstrate that PT-MoE achieves state-of-the-art performance while maintaining parameter efficiency, outperforming existing methods in both QA and mathematical tasks. Through ablation studies, we identify optimal configurations for prompt length, expert count, and routing mechanisms, providing insights for future parameter-efficient tuning approaches.",
+          "numbers": [
+            {
+              "value": "17",
+              "context": "Our results across 17 datasets demonstrate that PT-MoE achieves state-of-the-art performance while maintaining parameter efficiency, outperforming existing methods in both QA and mathematical tasks."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p002",
+          "text": "Future directions include exploring hierarchical routing mechanisms to better deal with diverse task distributions, and extending PT-MoE to continual learning scenarios for efficient adaptation and knowledge transfer across tasks.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "section",
+      "title": "Limitations",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "Limitations While PT-MoE shows promising results, there are some key points that need to be noted. Like other fine-tuning methods, people should be careful of training data licensing and usage rights. Furthermore, while our results demonstrate strong performance across benchmark tasks, developing comprehensive insights for diverse applications would benefit from broader community contributions and open-source collaboration.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "section",
+      "title": "Ethics Statement",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "No ethical approval was required for this study.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "section",
+      "title": "Availability Statement",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "The codes and models related to this paper are uploaded to the open-source community at https://github.com/ZongqianLi/PT-MoE.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "section",
+      "title": "Appendix",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s020",
+      "level": "subsection",
+      "title": "Implementation Details",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s020_p001",
+          "text": "We provide implementation details, including training hyperparameters in Table [ref:training-parameters], inference parameters in Table [ref:inference-parameters], and method-specific configurations in Tables [ref:method-parameters] to facilitate reproducibility. The models were finetuned on one node with four A100 80G.",
+          "numbers": [
+            {
+              "value": "00",
+              "context": "The models were finetuned on one node with four A100 80G."
+            },
+            {
+              "value": "80",
+              "context": "The models were finetuned on one node with four A100 80G."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p002",
+          "text": "quote scriptsize lstlisting [breaklines=true, basicstyle= , numbers=none, breakindent=0pt, xleftmargin=0pt, ] <|start_header_id|>user<|end_header_id|> the exact text span from the given context that directly answers the question, without modifying or combining multiple parts of the text. : : <|eot_id|><|start_header_id|>assistant<|end_header_id|> : lstlisting scriptsize quote",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "quote scriptsize lstlisting [breaklines=true, basicstyle= , numbers=none, breakindent=0pt, xleftmargin=0pt, ] <|start_header_id|>user<|end_header_id|> the exact text span from the given context that directly answers the question, without modifying or combining multiple parts of the text."
+            },
+            {
+              "value": "0",
+              "context": "quote scriptsize lstlisting [breaklines=true, basicstyle= , numbers=none, breakindent=0pt, xleftmargin=0pt, ] <|start_header_id|>user<|end_header_id|> the exact text span from the given context that directly answers the question, without modifying or combining multiple parts of the text."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p003",
+          "text": "quote scriptsize lstlisting [breaklines=true, basicstyle= , numbers=none, breakindent=0pt, xleftmargin=0pt, ] <|start_header_id|>user<|end_header_id|> the question and your response should end with \\\"The answer is: [answer]\\\". : <|eot_id|><|start_header_id|>assistant<|end_header_id|> : lstlisting scriptsize quote",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "quote scriptsize lstlisting [breaklines=true, basicstyle= , numbers=none, breakindent=0pt, xleftmargin=0pt, ] <|start_header_id|>user<|end_header_id|> the question and your response should end with \\\"The answer is: [answer]\\\"."
+            },
+            {
+              "value": "0",
+              "context": "quote scriptsize lstlisting [breaklines=true, basicstyle= , numbers=none, breakindent=0pt, xleftmargin=0pt, ] <|start_header_id|>user<|end_header_id|> the question and your response should end with \\\"The answer is: [answer]\\\"."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p004",
+          "text": "Texts used to initialize soft prompt for finetuning on MRQA:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s020_p005",
+          "text": "quote scriptsize lstlisting [breaklines=true, basicstyle= , numbers=none, breakindent=0pt, xleftmargin=0pt, ] ( \"Read the following context and answer the question. \" \"Extract the answer from the context. \" \"The answer is a span of the context.\" \"Answer the question directly.\" \"Use the original words in the context.\" \"Do not introduce any words not present in the context.\" ) lstlisting scriptsize quote",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "quote scriptsize lstlisting [breaklines=true, basicstyle= , numbers=none, breakindent=0pt, xleftmargin=0pt, ] ( \"Read the following context and answer the question."
+            },
+            {
+              "value": "0",
+              "context": "quote scriptsize lstlisting [breaklines=true, basicstyle= , numbers=none, breakindent=0pt, xleftmargin=0pt, ] ( \"Read the following context and answer the question."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p006",
+          "text": "Texts used to initialize soft prompt for finetuning on Math datasets:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s020_p007",
+          "text": "quote scriptsize lstlisting [breaklines=true, basicstyle= , numbers=none, breakindent=0pt, xleftmargin=0pt, ] ( \"Read the question carefully and make sure you understand it before beginning. \" \"Pay close attention to the details and requirements of the question. \" \"Answer the question, ensuring your response is relevant to what is asked. \" \"Ensure your answer is both accurate and correct.\" ) lstlisting scriptsize quote",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "quote scriptsize lstlisting [breaklines=true, basicstyle= , numbers=none, breakindent=0pt, xleftmargin=0pt, ] ( \"Read the question carefully and make sure you understand it before beginning."
+            },
+            {
+              "value": "0",
+              "context": "quote scriptsize lstlisting [breaklines=true, basicstyle= , numbers=none, breakindent=0pt, xleftmargin=0pt, ] ( \"Read the question carefully and make sure you understand it before beginning."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s020_t001",
+          "caption": "Inference parameters",
+          "label": "inference-parameters",
+          "raw_latex": "\\begin{table}[th!]\n    \\centering\n    \\small\n    \\begin{tabular}{ccc}\n        \\hline\n        {} & \\textbf{QA} & \\textbf{Math} \\\\\n        \\hline\n        max\\_new\\_tokens & 100 & 768 \\\\\n        num\\_beams & 1 & 1 \\\\\n        do\\_sample & False & False \\\\\n        temperature & 1.0 & 1.0 \\\\\n        top\\_p & 1.0 & 1.0 \\\\\n        pad\\_token\\_id & pad\\_token\\_id & pad\\_token\\_id \\\\\n        eos\\_token\\_id & eos\\_token\\_id & eos\\_token\\_id \\\\\n        early\\_stopping & True & True \\\\\n        length\\_penalty & 1.0 & 1.0 \\\\\n        \\hline\n    \\end{tabular}\n    \\caption{\\textbf{Inference parameters} for QA and mathematical tasks.}\n    \\label{inference-parameters}\n\\end{table}",
+          "table_text": "caption: Inference parameters\nQA | Math\nmax\\_new\\_tokens | 100 | 768\nnum\\_beams | 1 | 1\ndo\\_sample | False | False\ntemperature | 1.0 | 1.0\ntop\\_p | 1.0 | 1.0\npad\\_token\\_id | pad\\_token\\_id | pad\\_token\\_id\neos\\_token\\_id | eos\\_token\\_id | eos\\_token\\_id\nearly\\_stopping | True | True\nlength\\_penalty | 1.0 | 1.0",
+          "rows": [
+            [
+              "QA",
+              "Math"
+            ],
+            [
+              "max\\_new\\_tokens",
+              "100",
+              "768"
+            ],
+            [
+              "num\\_beams",
+              "1",
+              "1"
+            ],
+            [
+              "do\\_sample",
+              "False",
+              "False"
+            ],
+            [
+              "temperature",
+              "1.0",
+              "1.0"
+            ],
+            [
+              "top\\_p",
+              "1.0",
+              "1.0"
+            ],
+            [
+              "pad\\_token\\_id",
+              "pad\\_token\\_id",
+              "pad\\_token\\_id"
+            ],
+            [
+              "eos\\_token\\_id",
+              "eos\\_token\\_id",
+              "eos\\_token\\_id"
+            ],
+            [
+              "early\\_stopping",
+              "True",
+              "True"
+            ],
+            [
+              "length\\_penalty",
+              "1.0",
+              "1.0"
+            ]
+          ],
+          "numbers": [
+            "100",
+            "768",
+            "1",
+            "1",
+            "1.0",
+            "1.0",
+            "1.0",
+            "1.0",
+            "1.0",
+            "1.0"
+          ]
+        },
+        {
+          "table_id": "s020_t002",
+          "caption": "Training hyperparameters",
+          "label": "training-parameters",
+          "raw_latex": "\\begin{table*}[th!]\n    \\centering\n    \\small\n    \\begin{tabular}{ccc}\n        \\hline\n        {} & \\textbf{QA} & \\textbf{Math} \\\\\n        \\hline\n        Train steps & \\{500, 1000, 1500\\} for PT-based methods & \\{500, 1000, 1500\\} \\\\\n          & \\{200, 600, 1000\\} for LoRA-based methods & \\\\\n        Optimizer & AdamW & AdamW \\\\\n        Max length & 512 & 768 \\\\\n        warmup\\_steps & 500 & 500 \\\\\n        learning\\_rate & 2e-5 & 2e-5 \\\\\n        per\\_device\\_train\\_batch\\_size & 32 & 16 \\\\\n        lr\\_scheduler\\_type & constant\\_with\\_warmup & constant\\_with\\_warmup \\\\\n        gradient\\_accumulation\\_steps & 2 & 2 \\\\\n        \\hline\n    \\end{tabular}\n    \\caption{\\textbf{Training hyperparameters} for QA and mathematical tasks. \\{\\} means parameter search.}\n    \\label{training-parameters}\n\\end{table*}",
+          "table_text": "caption: Training hyperparameters\nQA | Math\nTrain steps | \\ 500, 1000, 1500\\ for PT-based methods | \\ 500, 1000, 1500\\\n\\ 200, 600, 1000\\ for LoRA-based methods\nOptimizer | AdamW | AdamW\nMax length | 512 | 768\nwarmup\\_steps | 500 | 500\nlearning\\_rate | 2e-5 | 2e-5\nper\\_device\\_train\\_batch\\_size | 32 | 16\nlr\\_scheduler\\_type | constant\\_with\\_warmup | constant\\_with\\_warmup\ngradient\\_accumulation\\_steps | 2 | 2",
+          "rows": [
+            [
+              "QA",
+              "Math"
+            ],
+            [
+              "Train steps",
+              "\\ 500, 1000, 1500\\ for PT-based methods",
+              "\\ 500, 1000, 1500\\"
+            ],
+            [
+              "\\ 200, 600, 1000\\ for LoRA-based methods"
+            ],
+            [
+              "Optimizer",
+              "AdamW",
+              "AdamW"
+            ],
+            [
+              "Max length",
+              "512",
+              "768"
+            ],
+            [
+              "warmup\\_steps",
+              "500",
+              "500"
+            ],
+            [
+              "learning\\_rate",
+              "2e-5",
+              "2e-5"
+            ],
+            [
+              "per\\_device\\_train\\_batch\\_size",
+              "32",
+              "16"
+            ],
+            [
+              "lr\\_scheduler\\_type",
+              "constant\\_with\\_warmup",
+              "constant\\_with\\_warmup"
+            ],
+            [
+              "gradient\\_accumulation\\_steps",
+              "2",
+              "2"
+            ]
+          ],
+          "numbers": [
+            "500",
+            "1000",
+            "1500",
+            "500",
+            "1000",
+            "1500",
+            "200",
+            "600",
+            "1000",
+            "512",
+            "768",
+            "500",
+            "500",
+            "2",
+            "5",
+            "2",
+            "5",
+            "32",
+            "16",
+            "2",
+            "2"
+          ]
+        },
+        {
+          "table_id": "s020_t003",
+          "caption": "Method configurations",
+          "label": "method-parameters",
+          "raw_latex": "\\begin{table*}[th!]\n    \\centering\n    \\small\n    \\begin{tabular}{p{0.1\\textwidth}p{0.7\\textwidth}}\n        \\hline\n        \\textbf{Method} & \\textbf{Details} \\\\\n        \\hline\n        LoRA & r=1; lora\\_alpha=16; target\\_modules=[\"q\\_proj\", \"v\\_proj\"]; lora\\_dropout=0; bias=\"none\"; task\\_type=TaskType.CAUSAL\\_LM \\\\\n        HydraLoRA & r=1; alpha=16; target\\_modules=[\"q\\_proj\", \"v\\_proj\"]; dropout=0.0; num\\_b\\_matrices=2; Router: nn.Sequential(nn.Linear(input\\_dim, num\\_b\\_matrices)); Initialization: A: nn.init.kaiming\\_uniform\\_(, a=math.sqrt(5)), B: nn.init.zeros\\_() \\\\\n        PT & \\multicolumn{1}{p{0.7\\textwidth}}{Soft prompt length: 40; Initialization: Specific words} \\\\\n        DPT & \\multicolumn{1}{p{0.7\\textwidth}}{Soft prompt length: 40; low\\_rank\\_dim = 39; Initialization: Specific words; Decomposition method: SVD} \\\\\n        SMoP & \\multicolumn{1}{p{0.7\\textwidth}}{Total soft prompt length: 40; Number of experts: 2; Initialization: Specific words; Noise: *(1+torch.randn\\_like()*0.01)} \\\\\n        ATTEMPT & \\multicolumn{1}{p{0.7\\textwidth}}{Total soft prompt length: 40; Number of experts: 2; Encoder: nn.Linear(embedding\\_dim, projection\\_dim=1), nn.Linear(projection\\_dim=1, embedding\\_dim), nn.LayerNorm(embedding\\_dim); Initialization: Specific words}  \\\\\n        PT-MoE & Soft prompt length: 40; Number of expert: 2; Rank: 36; Router: nn.Linear(embedding\\_dim, num\\_prompts); Noise: *(1+torch.randn\\_like()*0.01) \\\\\n        \\hline\n    \\end{tabular}\n    \\caption{\\textbf{Method configurations} for various PEFT methods.}\n    \\label{method-parameters}\n\\end{table*}",
+          "table_text": "caption: Method configurations",
+          "rows": [],
+          "numbers": [
+            "0.1",
+            "0.7",
+            "1",
+            "16",
+            "0",
+            "1",
+            "16",
+            "0.0",
+            "2",
+            "5",
+            "1",
+            "0.7",
+            "40",
+            "1",
+            "0.7",
+            "40",
+            "39",
+            "1",
+            "0.7",
+            "40",
+            "2",
+            "1",
+            "0.01",
+            "1",
+            "0.7",
+            "40",
+            "2",
+            "1",
+            "1",
+            "40",
+            "2",
+            "36",
+            "1",
+            "0.01"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s021",
+      "level": "subsection",
+      "title": "Environment",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s021_p001",
+          "text": "verbatim python==3.11.5 torch==2.3.1+cu118 transformers==4.46.0 datasets==2.18.0 huggingface_hub==0.24.2 deepspeed==0.15.3 wandb==0.14.2 numpy==1.23.5 tqdm==4.66.4 verbatim",
+          "numbers": [
+            {
+              "value": "3.11",
+              "context": "verbatim python==3.11.5 torch==2.3.1+cu118 transformers==4.46.0 datasets==2.18.0 huggingface_hub==0.24.2 deepspeed==0.15.3 wandb==0.14.2 numpy==1.23.5 tqdm==4.66.4 verbatim"
+            },
+            {
+              "value": "5",
+              "context": "verbatim python==3.11.5 torch==2.3.1+cu118 transformers==4.46.0 datasets==2.18.0 huggingface_hub==0.24.2 deepspeed==0.15.3 wandb==0.14.2 numpy==1.23.5 tqdm==4.66.4 verbatim"
+            },
+            {
+              "value": "2.3",
+              "context": "verbatim python==3.11.5 torch==2.3.1+cu118 transformers==4.46.0 datasets==2.18.0 huggingface_hub==0.24.2 deepspeed==0.15.3 wandb==0.14.2 numpy==1.23.5 tqdm==4.66.4 verbatim"
+            },
+            {
+              "value": "1",
+              "context": "verbatim python==3.11.5 torch==2.3.1+cu118 transformers==4.46.0 datasets==2.18.0 huggingface_hub==0.24.2 deepspeed==0.15.3 wandb==0.14.2 numpy==1.23.5 tqdm==4.66.4 verbatim"
+            },
+            {
+              "value": "18",
+              "context": "verbatim python==3.11.5 torch==2.3.1+cu118 transformers==4.46.0 datasets==2.18.0 huggingface_hub==0.24.2 deepspeed==0.15.3 wandb==0.14.2 numpy==1.23.5 tqdm==4.66.4 verbatim"
+            },
+            {
+              "value": "4.46",
+              "context": "verbatim python==3.11.5 torch==2.3.1+cu118 transformers==4.46.0 datasets==2.18.0 huggingface_hub==0.24.2 deepspeed==0.15.3 wandb==0.14.2 numpy==1.23.5 tqdm==4.66.4 verbatim"
+            },
+            {
+              "value": "0",
+              "context": "verbatim python==3.11.5 torch==2.3.1+cu118 transformers==4.46.0 datasets==2.18.0 huggingface_hub==0.24.2 deepspeed==0.15.3 wandb==0.14.2 numpy==1.23.5 tqdm==4.66.4 verbatim"
+            },
+            {
+              "value": "2.18",
+              "context": "verbatim python==3.11.5 torch==2.3.1+cu118 transformers==4.46.0 datasets==2.18.0 huggingface_hub==0.24.2 deepspeed==0.15.3 wandb==0.14.2 numpy==1.23.5 tqdm==4.66.4 verbatim"
+            },
+            {
+              "value": "0",
+              "context": "verbatim python==3.11.5 torch==2.3.1+cu118 transformers==4.46.0 datasets==2.18.0 huggingface_hub==0.24.2 deepspeed==0.15.3 wandb==0.14.2 numpy==1.23.5 tqdm==4.66.4 verbatim"
+            },
+            {
+              "value": "0.24",
+              "context": "verbatim python==3.11.5 torch==2.3.1+cu118 transformers==4.46.0 datasets==2.18.0 huggingface_hub==0.24.2 deepspeed==0.15.3 wandb==0.14.2 numpy==1.23.5 tqdm==4.66.4 verbatim"
+            },
+            {
+              "value": "2",
+              "context": "verbatim python==3.11.5 torch==2.3.1+cu118 transformers==4.46.0 datasets==2.18.0 huggingface_hub==0.24.2 deepspeed==0.15.3 wandb==0.14.2 numpy==1.23.5 tqdm==4.66.4 verbatim"
+            },
+            {
+              "value": "0.15",
+              "context": "verbatim python==3.11.5 torch==2.3.1+cu118 transformers==4.46.0 datasets==2.18.0 huggingface_hub==0.24.2 deepspeed==0.15.3 wandb==0.14.2 numpy==1.23.5 tqdm==4.66.4 verbatim"
+            },
+            {
+              "value": "3",
+              "context": "verbatim python==3.11.5 torch==2.3.1+cu118 transformers==4.46.0 datasets==2.18.0 huggingface_hub==0.24.2 deepspeed==0.15.3 wandb==0.14.2 numpy==1.23.5 tqdm==4.66.4 verbatim"
+            },
+            {
+              "value": "0.14",
+              "context": "verbatim python==3.11.5 torch==2.3.1+cu118 transformers==4.46.0 datasets==2.18.0 huggingface_hub==0.24.2 deepspeed==0.15.3 wandb==0.14.2 numpy==1.23.5 tqdm==4.66.4 verbatim"
+            },
+            {
+              "value": "2",
+              "context": "verbatim python==3.11.5 torch==2.3.1+cu118 transformers==4.46.0 datasets==2.18.0 huggingface_hub==0.24.2 deepspeed==0.15.3 wandb==0.14.2 numpy==1.23.5 tqdm==4.66.4 verbatim"
+            },
+            {
+              "value": "1.23",
+              "context": "verbatim python==3.11.5 torch==2.3.1+cu118 transformers==4.46.0 datasets==2.18.0 huggingface_hub==0.24.2 deepspeed==0.15.3 wandb==0.14.2 numpy==1.23.5 tqdm==4.66.4 verbatim"
+            },
+            {
+              "value": "5",
+              "context": "verbatim python==3.11.5 torch==2.3.1+cu118 transformers==4.46.0 datasets==2.18.0 huggingface_hub==0.24.2 deepspeed==0.15.3 wandb==0.14.2 numpy==1.23.5 tqdm==4.66.4 verbatim"
+            },
+            {
+              "value": "4.66",
+              "context": "verbatim python==3.11.5 torch==2.3.1+cu118 transformers==4.46.0 datasets==2.18.0 huggingface_hub==0.24.2 deepspeed==0.15.3 wandb==0.14.2 numpy==1.23.5 tqdm==4.66.4 verbatim"
+            },
+            {
+              "value": "4",
+              "context": "verbatim python==3.11.5 torch==2.3.1+cu118 transformers==4.46.0 datasets==2.18.0 huggingface_hub==0.24.2 deepspeed==0.15.3 wandb==0.14.2 numpy==1.23.5 tqdm==4.66.4 verbatim"
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s004",
+    "s005",
+    "s006",
+    "s007",
+    "s009",
+    "s010",
+    "s011",
+    "s012",
+    "s013"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 21,
+    "result_section_count": 9,
+    "paragraph_count": 43,
+    "table_count": 9,
+    "equation_count": 0,
+    "number_mention_count": 183
+  }
+}

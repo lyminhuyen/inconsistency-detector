@@ -1,0 +1,781 @@
+{
+  "paper_id": "2605.24079v1",
+  "metadata": {
+    "arxiv_id": "2605.24079v1",
+    "title": "TRACER: A Semantic-Aware Framework for Fine-Grained Contamination Detection in Code LLMs",
+    "authors": [
+      "Yifeng Di",
+      "Xuliang Huang",
+      "Tianyi Zhang"
+    ],
+    "published": "2026-05-22T17:30:20Z",
+    "updated": "2026-05-22T17:30:20Z",
+    "summary": "Data contamination is a known threat to the reliability of model evaluation. However, it remains underexplored in code large language models (LLMs), where contamination often goes beyond exact duplication. We present TRACER, a semantic-aware framework for fine-grained code contamination detection. TRACER models contamination using three levels of semantic overlap - Functionally Identical, Nearly Identical, and Shared Logic - and detects them through a coarse-to-fine pipeline. We also introduce the first benchmark for fine-grained code contamination detection, spanning three widely used benchmarks and three representative post-training datasets. TRACER achieves strong and consistent performance across multiple LLM backbones, with GPT-5 reaching an F1 score of 0.91 in fine-grained detection. In the binary setting, TRACER attains an F1 of 0.92, outperforming existing methods by 42%-217%. We further conduct ablation studies and error analysis to assess the contributions of individual components in TRACER.",
+    "categories": [
+      "cs.SE",
+      "cs.AI",
+      "cs.CL"
+    ],
+    "primary_category": "cs.SE",
+    "pdf_url": "https://arxiv.org/pdf/2605.24079v1",
+    "abs_url": "https://arxiv.org/abs/2605.24079v1",
+    "source_url": "https://arxiv.org/e-print/2605.24079",
+    "matched_query": "cat:cs.CL AND all:\"F1\" AND all:\"ablation study\"",
+    "candidate_score": 7,
+    "matched_keywords": [
+      "ablation",
+      "f1",
+      "percentage_pattern"
+    ]
+  },
+  "source_archive": "paper_collection/source/2605.24079v1.tar.gz",
+  "main_tex": "sections/99-appendix.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Prompts in",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "This section presents all the prompts of . Table [ref:tab:normalization-prompt] shows the prompt of the instruction normalization stage described in Section [ref:sec:normalization]. Table [ref:tab:verification-prompt] shows the prompt of the fine-grained verification stage (Section [ref:sec:fine-grained-verification]). Table [ref:tab:final-screening-prompt] shows the prompt of the final screening stage (Section [ref:sec:final-screening]).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "tables/prompt_instruction_normalization tables/prompt_fine-grained_verification tables/prompt_final_screening",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Instruction Normalization Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "Because relies on LLM-based instruction normalization before semantic triage and verification, an important question is whether this step preserves the original meaning of each programming task. To assess this risk, we conduct a small-scale manual analysis of the normalized task descriptions produced by the four LLM backbones used in our evaluation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p002",
+          "text": "We randomly sample task descriptions from all six datasets used in our experiments, including the three evaluation benchmarks and the three post-training corpora. Specifically, we sample 20 task descriptions from each of HumanEval , MBPP , LiveCodeBench , CodeAlpaca , Evol-CodeAlpaca , and Magicoder , resulting in 120 sampled task descriptions in total. For each sampled task, we apply the instruction normalization prompt in Table [ref:tab:normalization-prompt] using each of the four LLM backbones: GPT-5 , Gemini-2.5-Pro , gpt-oss-120b , and Qwen3-14B . This produces 480 original-normalized task pairs for manual analysis.",
+          "numbers": [
+            {
+              "value": "20",
+              "context": "Specifically, we sample 20 task descriptions from each of HumanEval , MBPP , LiveCodeBench , CodeAlpaca , Evol-CodeAlpaca , and Magicoder , resulting in 120 sampled task descriptions in total."
+            },
+            {
+              "value": "120",
+              "context": "Specifically, we sample 20 task descriptions from each of HumanEval , MBPP , LiveCodeBench , CodeAlpaca , Evol-CodeAlpaca , and Magicoder , resulting in 120 sampled task descriptions in total."
+            },
+            {
+              "value": "5",
+              "context": "For each sampled task, we apply the instruction normalization prompt in Table [ref:tab:normalization-prompt] using each of the four LLM backbones: GPT-5 , Gemini-2.5-Pro , gpt-oss-120b , and Qwen3-14B ."
+            },
+            {
+              "value": "2.5",
+              "context": "For each sampled task, we apply the instruction normalization prompt in Table [ref:tab:normalization-prompt] using each of the four LLM backbones: GPT-5 , Gemini-2.5-Pro , gpt-oss-120b , and Qwen3-14B ."
+            },
+            {
+              "value": "120",
+              "context": "For each sampled task, we apply the instruction normalization prompt in Table [ref:tab:normalization-prompt] using each of the four LLM backbones: GPT-5 , Gemini-2.5-Pro , gpt-oss-120b , and Qwen3-14B ."
+            },
+            {
+              "value": "-14",
+              "context": "For each sampled task, we apply the instruction normalization prompt in Table [ref:tab:normalization-prompt] using each of the four LLM backbones: GPT-5 , Gemini-2.5-Pro , gpt-oss-120b , and Qwen3-14B ."
+            },
+            {
+              "value": "480",
+              "context": "This produces 480 original-normalized task pairs for manual analysis."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p003",
+          "text": "Two authors independently inspect each original-normalized pair and judge whether the normalized description preserves the original task semantics. We use a binary annotation scheme: semantics-preserving if the normalized description retains the same computational objective, input-output behavior, and key constraints as the original task; and meaning-altering if it omits, adds, or changes information that would affect the intended solution. Disagreements are resolved through discussion after computing inter-annotator agreement.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p004",
+          "text": "Table [ref:tab:normalization_analysis] summarizes the results. Overall, normalization preserves task semantics in the vast majority of cases across all four LLM backbones. The main meaning-altering cases arise from omitted edge-case constraints, oversimplified input-output requirements, or accidental removal of auxiliary conditions in longer task descriptions. These cases are relatively rare, suggesting that instruction normalization primarily reduces superficial variation in phrasing and formatting rather than changing the underlying task. The high inter-annotator agreement further indicates that the manual assessment procedure is reliable.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p005",
+          "text": "The two annotators achieve substantial agreement, with Cohen's = 0.92 . This agreement level suggests that whether normalization preserves task semantics can be judged consistently under our annotation criteria. We therefore conclude that the normalization stage introduces limited semantic distortion while improving the comparability of task descriptions across heterogeneous benchmarks and post-training datasets.",
+          "numbers": [
+            {
+              "value": "0.92",
+              "context": "The two annotators achieve substantial agreement, with Cohen's = 0.92 ."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s002_t001",
+          "caption": "Manual analysis of whether instruction normalization preserves the original task semantics.",
+          "label": "tab:normalization_analysis",
+          "raw_latex": "\\begin{table*}[t]\n\\centering\n\\small\n\\caption{Manual analysis of whether instruction normalization preserves the original task semantics.}\n\\label{tab:normalization_analysis}\n\\begin{tabular}{lcccc}\n\\toprule\n\\multirow{2}{*}{\\textbf{Dataset}}\n& \\multicolumn{2}{c}{\\cellcolor{dustyblue}\\textbf{Open-Sourced LLMs}}\n& \\multicolumn{2}{c}{\\cellcolor{sagegreen}\\textbf{Closed-Sourced LLMs}} \\\\\n& \\cellcolor{dustyblue}\\textbf{gpt-oss-120b}\n& \\cellcolor{dustyblue}\\textbf{Qwen3-14B}\n& \\cellcolor{sagegreen}\\textbf{Gemini-2.5-Pro}\n& \\cellcolor{sagegreen}\\textbf{GPT-5} \\\\\n\\midrule\n\\headercolorlong\n\\multicolumn{5}{c}{\\textit{Evaluation Benchmarks}} \\\\\n\\midrule\nHumanEval      & 20 / 20 (100.0\\%) & 20 / 20 (100.0\\%) & 20 / 20 (100.0\\%) & 20 / 20 (100.0\\%) \\\\\nMBPP           & 20 / 20 (100.0\\%) & 20 / 20 (100.0\\%) & 20 / 20 (100.0\\%) & 20 / 20 (100.0\\%) \\\\\nLiveCodeBench  & 19 / 20 (95.0\\%)  & 18 / 20 (90.0\\%)  & 20 / 20 (100.0\\%) & 20 / 20 (100.0\\%) \\\\\n\\midrule\n\\headercolorlong\n\\multicolumn{5}{c}{\\textit{Post-Training Corpora}} \\\\\n\\midrule\nCodeAlpaca      & 19 / 20 (95.0\\%)  & 19 / 20 (95.0\\%)  & 20 / 20 (100.0\\%) & 20 / 20 (100.0\\%) \\\\\nEvol-CodeAlpaca & 19 / 20 (95.0\\%)  & 17 / 20 (85.0\\%)  & 20 / 20 (100.0\\%) & 20 / 20 (100.0\\%) \\\\\nMagicoder       & 20 / 20 (100.0\\%) & 20 / 20 (100.0\\%) & 20 / 20 (100.0\\%) & 20 / 20 (100.0\\%) \\\\\n\\midrule\n\\textbf{Overall}\n& \\textbf{117 / 120 (97.5\\%)}\n& \\textbf{114 / 120 (95.0\\%)}\n& \\textbf{120 / 120 (100.0\\%)}\n& \\textbf{120 / 120 (100.0\\%)} \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: Manual analysis of whether instruction normalization preserves the original task semantics.\n2 * Dataset | 2 c dustyblue Open-Sourced LLMs | 2 c sagegreen Closed-Sourced LLMs\ndustyblue gpt-oss-120b | dustyblue Qwen3-14B | sagegreen Gemini-2.5-Pro | sagegreen GPT-5\n5 c Evaluation Benchmarks\nHumanEval | 20 / 20 (100.0\\%) | 20 / 20 (100.0\\%) | 20 / 20 (100.0\\%) | 20 / 20 (100.0\\%)\nMBPP | 20 / 20 (100.0\\%) | 20 / 20 (100.0\\%) | 20 / 20 (100.0\\%) | 20 / 20 (100.0\\%)\nLiveCodeBench | 19 / 20 (95.0\\%) | 18 / 20 (90.0\\%) | 20 / 20 (100.0\\%) | 20 / 20 (100.0\\%)\n5 c Post-Training Corpora\nCodeAlpaca | 19 / 20 (95.0\\%) | 19 / 20 (95.0\\%) | 20 / 20 (100.0\\%) | 20 / 20 (100.0\\%)\nEvol-CodeAlpaca | 19 / 20 (95.0\\%) | 17 / 20 (85.0\\%) | 20 / 20 (100.0\\%) | 20 / 20 (100.0\\%)\nMagicoder | 20 / 20 (100.0\\%) | 20 / 20 (100.0\\%) | 20 / 20 (100.0\\%) | 20 / 20 (100.0\\%)\nOverall | 117 / 120 (97.5\\%) | 114 / 120 (95.0\\%) | 120 / 120 (100.0\\%) | 120 / 120 (100.0\\%)",
+          "rows": [
+            [
+              "2 * Dataset",
+              "2 c dustyblue Open-Sourced LLMs",
+              "2 c sagegreen Closed-Sourced LLMs"
+            ],
+            [
+              "dustyblue gpt-oss-120b",
+              "dustyblue Qwen3-14B",
+              "sagegreen Gemini-2.5-Pro",
+              "sagegreen GPT-5"
+            ],
+            [
+              "5 c Evaluation Benchmarks"
+            ],
+            [
+              "HumanEval",
+              "20 / 20 (100.0\\%)",
+              "20 / 20 (100.0\\%)",
+              "20 / 20 (100.0\\%)",
+              "20 / 20 (100.0\\%)"
+            ],
+            [
+              "MBPP",
+              "20 / 20 (100.0\\%)",
+              "20 / 20 (100.0\\%)",
+              "20 / 20 (100.0\\%)",
+              "20 / 20 (100.0\\%)"
+            ],
+            [
+              "LiveCodeBench",
+              "19 / 20 (95.0\\%)",
+              "18 / 20 (90.0\\%)",
+              "20 / 20 (100.0\\%)",
+              "20 / 20 (100.0\\%)"
+            ],
+            [
+              "5 c Post-Training Corpora"
+            ],
+            [
+              "CodeAlpaca",
+              "19 / 20 (95.0\\%)",
+              "19 / 20 (95.0\\%)",
+              "20 / 20 (100.0\\%)",
+              "20 / 20 (100.0\\%)"
+            ],
+            [
+              "Evol-CodeAlpaca",
+              "19 / 20 (95.0\\%)",
+              "17 / 20 (85.0\\%)",
+              "20 / 20 (100.0\\%)",
+              "20 / 20 (100.0\\%)"
+            ],
+            [
+              "Magicoder",
+              "20 / 20 (100.0\\%)",
+              "20 / 20 (100.0\\%)",
+              "20 / 20 (100.0\\%)",
+              "20 / 20 (100.0\\%)"
+            ],
+            [
+              "Overall",
+              "117 / 120 (97.5\\%)",
+              "114 / 120 (95.0\\%)",
+              "120 / 120 (100.0\\%)",
+              "120 / 120 (100.0\\%)"
+            ]
+          ],
+          "numbers": [
+            "2",
+            "2",
+            "2",
+            "120",
+            "-14",
+            "2.5",
+            "5",
+            "5",
+            "20",
+            "20",
+            "100.0",
+            "20",
+            "20",
+            "100.0",
+            "20",
+            "20",
+            "100.0",
+            "20",
+            "20",
+            "100.0",
+            "20",
+            "20",
+            "100.0",
+            "20",
+            "20",
+            "100.0",
+            "20",
+            "20",
+            "100.0",
+            "20",
+            "20",
+            "100.0",
+            "19",
+            "20",
+            "95.0",
+            "18",
+            "20",
+            "90.0",
+            "20",
+            "20",
+            "100.0",
+            "20",
+            "20",
+            "100.0",
+            "5",
+            "19",
+            "20",
+            "95.0",
+            "19",
+            "20",
+            "95.0",
+            "20",
+            "20",
+            "100.0",
+            "20",
+            "20",
+            "100.0",
+            "19",
+            "20",
+            "95.0",
+            "17",
+            "20",
+            "85.0",
+            "20",
+            "20",
+            "100.0",
+            "20",
+            "20",
+            "100.0",
+            "20",
+            "20",
+            "100.0",
+            "20",
+            "20",
+            "100.0",
+            "20",
+            "20",
+            "100.0",
+            "20",
+            "20",
+            "100.0",
+            "117",
+            "120",
+            "97.5",
+            "114",
+            "120",
+            "95.0",
+            "120",
+            "120",
+            "100.0",
+            "120",
+            "120",
+            "100.0"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "section",
+      "title": "Instruction Normalization Example",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "Table [ref:tab:normalization-example] shows an example of instruction normalization for two task descriptions drawn from different sources (HumanEval/61 and Magicoder/72803). Although the original descriptions differ substantially in formatting and verbosity, they specify the same programming task. After normalization, both descriptions are rewritten into a concise and consistent format, making their shared computational objective, input specification, and output requirement easier to compare. This pair is later categorized as Functionally Identical.",
+          "numbers": [
+            {
+              "value": "61",
+              "context": "Table [ref:tab:normalization-example] shows an example of instruction normalization for two task descriptions drawn from different sources (HumanEval/61 and Magicoder/72803)."
+            },
+            {
+              "value": "72803",
+              "context": "Table [ref:tab:normalization-example] shows an example of instruction normalization for two task descriptions drawn from different sources (HumanEval/61 and Magicoder/72803)."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "section",
+      "title": "Benchmark Annotation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "Annotators are given the task descriptions and, when necessary, the reference solutions to assess semantic equivalence at the level of computational intent and solution strategy. The initial inter-annotator agreement is = 0.81 . Disagreements are resolved through discussion to obtain the final labels.",
+          "numbers": [
+            {
+              "value": "0.81",
+              "context": "The initial inter-annotator agreement is = 0.81 ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "section",
+      "title": "Datasets and Benchmarks",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "This section provides detailed descriptions of the code generation benchmarks and post-training datasets used in our experiments.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Benchmarks",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "HumanEval. HumanEval is a widely used benchmark for evaluating code generation models on Python programming tasks. Each task consists of a natural language description and a set of unit tests used to assess functional correctness.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "MBPP. MBPP (Mostly Basic Python Problems) is a benchmark containing a diverse collection of beginner-level Python programming tasks with natural language descriptions and reference solutions. Due to its long-term public availability, MBPP is commonly used in contamination analysis studies.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p003",
+          "text": "LiveCodeBench-v6. LiveCodeBench is a dynamic benchmark designed to mitigate data contamination by continuously collecting new programming problems over time. Tasks are filtered based on release date, making LiveCodeBench suitable for evaluating models under a dynamic and evolving benchmark setting.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Post-Training Datasets",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "CodeAlpaca-20k. CodeAlpaca-20k is an instruction-tuning dataset consisting of approximately 20,000 programming tasks generated by prompting large language models with code-related instructions derived from public sources. The dataset primarily focuses on single-function Python programming problems and is widely used for supervised fine-tuning of code generation models.",
+          "numbers": [
+            {
+              "value": "20",
+              "context": "CodeAlpaca-20k."
+            },
+            {
+              "value": "20",
+              "context": "CodeAlpaca-20k is an instruction-tuning dataset consisting of approximately 20,000 programming tasks generated by prompting large language models with code-related instructions derived from public sources."
+            },
+            {
+              "value": "20,000",
+              "context": "CodeAlpaca-20k is an instruction-tuning dataset consisting of approximately 20,000 programming tasks generated by prompting large language models with code-related instructions derived from public sources."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "Evol-CodeAlpaca-V1. Evol-CodeAlpaca-V1 extends CodeAlpaca by iteratively evolving existing tasks through automatic rewriting and complexity augmentation. This evolution process increases task diversity and difficulty, resulting in a larger and more heterogeneous instruction-tuning dataset.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "Magicoder-OSS-Instruct-75K. Magicoder-OSS-Instruct-75K is a large-scale instruction-tuning dataset constructed from a mixture of open-source code and synthesized programming instructions. It emphasizes algorithmic reasoning and multi-step problem solving, and is commonly used to train high-performance code LLMs.",
+          "numbers": [
+            {
+              "value": "75",
+              "context": "Magicoder-OSS-Instruct-75K."
+            },
+            {
+              "value": "75",
+              "context": "Magicoder-OSS-Instruct-75K is a large-scale instruction-tuning dataset constructed from a mixture of open-source code and synthesized programming instructions."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "section",
+      "title": "Models",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "app:models This section summarizes the embedding model and LLMs used in our experiments.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsection",
+      "title": "Embedding Models",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "We use the text embedding model to perform large-scale semantic triage in Stage II of . It encodes normalized task descriptions into fixed-dimensional vector representations for similarity search.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "jina-embeddings-v3. jina-embeddings-v3 is a large-scale text embedding model designed for semantic search, retrieval, and text matching tasks.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Large Language Models",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "LLMs are used in Stage III and Stage IV of to perform fine-grained semantic categorization and trivial task screening.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "GPT-5. GPT-5 is a proprietary large language model from OpenAI with strong reasoning and code understanding capabilities.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "GPT-5."
+            },
+            {
+              "value": "5",
+              "context": "GPT-5 is a proprietary large language model from OpenAI with strong reasoning and code understanding capabilities."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p003",
+          "text": "Gemini-2.5-Pro. Gemini-2.5-Pro is a high-capacity reasoning-oriented model developed by Google, designed to handle complex semantic analysis tasks.",
+          "numbers": [
+            {
+              "value": "2.5",
+              "context": "Gemini-2.5-Pro."
+            },
+            {
+              "value": "2.5",
+              "context": "Gemini-2.5-Pro is a high-capacity reasoning-oriented model developed by Google, designed to handle complex semantic analysis tasks."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p004",
+          "text": "gpt-oss-120b. gpt-oss-120b is an open-weight large language model with publicly available parameters, enabling local deployment and detailed reasoning analysis.",
+          "numbers": [
+            {
+              "value": "120",
+              "context": "gpt-oss-120b."
+            },
+            {
+              "value": "120",
+              "context": "gpt-oss-120b is an open-weight large language model with publicly available parameters, enabling local deployment and detailed reasoning analysis."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p005",
+          "text": "Qwen3 Family. The Qwen3 family includes both dense and mixture-of-experts models at multiple scales, providing a range of trade-offs between inference cost and reasoning performance. We use representative variants from this family in ensemble and cascaded classification settings.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "section",
+      "title": "Threshold Tuning Details",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "This section provides supplementary threshold-tuning curves for and the threshold-based baselines. All thresholds are tuned on the same development split described in Section [ref:sec:golden_dataset].",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "For , Figures [ref:fig:low] and [ref:fig:high] show the development-set behavior used to select the lower triage threshold _ low and the upper triage threshold _ high , respectively. As described in Section [ref:sec:experimental-design], _ low is selected to preserve high recall over contaminated pairs before LLM-based verification, while _ high is selected to identify highly confident Functionally Identical matches.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p003",
+          "text": "For Roots and Program Similarity Matching (PSM) , we tune the BM25 and program-similarity thresholds on the same development split by maximizing binary F1. Figures [ref:fig:roots] and [ref:fig:psm] show the corresponding threshold sensitivity curves.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "For Roots and Program Similarity Matching (PSM) , we tune the BM25 and program-similarity thresholds on the same development split by maximizing binary F1."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p004",
+          "text": "For the ablation that removes LLM-based fine-grained verification, we evaluate two threshold-only variants. The first variant directly performs fine-grained classification using three decision thresholds. Pairs above t_1 are classified as Functionally Identical, pairs between t_1 and t_2 as Nearly Identical, pairs between t_2 and t_3 as Shared Logic, and pairs below t_3 as Unrelated. We jointly tune t_1 , t_2 , and t_3 on the development split by maximizing macro-F1. Figure [ref:fig:fine-grained_ablation] visualizes the resulting macro-F1 landscape over the three-threshold search space, with the best configuration achieved at t_1 = 0.86 , t_2 = 0.75 , and t_3 = 0.71 . The second variant follows the binary reduction used in Section [ref:sec:ablation], where Functionally Identical, Nearly Identical, and Shared Logic are grouped as contaminated and Unrelated is treated as non-contaminated. For this binary variant, we tune a single decision threshold on the development split by maximizing binary F1. Figure [ref:fig:binary_ablation] reports the corresponding threshold sensitivity analyses.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Pairs above t_1 are classified as Functionally Identical, pairs between t_1 and t_2 as Nearly Identical, pairs between t_2 and t_3 as Shared Logic, and pairs below t_3 as Unrelated."
+            },
+            {
+              "value": "1",
+              "context": "Pairs above t_1 are classified as Functionally Identical, pairs between t_1 and t_2 as Nearly Identical, pairs between t_2 and t_3 as Shared Logic, and pairs below t_3 as Unrelated."
+            },
+            {
+              "value": "2",
+              "context": "Pairs above t_1 are classified as Functionally Identical, pairs between t_1 and t_2 as Nearly Identical, pairs between t_2 and t_3 as Shared Logic, and pairs below t_3 as Unrelated."
+            },
+            {
+              "value": "2",
+              "context": "Pairs above t_1 are classified as Functionally Identical, pairs between t_1 and t_2 as Nearly Identical, pairs between t_2 and t_3 as Shared Logic, and pairs below t_3 as Unrelated."
+            },
+            {
+              "value": "3",
+              "context": "Pairs above t_1 are classified as Functionally Identical, pairs between t_1 and t_2 as Nearly Identical, pairs between t_2 and t_3 as Shared Logic, and pairs below t_3 as Unrelated."
+            },
+            {
+              "value": "3",
+              "context": "Pairs above t_1 are classified as Functionally Identical, pairs between t_1 and t_2 as Nearly Identical, pairs between t_2 and t_3 as Shared Logic, and pairs below t_3 as Unrelated."
+            },
+            {
+              "value": "1",
+              "context": "We jointly tune t_1 , t_2 , and t_3 on the development split by maximizing macro-F1."
+            },
+            {
+              "value": "2",
+              "context": "We jointly tune t_1 , t_2 , and t_3 on the development split by maximizing macro-F1."
+            },
+            {
+              "value": "3",
+              "context": "We jointly tune t_1 , t_2 , and t_3 on the development split by maximizing macro-F1."
+            },
+            {
+              "value": "1",
+              "context": "Figure [ref:fig:fine-grained_ablation] visualizes the resulting macro-F1 landscape over the three-threshold search space, with the best configuration achieved at t_1 = 0.86 , t_2 = 0.75 , and t_3 = 0.71 ."
+            },
+            {
+              "value": "0.86",
+              "context": "Figure [ref:fig:fine-grained_ablation] visualizes the resulting macro-F1 landscape over the three-threshold search space, with the best configuration achieved at t_1 = 0.86 , t_2 = 0.75 , and t_3 = 0.71 ."
+            },
+            {
+              "value": "2",
+              "context": "Figure [ref:fig:fine-grained_ablation] visualizes the resulting macro-F1 landscape over the three-threshold search space, with the best configuration achieved at t_1 = 0.86 , t_2 = 0.75 , and t_3 = 0.71 ."
+            },
+            {
+              "value": "0.75",
+              "context": "Figure [ref:fig:fine-grained_ablation] visualizes the resulting macro-F1 landscape over the three-threshold search space, with the best configuration achieved at t_1 = 0.86 , t_2 = 0.75 , and t_3 = 0.71 ."
+            },
+            {
+              "value": "3",
+              "context": "Figure [ref:fig:fine-grained_ablation] visualizes the resulting macro-F1 landscape over the three-threshold search space, with the best configuration achieved at t_1 = 0.86 , t_2 = 0.75 , and t_3 = 0.71 ."
+            },
+            {
+              "value": "0.71",
+              "context": "Figure [ref:fig:fine-grained_ablation] visualizes the resulting macro-F1 landscape over the three-threshold search space, with the best configuration achieved at t_1 = 0.86 , t_2 = 0.75 , and t_3 = 0.71 ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "section",
+      "title": "Failure Cases",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "To further analyze the limitations of , we examine the 59 misclassified pairs produced by GPT-5 on the evaluation benchmark. We identify four recurring error types.",
+          "numbers": [
+            {
+              "value": "59",
+              "context": "To further analyze the limitations of , we examine the 59 misclassified pairs produced by GPT-5 on the evaluation benchmark."
+            },
+            {
+              "value": "5",
+              "context": "To further analyze the limitations of , we examine the 59 misclassified pairs produced by GPT-5 on the evaluation benchmark."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Core Logic Misidentification (50.85\\%)",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "Core logic misidentification is the most common failure mode, accounting for 30 out of 59 misclassifications (50.85\\%). In these cases, the LLM backbone fails to abstract the shared algorithmic idea between two tasks and instead relies too heavily on surface framing, local constraints, or implementation details. As a result, semantically related task pairs may be judged as less related than they actually are. This suggests that a central challenge in fine-grained contamination detection is not merely recognizing topical similarity, but correctly identifying the deeper computational structure shared by two task descriptions. Table [ref:tab:error-type-1] presents a representative example.",
+          "numbers": [
+            {
+              "value": "30",
+              "context": "Core logic misidentification is the most common failure mode, accounting for 30 out of 59 misclassifications (50.85\\%)."
+            },
+            {
+              "value": "59",
+              "context": "Core logic misidentification is the most common failure mode, accounting for 30 out of 59 misclassifications (50.85\\%)."
+            },
+            {
+              "value": "50.85",
+              "context": "Core logic misidentification is the most common failure mode, accounting for 30 out of 59 misclassifications (50.85\\%)."
+            },
+            {
+              "value": "1",
+              "context": "Table [ref:tab:error-type-1] presents a representative example."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "subsection",
+      "title": "Confusion Between Adjacent Semantic Categories (37.29\\%)",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "The second major error pattern is confusion between adjacent semantic categories, especially between Nearly Identical and Shared Logic. This category accounts for 22 out of 59 misclassifications (37.29\\%). These cases typically arise when two tasks share substantial problem structure but differ in a limited number of constraints, assumptions, or output requirements. In such settings, the LLM backbone often recognizes that the tasks are related, but assigns the wrong fine-grained label because the boundary between neighboring categories is inherently subtle. Table [ref:tab:error-type-2] shows a representative example.",
+          "numbers": [
+            {
+              "value": "22",
+              "context": "This category accounts for 22 out of 59 misclassifications (37.29\\%)."
+            },
+            {
+              "value": "59",
+              "context": "This category accounts for 22 out of 59 misclassifications (37.29\\%)."
+            },
+            {
+              "value": "37.29",
+              "context": "This category accounts for 22 out of 59 misclassifications (37.29\\%)."
+            },
+            {
+              "value": "2",
+              "context": "Table [ref:tab:error-type-2] shows a representative example."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "subsection",
+      "title": "Hallucination or Internally Inconsistent Reasoning (8.47\\%)",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "A smaller portion of errors, 5 out of 59 cases (8.47\\%), are caused by hallucinated or internally inconsistent reasoning. In these cases, the LLM backbone introduces functionality or task properties that are not supported by the input descriptions, or produces reasoning that does not align with the final predicted label. Although less frequent, this failure mode reflects a limitation of LLM-based verification itself: even when relevant evidence is present, the reasoning process may still become unstable or partially unsupported. Table [ref:tab:error-type-3] provides an example.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "A smaller portion of errors, 5 out of 59 cases (8.47\\%), are caused by hallucinated or internally inconsistent reasoning."
+            },
+            {
+              "value": "59",
+              "context": "A smaller portion of errors, 5 out of 59 cases (8.47\\%), are caused by hallucinated or internally inconsistent reasoning."
+            },
+            {
+              "value": "8.47",
+              "context": "A smaller portion of errors, 5 out of 59 cases (8.47\\%), are caused by hallucinated or internally inconsistent reasoning."
+            },
+            {
+              "value": "3",
+              "context": "Table [ref:tab:error-type-3] provides an example."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "subsection",
+      "title": "Formatting Artifact Bias (3.39\\%)",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "The remaining 2 out of 59 errors (3.39\\%) stem from persistent formatting artifacts that survive our normalization procedure. These surface-level similarities can mislead the LLM backbone into assigning overly strong relatedness to task pairs whose underlying computational objectives are in fact different. This pattern highlights a limitation of the current normalization and filtering process: incidental stylistic resemblance can still be mistaken for meaningful algorithmic overlap. Table [ref:tab:error-type-4] presents a representative example.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "The remaining 2 out of 59 errors (3.39\\%) stem from persistent formatting artifacts that survive our normalization procedure."
+            },
+            {
+              "value": "59",
+              "context": "The remaining 2 out of 59 errors (3.39\\%) stem from persistent formatting artifacts that survive our normalization procedure."
+            },
+            {
+              "value": "3.39",
+              "context": "The remaining 2 out of 59 errors (3.39\\%) stem from persistent formatting artifacts that survive our normalization procedure."
+            },
+            {
+              "value": "4",
+              "context": "Table [ref:tab:error-type-4] presents a representative example."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [],
+  "stats": {
+    "tex_file_count": 19,
+    "section_count": 16,
+    "result_section_count": 0,
+    "paragraph_count": 33,
+    "table_count": 1,
+    "equation_count": 0,
+    "number_mention_count": 56
+  }
+}

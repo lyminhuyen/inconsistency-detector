@@ -1,0 +1,1033 @@
+{
+  "paper_id": "2109.13984v1",
+  "metadata": {
+    "arxiv_id": "2109.13984v1",
+    "title": "Text Simplification for Comprehension-based Question-Answering",
+    "authors": [
+      "Tanvi Dadu",
+      "Kartikey Pant",
+      "Seema Nagar",
+      "Ferdous Ahmed Barbhuiya",
+      "Kuntal Dey"
+    ],
+    "published": "2021-09-28T18:48:00Z",
+    "updated": "2021-09-28T18:48:00Z",
+    "summary": "Text simplification is the process of splitting and rephrasing a sentence to a sequence of sentences making it easier to read and understand while preserving the content and approximating the original meaning. Text simplification has been exploited in NLP applications like machine translation, summarization, semantic role labeling, and information extraction, opening a broad avenue for its exploitation in comprehension-based question-answering downstream tasks. In this work, we investigate the effect of text simplification in the task of question-answering using a comprehension context. We release Simple-SQuAD, a simplified version of the widely-used SQuAD dataset. Firstly, we outline each step in the dataset creation pipeline, including style transfer, thresholding of sentences showing correct transfer, and offset finding for each answer. Secondly, we verify the quality of the transferred sentences through various methodologies involving both automated and human evaluation. Thirdly, we benchmark the newly created corpus and perform an ablation study for examining the effect of the simplification process in the SQuAD-based question answering task. Our experiments show that simplification leads to up to 2.04% and 1.74% increase in Exact Match and F1, respectively. Finally, we conclude with an analysis of the transfer process, investigating the types of edits made by the model, and the effect of sentence length on the transfer model.",
+    "categories": [
+      "cs.CL",
+      "cs.IR"
+    ],
+    "primary_category": "cs.CL",
+    "pdf_url": "https://arxiv.org/pdf/2109.13984v1",
+    "abs_url": "https://arxiv.org/abs/2109.13984v1",
+    "source_url": "https://arxiv.org/e-print/2109.13984",
+    "matched_query": "cat:cs.CL AND all:\"F1\" AND all:\"ablation study\"",
+    "candidate_score": 9,
+    "matched_keywords": [
+      "ablation",
+      "experiments",
+      "f1",
+      "percentage_pattern"
+    ]
+  },
+  "source_archive": "paper_collection/source/2109.13984v1.tar.gz",
+  "main_tex": "emnlp2021.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "intro Text simplification is the task of modifying the structure of a text to make it easier to read and comprehend while preserving the content and approximating the original meaning. Linguistically, simple sentences are defined as having only one subject and one verb or predicate. Therefore, a complex sentence can be rewritten into multiple simpler sentences while retaining the same meaning. When simplifying texts, a myriad of rewriting transformations have been explored, ranging from replacing complex words or phrases for simpler synonyms, to changing the syntactic structure of the sentence. Moreover, modern automated text simplification approaches are data-driven, attempting to simplify sentences using parallel corpora of aligned complex-simplified sentences.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "Text simplification allows humans to read texts more efficiently and faster, empowering them to take part in society and become more active in their daily actions and healthcare . Another vital application of text simplification is reading assistance it provides, especially for people with reading disabilities , low-literacy readers , or non-native speakers .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "There has been considerable work done where NLP applications exploit the benefits of text simplification. Long sentences with complex syntax or those laden with long-distance dependencies often pose difficulties for various downstream tasks. Text simplification has been used to improve the performance for these tasks including machine translation , summarization , semantic role labeling , and information extraction . This opens up the avenue for exploring simplification for question-answering. To the best of our knowledge, text simplification for comprehension-based question-answering has not been explored yet.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "In this work, we make the following contributions:-",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "We propose a transformers-based text-simplification pipeline that splits and rephrases a complex sentence into its simpler constituent sentences. We outline each step in the dataset creation pipeline, including data preprocessing, performing text simplification, thresholding the simplified sentence based on the quality of the transfer, and offset finding of answers from each question-answer pair present in the dataset. We propose a new dataset Simple-SQuAD by converting each context in the SQuAD dataset using the proposed text-simplification pipeline. Made available at the following Github repository: https://github.com/kartikeypant/text-simplification-qa-www2021 .",
+          "numbers": [
+            {
+              "value": "021",
+              "context": "Made available at the following Github repository: https://github.com/kartikeypant/text-simplification-qa-www2021 ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p006",
+          "text": "We perform automated and human evaluation to determine the quality of the text simplification model. We perform event based analysis and sentence-length based transfer analysis to give deeper insights into the transfer process. We then benchmark both Simple-SQuAD and SQuAD for predictive performance in the Simple-SQuAD question-answering task.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s001_t001",
+          "caption": "Examples of Simple and Complex sentences, from our proposed Simple-SQuAD dataset and the SQuAD dataset. Underlined parts denotes the splitting point.",
+          "label": "tab:simple-introduction",
+          "raw_latex": "\\begin{table*}[h]\n\\centering\n\\resizebox{0.85\\textwidth}{!}{\n\\begin{tabular}{|l|l|}\n\\hline\n\\textbf{Original SQuAD Sentence} &\n  \\textbf{Transferred Simple-SQuAD Sentence} \\\\ \\hline\n\\begin{tabular}[c]{@{}l@{}}Clark also claimed that Abdul gave him preferential \\\\ treatment on the show \\underline{due} to their affair.\\end{tabular} &\n  \\begin{tabular}[c]{@{}l@{}}Clark also claimed that Abdul gave him preferential\\\\ treatment on the show\\underline{. This was due} to their affair.\\end{tabular} \\\\ \\hline\n\\begin{tabular}[c]{@{}l@{}}In his Prices and Production (1931), Hayek argued \\\\ that the business cycle resulted from the central bank's\\\\ inflationary credit expansion and its transmission over \\\\ time\\underline{, leading} to a capital misallocation caused by the \\\\ artificially low interest rates.\\end{tabular} &\n  \\begin{tabular}[c]{@{}l@{}}In his Prices and Production (1931), Hayek argued\\\\ that the business cycle resulted from the central bank's\\\\ inflationary credit expansion and its transmission over \\\\ time\\underline{. This led} to a capital misallocation caused by the \\\\ artificially low interest rates.\\end{tabular} \\\\ \\hline\n\\end{tabular}\n}\n\\caption{Examples of Simple and Complex sentences, from our proposed Simple-SQuAD dataset and the SQuAD dataset. Underlined parts denotes the splitting point.}\n\\label{tab:simple-introduction}\n\\end{table*}",
+          "table_text": "caption: Examples of Simple and Complex sentences, from our proposed Simple-SQuAD dataset and the SQuAD dataset. Underlined parts denotes the splitting point.\nOriginal SQuAD Sentence | Transferred Simple-SQuAD Sentence\ntabular [c] @ l@ Clark also claimed that Abdul gave him preferential\ntreatment on the show due to their affair.",
+          "rows": [
+            [
+              "Original SQuAD Sentence",
+              "Transferred Simple-SQuAD Sentence"
+            ],
+            [
+              "tabular [c] @ l@ Clark also claimed that Abdul gave him preferential"
+            ],
+            [
+              "treatment on the show due to their affair."
+            ]
+          ],
+          "numbers": [
+            "0.85",
+            "1931",
+            "1931"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Related Works",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "Text Simplification",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "Text simplification has attracted a great deal of attention due to its potential impact on society. Prior explorations on text simplification contain a myriad of approaches, which include from the use of hand-crafted syntactic rules , statistical simplification model Zhu2010 , quasi-synchronous grammar and the semantic hierarchy of simplified sentences for recursively splitting and rephrasing complex sentences . Recently, Machine Translation, both statistical and neural, has also been used for the task of text simplification .",
+          "numbers": [
+            {
+              "value": "010",
+              "context": "Prior explorations on text simplification contain a myriad of approaches, which include from the use of hand-crafted syntactic rules , statistical simplification model Zhu2010 , quasi-synchronous grammar and the semantic hierarchy of simplified sentences for recursively splitting and rephrasing complex sentences ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "The process of text simplification has been observed to help in the performance of multiple downstream tasks. Silveira et al. explored the use of a sentence simplification module in summarization systems, concluding that the simplification module removes expendable information that helps in accommodating relevant data in a summary. Hasler et al. showed that the performance of source simplification could improve translation quality in machine translation systems. Evans et al. proved the efficacy of integrating a text simplification step for improving the predictive performance of semantic role labeling and information extraction methodologies.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p003",
+          "text": "Narayan et al. introduced a new text simplification task, named Split-and-Rephrase on their proposed WebSplit dataset, containing 1,066,115 parallel instances of complex and sequence of simple sentences having a similar meaning. The goal of the task is to split a complex input sentence into shorter sentences while preserving the meaning. In this task, the emphasis is on sentence splitting and rephrasing, with no deletion and no lexical or phrasal simplification. They further proposed five models, ranging from vanilla sequence-to-sequence to semantically-motivated models to benchmark the proposed task. Aharoni and Goldberg and Botha et al. extended the work by introducing new datasets, with a more extensive vocabulary and split examples to improve the efficacy of the prior benchmarks. We use WikiSplit, introduced by Botha et al. , for training our sentence simplification module.",
+          "numbers": [
+            {
+              "value": "1,066",
+              "context": "introduced a new text simplification task, named Split-and-Rephrase on their proposed WebSplit dataset, containing 1,066,115 parallel instances of complex and sequence of simple sentences having a similar meaning."
+            },
+            {
+              "value": "115",
+              "context": "introduced a new text simplification task, named Split-and-Rephrase on their proposed WebSplit dataset, containing 1,066,115 parallel instances of complex and sequence of simple sentences having a similar meaning."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Style Transfer",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "In recent works, textual style transfer has been shown to produce grammatically fluent, and information-preserved texts with fairly accurate target attributes. For the task in a semi-supervised setting, various methodologies are exploited, including back-translation , back-translation with attribute conditioning , specialized transfer methodologies like Delete, Retrieve, Generate . However, in the presence of a large parallel corpus, sequence-to-sequence models perform competitively. Aharoni and Goldberg exploited a copy-mechanism based sequence-to-sequence model with attention for the text simplification transfer.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "Transformers have been shown to perform robust language modeling, given enough data, helping in various downstream tasks. Due to the parallelized nature of the architecture, it is possible to train using much larger datasets than recurrent neural networks. However, it becomes necessary to optimize hyperparameters carefully while ensuring scalability . Transformer-based methodologies for the task of sentence simplification have been explored by Marayuma and Yamamoto for Japanese and Zhao et al. for a smaller Wikipedia-based dataset. However, to the best of our knowledge, there has been no work done for supervised style transfer exploiting transformer-based models for the significantly large WikiSplit dataset.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "section",
+      "title": "Corpus Creation",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Preliminaries",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "For exploring the effect of text simplification in the question-answering downstream task, we use Stanford Question Answering Dataset (SQuAD comprehension), a reading comprehension dataset released by Rajpurkar et al. . It consists of 100,000+ questions from 536 articles posed by crowdworkers on a set of Wikipedia articles, where the answer to each question is a segment of text from the corresponding reading passage. Unlike other datasets, SQuAD does not provide a list of answer choices for each question; instead, systems must select the answer from all possible spans in the passage. Though the system must deal with a large number of candidate answers, yet span-based answers are easier to evaluate than free-form answers. Further, it is diverse in terms of answer types, containing a significant percentage of dates, numeric data, adjective phrases, verb phrases, clauses as answers. The predictive performance of models in the SQuAD dataset is evaluated using Exact-match and F1-score.",
+          "numbers": [
+            {
+              "value": "100,000",
+              "context": "It consists of 100,000+ questions from 536 articles posed by crowdworkers on a set of Wikipedia articles, where the answer to each question is a segment of text from the corresponding reading passage."
+            },
+            {
+              "value": "536",
+              "context": "It consists of 100,000+ questions from 536 articles posed by crowdworkers on a set of Wikipedia articles, where the answer to each question is a segment of text from the corresponding reading passage."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "For the task of text simplification, we use the WikiSplit corpus , a parallel corpus consisting of complex sentences and its consequent sequence of simple sentences having similar meaning for the Split and Rephrase task. It contains a set of one million naturally occurring sentence rewrites mined from English Wikipedia, providing 60 times more examples and 90 times more vocabulary as compared to the WebSplit corpus introduced by Narayan et al. . Using a larger dataset for the task of text simplification increases the efficacy of the model and the quality of the transferred data .",
+          "numbers": [
+            {
+              "value": "60",
+              "context": "It contains a set of one million naturally occurring sentence rewrites mined from English Wikipedia, providing 60 times more examples and 90 times more vocabulary as compared to the WebSplit corpus introduced by Narayan et al."
+            },
+            {
+              "value": "90",
+              "context": "It contains a set of one million naturally occurring sentence rewrites mined from English Wikipedia, providing 60 times more examples and 90 times more vocabulary as compared to the WebSplit corpus introduced by Narayan et al."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Approach",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "This subsection outlines the process of textual style transfer using transformers for converting the complex contexts in the SQuAD dataset into their simpler counterparts. Figure [ref:fig:architecture-diagram] illustrates the process for a sample context and question-answer pair from the SQuAD dataset.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "We use spaCy’s Sentencizer https://spacy.io/api/sentencizer https://spacy.io/api/sentencizer to tokenize the contexts into their respective constituent sentences. This process enables us to perform the sentence-level transfer, thus ensuring higher degrees of overall transfer quality. We tokenize each sentence using a SentencePiece tokenizer, trained on 3.24 GBs English Wikipedia . While training the SentencePiece tokenizer, we mark the numerical tokens as custom-defined ones, ensuring no tokenization happens for such tokens. This step helps in preserving the numerical tokens in the transfer process by the transfer model.",
+          "numbers": [
+            {
+              "value": "3.24",
+              "context": "We tokenize each sentence using a SentencePiece tokenizer, trained on 3.24 GBs English Wikipedia ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "We transfer each tokenized sentence using a transformers based machine translation model. We use the OpenNMT-py toolkit for the implementation process. The model consists of 6 -layered transformers architecture with 8 self-attention heads and 1028 sized hidden feed-forward layer. We trained the model for 20000 training steps with a dropout of 0.1 and a batch size of 2048 . For optimization, we used Adam optimizer with a beta2 value of 0.998 , accumulating the gradient twice. We use an initial learning rate of 2 with noam decay method and 800 ( 4\\% of total) warmup steps.",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "The model consists of 6 -layered transformers architecture with 8 self-attention heads and 1028 sized hidden feed-forward layer."
+            },
+            {
+              "value": "8",
+              "context": "The model consists of 6 -layered transformers architecture with 8 self-attention heads and 1028 sized hidden feed-forward layer."
+            },
+            {
+              "value": "1028",
+              "context": "The model consists of 6 -layered transformers architecture with 8 self-attention heads and 1028 sized hidden feed-forward layer."
+            },
+            {
+              "value": "20000",
+              "context": "We trained the model for 20000 training steps with a dropout of 0.1 and a batch size of 2048 ."
+            },
+            {
+              "value": "0.1",
+              "context": "We trained the model for 20000 training steps with a dropout of 0.1 and a batch size of 2048 ."
+            },
+            {
+              "value": "2048",
+              "context": "We trained the model for 20000 training steps with a dropout of 0.1 and a batch size of 2048 ."
+            },
+            {
+              "value": "0.998",
+              "context": "For optimization, we used Adam optimizer with a beta2 value of 0.998 , accumulating the gradient twice."
+            },
+            {
+              "value": "2",
+              "context": "We use an initial learning rate of 2 with noam decay method and 800 ( 4\\% of total) warmup steps."
+            },
+            {
+              "value": "800",
+              "context": "We use an initial learning rate of 2 with noam decay method and 800 ( 4\\% of total) warmup steps."
+            },
+            {
+              "value": "4",
+              "context": "We use an initial learning rate of 2 with noam decay method and 800 ( 4\\% of total) warmup steps."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p004",
+          "text": "Thresholding In this section, we outline the thresholding techniques used in the generated sequence of simple sentences to maintain their quality. We execute the following post-editing steps to reduce noise from the dataset:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p005",
+          "text": "Perplexity : We use open GPT-2 as the language model to assign perplexity to the generated sentences. We threshold the transferred sequence of sentences that have the perplexity between 50 and 600 and discard all the remaining sequences. This thresholding ensures that the sequence of sentences is fluent, as measured by the language model. Table [ref:tab:thresholding-split] shows that 84951 of 91757 sentences are within the fluency thresholding, comprising of 93\\% of the total sentences. Length of the original sentence: We weed out all sentences whose original length was shorter than five tokens. This heuristic is based on the condition that sentences lesser than five tokens are highly likely to be simple, reducing the number of false positives to a significant extent efficiently. Table [ref:tab:thresholding-split] shows that the thresholding process removes 15.16\\% of the already thresholded sentences leaving 78.5\\% of the total sentences. Redundancy in sequence of the transferred sentences: We remove all transferred sentences that display a redundancy behavior, which is defined to be one in which two or more sentences in the sequence are the same. We introduce this step after a careful analysis of the transferred sentences. Table [ref:tab:thresholding-split] illustrates that the thresholding removes 1.57\\% of the already thresholded sentences leaving 77.31\\% of the total sentences.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Perplexity : We use open GPT-2 as the language model to assign perplexity to the generated sentences."
+            },
+            {
+              "value": "50",
+              "context": "We threshold the transferred sequence of sentences that have the perplexity between 50 and 600 and discard all the remaining sequences."
+            },
+            {
+              "value": "600",
+              "context": "We threshold the transferred sequence of sentences that have the perplexity between 50 and 600 and discard all the remaining sequences."
+            },
+            {
+              "value": "84951",
+              "context": "Table [ref:tab:thresholding-split] shows that 84951 of 91757 sentences are within the fluency thresholding, comprising of 93\\% of the total sentences."
+            },
+            {
+              "value": "91757",
+              "context": "Table [ref:tab:thresholding-split] shows that 84951 of 91757 sentences are within the fluency thresholding, comprising of 93\\% of the total sentences."
+            },
+            {
+              "value": "93",
+              "context": "Table [ref:tab:thresholding-split] shows that 84951 of 91757 sentences are within the fluency thresholding, comprising of 93\\% of the total sentences."
+            },
+            {
+              "value": "15.16",
+              "context": "Table [ref:tab:thresholding-split] shows that the thresholding process removes 15.16\\% of the already thresholded sentences leaving 78.5\\% of the total sentences."
+            },
+            {
+              "value": "78.5",
+              "context": "Table [ref:tab:thresholding-split] shows that the thresholding process removes 15.16\\% of the already thresholded sentences leaving 78.5\\% of the total sentences."
+            },
+            {
+              "value": "1.57",
+              "context": "Table [ref:tab:thresholding-split] illustrates that the thresholding removes 1.57\\% of the already thresholded sentences leaving 77.31\\% of the total sentences."
+            },
+            {
+              "value": "77.31",
+              "context": "Table [ref:tab:thresholding-split] illustrates that the thresholding removes 1.57\\% of the already thresholded sentences leaving 77.31\\% of the total sentences."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p006",
+          "text": "Automated Evaluation We perform an automated sentence-level analysis of the style transfer model. We determine the extent of content preservation, lexical simplicity, and reading ease of the generated sentences using the following three metrics:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p007",
+          "text": "BLEU (Papineni et al. ): We use the self-BLEU score taking the original sentence as the reference to measure the extent of content preservation. Table [ref:tab:metric-distribution] shows that our model achieves a mean high self-BLEU of 75.66 , implying that the transferred sentences display a high level of content-based similarity with the original sentence SARI (Xu et al. ): We use the SARI metric to measure the quality of lexical simplicity in the transferred sentences. It analyzes the words added, deleted, and retained by a simplification model. Our version of SARI compares the model’s output to the original sentence. There is a high correlation with human judgments of simplicity gain and the SARI metric (Xu et al., 2016). In Table [ref:tab:metric-distribution], we observe a mean SARI value of 30.08 with a low standard deviation of 2.21 , denoting most sentences to have a high level of lexical simplicity. Flesch–Kincaid Grade level (Kincaid et al. ): Flesch– Kincaid Grade Level (FKGL) is a widely-used metric for text readability. It represents the corresponding U.S. grade level, whose education is appropriate for understanding the text. As illustrated in Table [ref:tab:metric-distribution], the Flesch-Kincaid Grade Level for the sentences decreases by 5.43 grade levels on average. Thus, the transferred sentences have much higher readability than the original sentences.",
+          "numbers": [
+            {
+              "value": "75.66",
+              "context": "Table [ref:tab:metric-distribution] shows that our model achieves a mean high self-BLEU of 75.66 , implying that the transferred sentences display a high level of content-based similarity with the original sentence SARI (Xu et al."
+            },
+            {
+              "value": "2016",
+              "context": "There is a high correlation with human judgments of simplicity gain and the SARI metric (Xu et al., 2016)."
+            },
+            {
+              "value": "30.08",
+              "context": "In Table [ref:tab:metric-distribution], we observe a mean SARI value of 30.08 with a low standard deviation of 2.21 , denoting most sentences to have a high level of lexical simplicity."
+            },
+            {
+              "value": "2.21",
+              "context": "In Table [ref:tab:metric-distribution], we observe a mean SARI value of 30.08 with a low standard deviation of 2.21 , denoting most sentences to have a high level of lexical simplicity."
+            },
+            {
+              "value": "5.43",
+              "context": "As illustrated in Table [ref:tab:metric-distribution], the Flesch-Kincaid Grade Level for the sentences decreases by 5.43 grade levels on average."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p008",
+          "text": "Although we use commonly used metrics for the evaluation, automated evaluation of generative models of text is still an open research problem . We perform a human evaluation to analyze the quality of the transferred sentences accurately.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p009",
+          "text": "In the human evaluation, we randomly sampled 50 sentence pairs from the thresholded dataset consisting of both transferred sentences and their original variants. The human evaluators were asked to rate each sentence pair on a 1 - 5 Likert scale on the following metrics:",
+          "numbers": [
+            {
+              "value": "50",
+              "context": "In the human evaluation, we randomly sampled 50 sentence pairs from the thresholded dataset consisting of both transferred sentences and their original variants."
+            },
+            {
+              "value": "1",
+              "context": "The human evaluators were asked to rate each sentence pair on a 1 - 5 Likert scale on the following metrics:"
+            },
+            {
+              "value": "5",
+              "context": "The human evaluators were asked to rate each sentence pair on a 1 - 5 Likert scale on the following metrics:"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p010",
+          "text": "Fluency: A high Fluency score, 4 or 5 , denotes that the transferred sentence is well constructed. A medium score of 3 denotes that the sentence contains lexical errors, while a low score of 2 or 1 denotes major errors and extremely poor constructions respectively. Relative Simplicity: A sentence pair is given a high Relative Simplicity score, 4 or 5 , if the transferred sentence is significantly simplified as compared to the original sentence. If the simplicity remains the same, it is given a medium score of 3 score. Moreover, a low score represents that the transferred sentence is more complex than the original sentence. Content Preservation: A high Content Preservation score of 4 and 5 indicates that the content of the original sentence was well-preserved in the transferred sentence. A medium score of 3 denotes that there were minor differences between the transferred sentences and the original sentences. A low score of 2 and 1 denotes major violation of content preservation.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "Fluency: A high Fluency score, 4 or 5 , denotes that the transferred sentence is well constructed."
+            },
+            {
+              "value": "5",
+              "context": "Fluency: A high Fluency score, 4 or 5 , denotes that the transferred sentence is well constructed."
+            },
+            {
+              "value": "3",
+              "context": "A medium score of 3 denotes that the sentence contains lexical errors, while a low score of 2 or 1 denotes major errors and extremely poor constructions respectively."
+            },
+            {
+              "value": "2",
+              "context": "A medium score of 3 denotes that the sentence contains lexical errors, while a low score of 2 or 1 denotes major errors and extremely poor constructions respectively."
+            },
+            {
+              "value": "1",
+              "context": "A medium score of 3 denotes that the sentence contains lexical errors, while a low score of 2 or 1 denotes major errors and extremely poor constructions respectively."
+            },
+            {
+              "value": "4",
+              "context": "Relative Simplicity: A sentence pair is given a high Relative Simplicity score, 4 or 5 , if the transferred sentence is significantly simplified as compared to the original sentence."
+            },
+            {
+              "value": "5",
+              "context": "Relative Simplicity: A sentence pair is given a high Relative Simplicity score, 4 or 5 , if the transferred sentence is significantly simplified as compared to the original sentence."
+            },
+            {
+              "value": "3",
+              "context": "If the simplicity remains the same, it is given a medium score of 3 score."
+            },
+            {
+              "value": "4",
+              "context": "Content Preservation: A high Content Preservation score of 4 and 5 indicates that the content of the original sentence was well-preserved in the transferred sentence."
+            },
+            {
+              "value": "5",
+              "context": "Content Preservation: A high Content Preservation score of 4 and 5 indicates that the content of the original sentence was well-preserved in the transferred sentence."
+            },
+            {
+              "value": "3",
+              "context": "A medium score of 3 denotes that there were minor differences between the transferred sentences and the original sentences."
+            },
+            {
+              "value": "2",
+              "context": "A low score of 2 and 1 denotes major violation of content preservation."
+            },
+            {
+              "value": "1",
+              "context": "A low score of 2 and 1 denotes major violation of content preservation."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p011",
+          "text": "To verify the inter-rater agreement, we perform a Krippendorff's alpha analysis across all three metrics. Our analysis shows that we obtain an averaged Krippendorff's alpha inter-rater agreement of 0.63 over all metrics, denoting reasonable agreement between the raters.",
+          "numbers": [
+            {
+              "value": "0.63",
+              "context": "Our analysis shows that we obtain an averaged Krippendorff's alpha inter-rater agreement of 0.63 over all metrics, denoting reasonable agreement between the raters."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p012",
+          "text": "Table [ref:tab:human-evaluation] illustrates the results of the performed human evaluation. We observe that the transferred sentences were judged to be fluent, significantly simplified, and content-preserved compared to their original counterparts.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p013",
+          "text": "Offset Finding and Dataset Finalization In this subsection, we outline the process of finding the offsets for each question-answer pair and reconstructing our proposed simplified version of SQuAD, Simple-SQuAD, from the thresholded sentences.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p014",
+          "text": "Firstly, we preprocess the sentences, which involves removing the split sentence indicator and reconstructing context texts from both thresholded and original sentences. If a sentence is not simplified, we use the original sentence itself, ensuring minimal loss of information due to the transfer process.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p015",
+          "text": "Secondly, for every question-answer pair, we calculate the answer’s character offset by using exact matching in the reconstructed context. If we do not find an exact match, we use case-insensitive pattern matching to calculate the offset. We found the offsets for 88,690 questions in total.",
+          "numbers": [
+            {
+              "value": "88,690",
+              "context": "We found the offsets for 88,690 questions in total."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p016",
+          "text": "Finally, we create the following two datasets: Simple-SQuAD and Original. The Simple-SQuAD dataset contains the reconstructed context with the calculated character offsets for each answer. The Original dataset contains the original context itself but with only those questions whose answers are present in the Simple-SQuAD dataset. We create the new Original dataset to ensure an equal number of question-answer pairs, leading to a fair comparison. This Original dataset represents the SQuAD candidate for the benchmarking process.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s007_t001",
+          "caption": "Sentences left after each thresholding process step",
+          "label": "tab:thresholding-split",
+          "raw_latex": "\\begin{table}[]\n\\centering\n\\resizebox{0.48\\textwidth}{!}{\n\\begin{tabular}{|l|r|r|}\n\\hline\n\\begin{tabular}[c]{@{}l@{}}\\textbf{Thresholding} \\\\ \\textbf{Step}\\end{tabular} &\n  \\begin{tabular}[c]{@{}r@{}}\\textbf{Percentage of} \\\\ \\textbf{Total Sentences}\\end{tabular} &\n  \\begin{tabular}[c]{@{}r@{}}\\textbf{Thresholded} \\\\ \\textbf{Sentences}\\end{tabular} \\\\ \\hline\n\\textbf{Step 1}: Perplexity                                                              & 92.58\\% & 84,951 \\\\ \\hline\n\\begin{tabular}[c]{@{}l@{}}\\textbf{Step 2}: Original \\\\ Length Thresholding\\end{tabular} & 78.5\\%  & 72,075 \\\\ \\hline\n\\begin{tabular}[c]{@{}l@{}}\\textbf{Step 3}: Redundancy \\\\ Thresholding\\end{tabular}      & 77.31\\% & 70,944 \\\\ \\hline\n\\end{tabular}\n}\n\\caption{Sentences left after each thresholding process step}\n\\label{tab:thresholding-split}\n\\end{table}",
+          "table_text": "caption: Sentences left after each thresholding process step\ntabular [c] @ l@ Thresholding\nStep",
+          "rows": [
+            [
+              "tabular [c] @ l@ Thresholding"
+            ],
+            [
+              "Step"
+            ]
+          ],
+          "numbers": [
+            "0.48",
+            "1",
+            "92.58",
+            "84,951",
+            "2",
+            "78.5",
+            "72,075",
+            "3",
+            "77.31",
+            "70,944"
+          ]
+        },
+        {
+          "table_id": "s007_t002",
+          "caption": "Automated analysis of transferred sentences",
+          "label": "tab:metric-distribution",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\resizebox{0.46\\textwidth}{!}{\n\\begin{tabular}{|l|r|r|}\n\\hline\n\\textbf{Metric} & \\textbf{Mean} & \\textbf{Standard Deviation} \\\\ \\hline\n\\textbf{BLEU} & 75.66 & 13.68 \\\\ \\hline\n\\textbf{SARI} & 30.08 & 2.21 \\\\ \\hline\n\\textbf{FKGL(Original)} & 13.29 & 5.74 \\\\ \\hline\n\\textbf{FKGL(Transferred)} & 7.86 & 3.94 \\\\ \\hline\n\\end{tabular}\n}\n\\caption{Automated analysis of transferred sentences}\n\\label{tab:metric-distribution}\n\\end{table}",
+          "table_text": "caption: Automated analysis of transferred sentences\nMetric | Mean | Standard Deviation\nBLEU | 75.66 | 13.68\nSARI | 30.08 | 2.21\nFKGL(Original) | 13.29 | 5.74\nFKGL(Transferred) | 7.86 | 3.94",
+          "rows": [
+            [
+              "Metric",
+              "Mean",
+              "Standard Deviation"
+            ],
+            [
+              "BLEU",
+              "75.66",
+              "13.68"
+            ],
+            [
+              "SARI",
+              "30.08",
+              "2.21"
+            ],
+            [
+              "FKGL(Original)",
+              "13.29",
+              "5.74"
+            ],
+            [
+              "FKGL(Transferred)",
+              "7.86",
+              "3.94"
+            ]
+          ],
+          "numbers": [
+            "0.46",
+            "75.66",
+            "13.68",
+            "30.08",
+            "2.21",
+            "13.29",
+            "5.74",
+            "7.86",
+            "3.94"
+          ]
+        },
+        {
+          "table_id": "s007_t003",
+          "caption": "Human Evaluation Results",
+          "label": "tab:human-evaluation",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\begin{tabular}{|l|r|}\n\\hline\n\\textbf{Metric}               & \\textbf{Average Value} \\\\ \\hline\n\\textbf{Fluency}              & 4.26                   \\\\ \\hline\n\\textbf{Relative Simplicity}  & 3.91                   \\\\ \\hline\n\\textbf{Content Preservation} & 4.10                   \\\\ \\hline\n\\end{tabular}\n\\caption{Human Evaluation Results}\n\\label{tab:human-evaluation}\n\\end{table}",
+          "table_text": "caption: Human Evaluation Results\nMetric | Average Value\nFluency | 4.26\nRelative Simplicity | 3.91\nContent Preservation | 4.10",
+          "rows": [
+            [
+              "Metric",
+              "Average Value"
+            ],
+            [
+              "Fluency",
+              "4.26"
+            ],
+            [
+              "Relative Simplicity",
+              "3.91"
+            ],
+            [
+              "Content Preservation",
+              "4.10"
+            ]
+          ],
+          "numbers": [
+            "4.26",
+            "3.91",
+            "4.10"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "section",
+      "title": "Benchmarking Experiments",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "This section highlights the models and experiments performed for benchmarking the Simple-SQuAD. We compare the results obtained for Simple-SQuAD against the SQuAD dataset.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsection",
+      "title": "Model Used",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "For benchmarking Simple-SQuAD, we use two different variations of RoBERTa as introduced by Liu et al. . RoBERTa is a replication study of BERT pretraining, which is trained on more extensive training data with bigger batches, longer sequences, and dynamically changing masking patterns. Consequently, RoBERTa achieves better results over BERT and attains state-of-the-art results on GLUE, RACE, and SQuAD.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Experimental Settings",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "We perform a dataset-based ablation study, experimenting with multiple variants of input datasets for each model. Firstly, we finetune the model on the SQuAD and the Simple-SQuAD dataset separately for 2 epochs. We then finetune the Simple-SQuAD trained model on the SQuAD dataset and the SQuAD-trained model on the Simple-SQuAD dataset for 2 epochs each. We benchmark the results for each of these combinations of the dataset input to better infer the effect of simplifying sentences in the original dataset.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Firstly, we finetune the model on the SQuAD and the Simple-SQuAD dataset separately for 2 epochs."
+            },
+            {
+              "value": "2",
+              "context": "We then finetune the Simple-SQuAD trained model on the SQuAD dataset and the SQuAD-trained model on the Simple-SQuAD dataset for 2 epochs each."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "For benchmarking, we use 442 training articles containing 78,810 questions and 48 development articles containing 9880 questions. Thus, we have a 90 : 10 and an approximate 89 : 11 train-test split based on the number of articles and the number of questions, respectively. We used 10\\% of the training examples as a validation set for both our models.",
+          "numbers": [
+            {
+              "value": "442",
+              "context": "For benchmarking, we use 442 training articles containing 78,810 questions and 48 development articles containing 9880 questions."
+            },
+            {
+              "value": "78,810",
+              "context": "For benchmarking, we use 442 training articles containing 78,810 questions and 48 development articles containing 9880 questions."
+            },
+            {
+              "value": "48",
+              "context": "For benchmarking, we use 442 training articles containing 78,810 questions and 48 development articles containing 9880 questions."
+            },
+            {
+              "value": "9880",
+              "context": "For benchmarking, we use 442 training articles containing 78,810 questions and 48 development articles containing 9880 questions."
+            },
+            {
+              "value": "90",
+              "context": "Thus, we have a 90 : 10 and an approximate 89 : 11 train-test split based on the number of articles and the number of questions, respectively."
+            },
+            {
+              "value": "10",
+              "context": "Thus, we have a 90 : 10 and an approximate 89 : 11 train-test split based on the number of articles and the number of questions, respectively."
+            },
+            {
+              "value": "89",
+              "context": "Thus, we have a 90 : 10 and an approximate 89 : 11 train-test split based on the number of articles and the number of questions, respectively."
+            },
+            {
+              "value": "11",
+              "context": "Thus, we have a 90 : 10 and an approximate 89 : 11 train-test split based on the number of articles and the number of questions, respectively."
+            },
+            {
+              "value": "10",
+              "context": "We used 10\\% of the training examples as a validation set for both our models."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p003",
+          "text": "For both RoBERTa_ Base and RoBERTa_ Large , we use a maximum sequence length of 380 , a stride of 128 , a maximum query length of 64 , and a maximum answer length of 30. We use a learning rate of 1*10^ -5 with a weight decay of 0.01 .",
+          "numbers": [
+            {
+              "value": "380",
+              "context": "For both RoBERTa_ Base and RoBERTa_ Large , we use a maximum sequence length of 380 , a stride of 128 , a maximum query length of 64 , and a maximum answer length of 30."
+            },
+            {
+              "value": "128",
+              "context": "For both RoBERTa_ Base and RoBERTa_ Large , we use a maximum sequence length of 380 , a stride of 128 , a maximum query length of 64 , and a maximum answer length of 30."
+            },
+            {
+              "value": "64",
+              "context": "For both RoBERTa_ Base and RoBERTa_ Large , we use a maximum sequence length of 380 , a stride of 128 , a maximum query length of 64 , and a maximum answer length of 30."
+            },
+            {
+              "value": "30",
+              "context": "For both RoBERTa_ Base and RoBERTa_ Large , we use a maximum sequence length of 380 , a stride of 128 , a maximum query length of 64 , and a maximum answer length of 30."
+            },
+            {
+              "value": "1",
+              "context": "We use a learning rate of 1*10^ -5 with a weight decay of 0.01 ."
+            },
+            {
+              "value": "10",
+              "context": "We use a learning rate of 1*10^ -5 with a weight decay of 0.01 ."
+            },
+            {
+              "value": "-5",
+              "context": "We use a learning rate of 1*10^ -5 with a weight decay of 0.01 ."
+            },
+            {
+              "value": "0.01",
+              "context": "We use a learning rate of 1*10^ -5 with a weight decay of 0.01 ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "This section outlines the result of the ablation study to determine the effect of text simplification on the question answering downstream task in the SQuAD dataset. We observe that text simplification improves the predictive performance of both RoBERTa_ base and RoBERTa_ large .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "Table [ref:tab:results-RoBERTa-base] illustrates the results for the RoBERTa_ Base model. We observe an increase of 2.03\\% in Exact Match and 1.74\\% in F1 when fine-tuning it with SQuAD followed by Simple-SQuAD, in contrast with the model when trained on only SQuAD.",
+          "numbers": [
+            {
+              "value": "2.03",
+              "context": "We observe an increase of 2.03\\% in Exact Match and 1.74\\% in F1 when fine-tuning it with SQuAD followed by Simple-SQuAD, in contrast with the model when trained on only SQuAD."
+            },
+            {
+              "value": "1.74",
+              "context": "We observe an increase of 2.03\\% in Exact Match and 1.74\\% in F1 when fine-tuning it with SQuAD followed by Simple-SQuAD, in contrast with the model when trained on only SQuAD."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p003",
+          "text": "Table [ref:tab:results-RoBERTa-large] illustrates the results for the RoBERTa_ Large model. Similar to RoBERTa_ Base , we observe an increase of 2.04\\% in Exact Match and 1.33\\% in F1 when fine-tuning it with Simple-SQuAD when compared to model when trained on SQuAD.",
+          "numbers": [
+            {
+              "value": "2.04",
+              "context": "Similar to RoBERTa_ Base , we observe an increase of 2.04\\% in Exact Match and 1.33\\% in F1 when fine-tuning it with Simple-SQuAD when compared to model when trained on SQuAD."
+            },
+            {
+              "value": "1.33",
+              "context": "Similar to RoBERTa_ Base , we observe an increase of 2.04\\% in Exact Match and 1.33\\% in F1 when fine-tuning it with Simple-SQuAD when compared to model when trained on SQuAD."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s011_t001",
+          "caption": "Benchmarking Results for RoBERTa_ Base",
+          "label": "tab:results-RoBERTa-base",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\resizebox{0.47\\textwidth}{!}{\n\\begin{tabular}{|l|l|r|r|}\n\\hline\n\\textbf{Model} & \\textbf{Input} & \\textbf{Exact} & \\textbf{F1} \\\\ \\hline\n$RoBERTa_{Base}$ & SQuAD & 0.787 & 0.863 \\\\ \\hline\n$RoBERTa_{Base}$ & Simple-SQuAD & 0.786 & 0.866 \\\\ \\hline\n$RoBERTa_{Base}$ & Simple-SQUAD $\\to$ SQuAD & 0.799 & 0.876 \\\\ \\hline\n$RoBERTa_{Base}$ & SQuAD $\\to$ Simple-SQuAD & \\textbf{0.803} & \\textbf{0.878} \\\\ \\hline\n\\end{tabular}\n}\n\\caption{Benchmarking Results for $RoBERTa_{Base}$.}\n\\label{tab:results-RoBERTa-base}\n\\end{table}",
+          "table_text": "caption: Benchmarking Results for RoBERTa_ Base\nModel | Input | Exact | F1\nRoBERTa_ Base | SQuAD | 0.787 | 0.863\nRoBERTa_ Base | Simple-SQuAD | 0.786 | 0.866\nRoBERTa_ Base | Simple-SQUAD SQuAD | 0.799 | 0.876\nRoBERTa_ Base | SQuAD Simple-SQuAD | 0.803 | 0.878",
+          "rows": [
+            [
+              "Model",
+              "Input",
+              "Exact",
+              "F1"
+            ],
+            [
+              "RoBERTa_ Base",
+              "SQuAD",
+              "0.787",
+              "0.863"
+            ],
+            [
+              "RoBERTa_ Base",
+              "Simple-SQuAD",
+              "0.786",
+              "0.866"
+            ],
+            [
+              "RoBERTa_ Base",
+              "Simple-SQUAD SQuAD",
+              "0.799",
+              "0.876"
+            ],
+            [
+              "RoBERTa_ Base",
+              "SQuAD Simple-SQuAD",
+              "0.803",
+              "0.878"
+            ]
+          ],
+          "numbers": [
+            "0.47",
+            "0.787",
+            "0.863",
+            "0.786",
+            "0.866",
+            "0.799",
+            "0.876",
+            "0.803",
+            "0.878"
+          ]
+        },
+        {
+          "table_id": "s011_t002",
+          "caption": "Benchmarking Results for RoBERTa_ Large",
+          "label": "tab:results-RoBERTa-large",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\resizebox{0.47\\textwidth}{!}{\n\\begin{tabular}{|l|l|r|r|}\n\\hline\n\\textbf{Model} & \\textbf{Input} & \\textbf{Exact} & \\textbf{F1} \\\\ \\hline\n$RoBERTa_{Large}$ & SQuAD & 0.835 & 0.905 \\\\ \\hline\n$RoBERTa_{Large}$ & Simple-SQuAD & \\textbf{0.852} & \\textbf{0.917} \\\\ \\hline\n$RoBERTa_{Large}$ & Simple-SQUAD $\\to$ SQuAD & 0.838 & 0.907 \\\\ \\hline\n$RoBERTa_{Large}$ & SQuAD $\\to$ Simple-SQuAD & 0.836 & 0.908 \\\\ \\hline\n\\end{tabular}\n}\n\\caption{Benchmarking Results for $RoBERTa_{Large}$.}\n\\label{tab:results-RoBERTa-large}\n\\end{table}",
+          "table_text": "caption: Benchmarking Results for RoBERTa_ Large\nModel | Input | Exact | F1\nRoBERTa_ Large | SQuAD | 0.835 | 0.905\nRoBERTa_ Large | Simple-SQuAD | 0.852 | 0.917\nRoBERTa_ Large | Simple-SQUAD SQuAD | 0.838 | 0.907\nRoBERTa_ Large | SQuAD Simple-SQuAD | 0.836 | 0.908",
+          "rows": [
+            [
+              "Model",
+              "Input",
+              "Exact",
+              "F1"
+            ],
+            [
+              "RoBERTa_ Large",
+              "SQuAD",
+              "0.835",
+              "0.905"
+            ],
+            [
+              "RoBERTa_ Large",
+              "Simple-SQuAD",
+              "0.852",
+              "0.917"
+            ],
+            [
+              "RoBERTa_ Large",
+              "Simple-SQUAD SQuAD",
+              "0.838",
+              "0.907"
+            ],
+            [
+              "RoBERTa_ Large",
+              "SQuAD Simple-SQuAD",
+              "0.836",
+              "0.908"
+            ]
+          ],
+          "numbers": [
+            "0.47",
+            "0.835",
+            "0.905",
+            "0.852",
+            "0.917",
+            "0.838",
+            "0.907",
+            "0.836",
+            "0.908"
+          ]
+        },
+        {
+          "table_id": "s011_t003",
+          "caption": "Examples of event-based splitting.",
+          "label": "tab:event-edit-analysis",
+          "raw_latex": "\\begin{table*}[h]\n\\centering\n\\resizebox{\\textwidth}{!}{\n\\begin{tabular}{|l|l|l|}\n\\hline\n{\\textbf{Category}} &\n  \\textbf{Original} &\n  \\textbf{Transferred} \\\\ \\hline\n{\\textbf{\\begin{tabular}[c]{@{}l@{}}Inter-Event \\\\ Splitting\\end{tabular}}} &\n  \\begin{tabular}[c]{@{}l@{}}Although his administrative abilities \\underline{had been noticed},\\\\ on the eve of the U.S. entry into World War II he had\\\\ never held an active command above a battalion and\\\\ was far from \\underline{being considered} by many as a potential\\\\ commander of major operations.\\end{tabular} &\n  \\begin{tabular}[c]{@{}l@{}}Although his administrative abilities \\underline{had been noticed}\\\\ on the eve of the U.S. entry into World War II he had\\\\ never held an active command above a battalion.\\\\ He was far from \\underline{being considered} by many as a\\\\ potential commander of major operations.\\end{tabular} \\\\ \\hline\n\\textbf{\\begin{tabular}[c]{@{}l@{}}Intra-Event \\\\ Splitting\\end{tabular}} &\n  \\begin{tabular}[c]{@{}l@{}}Clark also \\underline{claimed} that Abdul gave him preferential\\\\ treatment on the show due to their affair.\\end{tabular} &\n  \\begin{tabular}[c]{@{}l@{}}Clark also \\underline{claimed} that Abdul gave him preferential\\\\ treatment on the show. This was due to their affair.\\end{tabular} \\\\ \\hline\n\\end{tabular}\n}\n\\caption{Examples of event-based splitting.}\n\\label{tab:event-edit-analysis}\n\\end{table*}",
+          "table_text": "caption: Examples of event-based splitting.\nCategory | Original | Transferred\ntabular [c] @ l@ Inter-Event\nSplitting",
+          "rows": [
+            [
+              "Category",
+              "Original",
+              "Transferred"
+            ],
+            [
+              "tabular [c] @ l@ Inter-Event"
+            ],
+            [
+              "Splitting"
+            ]
+          ],
+          "numbers": []
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "section",
+      "title": "Discussion",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Edit Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "We conduct an event-based analysis of the edits performed by the transfer model to convert the originally complex sentences into simpler forms. We use the definition of a linguistic event as defined in Pustejovsky . We perform the analysis on 50 parallel sentences in their pre and post simplification forms, classifying each edit into the following two classes: Inter-Event Splitting and Intra-Event Splitting.",
+          "numbers": [
+            {
+              "value": "50",
+              "context": "We perform the analysis on 50 parallel sentences in their pre and post simplification forms, classifying each edit into the following two classes: Inter-Event Splitting and Intra-Event Splitting."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "Inter-Event Splitting denotes the type of edit in which the model splits two different events. As illustrated in Table [ref:tab:event-edit-analysis], the events of notice and consider are split into two different sentences, thus simplifying the complex sentence containing the two events. On the other hand, Intra-Event Splitting is the type of edit in which all the simplified sentences contain the same event as the original sentence, as is illustrated for the event claim in Table [ref:tab:event-edit-analysis].",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "In our analysis, we found 32\\% of the instances to show Inter-Event Splitting, showing that our model can capture event boundaries. On the other hand, 60\\% of the total instances show successful Intra-Event Splitting, illustrating that the model can capture intra-event detailing boundaries. Interestingly, 8\\% of the total instances displayed unsuccessful attempts of Intra-Event Splitting, which can be improved in future work.",
+          "numbers": [
+            {
+              "value": "32",
+              "context": "In our analysis, we found 32\\% of the instances to show Inter-Event Splitting, showing that our model can capture event boundaries."
+            },
+            {
+              "value": "60",
+              "context": "On the other hand, 60\\% of the total instances show successful Intra-Event Splitting, illustrating that the model can capture intra-event detailing boundaries."
+            },
+            {
+              "value": "8",
+              "context": "Interestingly, 8\\% of the total instances displayed unsuccessful attempts of Intra-Event Splitting, which can be improved in future work."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "subsection",
+      "title": "Transfer Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "For transfer analysis, we divide all the sentences in Simple-SQuAD into four buckets based on the original sentence length split equally in terms of word-level tokenization ( 0-20 tokens, 20-27 tokens, 27-36 tokens and 36-432 tokens). We then compute the following three metrics on a sentence level: BLEU score, SARI scores, and FKGL scores. In Figure [ref:fig:sentence-length-distribution], we observe that the performance of the model varies with the sentence length.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "For transfer analysis, we divide all the sentences in Simple-SQuAD into four buckets based on the original sentence length split equally in terms of word-level tokenization ( 0-20 tokens, 20-27 tokens, 27-36 tokens and 36-432 tokens)."
+            },
+            {
+              "value": "-20",
+              "context": "For transfer analysis, we divide all the sentences in Simple-SQuAD into four buckets based on the original sentence length split equally in terms of word-level tokenization ( 0-20 tokens, 20-27 tokens, 27-36 tokens and 36-432 tokens)."
+            },
+            {
+              "value": "20",
+              "context": "For transfer analysis, we divide all the sentences in Simple-SQuAD into four buckets based on the original sentence length split equally in terms of word-level tokenization ( 0-20 tokens, 20-27 tokens, 27-36 tokens and 36-432 tokens)."
+            },
+            {
+              "value": "-27",
+              "context": "For transfer analysis, we divide all the sentences in Simple-SQuAD into four buckets based on the original sentence length split equally in terms of word-level tokenization ( 0-20 tokens, 20-27 tokens, 27-36 tokens and 36-432 tokens)."
+            },
+            {
+              "value": "27",
+              "context": "For transfer analysis, we divide all the sentences in Simple-SQuAD into four buckets based on the original sentence length split equally in terms of word-level tokenization ( 0-20 tokens, 20-27 tokens, 27-36 tokens and 36-432 tokens)."
+            },
+            {
+              "value": "-36",
+              "context": "For transfer analysis, we divide all the sentences in Simple-SQuAD into four buckets based on the original sentence length split equally in terms of word-level tokenization ( 0-20 tokens, 20-27 tokens, 27-36 tokens and 36-432 tokens)."
+            },
+            {
+              "value": "36",
+              "context": "For transfer analysis, we divide all the sentences in Simple-SQuAD into four buckets based on the original sentence length split equally in terms of word-level tokenization ( 0-20 tokens, 20-27 tokens, 27-36 tokens and 36-432 tokens)."
+            },
+            {
+              "value": "-432",
+              "context": "For transfer analysis, we divide all the sentences in Simple-SQuAD into four buckets based on the original sentence length split equally in terms of word-level tokenization ( 0-20 tokens, 20-27 tokens, 27-36 tokens and 36-432 tokens)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p002",
+          "text": "BLEU: Sentence-preservation, measured through average BLEU score, is directly proportional to the sentence length. However, the standard deviation of the BLEU scores first decreases then increases as we increase the sentence length. SARI: Lexical simplicity, measured through average SARI score, first increases then decreases as we increase the sentence length. However, the standard deviation of the SARI scores first decreases then increases as sentence length increases. FKGL: Text readability, measured via sentence-level FKGL score, was computed for both transferred and original sentences. We observe that sentence-level FKGL score of transferred sentences is directly proportional to the sentence length. Whereas sentence-level FKGL scores for original sentences first decreases then increases with sentence length. Moreover, the mean sentence-level FKGL score for the transferred sentences was always lower than that for the original sentences regardless of the sentence length.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "In this work, we study the effect of text simplification in the comprehension based question-answering downstream task using the SQuAD dataset. For Simple-SQuAD corpus creation, we use a transformers based style transfer model to transfer complex sentences to sequences of simple sentences while retaining the original meaning. We further use post-editing techniques to reduce noise from the dataset, followed by the use of heuristics to find required offsets for an answer in each question-answer pair. We prove the efficacy of our model using automated evaluation as well as human evaluation. We then benchmark Simple-SQuAD using two different variants of RoBERTa and perform an ablation study to investigate the effects of text simplification using four different variations of input. We prove that text simplification in the question-answering downstream task increases the predictive performance of the models. We further conduct edit-type analysis and sentence-length analysis to give insights about the transfer process. Future work may include improving style transfer performance using a more extensive corpus for text simplification and exploring effects of text simplification for other downstream tasks like text summarization, sentiment analysis.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s008",
+    "s009",
+    "s010",
+    "s011"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 15,
+    "result_section_count": 4,
+    "paragraph_count": 43,
+    "table_count": 7,
+    "equation_count": 0,
+    "number_mention_count": 87
+  }
+}

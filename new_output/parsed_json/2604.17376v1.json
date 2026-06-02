@@ -1,0 +1,668 @@
+{
+  "paper_id": "2604.17376v1",
+  "metadata": {
+    "arxiv_id": "2604.17376v1",
+    "title": "Towards Generalizable Deepfake Image Detection with Vision Transformers",
+    "authors": [
+      "Kaliki V Srinanda",
+      "M Manvith Prabhu",
+      "Hemanth K Mogilipalem",
+      "Jayavarapu S Abhinai",
+      "Vaibhav Santhosh",
+      "Aryan Herur",
+      "Deepu Vijayasenan"
+    ],
+    "published": "2026-04-19T10:59:17Z",
+    "updated": "2026-04-19T10:59:17Z",
+    "summary": "In today's day and age, we face a challenge in detecting deepfake images because of the fast evolution of modern generative models and the poor generalization capability of existing methods. In this paper, we use an ensemble of fine-tuned vision transformers like DINOv2, AIMv2 and OpenCLIP's ViT-L/14 to create generalizable method to detect deepfakes. We use the DF-Wild dataset released as part of the IEEE SP Cup 2025, because it uses a challenging and diverse set of manipulations and generation techniques. We started our experiments with CNN classifiers trained on spatial features. Experimental results show that our ensemble outperforms individual models and strong CNN baselines, achieving an AUC of 96.77% and an Equal Error Rate (EER) of just 9% on the DF-Wild test set, beating the state-of-the-art deepfake detection algorithm Effort by 7.05% and 8% in AUC and EER respectively. This was the winning solution for SP Cup, presented at ICASSP 2025.",
+    "categories": [
+      "cs.CV",
+      "cs.AI",
+      "cs.LG",
+      "eess.IV"
+    ],
+    "primary_category": "cs.CV",
+    "pdf_url": "https://arxiv.org/pdf/2604.17376v1",
+    "abs_url": "https://arxiv.org/abs/2604.17376v1",
+    "source_url": "https://arxiv.org/e-print/2604.17376",
+    "matched_query": "cat:cs.LG AND all:\"AUC\" AND all:\"results\"",
+    "candidate_score": 7,
+    "matched_keywords": [
+      "auc",
+      "experiments",
+      "percentage_pattern",
+      "results"
+    ]
+  },
+  "source_archive": "paper_collection/source/2604.17376v1.tar.gz",
+  "main_tex": "main.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Generative models today, have become an important part of a lot of applications across many industries. Synthetic data in many forms like audio, video and text has become widespread. Among the most concerning developments is the rise of deepfake facial imagery, which uses intricate generative algorithms to produce highly realistic but entirely fabricated human faces. These deepfakes pose a serious threat, as they can be used to spread misinformation, manipulate public perception, and damage trust in digital media. Popular generative models such as StyleGAN , ProGAN, and diffusion-based architectures like DALL·E and Stable Diffusion are frequently used to create such synthetic visuals. Modern image synthesis paradigms have become the foundation for a range of malicious applications, from generating fake faces entirely from scratch to enabling complex manipulations like face swapping and facial reenactment. These capabilities underscore the need for robust and reliable methods to detect and mitigate deepfake imagery.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "In this paper, we study two main features that could be used to detect deepfake images including pixels and features extracted using vision transformers (ViT). We then compare our approach to the existing state-of-the-art deepfake face detection algorithm using the test set from the DF Wild Challenge, i.e., the IEEE Signal Processing Cup 2025.",
+          "numbers": [
+            {
+              "value": "2025",
+              "context": "We then compare our approach to the existing state-of-the-art deepfake face detection algorithm using the test set from the DF Wild Challenge, i.e., the IEEE Signal Processing Cup 2025."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "subsection",
+      "title": "The Problem",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "The key to building a practical solution for deepfake image detection is generalization. Generalization, here, refers to two aspects of deepfake detection; a model that is agnostic to the type of generator and a model that can detect purely synthetic images while also addressing manipulations like face-swapping and facial reenactment. Furthermore, techniques such as JPEG compression and image resizing often hamper the performance of existing deepfake detection algorithms.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "Related Works",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "In this section we hope to discuss existing approaches to synthetic image detection that have shaped the development of our methodology. While there are recent studies that have tried to tackle specific problems in deepfake image detection, our focus was on building a robust classifier for general-purpose synthetic image detection that would generalize and apply to Out-of-Distribution (OoD) datasets.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "A prominent line of research for deep fake detection involves exploring frequency domain cues as an effective means to distinguish real and synthetic images. Initial studies showed that deepfakes, particularly those generated by GANs, often display spectral anomalies, most likely as a product of the upsampling process that the images go through. As a result, frequency-aware detectors were proposed to capture these cues, often outperforming spatial-domain baselines.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p003",
+          "text": "Studies on frequency artifacts for deepfake detection showed that these artifacts are easier to spot in the frequency domain. This line of research led to a better understanding of how frequency artifacts work and influenced not only detection techniques but also how image generators are designed. Wang proposed a detector based on the ResNet50 model, aimed at identifying fake images made using GANs. While this method worked well, it was mainly focused on GAN-generated images and did not perform as well on images from other generation methods like Diffusion Models. Frank built on this by using the Discrete Cosine Transform (DCT) to highlight frequency artifacts in fake images. Corvi et al. built on this by using strong data augmentation to make their detector more robust and general. They trained their model on images from latent Diffusion Models and achieved strong results on both GAN and Diffusion Model-generated images.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Wang proposed a detector based on the ResNet50 model, aimed at identifying fake images made using GANs."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "section",
+      "title": "Methodology",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "To address this issue, we used a variety of strategies, first concentrating on spatial features and then moving on to Vision Transformers like DINOv2 , AIMv2 , and OpenCLIP's ViT-L/14 .",
+          "numbers": [
+            {
+              "value": "14",
+              "context": "To address this issue, we used a variety of strategies, first concentrating on spatial features and then moving on to Vision Transformers like DINOv2 , AIMv2 , and OpenCLIP's ViT-L/14 ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Spatial Features",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "A straightforward and effective method we employed involved training convolutional neural networks (CNNs) directly on raw pixel data from the DF Wild dataset. We experimented with multiple architectures, such as ResNet50 and DenseNet121. Among these, ResNet50 was good at identifying subtle pixel-based artifacts, such as irregular textures, that are often found in synthetically generated images. The depth of the model allowed it to extract patterns that distinguish authentic content from fakes, leading to the classification performance shown in Table [ref:tab:model_comp].",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "We experimented with multiple architectures, such as ResNet50 and DenseNet121."
+            },
+            {
+              "value": "21",
+              "context": "We experimented with multiple architectures, such as ResNet50 and DenseNet121."
+            },
+            {
+              "value": "0",
+              "context": "Among these, ResNet50 was good at identifying subtle pixel-based artifacts, such as irregular textures, that are often found in synthetically generated images."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "DenseNet121 offers a different architectural advantage due to its densely connected structure, where each layer integrates inputs from all previous layers. This allows for better feature reuse. This dense architecture enables the model to learn a wide variety of features at different levels of abstraction. Table [ref:tab:model_comp] shows the effectiveness of this approach.",
+          "numbers": [
+            {
+              "value": "21",
+              "context": "DenseNet121 offers a different architectural advantage due to its densely connected structure, where each layer integrates inputs from all previous layers."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Vision Transformers",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "To ensure the best performance of our classifier in this downstream task, we used vision foundation models such as DINOv2 from Meta AI and AIMv2 from Apple. Both DINOv2 and AIMv2 are self-supervised vision transformers that provide reliable representations for a range of computer vision applications after being pre-trained on extensive datasets. These foundation models are excellent candidates for enhancing deepfake detection, especially in real-world circumstances, since they have shown exceptional success in learning general-purpose visual characteristics.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "Our goal was to improve these models using the DFWild-Cup competition dataset. We added two dense layers on top of the final transformer layers to modify these models for the real vs. fake image classification challenge. To improve the performance of our system, we used the pretrained (ViT/L-14) model in addition to DINOv2 and AIMv2. We loaded the pre-trained ViT/L-14 model, trained on extensive image datasets, using the same fine-tuning process as DINOv2 and AIMv2. These models were finetuned using an Adam optimiser with a learning rate of 10^ -6 .",
+          "numbers": [
+            {
+              "value": "14",
+              "context": "To improve the performance of our system, we used the pretrained (ViT/L-14) model in addition to DINOv2 and AIMv2."
+            },
+            {
+              "value": "14",
+              "context": "We loaded the pre-trained ViT/L-14 model, trained on extensive image datasets, using the same fine-tuning process as DINOv2 and AIMv2."
+            },
+            {
+              "value": "10",
+              "context": "These models were finetuned using an Adam optimiser with a learning rate of 10^ -6 ."
+            },
+            {
+              "value": "-6",
+              "context": "These models were finetuned using an Adam optimiser with a learning rate of 10^ -6 ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p003",
+          "text": "After fine-tuning DINOv2, AIMv2, and OpenCLIP ViT/L-14 individually, we took the next step to further boost our model's performance by creating an ensemble of all three models. Ensembles are known to improve robustness and accuracy by using the strengths of multiple models, each contributing unique features from the dataset. To form the ensemble, we averaged the final sigmoid outputs of each model discussed above. Figure [ref:fig:ensemble] shows a representation of the ensemble. This method helped reduce model-specific biases and variance, leading to a more balanced and accurate prediction. By allowing each model to contribute to the final classification, the averaging strategy improved the system's capacity to generalize unseen deepfake patterns. The ensemble approach proved to be the most effective method, giving the best performance in our experiments. This strategy outperformed any single model in isolation, ensuring that our solution could handle the varied and complex nature of the DFWild-Cup challenge dataset. The results of these approaches are presented in Table [ref:tab:model_comp].",
+          "numbers": [
+            {
+              "value": "14",
+              "context": "After fine-tuning DINOv2, AIMv2, and OpenCLIP ViT/L-14 individually, we took the next step to further boost our model's performance by creating an ensemble of all three models."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "section",
+      "title": "Experimental Setup and Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "All experiments for our deepfake detection system were conducted on a machine equipped with an Nvidia Quadro P5000 GPU (16GB VRAM), which, while not close to state-of-the-art by current standards, provided sufficient resources for training and evaluating our models with careful batch size and memory management. We employed Hugging Face Transformers to access and fine-tune pre-trained models like DINOv2, AIMv2, and ViT-L/14, leveraging their optimized implementations and pretrained weights. Scikit-learn and SciPy were both used for obtaining metrics and performing wavelet operations, respectively. A weighted binary cross-entropy loss was used along with the Adam optimizer.",
+          "numbers": [
+            {
+              "value": "000",
+              "context": "All experiments for our deepfake detection system were conducted on a machine equipped with an Nvidia Quadro P5000 GPU (16GB VRAM), which, while not close to state-of-the-art by current standards, provided sufficient resources for training and evaluating our models with careful batch size and memory management."
+            },
+            {
+              "value": "16",
+              "context": "All experiments for our deepfake detection system were conducted on a machine equipped with an Nvidia Quadro P5000 GPU (16GB VRAM), which, while not close to state-of-the-art by current standards, provided sufficient resources for training and evaluating our models with careful batch size and memory management."
+            },
+            {
+              "value": "14",
+              "context": "We employed Hugging Face Transformers to access and fine-tune pre-trained models like DINOv2, AIMv2, and ViT-L/14, leveraging their optimized implementations and pretrained weights."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Dataset",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "The DFWild challenge at ICASSP 2025 provided a comprehensive collection of deepfake datasets composed of many publicly available data sources. This compilation includes eight widely-used benchmark datasets: Celeb-DF-v1 and v2 , FaceForensics++ , DeepfakeDetection, FaceShifter , UADFV , Deepfake Detection Challenge Preview, and Deepfake Detection Challenge . All datasets were pre-processed using a uniform pipeline to ensure that detectors do not implicitly learn dataset-specific or pre-processing-specific cues, thereby encouraging true generalization. To the best of our knowledge, this dataset hasn't been studied in existing literature. The training set consists of 42,690 real and 219,470 fake images, while the validation set includes 1,548 real and 1,524 fake images. The test set contains a total of 395,609 images with 76,594 real images and 319,015 fake images. Few sample images form the dataset are shown in Figure [ref:fig:five_images]",
+          "numbers": [
+            {
+              "value": "2025",
+              "context": "The DFWild challenge at ICASSP 2025 provided a comprehensive collection of deepfake datasets composed of many publicly available data sources."
+            },
+            {
+              "value": "42,690",
+              "context": "The training set consists of 42,690 real and 219,470 fake images, while the validation set includes 1,548 real and 1,524 fake images."
+            },
+            {
+              "value": "219,470",
+              "context": "The training set consists of 42,690 real and 219,470 fake images, while the validation set includes 1,548 real and 1,524 fake images."
+            },
+            {
+              "value": "1,548",
+              "context": "The training set consists of 42,690 real and 219,470 fake images, while the validation set includes 1,548 real and 1,524 fake images."
+            },
+            {
+              "value": "1,524",
+              "context": "The training set consists of 42,690 real and 219,470 fake images, while the validation set includes 1,548 real and 1,524 fake images."
+            },
+            {
+              "value": "395,609",
+              "context": "The test set contains a total of 395,609 images with 76,594 real images and 319,015 fake images."
+            },
+            {
+              "value": "76,594",
+              "context": "The test set contains a total of 395,609 images with 76,594 real images and 319,015 fake images."
+            },
+            {
+              "value": "319,015",
+              "context": "The test set contains a total of 395,609 images with 76,594 real images and 319,015 fake images."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s008_t001",
+          "caption": "Model-level comparison of classifiers trained for the `Real vs. Fake' task. Parameters in Millions.",
+          "label": "tab:cnn_inference_comparison",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\caption{Model-level comparison of classifiers trained for the `Real vs. Fake' task. Parameters in Millions.}\n\\label{tab:cnn_inference_comparison}\n\\setlength{\\tabcolsep}{8pt}\n\\begin{tabular}{|p{2.7cm}|c|p{1.3cm}|p{1cm}|}\n  \\hline\n  \\textbf{Model} & \\textbf{\\#Params} & \\textbf{Inf. Time (ms)} & \\textbf{Size (MB)} \\\\\n  \\hline\n  \\textit{DenseNet121} & 8.0  & 9.2  & 33 \\\\\n  \\hline\n  \\textit{ResNet50}    & 25.6 & 10.1 & 98 \\\\\n  \\hline\n  \\textit{DINOv2}      & 85   & 32.0 & 325 \\\\\n  \\hline\n  \\textit{AIMv2}       & 88   & 28.5 & 335 \\\\\n  \\hline\n  \\textit{AIMv2 + DINOv2} & 173 & 58.2 & 660 \\\\\n  \\hline\n  \\textit{AIMv2 + DINOv2 + ViT-L/14} & 418 & 124.5 & 1650 \\\\\n  \\hline\n  \\textit{Effort~\\cite{yan2024orthogonal}} & 210 & 112.3 & 820 \\\\\n  \\hline\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Model-level comparison of classifiers trained for the `Real vs. Fake' task. Parameters in Millions.",
+          "rows": [],
+          "numbers": [
+            "8",
+            "2.7",
+            "1.3",
+            "1",
+            "21",
+            "8.0",
+            "9.2",
+            "33",
+            "0",
+            "25.6",
+            "10.1",
+            "98",
+            "85",
+            "32.0",
+            "325",
+            "88",
+            "28.5",
+            "335",
+            "173",
+            "58.2",
+            "660",
+            "14",
+            "418",
+            "124.5",
+            "1650",
+            "024",
+            "210",
+            "112.3",
+            "820"
+          ]
+        },
+        {
+          "table_id": "s008_t002",
+          "caption": "Comparison of classifiers trained for the `Real vs. Fake' task. All values are in \\%.",
+          "label": "tab:model_comp",
+          "raw_latex": "\\begin{table*}[h]\n\\centering\n\\setlength{\\tabcolsep}{8pt}\n\\begin{tabular}{|l|c|c|c|c|c|}\n  \\hline\n  \\textbf{Model} & \\multicolumn{2}{c|}{\\textbf{F1-score}} & \\textbf{Accuracy} & \\textbf{EER} & \\textbf{AUC} \\\\\n   & \\textbf{Real} & \\textbf{Fake} &  &  &  \\\\\n  \\hline\n  \\textit{DenseNet121} & 52.1 & 78.4 & 69.9 & 33.3 & 75.1 \\\\\n  \\hline\n  \\textit{ResNet50}    & 49.3 & 76.2 & 67.0 & 36.3 & 73.3 \\\\\n  \\hline\n  \\textit{ViT-L/14}    & 63.7 & 84.1 & 77.8 & 13.1 & 94.1 \\\\\n  \\hline\n  \\textit{DINOv2}      & 61.5 & 83.3 & 76.2 & 15.4 & 92.8 \\\\\n  \\hline\n  \\textit{AIMv2}       & 64.9 & 86.2 & 80.2 & 13.5 & 94.1 \\\\\n  \\hline\n  \\textit{AIMv2 + DINOv2} & 65.4 & 86.4 & 80.1 & 12.1 & 95.2 \\\\\n  \\hline\n  \\textit{\\textbf{AIMv2 + DINOv2 + ViT-L/14}} & 71.2 & 89.3 & 84.4 & \\textbf{9.0} & \\textbf{96.8} \\\\\n  \\hline\n  \\textit{Effort} (Yan et. al.)~\\cite{yan2024orthogonal} & 63.0 & 90.1 & \\textbf{84.6} & 17.1 & 89.7 \\\\\n  \\hline\n\\end{tabular}\n\\caption{Comparison of classifiers trained for the `Real vs. Fake' task. All values are in \\%.}\n\\label{tab:model_comp}\n\\end{table*}",
+          "table_text": "caption: Comparison of classifiers trained for the `Real vs. Fake' task. All values are in \\%.\nModel | 2 c| F1-score | Accuracy | EER | AUC\nReal | Fake\nDenseNet121 | 52.1 | 78.4 | 69.9 | 33.3 | 75.1\nResNet50 | 49.3 | 76.2 | 67.0 | 36.3 | 73.3\nViT-L/14 | 63.7 | 84.1 | 77.8 | 13.1 | 94.1\nDINOv2 | 61.5 | 83.3 | 76.2 | 15.4 | 92.8\nAIMv2 | 64.9 | 86.2 | 80.2 | 13.5 | 94.1\nAIMv2 + DINOv2 | 65.4 | 86.4 | 80.1 | 12.1 | 95.2\nAIMv2 + DINOv2 + ViT-L/14 | 71.2 | 89.3 | 84.4 | 9.0 | 96.8\nEffort (Yan et. al.) | 63.0 | 90.1 | 84.6 | 17.1 | 89.7",
+          "rows": [
+            [
+              "Model",
+              "2 c| F1-score",
+              "Accuracy",
+              "EER",
+              "AUC"
+            ],
+            [
+              "Real",
+              "Fake"
+            ],
+            [
+              "DenseNet121",
+              "52.1",
+              "78.4",
+              "69.9",
+              "33.3",
+              "75.1"
+            ],
+            [
+              "ResNet50",
+              "49.3",
+              "76.2",
+              "67.0",
+              "36.3",
+              "73.3"
+            ],
+            [
+              "ViT-L/14",
+              "63.7",
+              "84.1",
+              "77.8",
+              "13.1",
+              "94.1"
+            ],
+            [
+              "DINOv2",
+              "61.5",
+              "83.3",
+              "76.2",
+              "15.4",
+              "92.8"
+            ],
+            [
+              "AIMv2",
+              "64.9",
+              "86.2",
+              "80.2",
+              "13.5",
+              "94.1"
+            ],
+            [
+              "AIMv2 + DINOv2",
+              "65.4",
+              "86.4",
+              "80.1",
+              "12.1",
+              "95.2"
+            ],
+            [
+              "AIMv2 + DINOv2 + ViT-L/14",
+              "71.2",
+              "89.3",
+              "84.4",
+              "9.0",
+              "96.8"
+            ],
+            [
+              "Effort (Yan et. al.)",
+              "63.0",
+              "90.1",
+              "84.6",
+              "17.1",
+              "89.7"
+            ]
+          ],
+          "numbers": [
+            "8",
+            "2",
+            "21",
+            "52.1",
+            "78.4",
+            "69.9",
+            "33.3",
+            "75.1",
+            "0",
+            "49.3",
+            "76.2",
+            "67.0",
+            "36.3",
+            "73.3",
+            "14",
+            "63.7",
+            "84.1",
+            "77.8",
+            "13.1",
+            "94.1",
+            "61.5",
+            "83.3",
+            "76.2",
+            "15.4",
+            "92.8",
+            "64.9",
+            "86.2",
+            "80.2",
+            "13.5",
+            "94.1",
+            "65.4",
+            "86.4",
+            "80.1",
+            "12.1",
+            "95.2",
+            "14",
+            "71.2",
+            "89.3",
+            "84.4",
+            "9.0",
+            "96.8",
+            "024",
+            "63.0",
+            "90.1",
+            "84.6",
+            "17.1",
+            "89.7"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsection",
+      "title": "Results and Error Analysis",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "We evaluated multiple classifiers for the Real vs. Fake detection task, with a focus on both traditional CNN backbones and transformer-based architectures. Table [ref:tab:cnn_inference_comparison] summarizes model-level resource and latency characteristics for classifiers on the Real versus Fake task. The results reveal a clear trade-off between model complexity and inference cost: lightweight CNNs such as DenseNet121 and ResNet50 exhibit low memory footprints and fast inference times but have smaller parameter counts, whereas vision transformer models DINOv2, AIMv2 and ViT-L/14 require substantially larger parameter counts, storage and per-sample latency. Ensemble configurations further increase resource demands, with AIMv2+DINOv2 roughly doubling parameters and latency relative to single ViT models, and the full AIMv2+DINOv2+ViT-L/14 ensemble attaining the largest parameter count and model size. The Effort SOTA model occupies an intermediate position in this complexity spectrum.",
+          "numbers": [
+            {
+              "value": "21",
+              "context": "The results reveal a clear trade-off between model complexity and inference cost: lightweight CNNs such as DenseNet121 and ResNet50 exhibit low memory footprints and fast inference times but have smaller parameter counts, whereas vision transformer models DINOv2, AIMv2 and ViT-L/14 require substantially larger parameter counts, storage and per-sample latency."
+            },
+            {
+              "value": "0",
+              "context": "The results reveal a clear trade-off between model complexity and inference cost: lightweight CNNs such as DenseNet121 and ResNet50 exhibit low memory footprints and fast inference times but have smaller parameter counts, whereas vision transformer models DINOv2, AIMv2 and ViT-L/14 require substantially larger parameter counts, storage and per-sample latency."
+            },
+            {
+              "value": "14",
+              "context": "The results reveal a clear trade-off between model complexity and inference cost: lightweight CNNs such as DenseNet121 and ResNet50 exhibit low memory footprints and fast inference times but have smaller parameter counts, whereas vision transformer models DINOv2, AIMv2 and ViT-L/14 require substantially larger parameter counts, storage and per-sample latency."
+            },
+            {
+              "value": "14",
+              "context": "Ensemble configurations further increase resource demands, with AIMv2+DINOv2 roughly doubling parameters and latency relative to single ViT models, and the full AIMv2+DINOv2+ViT-L/14 ensemble attaining the largest parameter count and model size."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "As seen in Table [ref:tab:model_comp], the results exhibit a clear performance disparity between the simpler convolutional baselines and more advanced transformer-based models, with the transformers performing much better.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p003",
+          "text": "Among the two CNN-based models, DenseNet121 performed best with an accuracy of 69.94\\%. ResNet50, significantly underperformed on the test set with an accuracy of 67.05\\% and an F1-score of just 49\\% for Real and 76\\% for Fake, indicating a strong bias toward the dominant (fake) class. This is likely due to the class imbalance in the training data, where fake images outnumber real ones by more than 5:1.",
+          "numbers": [
+            {
+              "value": "21",
+              "context": "Among the two CNN-based models, DenseNet121 performed best with an accuracy of 69.94\\%."
+            },
+            {
+              "value": "69.94",
+              "context": "Among the two CNN-based models, DenseNet121 performed best with an accuracy of 69.94\\%."
+            },
+            {
+              "value": "0",
+              "context": "ResNet50, significantly underperformed on the test set with an accuracy of 67.05\\% and an F1-score of just 49\\% for Real and 76\\% for Fake, indicating a strong bias toward the dominant (fake) class."
+            },
+            {
+              "value": "67.05",
+              "context": "ResNet50, significantly underperformed on the test set with an accuracy of 67.05\\% and an F1-score of just 49\\% for Real and 76\\% for Fake, indicating a strong bias toward the dominant (fake) class."
+            },
+            {
+              "value": "49",
+              "context": "ResNet50, significantly underperformed on the test set with an accuracy of 67.05\\% and an F1-score of just 49\\% for Real and 76\\% for Fake, indicating a strong bias toward the dominant (fake) class."
+            },
+            {
+              "value": "76",
+              "context": "ResNet50, significantly underperformed on the test set with an accuracy of 67.05\\% and an F1-score of just 49\\% for Real and 76\\% for Fake, indicating a strong bias toward the dominant (fake) class."
+            },
+            {
+              "value": "5",
+              "context": "This is likely due to the class imbalance in the training data, where fake images outnumber real ones by more than 5:1."
+            },
+            {
+              "value": "1",
+              "context": "This is likely due to the class imbalance in the training data, where fake images outnumber real ones by more than 5:1."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p004",
+          "text": "Transformer-based models demonstrated improved robustness and generalization, especially after fine-tuning them with the training set. DINOv2 achieved a notable boost over ResNet50, especially in AUC (92.84\\%) and EER (15\\%), though it still exhibited a low F1 for real images, suggesting persistent bias. Fine-tuned AIMv2 achieved the best standalone performance with F1-scores of 65\\% for real and 86\\% for fake images, along with an AUC of 94.06\\%, indicating its strong generalization and insensitivity to class imbalance. The performance of fine-tuned OpenCLIP ViT-L/14 was marginally worse than that of AIMv2.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "DINOv2 achieved a notable boost over ResNet50, especially in AUC (92.84\\%) and EER (15\\%), though it still exhibited a low F1 for real images, suggesting persistent bias."
+            },
+            {
+              "value": "92.84",
+              "context": "DINOv2 achieved a notable boost over ResNet50, especially in AUC (92.84\\%) and EER (15\\%), though it still exhibited a low F1 for real images, suggesting persistent bias."
+            },
+            {
+              "value": "15",
+              "context": "DINOv2 achieved a notable boost over ResNet50, especially in AUC (92.84\\%) and EER (15\\%), though it still exhibited a low F1 for real images, suggesting persistent bias."
+            },
+            {
+              "value": "65",
+              "context": "Fine-tuned AIMv2 achieved the best standalone performance with F1-scores of 65\\% for real and 86\\% for fake images, along with an AUC of 94.06\\%, indicating its strong generalization and insensitivity to class imbalance."
+            },
+            {
+              "value": "86",
+              "context": "Fine-tuned AIMv2 achieved the best standalone performance with F1-scores of 65\\% for real and 86\\% for fake images, along with an AUC of 94.06\\%, indicating its strong generalization and insensitivity to class imbalance."
+            },
+            {
+              "value": "94.06",
+              "context": "Fine-tuned AIMv2 achieved the best standalone performance with F1-scores of 65\\% for real and 86\\% for fake images, along with an AUC of 94.06\\%, indicating its strong generalization and insensitivity to class imbalance."
+            },
+            {
+              "value": "14",
+              "context": "The performance of fine-tuned OpenCLIP ViT-L/14 was marginally worse than that of AIMv2."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p005",
+          "text": "The naive ensemble of AIMv2 + DINOv2 achieved an F1-score for real images of around 65\\% and an F1 for fake detection close to 86\\%. Adding ViT-L/14 to the ensemble recovered fake detection performance and achieved the best EER (9\\%) and AUC (96.77\\%), with an accuracy of 84.41\\%. Our proposed ensemble of these vision transformers outperformed Effort in both AUC and EER significantly while only showing marginally lower accuracy in comparison.",
+          "numbers": [
+            {
+              "value": "65",
+              "context": "The naive ensemble of AIMv2 + DINOv2 achieved an F1-score for real images of around 65\\% and an F1 for fake detection close to 86\\%."
+            },
+            {
+              "value": "86",
+              "context": "The naive ensemble of AIMv2 + DINOv2 achieved an F1-score for real images of around 65\\% and an F1 for fake detection close to 86\\%."
+            },
+            {
+              "value": "14",
+              "context": "Adding ViT-L/14 to the ensemble recovered fake detection performance and achieved the best EER (9\\%) and AUC (96.77\\%), with an accuracy of 84.41\\%."
+            },
+            {
+              "value": "9",
+              "context": "Adding ViT-L/14 to the ensemble recovered fake detection performance and achieved the best EER (9\\%) and AUC (96.77\\%), with an accuracy of 84.41\\%."
+            },
+            {
+              "value": "96.77",
+              "context": "Adding ViT-L/14 to the ensemble recovered fake detection performance and achieved the best EER (9\\%) and AUC (96.77\\%), with an accuracy of 84.41\\%."
+            },
+            {
+              "value": "84.41",
+              "context": "Adding ViT-L/14 to the ensemble recovered fake detection performance and achieved the best EER (9\\%) and AUC (96.77\\%), with an accuracy of 84.41\\%."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p006",
+          "text": "From these results, two primary trends emerge: Class imbalance has a tangible impact on model bias. Simpler models like ResNet50 heavily favor the fake class, while better-regularized or pretrained models such as AIMv2 and DINOv2 exhibit more balanced behavior. Model ensembling without careful calibration can harm class-specific performance. In particular, the AIMv2 + DINOv2 model’s failure on the fake class suggests representation-level conflicts or poor threshold alignment between models.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Simpler models like ResNet50 heavily favor the fake class, while better-regularized or pretrained models such as AIMv2 and DINOv2 exhibit more balanced behavior."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "In this paper, we attempt to explore the problem of deepfake detection using a multitude of approaches from frequency features and spatial level-pixel representations to richer features extracted from VLMs. While we began with CNN architectures like ResNet and DenseNet, our focus shifted since our results demonstrated that while such methods perform reasonably well, their generalization capabilities are often limited.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "To address this, we moved to pretrained ViTs such as DINOv2, AIMv2, and ViT-L/14, using their feature representations. These models, when fine-tuned on our deepfake detection task,outperformed traditional approaches. Moreover, an ensemble of these models provided further improvement, underlining the value of combining complementary strengths for greater robustness and generalization.",
+          "numbers": [
+            {
+              "value": "14",
+              "context": "To address this, we moved to pretrained ViTs such as DINOv2, AIMv2, and ViT-L/14, using their feature representations."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "section",
+      "title": "Future Work",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "Future work will focus on including multimodal and continual-learning approaches to maintain robustness as generative models evolve. In particular, combining ViT-based image representations with audio, temporal, and metadata cues may help the system adapt more effectively to rapidly changing generative techniques. One way to achieve this is by employing domain-adaptive calibration and uncertainty-aware online fine-tuning to accommodate novel generator families and common preprocessing shifts, such as compression and resizing. Parallel efforts can address practical deployment and interpretability by developing compact, quantized, or distilled ViT variants for low-latency edge inference, by producing token and region level attribution mechanisms and provenance-aware fingerprinting for forensic analysis, and by expanding evaluation protocols with adversarial, in-the-wild, and privacy preserving samples to more rigorously measure and improve out of distribution generalization.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s007",
+    "s008",
+    "s009"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 11,
+    "result_section_count": 3,
+    "paragraph_count": 23,
+    "table_count": 2,
+    "equation_count": 0,
+    "number_mention_count": 50
+  }
+}

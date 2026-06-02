@@ -1,0 +1,3161 @@
+{
+  "paper_id": "2602.21165v1",
+  "metadata": {
+    "arxiv_id": "2602.21165v1",
+    "title": "PVminer: A Domain-Specific Tool to Detect the Patient Voice in Patient Generated Data",
+    "authors": [
+      "Samah Fodeh",
+      "Linhai Ma",
+      "Yan Wang",
+      "Srivani Talakokkul",
+      "Ganesh Puthiaraju",
+      "Afshan Khan",
+      "Ashley Hagaman",
+      "Sarah Lowe",
+      "Aimee Roundtree"
+    ],
+    "published": "2026-02-24T18:10:00Z",
+    "updated": "2026-02-24T18:10:00Z",
+    "summary": "Patient-generated text such as secure messages, surveys, and interviews contains rich expressions of the patient voice (PV), reflecting communicative behaviors and social determinants of health (SDoH). Traditional qualitative coding frameworks are labor intensive and do not scale to large volumes of patient-authored messages across health systems. Existing machine learning (ML) and natural language processing (NLP) approaches provide partial solutions but often treat patient-centered communication (PCC) and SDoH as separate tasks or rely on models not well suited to patient-facing language. We introduce PVminer, a domain-adapted NLP framework for structuring patient voice in secure patient-provider communication. PVminer formulates PV detection as a multi-label, multi-class prediction task integrating patient-specific BERT encoders (PV-BERT-base and PV-BERT-large), unsupervised topic modeling for thematic augmentation (PV-Topic-BERT), and fine-tuned classifiers for Code, Subcode, and Combo-level labels. Topic representations are incorporated during fine-tuning and inference to enrich semantic inputs. PVminer achieves strong performance across hierarchical tasks and outperforms biomedical and clinical pre-trained baselines, achieving F1 scores of 82.25% (Code), 80.14% (Subcode), and up to 77.87% (Combo). An ablation study further shows that author identity and topic-based augmentation each contribute meaningful gains. Pre-trained models, source code, and documentation will be publicly released, with annotated datasets available upon request for research use.",
+    "categories": [
+      "cs.CL",
+      "cs.AI"
+    ],
+    "primary_category": "cs.CL",
+    "pdf_url": "https://arxiv.org/pdf/2602.21165v1",
+    "abs_url": "https://arxiv.org/abs/2602.21165v1",
+    "source_url": "https://arxiv.org/e-print/2602.21165",
+    "matched_query": "cat:cs.CL AND all:\"F1\" AND all:\"ablation study\"",
+    "candidate_score": 7,
+    "matched_keywords": [
+      "ablation",
+      "f1",
+      "percentage_pattern"
+    ]
+  },
+  "source_archive": "paper_collection/source/2602.21165v1.tar.gz",
+  "main_tex": "oup-authoring-template.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Patient-generated data are health relevant data captured by patients outside of traditional care settings through sensors or wireless devices, also collected in unstructured textual form through interview responses, open-ended questions on patient forms, or secure messages (SM) sent via patient portals. These text data capture the patients’ voice (PV) signifying their wants, needs, and fears that affect their outcomes. The PV not only represents the living experiences of patients related to environmental, social, and clinical domains (i.e., Social determinants of Health (SDoH)) but also the patients’ communication (PC) with providers representing their engagement and preferences regarding plan of care (e.g., shared-decision making and partnership communication). Sociocultural constructivist theories of communication describe social influences and communication as symbiotic. To date, the PV has rarely been factored into patient-centered outcome research (PCOR) /compared effectiveness research (CER) methods. Absence of the PV limits the holistic understanding of patient care and can adversely influence decision making of patients, providers, and policymakers pursuing high value medical care. There is a critical need to extract, synthesize and integrate the PV buried in unstructured text to better inform PCOR.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "Despite this need, analyzing PV at scale remains challenging. The manual abstraction of the PV, represented by both facets PC and SDoH, from textual data and transforming it into a readily accessible structured format (for clinical and research use) is a laborious and expensive task . Machine learning methods have been utilized to fill this gap. For example, with respect to PC, these methods have been applied to SM data to extract and code communication categories/domains like information seeking/sharing . These studies, however, failed to extract the more critical PC domains of the PV (e.g., shared-decision making and partnership). In addition, the coded PC categories/domains are limited in terms of specificity and scope. Each SM was coded to one mutually exclusive PC category despite the qualitative analyses establishing that a single SM could include contents of multiple PC categories. This singular coding may neglect the broader social context of SM and limits recognizing the intersecting clinical and social needs of patients. With respect to SDoH, existing machine learning studies mainly analyzed clinical notes in the electronic health records . These studies are limited not only because they ignored a rich platform of communication between patients and providers (i.e. SM) but also because they targeted one or two SDoH domains at the most in the clinical notes, which marks gaps in SM and machine learning research.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "Recent advances in natural language processing (NLP) offer promising opportunities for modeling PV at scale. Topic modeling methods such as BERTopic can identify broader thematic structure, while few-shot and transformer-based methods enable fine-grained classification from limited annotated data. Yet, these techniques have typically been applied separately or trained on corpora misaligned with patient-facing language.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "Together, prior work demonstrates the absence of a unified computational approach capable of modeling the full spectrum of PV. Existing models typically address either PC or SDoH in isolation, rely on single-label classification, or employ pretrained encoders that are not adapted to patient-authored narratives. These limitations prevent current methods from capturing the rich, overlapping, and contextually grounded expressions of medical concerns, social circumstances, and interpersonal communication that appear in SM. A domain-adapted, integrated approach that unifies contextual modeling, thematic representation, and multi-label prediction is therefore needed to support high-fidelity analysis of PV.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "To address these gaps, we introduce PVminer, a domain-specific NLP framework for identifying, categorizing, and quantifying patient voice expressions in qualitative text data such as SM, interview and survey data secure patient-provider communication . PVminer integrates large-scale domain-adapted pre-training, topic-informed representation learning, and a topic-augmented fine-tuning pipeline designed specifically for patient-generated text. This study builds on prior methodological work in extracting PC categories from SM while extending beyond these efforts to jointly model communicative behaviors and SDoH expressions across multiple levels of granularity.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p006",
+          "text": "In this study, we make three primary contributions. First, we introduce a comprehensive patient voice detection task that captures both communicative behaviors and SDoH-related expressions in a multi-label setting, reflecting the layered and overlapping nature of patient-authored communication. Second, we present PVminer, an integrated NLP framework that combines domain-adapted pre-training, topic-informed representation learning, topic-augmented fine-tuning, and a unified evaluation protocol tailored to patient-generated text. An ablation study quantifies the contribution of each component. Third, we develop a suite of domain-specific pre-trained models, including PV-BERT-base, PV-BERT-large, and PV-Topic-BERT, and demonstrate the benefits of patient-specific pre-training and topic augmentation for this task. Fourth, we demonstrate the extensibility of PVminer by incorporating additional domain-related BERT variants beyond our own pre-trained models. Comparison experiments highlight the generalization of the PVminer framework and the performance advantages of our domain-specific encoders. Together, these contributions establish a methodological foundation for computational modeling of the patient voice. The overall workflow is shown in Fig. [ref:flowchart].",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Related Work",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "Early research on patient-centered communication (PCC) relied heavily on manual qualitative frameworks such as the Roter Interaction Analysis System (RIAS) to analyze clinical encounters and secure messages . These approaches provided rich conceptual categories,including information giving, partnership building, and emotional exchange, but required extensive human coding and lacked scalability. As electronic communication expanded, studies of patient–provider email and portal messages documented improved continuity and engagement . However, most analyses were descriptive or manually coded, offering limited insight into the linguistic and psychosocial structures embedded in patient-authored messages. The increasing volume of patient-generated data has thus outpaced the feasibility of traditional qualitative approaches.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "Machine Learning for Patient Message Classification",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "Early computational systems employed rule-based algorithms and traditional supervised classifiers, such as logistic regression and support vector machines, to categorize message intents, clinical queries, or emotional expressions . These studies demonstrated the feasibility of approximating human-coded annotations and revealed major functional categories such as medication management, information seeking, and symptom reporting.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "The transition to deep learning brought convolutional and recurrent neural architectures capable of modeling sequential dependencies and contextual nuance . These models improved accuracy but remained constrained by limited annotated datasets and narrow generalizability across healthcare domains. Topic modeling frameworks, including latent Dirichlet allocation (LDA) and related extensions , enabled unsupervised discovery of thematic structures within patient messages. However, they typically assumed a single dominant topic per message and therefore could not capture the co-occurrence of multiple communicative intents that frequently appear in patient-authored narratives.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p003",
+          "text": "Despite these methodological advances, most approaches continued to treat patient communications as single-label units or narrowly scoped tasks, neglecting the layered nature of patient voice.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Extracting Social Determinants of Health (SDOH) from Clinical Text",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "Progress has occurred in the extraction of social determinants of health (SDoH) from unstructured electronic health record (EHR) data. Early work relied on lexicon- or ontology-driven methods to identify socioeconomic risks and contextual factors . With the advent of transformer architectures, models such as BERT and BioBERT enabled contextualized representations that substantially improved performance in biomedical NLP tasks . The emergence of standardized benchmarks, such as the 2022 n2c2/UW shared task on SDoH extraction , further advanced the field by providing curated datasets and transformer-based baselines, enabling progress in entity recognition, relation extraction, and risk profiling . However, these developments have focused almost exclusively on provider-authored notes. As a result, existing SDoH extraction frameworks largely overlook patient-provider communications, which contain self-reported lived experiences, social stressors, and environmental challenges that are often absent from clinical documentation.",
+          "numbers": [
+            {
+              "value": "2022",
+              "context": "The emergence of standardized benchmarks, such as the 2022 n2c2/UW shared task on SDoH extraction , further advanced the field by providing curated datasets and transformer-based baselines, enabling progress in entity recognition, relation extraction, and risk profiling ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Gaps in Joint Modeling of Communication and Social Context",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "Emerging interdisciplinary studies highlight the intertwined nature of communicative behaviors and social context in patient narratives. Research from the ECLIPPSE project and work by Yin et al. showed that linguistic features from secure messages can reveal patient literacy levels, emotional distress, or treatment adherence. Topic modeling of clinical notes has been used to uncover disease trajectories and social influences , while BERTopic introduced class-based TF–IDF representations that enhance interpretability of thematic structures. Recent zero-shot and few-shot learning studies demonstrate the feasibility of adapting pre-trained models to new health communication tasks with minimal annotation effort.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "Despite these promising advances, existing computational research typically isolates communicative behaviors or SDoH rather than modeling them jointly. This separation stands in contrast to sociocultural constructivist theories and the Structural Influence Model (SIM), which emphasize the deep interdependence of communication, social structure, and health outcomes . Few NLP frameworks integrate these dimensions within a unified modeling paradigm, and even fewer address the overlapping, multi-label nature of patient-authored text.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p003",
+          "text": "Together, these limitations underscore the need for domain-adapted frameworks that integrate contextual language modeling, thematic structure, and multi-label prediction to capture the full breadth of patient voice. PVminer is designed to fill this methodological gap.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "section",
+      "title": "Materials and Methods",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "This section outlines the core NLP task for PVminer. We first introduce the multi-institutional datasets and its demographic composition, followed by the annotation design. Second, we show the hierarchical schema used to characterize patient voice elements. The detailed definitions are shown in Appendix A. Third, we formally define the multi-label multi-class classification task that underlies PVminer’s learning objective. Then, we show the methodology.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s006_t001",
+          "caption": "Demographic Distribution across Datasets. Some short terms are used: For the Sex, M is Male and F is Famale; For the Race, W is White, B is Black, A is Asian and O is Others.",
+          "label": "tab:demographics",
+          "raw_latex": "\\begin{table*}[!t]\n\\centering\n\\caption{Demographic Distribution across Datasets. Some short terms are used: For the Sex, M is Male and F is Famale; For the Race, W is White, B is Black, A is Asian and O is Others.}\n\\label{tab:demographics}\n\\renewcommand{\\arraystretch}{1.1}\n\\begin{tabular}{l|cc|cccc|c}\n\\hline\n\\textbf{Dataset} & \\textbf{Sex (M)} & \\textbf{Sex (F)} & \\textbf{Race(W)} & \\textbf{Race(B)} & \\textbf{Race(A)} & \\textbf{Race(O)} & \\textbf{Ethnicity(Hispanic)} \\\\ \n\\hline\n\\textbf{YNHH} & 81 (38\\%) & 132 (62\\%) & 152 (71\\%) & 35 (16\\%) & 11 (5\\%) & 15 (7\\%) & 30 (14\\%) \\\\\n\\textbf{TXACC Woven} & 29 (48\\%) & 32 (52\\%) & 8 (13\\%) & 6 (10\\%) & 4 (7\\%) & 43 (70\\%) & 24 (39\\%) \\\\\n\\textbf{TXACC Bethesda} & 71 (47\\%) & 79 (53\\%) & 20 (13\\%) & 15 (10\\%) & 9 (6\\%) & 106 (71\\%) & 60 (40\\%) \\\\\n\\textbf{Survey} & 38 (26\\%) & 109 (74\\%) & 109 (74\\%) & 8 (5\\%) & 19 (13\\%) & 11 (8\\%) & 8 (5\\%) \\\\\n\\textbf{Total} & 219 (38\\%) & 352 (62\\%) & 289 (51\\%) & 64 (11\\%) & 43 (8\\%) & 175 (31\\%) & 122 (21\\%) \\\\\n\\hline\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: Demographic Distribution across Datasets. Some short terms are used: For the Sex, M is Male and F is Famale; For the Race, W is White, B is Black, A is Asian and O is Others.\nDataset | Sex (M) | Sex (F) | Race(W) | Race(B) | Race(A) | Race(O) | Ethnicity(Hispanic)\nYNHH | 81 (38\\%) | 132 (62\\%) | 152 (71\\%) | 35 (16\\%) | 11 (5\\%) | 15 (7\\%) | 30 (14\\%)\nTXACC Woven | 29 (48\\%) | 32 (52\\%) | 8 (13\\%) | 6 (10\\%) | 4 (7\\%) | 43 (70\\%) | 24 (39\\%)\nTXACC Bethesda | 71 (47\\%) | 79 (53\\%) | 20 (13\\%) | 15 (10\\%) | 9 (6\\%) | 106 (71\\%) | 60 (40\\%)\nSurvey | 38 (26\\%) | 109 (74\\%) | 109 (74\\%) | 8 (5\\%) | 19 (13\\%) | 11 (8\\%) | 8 (5\\%)\nTotal | 219 (38\\%) | 352 (62\\%) | 289 (51\\%) | 64 (11\\%) | 43 (8\\%) | 175 (31\\%) | 122 (21\\%)",
+          "rows": [
+            [
+              "Dataset",
+              "Sex (M)",
+              "Sex (F)",
+              "Race(W)",
+              "Race(B)",
+              "Race(A)",
+              "Race(O)",
+              "Ethnicity(Hispanic)"
+            ],
+            [
+              "YNHH",
+              "81 (38\\%)",
+              "132 (62\\%)",
+              "152 (71\\%)",
+              "35 (16\\%)",
+              "11 (5\\%)",
+              "15 (7\\%)",
+              "30 (14\\%)"
+            ],
+            [
+              "TXACC Woven",
+              "29 (48\\%)",
+              "32 (52\\%)",
+              "8 (13\\%)",
+              "6 (10\\%)",
+              "4 (7\\%)",
+              "43 (70\\%)",
+              "24 (39\\%)"
+            ],
+            [
+              "TXACC Bethesda",
+              "71 (47\\%)",
+              "79 (53\\%)",
+              "20 (13\\%)",
+              "15 (10\\%)",
+              "9 (6\\%)",
+              "106 (71\\%)",
+              "60 (40\\%)"
+            ],
+            [
+              "Survey",
+              "38 (26\\%)",
+              "109 (74\\%)",
+              "109 (74\\%)",
+              "8 (5\\%)",
+              "19 (13\\%)",
+              "11 (8\\%)",
+              "8 (5\\%)"
+            ],
+            [
+              "Total",
+              "219 (38\\%)",
+              "352 (62\\%)",
+              "289 (51\\%)",
+              "64 (11\\%)",
+              "43 (8\\%)",
+              "175 (31\\%)",
+              "122 (21\\%)"
+            ]
+          ],
+          "numbers": [
+            "1.1",
+            "81",
+            "38",
+            "132",
+            "62",
+            "152",
+            "71",
+            "35",
+            "16",
+            "11",
+            "5",
+            "15",
+            "7",
+            "30",
+            "14",
+            "29",
+            "48",
+            "32",
+            "52",
+            "8",
+            "13",
+            "6",
+            "10",
+            "4",
+            "7",
+            "43",
+            "70",
+            "24",
+            "39",
+            "71",
+            "47",
+            "79",
+            "53",
+            "20",
+            "13",
+            "15",
+            "10",
+            "9",
+            "6",
+            "106",
+            "71",
+            "60",
+            "40",
+            "38",
+            "26",
+            "109",
+            "74",
+            "109",
+            "74",
+            "8",
+            "5",
+            "19",
+            "13",
+            "11",
+            "8",
+            "8",
+            "5",
+            "219",
+            "38",
+            "352",
+            "62",
+            "289",
+            "51",
+            "64",
+            "11",
+            "43",
+            "8",
+            "175",
+            "31",
+            "122",
+            "21"
+          ]
+        },
+        {
+          "table_id": "s006_t002",
+          "caption": "The statistics of the annotated secure message",
+          "label": "tab:message_stats",
+          "raw_latex": "\\begin{table}[!t]\n\\centering\n\\caption{The statistics of the annotated secure message}\n\\label{tab:message_stats}\n\\small\n\\renewcommand{\\arraystretch}{1.1}\n\\begin{tabular}{l|l}\n\\hline\n\\textbf{Item} & \\textbf{Information} \\\\\n\\hline\n\n\\#Messages & 1137 \\\\\n\\#Provider's Message & 380 \\\\\n\\#Patient's Message & 757 \\\\\n\\#Total Words & 46038 \\\\\nAve. Words $\\pm$ std & 40.49 $\\pm$ 32.84 \\\\\nMax Words & 261 \\\\\n\\hline\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: The statistics of the annotated secure message\nItem | Information\n\\#Messages | 1137\n\\#Provider's Message | 380\n\\#Patient's Message | 757\n\\#Total Words | 46038\nAve. Words std | 40.49 32.84\nMax Words | 261",
+          "rows": [
+            [
+              "Item",
+              "Information"
+            ],
+            [
+              "\\#Messages",
+              "1137"
+            ],
+            [
+              "\\#Provider's Message",
+              "380"
+            ],
+            [
+              "\\#Patient's Message",
+              "757"
+            ],
+            [
+              "\\#Total Words",
+              "46038"
+            ],
+            [
+              "Ave. Words std",
+              "40.49 32.84"
+            ],
+            [
+              "Max Words",
+              "261"
+            ]
+          ],
+          "numbers": [
+            "1.1",
+            "1137",
+            "380",
+            "757",
+            "46038",
+            "40.49",
+            "32.84",
+            "261"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Dataset Overview and Demographics",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "Our analysis is based on a corpus of patient-generated communication text compiled from multiple data sources, including electronic patient messages and survey responses collected through ongoing patient-centered outcomes research initiatives. Some provider responses in the electronic patient-provider communication system are also included. Each document represents a unique instance of the patient voice, capturing individuals’ patient-provider communication dynamics.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "Our annotated dataset comprises patient-generated messages collected from multiple sources, including secure patient-provider communications from Yale New Haven Health (YNHH), charitable clinics affiliated with the Texas Association for Charitable Clinics (TXACC), and patient survey responses. The TXACC data include messages from Woven Health and Bethesda Health Clinic, two charitable clinics based in Texas that serve diverse patient populations and contribute linguistic and cultural variability to the dataset. Across all sources, the annotated corpus includes 571 unique patients and a smaller number of providers, the majority of whom are affiliated with YNHH.",
+          "numbers": [
+            {
+              "value": "571",
+              "context": "Across all sources, the annotated corpus includes 571 unique patients and a smaller number of providers, the majority of whom are affiliated with YNHH."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "Table [ref:tab:demographics] summarizes the demographic composition of the annotated dataset. The corpus includes 571 unique patients representing diverse racial, gender, and ethnic backgrounds, with 62\\% identifying as female and 21\\% reporting Hispanic ethnicity. Racial distribution included 51\\% White, 11\\% Black or African American, 8\\% Asian, and 30\\% Other or mixed race. This diversity ensures that PVminer models capture a broad range of linguistic and cultural expressions of health experience.",
+          "numbers": [
+            {
+              "value": "571",
+              "context": "The corpus includes 571 unique patients representing diverse racial, gender, and ethnic backgrounds, with 62\\% identifying as female and 21\\% reporting Hispanic ethnicity."
+            },
+            {
+              "value": "62",
+              "context": "The corpus includes 571 unique patients representing diverse racial, gender, and ethnic backgrounds, with 62\\% identifying as female and 21\\% reporting Hispanic ethnicity."
+            },
+            {
+              "value": "21",
+              "context": "The corpus includes 571 unique patients representing diverse racial, gender, and ethnic backgrounds, with 62\\% identifying as female and 21\\% reporting Hispanic ethnicity."
+            },
+            {
+              "value": "51",
+              "context": "Racial distribution included 51\\% White, 11\\% Black or African American, 8\\% Asian, and 30\\% Other or mixed race."
+            },
+            {
+              "value": "11",
+              "context": "Racial distribution included 51\\% White, 11\\% Black or African American, 8\\% Asian, and 30\\% Other or mixed race."
+            },
+            {
+              "value": "8",
+              "context": "Racial distribution included 51\\% White, 11\\% Black or African American, 8\\% Asian, and 30\\% Other or mixed race."
+            },
+            {
+              "value": "30",
+              "context": "Racial distribution included 51\\% White, 11\\% Black or African American, 8\\% Asian, and 30\\% Other or mixed race."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p004",
+          "text": "Table [ref:tab:message_stats] presents statistics for the annotated subset used in the model development. The dataset comprises 1,137 patient-authored text totaling 46,038 words, with an average of 40.5 32.8 words per message and a maximum length of 261 words. Because each participant may contribute multiple single messages or threads of messages, message counts exceed the number of unique patients. This dataset provides sufficient linguistic variability to support robust fine-tuning and generalization of domain-specific transformer models.",
+          "numbers": [
+            {
+              "value": "1,137",
+              "context": "The dataset comprises 1,137 patient-authored text totaling 46,038 words, with an average of 40.5 32.8 words per message and a maximum length of 261 words."
+            },
+            {
+              "value": "46,038",
+              "context": "The dataset comprises 1,137 patient-authored text totaling 46,038 words, with an average of 40.5 32.8 words per message and a maximum length of 261 words."
+            },
+            {
+              "value": "40.5",
+              "context": "The dataset comprises 1,137 patient-authored text totaling 46,038 words, with an average of 40.5 32.8 words per message and a maximum length of 261 words."
+            },
+            {
+              "value": "32.8",
+              "context": "The dataset comprises 1,137 patient-authored text totaling 46,038 words, with an average of 40.5 32.8 words per message and a maximum length of 261 words."
+            },
+            {
+              "value": "261",
+              "context": "The dataset comprises 1,137 patient-authored text totaling 46,038 words, with an average of 40.5 32.8 words per message and a maximum length of 261 words."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "PV Codebook and Annotation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "We developed a new PV-coding manual and lexicon that we used to annotate the messages and the survey data. Each message was annotated by domain experts trained in health communication and informatics using the eHOST platform . To ensure consistency, annotation proceeded iteratively through calibration meetings and consensus reviews. Difficult or ambiguous cases were resolved through group discussion, and the definitions of codes were refined through weekly quality-control sessions.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "The final PV coding manual schema captures the multidimensional nature of the patient voice through a two-level hierarchy:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p003",
+          "text": "Codes: High-level domains representing broad communicative or social functions of the PV (e.g., Partnership, Shared Decision-Making, Socioemotional Support, and Social Determinants of Health). Subcodes: Fine-grained categories specifying the intent or contextual nuance within each Code (e.g., Appreciation, Connection, Economic Stability, or Access to Care).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p004",
+          "text": "Each unique combination of a Code and Subcode forms a Combo label. The PV manual including codes and subcodes along with there definitions are described in details in Appendix A. Figure [ref:fig:code_dist]–[ref:fig:combo_dist] summarize the empirical distributions of Codes, Subcodes, and Combos in the annotated corpus.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsection",
+      "title": "Task Formulation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "We formulate patient voice extraction as a multi-label, multi-class classification task, reflecting the fact that a single patient message may simultaneously convey multiple communicative behaviors and social determinants.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "Let M = \\ m_1, m_2, , m_n\\ denote the corpus of patient-authored messages, and let L = \\ l_1, l_2, , l_L\\ represent the complete set of Combo categories, where each Combo corresponds to a unique pairing of a Code and a Subcode. For each message m_i , the model produces a vector of real-valued logits \\[ z_i = [z_ i,1 , z_ i,2 , , z_ i,L ], \\] where each element z_ i,j reflects the model’s confidence for assigning label l_j to message m_i .",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Let M = \\ m_1, m_2, , m_n\\ denote the corpus of patient-authored messages, and let L = \\ l_1, l_2, , l_L\\ represent the complete set of Combo categories, where each Combo corresponds to a unique pairing of a Code and a Subcode."
+            },
+            {
+              "value": "2",
+              "context": "Let M = \\ m_1, m_2, , m_n\\ denote the corpus of patient-authored messages, and let L = \\ l_1, l_2, , l_L\\ represent the complete set of Combo categories, where each Combo corresponds to a unique pairing of a Code and a Subcode."
+            },
+            {
+              "value": "1",
+              "context": "Let M = \\ m_1, m_2, , m_n\\ denote the corpus of patient-authored messages, and let L = \\ l_1, l_2, , l_L\\ represent the complete set of Combo categories, where each Combo corresponds to a unique pairing of a Code and a Subcode."
+            },
+            {
+              "value": "2",
+              "context": "Let M = \\ m_1, m_2, , m_n\\ denote the corpus of patient-authored messages, and let L = \\ l_1, l_2, , l_L\\ represent the complete set of Combo categories, where each Combo corresponds to a unique pairing of a Code and a Subcode."
+            },
+            {
+              "value": "1",
+              "context": "For each message m_i , the model produces a vector of real-valued logits \\[ z_i = [z_ i,1 , z_ i,2 , , z_ i,L ], \\] where each element z_ i,j reflects the model’s confidence for assigning label l_j to message m_i ."
+            },
+            {
+              "value": "2",
+              "context": "For each message m_i , the model produces a vector of real-valued logits \\[ z_i = [z_ i,1 , z_ i,2 , , z_ i,L ], \\] where each element z_ i,j reflects the model’s confidence for assigning label l_j to message m_i ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p003",
+          "text": "An element-wise sigmoid function is applied to transform logits into probabilities, \\[ p_i = [p_ i,1 , p_ i,2 , , p_ i,L ], \\] where each p_ i,j [0,1] represents the estimated likelihood that message m_i expresses the communicative or social intent associated with Combo l_j .",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "An element-wise sigmoid function is applied to transform logits into probabilities, \\[ p_i = [p_ i,1 , p_ i,2 , , p_ i,L ], \\] where each p_ i,j [0,1] represents the estimated likelihood that message m_i expresses the communicative or social intent associated with Combo l_j ."
+            },
+            {
+              "value": "2",
+              "context": "An element-wise sigmoid function is applied to transform logits into probabilities, \\[ p_i = [p_ i,1 , p_ i,2 , , p_ i,L ], \\] where each p_ i,j [0,1] represents the estimated likelihood that message m_i expresses the communicative or social intent associated with Combo l_j ."
+            },
+            {
+              "value": "0,1",
+              "context": "An element-wise sigmoid function is applied to transform logits into probabilities, \\[ p_i = [p_ i,1 , p_ i,2 , , p_ i,L ], \\] where each p_ i,j [0,1] represents the estimated likelihood that message m_i expresses the communicative or social intent associated with Combo l_j ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p004",
+          "text": "Unlike single-label classification, this formulation allows multiple labels to be active for the same message, capturing the co-occurrence of related behaviors. For example, a single message may simultaneously convey appreciation (Partnership: Gratitude) and describe a financial challenge (SDOH: Economic Stability). To obtain discrete predictions, a fixed threshold (0.5) is applied to each probability, yielding a multi-hot label vector \\[ y _i \\ 0,1\\ ^L \\]",
+          "numbers": [
+            {
+              "value": "0.5",
+              "context": "To obtain discrete predictions, a fixed threshold (0.5) is applied to each probability, yielding a multi-hot label vector \\[ y _i \\ 0,1\\ ^L \\]"
+            },
+            {
+              "value": "0,1",
+              "context": "To obtain discrete predictions, a fixed threshold (0.5) is applied to each probability, yielding a multi-hot label vector \\[ y _i \\ 0,1\\ ^L \\]"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p005",
+          "text": "The overall learning objective is therefore to estimate a mapping \\[ f: M \\ 0,1\\ ^L \\] which assigns each message a multi-hot label vector over all possible PV categories. Predicted Combo labels are subsequently decomposed into their corresponding Code and Subcode representations for downstream analysis and evaluation.",
+          "numbers": [
+            {
+              "value": "0,1",
+              "context": "The overall learning objective is therefore to estimate a mapping \\[ f: M \\ 0,1\\ ^L \\] which assigns each message a multi-hot label vector over all possible PV categories."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p006",
+          "text": "This formulation enables systematic, large-scale quantification of patient voice by converting nuanced, context-dependent narratives into structured representations that can be compared and analyzed across individuals and populations.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s009_t001",
+          "caption": "Representative topics learned by the PV-Topic-BERT model. Topics reflect clinical, communication, and social themes commonly found in patient-authored messages.",
+          "label": "tab:topics",
+          "raw_latex": "\\begin{table*}[!t]\n\\centering\n\\caption{Representative topics learned by the PV-Topic-BERT model. Topics reflect clinical, communication, and social themes commonly found in patient-authored messages.}\n\\label{tab:topics}\n\\small\n\\renewcommand{\\arraystretch}{1.15}\n\\begin{tabular}{p{1.4cm} p{13.3cm}}\n\\hline\n\\textbf{Topic ID} & \\textbf{Top Keywords} \\\\\n\\hline\n0   & bloodwork, draw, blood, quest, orders, lab, station, tests \\\\\n1   & vaccine, booster, flu, shot, vaccination, pfizer, moderna \\\\\n3   & stool, diarrhea, bowel, constipation, abdominal, movements \\\\\n4   & thyroid, tsh, levothyroxine, synthroid, mcg, thyroidectomy \\\\\n5   & uti, bladder, urine, culture, urinary, antibiotics, burning \\\\\n10  & mri, radiology, imaging, brain, scan, appointment \\\\\n14  & welcome, appreciate, thank, perfect, much, great \\\\\n20  & works, 3pm, 11am, thursday, noon, anytime, schedule \\\\\n26  & foods, vegetables, oil, cheese, meals, diet, nausea \\\\\n29  & authorization, insurance, approved, covered, denied, company \\\\\n\\hline\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: Representative topics learned by the PV-Topic-BERT model. Topics reflect clinical, communication, and social themes commonly found in patient-authored messages.",
+          "rows": [],
+          "numbers": [
+            "1.15",
+            "1.4",
+            "13.3",
+            "0",
+            "1",
+            "3",
+            "4",
+            "5",
+            "10",
+            "14",
+            "20",
+            "3",
+            "11",
+            "26",
+            "29"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "PVminer Framework Overview",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "To provide a clear overview of our methodology, we first describe the pre-training of PV-BERT models, which are domain-adapted language models trained on a large corpus of unlabeled patient-authored messages. We then introduce PV-Topic-BERT, a topic-informed encoder constructed using BERTopic representations derived from the same corpus to capture latent thematic structure. Next, we describe the topic-augmented fine-tuning pipeline used to adapt all pre-trained models, including baseline BERT variants, for multi-label patient voice classification. These components collectively form PVminer. The overall workflow is illustrated in Fig. [ref:flowchart]. While PVminer is optimized using our pre-trained PV-BERT models, its modular architecture allows any BERT-family encoder to be substituted into the same pipeline.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Pre-training Domain-Adapted BERT Models: PV-BERT-base and PV-BERT-large",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "BERT, a general-purpose language model, was originally trained on English Wikipedia and BookCorpus. Building on this foundation, numerous domain-adapted variants have been introduced, trained on biomedical, clinical, or scientific corpora. However, these corpora contain domain-specific language that differs substantially from the conversational and context-rich nature of patient-authored communication. Furthermore, the conceptual complexity of patient-generated messages and the limited availability of labeled data motivate the need for leveraging large-scale unlabeled in-domain text for effective domain adaptation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "To address this challenge, we pre-trained two domain-specific language models using a corpus of unlabeled patient-provider messages collected from YNHH. These messages varied widely in length, with the longest exceeding 2,750 words. For preprocessing, we applied the Punkt sentence tokenizer from the Natural Language Toolkit (NLTK) to segment messages into shorter text units. This procedure produced 6,764,518 segments, each treated as an independent training instance. To satisfy BERT’s maximum input length of 512 tokens (including special tokens), we filtered all segments to a maximum of 510 tokens. A small number of very long segments could not be split further and were removed.",
+          "numbers": [
+            {
+              "value": "2,750",
+              "context": "These messages varied widely in length, with the longest exceeding 2,750 words."
+            },
+            {
+              "value": "6,764",
+              "context": "This procedure produced 6,764,518 segments, each treated as an independent training instance."
+            },
+            {
+              "value": "518",
+              "context": "This procedure produced 6,764,518 segments, each treated as an independent training instance."
+            },
+            {
+              "value": "512",
+              "context": "To satisfy BERT’s maximum input length of 512 tokens (including special tokens), we filtered all segments to a maximum of 510 tokens."
+            },
+            {
+              "value": "510",
+              "context": "To satisfy BERT’s maximum input length of 512 tokens (including special tokens), we filtered all segments to a maximum of 510 tokens."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p003",
+          "text": "We initialized pre-training from two standard checkpoints, bert-base-uncased and bert-large-uncased , producing two domain-adapted variants: PV-BERT-base and PV-BERT-large. Tokenization was performed using the WordPiece algorithm , which mitigates out-of-vocabulary issues by decomposing rare words into subword units. Both models were trained using the masked language modeling objective for 600 K iterations with an initial learning rate of 5 10^ -5 , weight decay of 0.01, and a masking probability of 0.15. An iteration corresponds to one optimizer update step.",
+          "numbers": [
+            {
+              "value": "600",
+              "context": "Both models were trained using the masked language modeling objective for 600 K iterations with an initial learning rate of 5 10^ -5 , weight decay of 0.01, and a masking probability of 0.15."
+            },
+            {
+              "value": "5",
+              "context": "Both models were trained using the masked language modeling objective for 600 K iterations with an initial learning rate of 5 10^ -5 , weight decay of 0.01, and a masking probability of 0.15."
+            },
+            {
+              "value": "10",
+              "context": "Both models were trained using the masked language modeling objective for 600 K iterations with an initial learning rate of 5 10^ -5 , weight decay of 0.01, and a masking probability of 0.15."
+            },
+            {
+              "value": "-5",
+              "context": "Both models were trained using the masked language modeling objective for 600 K iterations with an initial learning rate of 5 10^ -5 , weight decay of 0.01, and a masking probability of 0.15."
+            },
+            {
+              "value": "0.01",
+              "context": "Both models were trained using the masked language modeling objective for 600 K iterations with an initial learning rate of 5 10^ -5 , weight decay of 0.01, and a masking probability of 0.15."
+            },
+            {
+              "value": "0.15",
+              "context": "Both models were trained using the masked language modeling objective for 600 K iterations with an initial learning rate of 5 10^ -5 , weight decay of 0.01, and a masking probability of 0.15."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p004",
+          "text": "Training was conducted on two NVIDIA A100 GPUs (80 GB each), with a batch size of 64 per device. Under these settings, PV-BERT-base converged in 3 days, while PV-BERT-large required 7 days. Unless otherwise noted, all remaining hyperparameters followed standard defaults.",
+          "numbers": [
+            {
+              "value": "00",
+              "context": "Training was conducted on two NVIDIA A100 GPUs (80 GB each), with a batch size of 64 per device."
+            },
+            {
+              "value": "80",
+              "context": "Training was conducted on two NVIDIA A100 GPUs (80 GB each), with a batch size of 64 per device."
+            },
+            {
+              "value": "64",
+              "context": "Training was conducted on two NVIDIA A100 GPUs (80 GB each), with a batch size of 64 per device."
+            },
+            {
+              "value": "3",
+              "context": "Under these settings, PV-BERT-base converged in 3 days, while PV-BERT-large required 7 days."
+            },
+            {
+              "value": "7",
+              "context": "Under these settings, PV-BERT-base converged in 3 days, while PV-BERT-large required 7 days."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "Pre-training Topic Model: PV-Topic-BERT",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "To capture latent thematic structure in patient-provider messages, we constructed a domain-specific topic model using the BERTopic framework . BERTopic integrates transformer-based embeddings, dimensionality reduction through UMAP, density-based clustering with HDBSCAN, and class-based TF-IDF to generate coherent and interpretable topics from unstructured text. For sentence-level embeddings, we employed the pre-trained MiniLM-L6-v2 model from the Sentence Transformers library, which provides an effective balance between representational quality and computational efficiency.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "The model was trained on 500 K unlabeled and non-deidentified patient-generated messages collected from the same health system as our annotated dataset. This corpus reflects authentic, real-world patient communication and provides a rich foundation for unsupervised topic discovery.",
+          "numbers": [
+            {
+              "value": "500",
+              "context": "The model was trained on 500 K unlabeled and non-deidentified patient-generated messages collected from the same health system as our annotated dataset."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p003",
+          "text": "Unlike traditional topic models such as LDA, which require specifying the number of topics in advance, BERTopic leverages HDBSCAN to automatically infer the number of clusters from the density of the embedded space. Prior to clustering, UMAP was applied to reduce dimensionality while preserving local semantic structure, facilitating the ability of HDBSCAN to identify coherent clusters. The resulting model excluded outlier topics labeled as -1. Through pre-training, we get the PV-Topic-BERT model.",
+          "numbers": [
+            {
+              "value": "-1",
+              "context": "The resulting model excluded outlier topics labeled as -1."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p004",
+          "text": "This pre-trained PV-Topic-BERT model serves two roles within PVminer. First, it is used to obtain topic distributions and class-based TF-IDF representations that augment encoder representations during fine-tuning. Second, these topic assignments are used in the inference process, enabling the classifier to jointly understand richer context and broader thematic structure to make the decision. A sample of representative topics is shown in Table [ref:tab:topics], illustrating clinically meaningful themes such as laboratory testing, imaging, medication management, appointment coordination, and COVID-related inquiries.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Fine-tuning PV-BERT-base and PV-BERT-large for Patient Voice Classification",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "Following pre-training, all PVminer components were fine-tuned on the downstream task of patient voice classification. This task was formulated as a multi-label multi-class sequence classification problem, where each message may express multiple communicative behaviors, social factors, or combined patterns. The annotated dataset described in Table [ref:tab:message_stats] was randomly split into training and testing sets using an 80/20 ratio. To make sure the occurrence of all the classes, we applied iterative stratification , an extension of stratified sampling for multi-label data.",
+          "numbers": [
+            {
+              "value": "80",
+              "context": "The annotated dataset described in Table [ref:tab:message_stats] was randomly split into training and testing sets using an 80/20 ratio."
+            },
+            {
+              "value": "20",
+              "context": "The annotated dataset described in Table [ref:tab:message_stats] was randomly split into training and testing sets using an 80/20 ratio."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "For input preparation, messages were tokenized using the same WordPiece tokenizer as the pre-trained encoders. All inputs remained within the 510-token limit in the training; thus, no truncation was needed. This ensured that full message content was provided to the model during fine-tuning.",
+          "numbers": [
+            {
+              "value": "510",
+              "context": "All inputs remained within the 510-token limit in the training; thus, no truncation was needed."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "To construct the output space, all unique combinations of Codes and corresponding Subcodes were mapped to integer indices. Each message was encoded as a multi-hot vector indicating the presence of one or more labels. During inference, predicted binary vectors were converted back to their label representations and decomposed into their corresponding Code, Subcode and Combo components for evaluation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p004",
+          "text": "Fine-tuning was implemented using the Hugging Face Transformers library. Models were optimized with a learning rate of 5 10^ -5 , a batch size of 8, weight decay of 0.01, and linear learning rate decay with a warm-up ratio of 0.1. Training ran for up to 75 epochs with early stopping based on validation F1 score. To maintain interpretability and reproducibility, we explicitly specified the label2id and id2label mappings in the model configuration.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "Models were optimized with a learning rate of 5 10^ -5 , a batch size of 8, weight decay of 0.01, and linear learning rate decay with a warm-up ratio of 0.1."
+            },
+            {
+              "value": "10",
+              "context": "Models were optimized with a learning rate of 5 10^ -5 , a batch size of 8, weight decay of 0.01, and linear learning rate decay with a warm-up ratio of 0.1."
+            },
+            {
+              "value": "-5",
+              "context": "Models were optimized with a learning rate of 5 10^ -5 , a batch size of 8, weight decay of 0.01, and linear learning rate decay with a warm-up ratio of 0.1."
+            },
+            {
+              "value": "8",
+              "context": "Models were optimized with a learning rate of 5 10^ -5 , a batch size of 8, weight decay of 0.01, and linear learning rate decay with a warm-up ratio of 0.1."
+            },
+            {
+              "value": "0.01",
+              "context": "Models were optimized with a learning rate of 5 10^ -5 , a batch size of 8, weight decay of 0.01, and linear learning rate decay with a warm-up ratio of 0.1."
+            },
+            {
+              "value": "0.1",
+              "context": "Models were optimized with a learning rate of 5 10^ -5 , a batch size of 8, weight decay of 0.01, and linear learning rate decay with a warm-up ratio of 0.1."
+            },
+            {
+              "value": "75",
+              "context": "Training ran for up to 75 epochs with early stopping based on validation F1 score."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p005",
+          "text": "Each message includes metadata indicating whether it was written by a patient or a provider. We encoded this information by prepending a special token (e.g., [PATIENT] or [PROVIDER]) to the message text before tokenization. This allows the model to capture role-specific communication patterns, such as patient needs versus provider directives, and improves classification in short or ambiguous messages. Empirically, including author identity yielded consistent performance gains (see the Ablation study section).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p006",
+          "text": "To integrate thematic information, we augmented each message with topic cues derived from our PV-Topic-BERT model. For every input message, PV-Topic-BERT assigned the most likely topic, from which we extracted the top three keywords. These keywords were appended to the message text before tokenization, providing high-level semantic signals that enrich sparse or context-limited inputs.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p007",
+          "text": "Topic keywords help disambiguate short messages by linking them to broader themes learned from unlabeled data. For example, a message such as ``I am not feeling well today'' may be ambiguous on its own, but becomes more informative when paired with topic keywords such as ``chemo, fatigue, nausea.'' By combining surface-level text with latent thematic cues, PVminer leverages both explicit linguistic content and underlying semantic structure to improve multi-label classification performance.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p008",
+          "text": "Overall, this fine-tuning pipeline enables PVminer to adapt domain-specific language representations to the multi-layered nature of patient voice expression, integrating contextual embeddings, author identity, and topic-derived semantic structure.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "section",
+      "title": "Experiments and Results",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "subsection",
+      "title": "Experimental Settings",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "To evaluate PVminer, we employ two domain-specific pre-trained encoders, PV-BERT-base and PV-BERT-large. Both encoders are used within the complete PVminer framework, in which topic keywords derived from the BERTopic model are appended to each input message during fine-tuning. Because topic-aware augmentation is a core component of PVminer, we do not separately evaluate standalone PV-BERT variants without topic enrichment. All reported results therefore reflect the full PVminer design.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s015_p002",
+          "text": "We compare PVminer with both components PV-Topic-BERT and variants PV-BERT-base and PV-BERT-large against a range of widely used pre-trained transformer models from general-domain, biomedical, clinical, and scientific NLP. Baseline encoders include BERT-base and BERT-large , BioBERT , ClinicalBERT , SapBERT , SciBERT , and TwHIN-BERT . All baseline models are obtained from their official Hugging Face, and the identifiers reported in Tables [ref:tab:code]--[ref:tab:combo] (e.g., dmis-lab/biobert-v1.1) correspond exactly to the official model repositories. We attempted to fine-tune Twitter/twhin-bert-large; however, the model failed to converge across multiple trials and was therefore excluded. Only the base version of TwHIN-BERT is reported.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "All baseline models are obtained from their official Hugging Face, and the identifiers reported in Tables [ref:tab:code]--[ref:tab:combo] (e.g., dmis-lab/biobert-v1.1) correspond exactly to the official model repositories."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p003",
+          "text": "All models are fine-tuned for up to 75 epochs using the default training configuration unless otherwise specified. The results in Tables [ref:tab:code]--[ref:tab:combo] thus represent PVminer instantiated with different pre-trained encoders.",
+          "numbers": [
+            {
+              "value": "75",
+              "context": "All models are fine-tuned for up to 75 epochs using the default training configuration unless otherwise specified."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p004",
+          "text": "This experimental setup enables two complementary evaluations: (1) assessing the effectiveness of domain-specific pre-training combined with topic-aware augmentation for structured patient voice detection, and (2) comparing PV-BERT-base and PV-BERT-large against general-domain, biomedical, and clinical pre-trained models to demonstrate both the benefits of in-domain adaptation and the extensibility of the PVminer framework across related NLP settings.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "This experimental setup enables two complementary evaluations: (1) assessing the effectiveness of domain-specific pre-training combined with topic-aware augmentation for structured patient voice detection, and (2) comparing PV-BERT-base and PV-BERT-large against general-domain, biomedical, and clinical pre-trained models to demonstrate both the benefits of in-domain adaptation and the extensibility of the PVminer framework across related NLP settings."
+            },
+            {
+              "value": "2",
+              "context": "This experimental setup enables two complementary evaluations: (1) assessing the effectiveness of domain-specific pre-training combined with topic-aware augmentation for structured patient voice detection, and (2) comparing PV-BERT-base and PV-BERT-large against general-domain, biomedical, and clinical pre-trained models to demonstrate both the benefits of in-domain adaptation and the extensibility of the PVminer framework across related NLP settings."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "subsection",
+      "title": "Evaluation Metric",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "We evaluate model performance using micro-averaged Precision, Recall, and F1-score, which are well suited for imbalanced multi-label classification settings where label frequencies vary substantially. These metrics aggregate contributions from all labels and all instances, providing a global assessment of classification performance.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s016_p002",
+          "text": "Each metric is computed across all message-level predictions as follows:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s016_p003",
+          "text": "Here, y _i and y_i denote the predicted and gold label sets for message m_i , respectively. We report these metrics separately for each prediction task: Code classification, Subcode classification, and Combo classification, all of which are formulated as multi-label prediction problems.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s016_e001",
+          "raw_latex": "\\begin{equation}\n    precision = \\frac{\\sum_i |\\hat{y}_i \\cap y_i|}{\\sum_i |\\hat{y}_i|}\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s016_e002",
+          "raw_latex": "\\begin{equation}\n    recall = \\frac{\\sum_i |\\hat{y}_i \\cap y_i|}{\\sum_i |y_i|}\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s016_e003",
+          "raw_latex": "\\begin{equation}\n    F1 = \\frac{2 \\times precision_{\\mu} \\times recall_{\\mu}}{precision_{\\mu} + recall_{\\mu}}\n\\end{equation}",
+          "numbers": [
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s017",
+      "level": "subsection",
+      "title": "Comparing PVminer Performance vs Other Models",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "subsubsection",
+      "title": "PVminer - Code Classification",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "Table [ref:tab:code] reports model performance on the Code-level classification task within the unified PVminer framework. Because all encoders are evaluated using the same topic-augmented architecture, the results reflect differences between pre-training strategies while simultaneously illustrating the overall effectiveness of PVminer itself.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s018_p002",
+          "text": "Across all encoders, PVminer achieves strong absolute performance, with every model reaching an F1-score around 80\\%. Given the complexity of multi-label communication coding and the inherent ambiguity of patient-authored messages, these scores indicate that PVminer provides a stable and effective framework for structured patient voice extraction. The consistently high results across diverse pre-trained models also demonstrate that PVminer generalizes well regardless of encoder origin (general-domain, biomedical, or scientific).",
+          "numbers": [
+            {
+              "value": "80",
+              "context": "Across all encoders, PVminer achieves strong absolute performance, with every model reaching an F1-score around 80\\%."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p003",
+          "text": "Among the baseline encoders, the general-domain BERT models perform particularly well, with BERT-base achieving an F1-score of 80.97\\% and BERT-large achieving 80.21\\%. These values exceed those of biomedical and scientific transformers such as BioBERT (78.64\\%), SciBERT (78.65\\%), and SapBERT (77.87\\%). This pattern suggests that conversational patient language aligns more closely with general-domain text than with biomedical literature, and it further highlights the importance of domain alignment in pre-training.",
+          "numbers": [
+            {
+              "value": "80.97",
+              "context": "Among the baseline encoders, the general-domain BERT models perform particularly well, with BERT-base achieving an F1-score of 80.97\\% and BERT-large achieving 80.21\\%."
+            },
+            {
+              "value": "80.21",
+              "context": "Among the baseline encoders, the general-domain BERT models perform particularly well, with BERT-base achieving an F1-score of 80.97\\% and BERT-large achieving 80.21\\%."
+            },
+            {
+              "value": "78.64",
+              "context": "These values exceed those of biomedical and scientific transformers such as BioBERT (78.64\\%), SciBERT (78.65\\%), and SapBERT (77.87\\%)."
+            },
+            {
+              "value": "78.65",
+              "context": "These values exceed those of biomedical and scientific transformers such as BioBERT (78.64\\%), SciBERT (78.65\\%), and SapBERT (77.87\\%)."
+            },
+            {
+              "value": "77.87",
+              "context": "These values exceed those of biomedical and scientific transformers such as BioBERT (78.64\\%), SciBERT (78.65\\%), and SapBERT (77.87\\%)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p004",
+          "text": "The strongest results come from our domain-specific encoders, PV-BERT-base and PV-BERT-large, which are pre-trained on large-scale patient-provider communication. The base variant achieves an F1-score of 81.20\\%, surpassing all baseline models. The large variant delivers the best overall performance, reaching Precision = 89.47\\%, Recall = 76.11\\%, and F1 = 82.25\\%. Because all models share the same PVminer architecture and topic augmentation, these improvements directly reflect the value of pre-training on patient-generated text.",
+          "numbers": [
+            {
+              "value": "81.20",
+              "context": "The base variant achieves an F1-score of 81.20\\%, surpassing all baseline models."
+            },
+            {
+              "value": "89.47",
+              "context": "The large variant delivers the best overall performance, reaching Precision = 89.47\\%, Recall = 76.11\\%, and F1 = 82.25\\%."
+            },
+            {
+              "value": "76.11",
+              "context": "The large variant delivers the best overall performance, reaching Precision = 89.47\\%, Recall = 76.11\\%, and F1 = 82.25\\%."
+            },
+            {
+              "value": "82.25",
+              "context": "The large variant delivers the best overall performance, reaching Precision = 89.47\\%, Recall = 76.11\\%, and F1 = 82.25\\%."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p005",
+          "text": "Partnership behaviors were most frequent, reflecting patients’ strong emphasis on collaborative and informational exchanges. SDoH-related content, particularly Economic Stability and Access to Services, also appeared frequently, highlighting the contextual richness of patient narratives.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s018_p006",
+          "text": "Taken together, the results confirm two key findings: (1) PVminer is an effective framework for interpreting patient voice, achieving consistently strong performance across all encoders; and (2) domain-specific pre-training on patient-provider communication data yields the most accurate and reliable representations for capturing communicative intent in secure messages.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Taken together, the results confirm two key findings: (1) PVminer is an effective framework for interpreting patient voice, achieving consistently strong performance across all encoders; and (2) domain-specific pre-training on patient-provider communication data yields the most accurate and reliable representations for capturing communicative intent in secure messages."
+            },
+            {
+              "value": "2",
+              "context": "Taken together, the results confirm two key findings: (1) PVminer is an effective framework for interpreting patient voice, achieving consistently strong performance across all encoders; and (2) domain-specific pre-training on patient-provider communication data yields the most accurate and reliable representations for capturing communicative intent in secure messages."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s018_t001",
+          "caption": "Model performance on Code-level classification. Each reported result is averaged over five independent runs. Mean and standard deviation are provided to indicate the variability of each method. The best mean value in each column is highlighted in bold. All models are inside the PVminer.",
+          "label": "tab:code",
+          "raw_latex": "\\begin{table*}[!t]\n\\centering\n\\caption{Model performance on Code-level classification. Each reported result is averaged over five independent runs. Mean and standard deviation are provided to indicate the variability of each method. The best mean value in each column is highlighted in bold. All models are inside the PVminer.}\n\\label{tab:code}\n\\small\n\\renewcommand{\\arraystretch}{1.1}\n\\begin{tabular}{>{\\raggedright\\arraybackslash}p{3.8cm}|cc|cc|cc}\n\\hline\n\\textbf{Model} & \\textbf{Precision$_{mean}$} & \\textbf{Precision$_{std}$} &\n\\textbf{Recall$_{mean}$} & \\textbf{Recall$_{std}$} & \\textbf{F1$_{mean}$} & \\textbf{F1$_{std}$} \\\\\n\\hline\n\\makecell[l]{dmis-lab/biobert-\\\\v1.1} & 86.95 & 0.24 & 71.78 & 0.70 & 78.64 & 0.49 \\\\\n\\hline\n\\makecell[l]{allenai/scibert\\_\\\\scivocab\\_uncased} & 85.96 & 0.45 & 72.50 & 0.95 & 78.65 & 0.38 \\\\\n\\hline\n\\makecell[l]{emilyalsentzer/\\\\Bio\\_ClinicalBERT} & 86.52 & 0.44 & 70.64 & 0.86 & 77.77 & 0.39 \\\\\n\\hline\n\\makecell[l]{cambridgeltl/SapBERT-\\\\from-PubMedBERT-fulltext} & 84.93 & 0.30 & 71.90 & 0.52 & 77.87 & 0.42 \\\\\n\\hline\nbert-base-uncased & 88.52 & 0.64 & 74.61 & 0.47 & 80.97 & 0.05 \\\\\n\\hline\nbert-large-uncased & 86.01 & 0.70 & 75.15 & 1.77 & 80.21 & 1.25 \\\\\n\\hline\n\\makecell[l]{Twitter/twhin-\\\\bert-base} & 85.56 & 1.21 & 74.37 & 0.39 & 79.57 & 0.47 \\\\\n\\hline\nPV-BERT-base & 88.75 & 1.04 & 74.85 & 0.68 & \\textbf{81.20} & 0.30 \\\\\n\\hline\nPV-BERT-large & 89.47 & 0.62 & 76.11 & 0.95 & \\textbf{82.25} & 0.33 \\\\\n\\hline\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: Model performance on Code-level classification. Each reported result is averaged over five independent runs. Mean and standard deviation are provided to indicate the variability of each method. The best mean value in each column is highlighted in bold. All models are inside the PVminer.",
+          "rows": [],
+          "numbers": [
+            "1.1",
+            "3.8",
+            "1",
+            "86.95",
+            "0.24",
+            "71.78",
+            "0.70",
+            "78.64",
+            "0.49",
+            "85.96",
+            "0.45",
+            "72.50",
+            "0.95",
+            "78.65",
+            "0.38",
+            "86.52",
+            "0.44",
+            "70.64",
+            "0.86",
+            "77.77",
+            "0.39",
+            "84.93",
+            "0.30",
+            "71.90",
+            "0.52",
+            "77.87",
+            "0.42",
+            "88.52",
+            "0.64",
+            "74.61",
+            "0.47",
+            "80.97",
+            "0.05",
+            "86.01",
+            "0.70",
+            "75.15",
+            "1.77",
+            "80.21",
+            "1.25",
+            "85.56",
+            "1.21",
+            "74.37",
+            "0.39",
+            "79.57",
+            "0.47",
+            "88.75",
+            "1.04",
+            "74.85",
+            "0.68",
+            "81.20",
+            "0.30",
+            "89.47",
+            "0.62",
+            "76.11",
+            "0.95",
+            "82.25",
+            "0.33"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "subsubsection",
+      "title": "PVminer - Subcode Classification",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s019_p001",
+          "text": "Table [ref:tab:subcode] reports the performance of all evaluated encoders on the Subcode-level classification task within the PVminer framework. As expected, performance drops slightly compared to Code-level prediction due to the finer granularity and larger label space of subcodes. Many subcodes capture subtle distinctions in communicative intent (e.g., different types of requests, updates, or contextual qualifiers), making this task inherently more challenging. Despite this increased difficulty, PVminer maintains strong overall performance across all encoder families, again demonstrating the robustness of the framework.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p002",
+          "text": "Among the baseline encoders, the general-domain BERT models provide the strongest results, with BERT-base achieving an F1-score of 78.18\\% and BERT-large achieving 78.15\\%. Biomedical and scientific domain models show slightly lower performance: BioBERT reaches an F1-score of 76.99\\%, SciBERT yields 76.97\\%, and SapBERT achieves 75.94\\%. Although these models incorporate extensive biomedical knowledge, their pre-training corpora do not reflect the conversational and context-rich nature of patient-authored communication, which likely limits their ability to capture fine-grained subcode distinctions.",
+          "numbers": [
+            {
+              "value": "78.18",
+              "context": "Among the baseline encoders, the general-domain BERT models provide the strongest results, with BERT-base achieving an F1-score of 78.18\\% and BERT-large achieving 78.15\\%."
+            },
+            {
+              "value": "78.15",
+              "context": "Among the baseline encoders, the general-domain BERT models provide the strongest results, with BERT-base achieving an F1-score of 78.18\\% and BERT-large achieving 78.15\\%."
+            },
+            {
+              "value": "76.99",
+              "context": "Biomedical and scientific domain models show slightly lower performance: BioBERT reaches an F1-score of 76.99\\%, SciBERT yields 76.97\\%, and SapBERT achieves 75.94\\%."
+            },
+            {
+              "value": "76.97",
+              "context": "Biomedical and scientific domain models show slightly lower performance: BioBERT reaches an F1-score of 76.99\\%, SciBERT yields 76.97\\%, and SapBERT achieves 75.94\\%."
+            },
+            {
+              "value": "75.94",
+              "context": "Biomedical and scientific domain models show slightly lower performance: BioBERT reaches an F1-score of 76.99\\%, SciBERT yields 76.97\\%, and SapBERT achieves 75.94\\%."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p003",
+          "text": "Our domain-specific models provide the highest overall performance. The PV-BERT-base encoder achieves the best results across all metrics, with Precision = 84.17\\%, Recall = 76.48\\%, and F1 = 80.14\\%. The PV-BERT-large variant performs closely behind (F1 = 79.84\\%), showing strong Recall (77.28\\%) but slightly lower Precision. This pattern suggests that the larger model may capture broader semantic context, while the base variant provides a tighter fit for fine-grained communicative cues.",
+          "numbers": [
+            {
+              "value": "84.17",
+              "context": "The PV-BERT-base encoder achieves the best results across all metrics, with Precision = 84.17\\%, Recall = 76.48\\%, and F1 = 80.14\\%."
+            },
+            {
+              "value": "76.48",
+              "context": "The PV-BERT-base encoder achieves the best results across all metrics, with Precision = 84.17\\%, Recall = 76.48\\%, and F1 = 80.14\\%."
+            },
+            {
+              "value": "80.14",
+              "context": "The PV-BERT-base encoder achieves the best results across all metrics, with Precision = 84.17\\%, Recall = 76.48\\%, and F1 = 80.14\\%."
+            },
+            {
+              "value": "79.84",
+              "context": "The PV-BERT-large variant performs closely behind (F1 = 79.84\\%), showing strong Recall (77.28\\%) but slightly lower Precision."
+            },
+            {
+              "value": "77.28",
+              "context": "The PV-BERT-large variant performs closely behind (F1 = 79.84\\%), showing strong Recall (77.28\\%) but slightly lower Precision."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p004",
+          "text": "Because all models operate within the same PVminer pipeline, these results highlight two key conclusions. First, PVminer consistently achieves high absolute performance on a complex multi-label task, indicating that topic-augmented, domain-aware modeling is effective for structured patient voice extraction. Second, domain-specific pre-training on patient-provider messages yields the most accurate and reliable representations for distinguishing subcode categories. The strong performance of PV-BERT-base in particular underscores the value of aligning pre-training corpora with the linguistic characteristics of patient-generated text.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s019_t001",
+          "caption": "Model performance on Subcode-level classification. Each reported result is averaged over five independent runs. Mean and standard deviation are provided to indicate the variability of each method. The best mean value in each column is highlighted in bold. All models are inside the PVminer.",
+          "label": "tab:subcode",
+          "raw_latex": "\\begin{table*}[!t]\n\\centering\n\\caption{Model performance on Subcode-level classification. Each reported result is averaged over five independent runs. Mean and standard deviation are provided to indicate the variability of each method. The best mean value in each column is highlighted in bold. All models are inside the PVminer.}\n\\label{tab:subcode}\n\\small\n\\renewcommand{\\arraystretch}{1.1}\n\\begin{tabular}{>{\\raggedright\\arraybackslash}p{3.8cm}|cc|cc|cc}\n\\hline\n\\textbf{Model} & \\textbf{Precision$_{mean}$} & \\textbf{Precision$_{std}$} &\n\\textbf{Recall$_{mean}$} & \\textbf{Recall$_{std}$} & \\textbf{F1$_{mean}$} & \\textbf{F1$_{std}$} \\\\\n\\hline\n\\makecell[l]{dmis-lab/biobert-\\\\v1.1} & 81.65 & 0.39 & 72.85 & 1.47 & 76.99 & 0.83 \\\\\n\\hline\n\\makecell[l]{allenai/scibert\\_\\\\scivocab\\_uncased} & 81.07 & 0.48 & 73.27 & 0.75 & 76.97 & 0.59 \\\\\n\\hline\n\\makecell[l]{emilyalsentzer/\\\\Bio\\_ClinicalBERT} & 81.50 & 0.96 & 71.63 & 1.05 & 76.24 & 0.84 \\\\\n\\hline\n\\makecell[l]{cambridgeltl/SapBERT-\\\\from-PubMedBERT-fulltext} & 80.09 & 0.30 & 72.20 & 0.42 & 75.94 & 0.37 \\\\\n\\hline\nbert-base-uncased & 81.90 & 0.93 & 74.80 & 1.33 & 78.18 & 0.95 \\\\\n\\hline\nbert-large-uncased & 80.88 & 1.48 & 75.64 & 3.63 & 78.15 & 2.63 \\\\\n\\hline\n\\makecell[l]{Twitter/twhin-\\\\bert-base} & 81.14 & 0.79 & 76.52 & 0.09 & 78.76 & 0.33 \\\\\n\\hline\nPV-BERT-base & 84.17 & 0.90 & 76.48 & 0.38 & \\textbf{80.14} & 0.35 \\\\\n\\hline\nPV-BERT-large & 82.58 & 0.53 & 77.28 & 0.38 & \\textbf{79.84} & 0.19 \\\\\n\\hline\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: Model performance on Subcode-level classification. Each reported result is averaged over five independent runs. Mean and standard deviation are provided to indicate the variability of each method. The best mean value in each column is highlighted in bold. All models are inside the PVminer.",
+          "rows": [],
+          "numbers": [
+            "1.1",
+            "3.8",
+            "1",
+            "81.65",
+            "0.39",
+            "72.85",
+            "1.47",
+            "76.99",
+            "0.83",
+            "81.07",
+            "0.48",
+            "73.27",
+            "0.75",
+            "76.97",
+            "0.59",
+            "81.50",
+            "0.96",
+            "71.63",
+            "1.05",
+            "76.24",
+            "0.84",
+            "80.09",
+            "0.30",
+            "72.20",
+            "0.42",
+            "75.94",
+            "0.37",
+            "81.90",
+            "0.93",
+            "74.80",
+            "1.33",
+            "78.18",
+            "0.95",
+            "80.88",
+            "1.48",
+            "75.64",
+            "3.63",
+            "78.15",
+            "2.63",
+            "81.14",
+            "0.79",
+            "76.52",
+            "0.09",
+            "78.76",
+            "0.33",
+            "84.17",
+            "0.90",
+            "76.48",
+            "0.38",
+            "80.14",
+            "0.35",
+            "82.58",
+            "0.53",
+            "77.28",
+            "0.38",
+            "79.84",
+            "0.19"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s020",
+      "level": "subsubsection",
+      "title": "PVminer - Combo classification",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s020_p001",
+          "text": "Table [ref:tab:combo] summarizes model performance on the Combo-level classification task, which evaluates the ability to jointly predict both Code and Subcode labels. This task is the most challenging of the three, as it requires capturing interactions across multiple communicative dimensions and accurately modeling subtle dependencies within composite labels. As a result, all models show moderately lower performance compared to Code- or Subcode-level prediction.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s020_p002",
+          "text": "Among the baseline encoders within the PVminer framework, the general-domain BERT-base model achieves the strongest performance (F1 = 76.47\\%), followed closely by TwHIN-BERT (F1 = 76.24\\%). BERT-large performs slightly lower, likely due to its tendency toward overfitting or sensitivity to the relatively small annotated dataset. Biomedical and scientific encoders again lag behind, with BioBERT (F1 = 74.70\\%) and SciBERT (F1 = 74.61\\%) performing comparably and SapBERT showing the lowest baseline performance (F1 = 73.66\\%). These results reinforce the observation that models pre-trained on biomedical literature do not fully capture the conversational structure and narrative style of patient-generated messages.",
+          "numbers": [
+            {
+              "value": "76.47",
+              "context": "Among the baseline encoders within the PVminer framework, the general-domain BERT-base model achieves the strongest performance (F1 = 76.47\\%), followed closely by TwHIN-BERT (F1 = 76.24\\%)."
+            },
+            {
+              "value": "76.24",
+              "context": "Among the baseline encoders within the PVminer framework, the general-domain BERT-base model achieves the strongest performance (F1 = 76.47\\%), followed closely by TwHIN-BERT (F1 = 76.24\\%)."
+            },
+            {
+              "value": "74.70",
+              "context": "Biomedical and scientific encoders again lag behind, with BioBERT (F1 = 74.70\\%) and SciBERT (F1 = 74.61\\%) performing comparably and SapBERT showing the lowest baseline performance (F1 = 73.66\\%)."
+            },
+            {
+              "value": "74.61",
+              "context": "Biomedical and scientific encoders again lag behind, with BioBERT (F1 = 74.70\\%) and SciBERT (F1 = 74.61\\%) performing comparably and SapBERT showing the lowest baseline performance (F1 = 73.66\\%)."
+            },
+            {
+              "value": "73.66",
+              "context": "Biomedical and scientific encoders again lag behind, with BioBERT (F1 = 74.70\\%) and SciBERT (F1 = 74.61\\%) performing comparably and SapBERT showing the lowest baseline performance (F1 = 73.66\\%)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p003",
+          "text": "Our domain-specific pre-trained encoders provide the strongest performance at this hierarchical level. The PV-BERT-base model attains Precision = 82.06\\%, Recall = 73.58\\%, and an overall F1-score of 77.58\\%. The larger model, PV-BERT-large, achieves the highest Recall (74.54\\%) and the best overall F1-score (77.87\\%), demonstrating improved ability to capture the combined semantic and functional structure of composite labels.",
+          "numbers": [
+            {
+              "value": "82.06",
+              "context": "The PV-BERT-base model attains Precision = 82.06\\%, Recall = 73.58\\%, and an overall F1-score of 77.58\\%."
+            },
+            {
+              "value": "73.58",
+              "context": "The PV-BERT-base model attains Precision = 82.06\\%, Recall = 73.58\\%, and an overall F1-score of 77.58\\%."
+            },
+            {
+              "value": "77.58",
+              "context": "The PV-BERT-base model attains Precision = 82.06\\%, Recall = 73.58\\%, and an overall F1-score of 77.58\\%."
+            },
+            {
+              "value": "74.54",
+              "context": "The larger model, PV-BERT-large, achieves the highest Recall (74.54\\%) and the best overall F1-score (77.87\\%), demonstrating improved ability to capture the combined semantic and functional structure of composite labels."
+            },
+            {
+              "value": "77.87",
+              "context": "The larger model, PV-BERT-large, achieves the highest Recall (74.54\\%) and the best overall F1-score (77.87\\%), demonstrating improved ability to capture the combined semantic and functional structure of composite labels."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p004",
+          "text": "Because all encoders operate within the same PVminer pipeline, these results highlight two key findings. First, PVminer achieves consistently strong performance on the most complex task in this study, with all models surpassing 73\\% F1 despite the expanded label space and multi-label dependencies. Second, domain-specific pre-training on large-scale patient-generated text yields the most accurate Composite label representations, confirming that PV-BERT encoders are better aligned with the linguistic and structural characteristics of patient-authored communication. Collectively, these results demonstrate that PVminer provides a robust and scalable framework for modeling the intertwined communicative and contextual signals that constitute the patient voice.",
+          "numbers": [
+            {
+              "value": "73",
+              "context": "First, PVminer achieves consistently strong performance on the most complex task in this study, with all models surpassing 73\\% F1 despite the expanded label space and multi-label dependencies."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s020_t001",
+          "caption": "Model performance on Combo-level classification. Each reported result is averaged over five independent runs. Mean and standard deviation are provided to indicate the variability of each method. The best mean value in each column is highlighted in bold. All models are inside the PVminer.",
+          "label": "tab:combo",
+          "raw_latex": "\\begin{table*}[!t]\n\\centering\n\\caption{Model performance on Combo-level classification. Each reported result is averaged over five independent runs. Mean and standard deviation are provided to indicate the variability of each method. The best mean value in each column is highlighted in bold. All models are inside the PVminer.}\n\\label{tab:combo}\n\\small\n\\renewcommand{\\arraystretch}{1.1}\n\\begin{tabular}{>{\\raggedright\\arraybackslash}p{3.8cm}|cc|cc|cc}\n\\hline\n\\textbf{Model} & \\textbf{Precision$_{mean}$} & \\textbf{Precision$_{std}$} &\n\\textbf{Recall$_{mean}$} & \\textbf{Recall$_{std}$} & \\textbf{F1$_{mean}$} & \\textbf{F1$_{std}$} \\\\\n\\hline\n\\makecell[l]{dmis-lab/biobert-\\\\v1.1} & 79.67 & 0.46 & 70.32 & 1.17 & 74.70 & 0.68 \\\\\n\\hline\n\\makecell[l]{allenai/scibert\\_\\\\scivocab\\_uncased} & 79.16 & 0.32 & 70.55 & 0.69 & 74.61 & 0.50 \\\\\n\\hline\n\\makecell[l]{emilyalsentzer/\\\\Bio\\_ClinicalBERT} & 79.45 & 0.64 & 69.63 & 0.70 & 74.21 & 0.49 \\\\\n\\hline\n\\makecell[l]{cambridgeltl/SapBERT-\\\\from-PubMedBERT-fulltext} & 78.01 & 0.07 & 69.76 & 0.00 & 73.66 & 0.03 \\\\\n\\hline\nbert-base-uncased & 80.74 & 0.36 & 72.63 & 0.92 & 76.47 & 0.52 \\\\\n\\hline\nbert-large-uncased & 78.63 & 1.25 & 72.56 & 3.82 & 75.45 & 2.64 \\\\\n\\hline\n\\makecell[l]{Twitter/twhin-\\\\bert-base} & 79.21 & 0.79 & 73.48 & 0.09 & 76.24 & 0.34 \\\\\n\\hline\nPV-BERT-base & 82.06 & 0.95 & 73.58 & 0.26 & \\textbf{77.58} & 0.30 \\\\\n\\hline\nPV-BERT-large & 81.53 & 0.45 & 74.54 & 0.57 & \\textbf{77.87} & 0.17 \\\\\n\\hline\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: Model performance on Combo-level classification. Each reported result is averaged over five independent runs. Mean and standard deviation are provided to indicate the variability of each method. The best mean value in each column is highlighted in bold. All models are inside the PVminer.",
+          "rows": [],
+          "numbers": [
+            "1.1",
+            "3.8",
+            "1",
+            "79.67",
+            "0.46",
+            "70.32",
+            "1.17",
+            "74.70",
+            "0.68",
+            "79.16",
+            "0.32",
+            "70.55",
+            "0.69",
+            "74.61",
+            "0.50",
+            "79.45",
+            "0.64",
+            "69.63",
+            "0.70",
+            "74.21",
+            "0.49",
+            "78.01",
+            "0.07",
+            "69.76",
+            "0.00",
+            "73.66",
+            "0.03",
+            "80.74",
+            "0.36",
+            "72.63",
+            "0.92",
+            "76.47",
+            "0.52",
+            "78.63",
+            "1.25",
+            "72.56",
+            "3.82",
+            "75.45",
+            "2.64",
+            "79.21",
+            "0.79",
+            "73.48",
+            "0.09",
+            "76.24",
+            "0.34",
+            "82.06",
+            "0.95",
+            "73.58",
+            "0.26",
+            "77.58",
+            "0.30",
+            "81.53",
+            "0.45",
+            "74.54",
+            "0.57",
+            "77.87",
+            "0.17"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s021",
+      "level": "subsection",
+      "title": "Analyzing PV-BERT-large Performance",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s022",
+      "level": "subsubsection",
+      "title": "Code-level analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s022_p001",
+          "text": "Table [ref:tab:classlevel] reports the class-level performance of the domain-adapted PV-BERT-large encoder within the PVminer framework for Code-level classification. The model achieves strong overall performance (F1 = 82.25 \\%), with high precision (89.47 \\%) and robust recall (76.11 \\%). Class-specific scores, however, vary substantially, reflecting differences in label frequency, semantic ambiguity, and the linguistic consistency of each communication category.",
+          "numbers": [
+            {
+              "value": "82.25",
+              "context": "The model achieves strong overall performance (F1 = 82.25 \\%), with high precision (89.47 \\%) and robust recall (76.11 \\%)."
+            },
+            {
+              "value": "89.47",
+              "context": "The model achieves strong overall performance (F1 = 82.25 \\%), with high precision (89.47 \\%) and robust recall (76.11 \\%)."
+            },
+            {
+              "value": "76.11",
+              "context": "The model achieves strong overall performance (F1 = 82.25 \\%), with high precision (89.47 \\%) and robust recall (76.11 \\%)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p002",
+          "text": "The highest-performing categories include PartnershipPatient (F1 = 90.93 \\%) and PartnershipProvider (F1 = 92.04 \\%). These categories tend to contain explicit and formulaic communicative acts such as acknowledgements, expressions of thanks, and confirmations (e.g., ``thank you for your help,'' ``I appreciate the explanation,'' or ``that makes sense''). Because these behaviors use consistent phrasing and appear frequently in the corpus, the model identifies them reliably. The model also performs well on SDOH (F1 = 83.17 \\%), indicating strong ability to detect social and contextual signals embedded in patient narratives. Many SDOH expressions are lexically grounded, such as references to financial hardship or access barriers (e.g., ``I cannot afford the medication'' or ``I do not have transportation to the clinic''), which supports consistent recognition.",
+          "numbers": [
+            {
+              "value": "90.93",
+              "context": "The highest-performing categories include PartnershipPatient (F1 = 90.93 \\%) and PartnershipProvider (F1 = 92.04 \\%)."
+            },
+            {
+              "value": "92.04",
+              "context": "The highest-performing categories include PartnershipPatient (F1 = 90.93 \\%) and PartnershipProvider (F1 = 92.04 \\%)."
+            },
+            {
+              "value": "83.17",
+              "context": "The model also performs well on SDOH (F1 = 83.17 \\%), indicating strong ability to detect social and contextual signals embedded in patient narratives."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p003",
+          "text": "Performance is more moderate in categories with broader linguistic variability. CareCoordination\\-Patient and Care\\-Coordination\\-Provider, with F1-scores around 72 \\%, contain diverse expressions related to scheduling, referrals, logistics, and navigation of the health system. SocioEmotional\\-Behaviour (F1 = 74.67 \\%) shows similar patterns, consistent with the subtle and context-dependent nature of affective language.",
+          "numbers": [
+            {
+              "value": "72",
+              "context": "CareCoordination\\-Patient and Care\\-Coordination\\-Provider, with F1-scores around 72 \\%, contain diverse expressions related to scheduling, referrals, logistics, and navigation of the health system."
+            },
+            {
+              "value": "74.67",
+              "context": "SocioEmotional\\-Behaviour (F1 = 74.67 \\%) shows similar patterns, consistent with the subtle and context-dependent nature of affective language."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p004",
+          "text": "The most challenging categories involve shared decision-making. SharedDecision\\-Patient (F1 = 72.32 \\%) already shows reduced performance, and SharedDecision\\-Provider exhibits the lowest category-level result (F1 = 45.75 \\%). These categories are both infrequent and conceptually complex. They often require inference about negotiations, treatment discussions, or implicit decision processes rather than explicit lexical cues, which contributes to higher variance across runs.",
+          "numbers": [
+            {
+              "value": "72.32",
+              "context": "SharedDecision\\-Patient (F1 = 72.32 \\%) already shows reduced performance, and SharedDecision\\-Provider exhibits the lowest category-level result (F1 = 45.75 \\%)."
+            },
+            {
+              "value": "45.75",
+              "context": "SharedDecision\\-Patient (F1 = 72.32 \\%) already shows reduced performance, and SharedDecision\\-Provider exhibits the lowest category-level result (F1 = 45.75 \\%)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p005",
+          "text": "Overall, these results show that PVminer is effective for discovering structured, frequent, and lexically salient communication behaviors in patient-provider messages. At the same time, categories that are sparse, semantically abstract, or heavily context-dependent remain challenging. Future work may explore data augmentation, hierarchical modeling, or incorporation of conversational context to further improve performance on underrepresented communication types.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s022_t001",
+          "caption": "Class-level performance metrics of the PV-BERT-large model on the Code-level classification task. Each reported result is averaged over five independent runs. Mean and standard deviation are provided to indicate the variability across runs.",
+          "label": "tab:classlevel",
+          "raw_latex": "\\begin{table*}[!t]\n\\centering\n\\caption{Class-level performance metrics of the PV-BERT-large model on the Code-level classification task. Each reported result is averaged over five independent runs. Mean and standard deviation are provided to indicate the variability across runs.}\n\n\\label{tab:classlevel}\n\\small\n\\renewcommand{\\arraystretch}{1.1}\n\\begin{tabular}{l|cc|cc|cc}\n\\hline\n\\textbf{Class Label} & \\textbf{Precision$_{mean}$} & \\textbf{Precision$_{std}$} & \n\\textbf{Recall$_{mean}$} & \\textbf{Recall$_{std}$} & \\textbf{F1$_{mean}$} & \\textbf{F1$_{std}$} \\\\\n\\hline\nAll & 89.47 & 0.76 & 76.11 & 1.16 & 82.25 & 0.41 \\\\\n\\hline\nCareCoordinationPatient & 86.44 & 7.40 & 62.39 & 1.48 & 72.33 & 1.75 \\\\\n\\hline\nCareCoordinationProvider & 76.60 & 1.56 & 68.57 & 2.86 & 72.35 & 2.02 \\\\\n\\hline\nPartnershipPatient & 93.16 & 0.71 & 88.81 & 1.21 & 90.93 & 0.30 \\\\\n\\hline\nPartnershipProvider & 97.97 & 1.86 & 86.81 & 1.10 & 92.04 & 0.62 \\\\\n\\hline\nSDOH & 89.63 & 2.22 & 77.60 & 0.47 & 83.17 & 0.68 \\\\\n\\hline\nSharedDecisionPatient & 89.07 & 3.86 & 60.95 & 1.65 & 72.32 & 0.16 \\\\\n\\hline\nSharedDecisionProvider & 57.79 & 7.23 & 38.46 & 10.18 & 45.75 & 8.06 \\\\\n\\hline\nSocioEmotionalBehaviour & 86.78 & 2.53 & 65.61 & 3.30 & 74.67 & 2.17 \\\\\n\\hline\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: Class-level performance metrics of the PV-BERT-large model on the Code-level classification task. Each reported result is averaged over five independent runs. Mean and standard deviation are provided to indicate the variability across runs.\nClass Label | Precision _ mean | Precision _ std | Recall _ mean | Recall _ std | F1 _ mean | F1 _ std\nAll | 89.47 | 0.76 | 76.11 | 1.16 | 82.25 | 0.41\nCareCoordinationPatient | 86.44 | 7.40 | 62.39 | 1.48 | 72.33 | 1.75\nCareCoordinationProvider | 76.60 | 1.56 | 68.57 | 2.86 | 72.35 | 2.02\nPartnershipPatient | 93.16 | 0.71 | 88.81 | 1.21 | 90.93 | 0.30\nPartnershipProvider | 97.97 | 1.86 | 86.81 | 1.10 | 92.04 | 0.62\nSDOH | 89.63 | 2.22 | 77.60 | 0.47 | 83.17 | 0.68\nSharedDecisionPatient | 89.07 | 3.86 | 60.95 | 1.65 | 72.32 | 0.16\nSharedDecisionProvider | 57.79 | 7.23 | 38.46 | 10.18 | 45.75 | 8.06\nSocioEmotionalBehaviour | 86.78 | 2.53 | 65.61 | 3.30 | 74.67 | 2.17",
+          "rows": [
+            [
+              "Class Label",
+              "Precision _ mean",
+              "Precision _ std",
+              "Recall _ mean",
+              "Recall _ std",
+              "F1 _ mean",
+              "F1 _ std"
+            ],
+            [
+              "All",
+              "89.47",
+              "0.76",
+              "76.11",
+              "1.16",
+              "82.25",
+              "0.41"
+            ],
+            [
+              "CareCoordinationPatient",
+              "86.44",
+              "7.40",
+              "62.39",
+              "1.48",
+              "72.33",
+              "1.75"
+            ],
+            [
+              "CareCoordinationProvider",
+              "76.60",
+              "1.56",
+              "68.57",
+              "2.86",
+              "72.35",
+              "2.02"
+            ],
+            [
+              "PartnershipPatient",
+              "93.16",
+              "0.71",
+              "88.81",
+              "1.21",
+              "90.93",
+              "0.30"
+            ],
+            [
+              "PartnershipProvider",
+              "97.97",
+              "1.86",
+              "86.81",
+              "1.10",
+              "92.04",
+              "0.62"
+            ],
+            [
+              "SDOH",
+              "89.63",
+              "2.22",
+              "77.60",
+              "0.47",
+              "83.17",
+              "0.68"
+            ],
+            [
+              "SharedDecisionPatient",
+              "89.07",
+              "3.86",
+              "60.95",
+              "1.65",
+              "72.32",
+              "0.16"
+            ],
+            [
+              "SharedDecisionProvider",
+              "57.79",
+              "7.23",
+              "38.46",
+              "10.18",
+              "45.75",
+              "8.06"
+            ],
+            [
+              "SocioEmotionalBehaviour",
+              "86.78",
+              "2.53",
+              "65.61",
+              "3.30",
+              "74.67",
+              "2.17"
+            ]
+          ],
+          "numbers": [
+            "1.1",
+            "89.47",
+            "0.76",
+            "76.11",
+            "1.16",
+            "82.25",
+            "0.41",
+            "86.44",
+            "7.40",
+            "62.39",
+            "1.48",
+            "72.33",
+            "1.75",
+            "76.60",
+            "1.56",
+            "68.57",
+            "2.86",
+            "72.35",
+            "2.02",
+            "93.16",
+            "0.71",
+            "88.81",
+            "1.21",
+            "90.93",
+            "0.30",
+            "97.97",
+            "1.86",
+            "86.81",
+            "1.10",
+            "92.04",
+            "0.62",
+            "89.63",
+            "2.22",
+            "77.60",
+            "0.47",
+            "83.17",
+            "0.68",
+            "89.07",
+            "3.86",
+            "60.95",
+            "1.65",
+            "72.32",
+            "0.16",
+            "57.79",
+            "7.23",
+            "38.46",
+            "10.18",
+            "45.75",
+            "8.06",
+            "86.78",
+            "2.53",
+            "65.61",
+            "3.30",
+            "74.67",
+            "2.17"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s023",
+      "level": "subsubsection",
+      "title": "SubCode Level Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s023_p001",
+          "text": "Table [ref:tab:subcode_detail] presents detailed class-level results of the PV-BERT-large model on the secure message Subcode-level classification task. The model achieves a micro-averaged F1-score of 79.84 \\%, with strong overall precision (82.58 \\%) and recall (77.28 \\%). Substantial variability appears across individual subcodes, reflecting differences in label frequency, semantic clarity, and the complexity of communicative intent within each category.",
+          "numbers": [
+            {
+              "value": "79.84",
+              "context": "The model achieves a micro-averaged F1-score of 79.84 \\%, with strong overall precision (82.58 \\%) and recall (77.28 \\%)."
+            },
+            {
+              "value": "82.58",
+              "context": "The model achieves a micro-averaged F1-score of 79.84 \\%, with strong overall precision (82.58 \\%) and recall (77.28 \\%)."
+            },
+            {
+              "value": "77.28",
+              "context": "The model achieves a micro-averaged F1-score of 79.84 \\%, with strong overall precision (82.58 \\%) and recall (77.28 \\%)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s023_p002",
+          "text": "The model performs particularly well on well-structured and frequently observed behaviors such as salutation (F1 = 100.00 \\%), signoff (F1 = 94.58 \\%), clinical care (F1 = 87.03 \\%), alignment (F1 = 84.85 \\%), and connection (F1 = 82.90 \\%). These subcodes often include consistent lexical or syntactic patterns, such as closing phrases, care instructions, or supportive alignment statements, which facilitate reliable identification. Strong performance is also observed in activeParticipation (F1 = 81.99 \\%) and maintainCommunication (F1 = 79.73 \\%), both of which capture patient engagement and ongoing conversational coordination.",
+          "numbers": [
+            {
+              "value": "100.00",
+              "context": "The model performs particularly well on well-structured and frequently observed behaviors such as salutation (F1 = 100.00 \\%), signoff (F1 = 94.58 \\%), clinical care (F1 = 87.03 \\%), alignment (F1 = 84.85 \\%), and connection (F1 = 82.90 \\%)."
+            },
+            {
+              "value": "94.58",
+              "context": "The model performs particularly well on well-structured and frequently observed behaviors such as salutation (F1 = 100.00 \\%), signoff (F1 = 94.58 \\%), clinical care (F1 = 87.03 \\%), alignment (F1 = 84.85 \\%), and connection (F1 = 82.90 \\%)."
+            },
+            {
+              "value": "87.03",
+              "context": "The model performs particularly well on well-structured and frequently observed behaviors such as salutation (F1 = 100.00 \\%), signoff (F1 = 94.58 \\%), clinical care (F1 = 87.03 \\%), alignment (F1 = 84.85 \\%), and connection (F1 = 82.90 \\%)."
+            },
+            {
+              "value": "84.85",
+              "context": "The model performs particularly well on well-structured and frequently observed behaviors such as salutation (F1 = 100.00 \\%), signoff (F1 = 94.58 \\%), clinical care (F1 = 87.03 \\%), alignment (F1 = 84.85 \\%), and connection (F1 = 82.90 \\%)."
+            },
+            {
+              "value": "82.90",
+              "context": "The model performs particularly well on well-structured and frequently observed behaviors such as salutation (F1 = 100.00 \\%), signoff (F1 = 94.58 \\%), clinical care (F1 = 87.03 \\%), alignment (F1 = 84.85 \\%), and connection (F1 = 82.90 \\%)."
+            },
+            {
+              "value": "81.99",
+              "context": "Strong performance is also observed in activeParticipation (F1 = 81.99 \\%) and maintainCommunication (F1 = 79.73 \\%), both of which capture patient engagement and ongoing conversational coordination."
+            },
+            {
+              "value": "79.73",
+              "context": "Strong performance is also observed in activeParticipation (F1 = 81.99 \\%) and maintainCommunication (F1 = 79.73 \\%), both of which capture patient engagement and ongoing conversational coordination."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s023_p003",
+          "text": "In contrast, several subcodes show low or zero F1-scores, usually due to extreme label sparsity or diffuse linguistic boundaries. Approval\\-slash\\-Reinforcement, build\\-trust, and acknowledgePatientExpertiseKnowledge receive no correct predictions because they contain too few instances for the model to learn meaningful patterns. Other subcodes show reduced but non-zero performance, including MakeDecision (F1 = 41.11 \\%), ShareOptions (F1 = 42.47 \\%), and EducationAccessAndQuality (F1 = 43.49 \\%). These categories often involve abstract reasoning, implicit negotiation, or domain knowledge about health literacy and shared decision-making, which makes them difficult to detect from message text alone.",
+          "numbers": [
+            {
+              "value": "41.11",
+              "context": "Other subcodes show reduced but non-zero performance, including MakeDecision (F1 = 41.11 \\%), ShareOptions (F1 = 42.47 \\%), and EducationAccessAndQuality (F1 = 43.49 \\%)."
+            },
+            {
+              "value": "42.47",
+              "context": "Other subcodes show reduced but non-zero performance, including MakeDecision (F1 = 41.11 \\%), ShareOptions (F1 = 42.47 \\%), and EducationAccessAndQuality (F1 = 43.49 \\%)."
+            },
+            {
+              "value": "43.49",
+              "context": "Other subcodes show reduced but non-zero performance, including MakeDecision (F1 = 41.11 \\%), ShareOptions (F1 = 42.47 \\%), and EducationAccessAndQuality (F1 = 43.49 \\%)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s023_p004",
+          "text": "Overall, the PV-BERT-large encoder within PVminer captures a wide range of communicative behaviors at the subcode level, especially those that are lexically grounded or structurally consistent. However, subcodes that are infrequent, semantically subtle, or highly context-dependent remain challenging. Future work may explore targeted sampling strategies, hierarchical modeling, or augmentation methods to improve performance on low-resource or conceptually complex communicative behaviors.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s023_t001",
+          "caption": "Detailed class-level performance of the PV-BERT-large model on Subcode categories. Each reported result is averaged over five independent runs. Mean and standard deviation are provided to indicate the variability across runs.",
+          "label": "tab:subcode_detail",
+          "raw_latex": "\\begin{table*}[!t]\n\\centering\n\n\\caption{Detailed class-level performance of the PV-BERT-large model on Subcode categories. Each reported result is averaged over five independent runs. Mean and standard deviation are provided to indicate the variability across runs.}\n\\label{tab:subcode_detail}\n\\small\n\\renewcommand{\\arraystretch}{1.1}\n\\begin{tabular}{l|cc|cc|cc}\n\\hline\n\\textbf{Class Label} & \\textbf{Precision$_{mean}$} & \\textbf{Precision$_{std}$} &\n\\textbf{Recall$_{mean}$} & \\textbf{Recall$_{std}$} & \\textbf{F1$_{mean}$} & \\textbf{F1$_{std}$} \\\\\n\\hline\nAll & 82.58 & 0.65 & 77.28 & 0.46 & 79.84 & 0.23 \\\\\n\\hline\nAppreciation/Gratitude & 95.51 & 0.30 & 68.82 & 4.93 & 79.93 & 3.41 \\\\\n\\hline\nApproval/Reinforcement & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\\\\n\\hline\nApprovalofDecision/Reinforcement & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\\\\n\\hline\nClinical Care & 82.91 & 1.59 & 91.61 & 0.65 & 87.03 & 0.59 \\\\\n\\hline\nEconomicStability & 91.88 & 1.94 & 77.78 & 3.92 & 84.23 & 3.09 \\\\\n\\hline\nEducationAccessAndQuality & 72.22 & 25.46 & 33.33 & 14.43 & 43.49 & 12.28 \\\\\n\\hline\nExploreOptions & 72.42 & 10.45 & 41.67 & 0.00 & 52.73 & 2.78 \\\\\n\\hline\nHealthCareAccessAndQuality & 73.46 & 1.36 & 60.42 & 6.31 & 66.16 & 3.81 \\\\\n\\hline\nMakeDecision & 55.42 & 5.05 & 33.33 & 10.41 & 41.11 & 8.39 \\\\\n\\hline\nNeighborhoodAndBuiltEnvironment & 74.81 & 7.14 & 31.82 & 4.55 & 44.62 & 5.66 \\\\\n\\hline\nSeekingApproval & 81.75 & 7.40 & 61.11 & 2.41 & 69.91 & 4.24 \\\\\n\\hline\nShareOptions & 43.98 & 6.26 & 41.67 & 7.22 & 42.47 & 4.79 \\\\\n\\hline\nSocialAndCommunityContext & 85.31 & 1.16 & 83.33 & 7.43 & 84.23 & 4.43 \\\\\n\\hline\nacknowledgePatientExpertiseKnowledge & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\\\\n\\hline\nactiveParticipation/involvement & 75.23 & 1.04 & 90.11 & 1.90 & 81.99 & 1.39 \\\\\n\\hline\nalignment & 93.33 & 2.89 & 77.78 & 2.41 & 84.85 & 2.62 \\\\\n\\hline\nbuild trust & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\\\\n\\hline\ncheckingUnderstanding/clarification & 71.11 & 18.36 & 28.57 & 7.14 & 40.70 & 10.07 \\\\\n\\hline\nconnection & 85.17 & 2.02 & 80.77 & 0.00 & 82.90 & 0.95 \\\\\n\\hline\nexpressOpinions & 74.17 & 1.44 & 72.81 & 3.04 & 73.43 & 0.80 \\\\\n\\hline\ninviteCollabration & 64.77 & 0.65 & 63.33 & 3.33 & 64.02 & 1.78 \\\\\n\\hline\nmaintainCommunication & 82.01 & 6.42 & 77.78 & 2.75 & 79.73 & 3.12 \\\\\n\\hline\nrequestsForOpinion & 61.11 & 9.62 & 39.39 & 13.89 & 47.45 & 12.36 \\\\\n\\hline\nsalutation & 100.00 & 0.00 & 100.00 & 0.00 & 100.00 & 0.00 \\\\\n\\hline\nsignoff & 90.37 & 0.92 & 99.22 & 0.68 & 94.58 & 0.29 \\\\\n\\hline\nstatePreferences & 66.29 & 14.03 & 44.44 & 13.88 & 52.95 & 14.16 \\\\\n\\hline\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: Detailed class-level performance of the PV-BERT-large model on Subcode categories. Each reported result is averaged over five independent runs. Mean and standard deviation are provided to indicate the variability across runs.\nClass Label | Precision _ mean | Precision _ std | Recall _ mean | Recall _ std | F1 _ mean | F1 _ std\nAll | 82.58 | 0.65 | 77.28 | 0.46 | 79.84 | 0.23\nAppreciation/Gratitude | 95.51 | 0.30 | 68.82 | 4.93 | 79.93 | 3.41\nApproval/Reinforcement | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00\nApprovalofDecision/Reinforcement | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00\nClinical Care | 82.91 | 1.59 | 91.61 | 0.65 | 87.03 | 0.59\nEconomicStability | 91.88 | 1.94 | 77.78 | 3.92 | 84.23 | 3.09\nEducationAccessAndQuality | 72.22 | 25.46 | 33.33 | 14.43 | 43.49 | 12.28\nExploreOptions | 72.42 | 10.45 | 41.67 | 0.00 | 52.73 | 2.78\nHealthCareAccessAndQuality | 73.46 | 1.36 | 60.42 | 6.31 | 66.16 | 3.81\nMakeDecision | 55.42 | 5.05 | 33.33 | 10.41 | 41.11 | 8.39\nNeighborhoodAndBuiltEnvironment | 74.81 | 7.14 | 31.82 | 4.55 | 44.62 | 5.66",
+          "rows": [
+            [
+              "Class Label",
+              "Precision _ mean",
+              "Precision _ std",
+              "Recall _ mean",
+              "Recall _ std",
+              "F1 _ mean",
+              "F1 _ std"
+            ],
+            [
+              "All",
+              "82.58",
+              "0.65",
+              "77.28",
+              "0.46",
+              "79.84",
+              "0.23"
+            ],
+            [
+              "Appreciation/Gratitude",
+              "95.51",
+              "0.30",
+              "68.82",
+              "4.93",
+              "79.93",
+              "3.41"
+            ],
+            [
+              "Approval/Reinforcement",
+              "0.00",
+              "0.00",
+              "0.00",
+              "0.00",
+              "0.00",
+              "0.00"
+            ],
+            [
+              "ApprovalofDecision/Reinforcement",
+              "0.00",
+              "0.00",
+              "0.00",
+              "0.00",
+              "0.00",
+              "0.00"
+            ],
+            [
+              "Clinical Care",
+              "82.91",
+              "1.59",
+              "91.61",
+              "0.65",
+              "87.03",
+              "0.59"
+            ],
+            [
+              "EconomicStability",
+              "91.88",
+              "1.94",
+              "77.78",
+              "3.92",
+              "84.23",
+              "3.09"
+            ],
+            [
+              "EducationAccessAndQuality",
+              "72.22",
+              "25.46",
+              "33.33",
+              "14.43",
+              "43.49",
+              "12.28"
+            ],
+            [
+              "ExploreOptions",
+              "72.42",
+              "10.45",
+              "41.67",
+              "0.00",
+              "52.73",
+              "2.78"
+            ],
+            [
+              "HealthCareAccessAndQuality",
+              "73.46",
+              "1.36",
+              "60.42",
+              "6.31",
+              "66.16",
+              "3.81"
+            ],
+            [
+              "MakeDecision",
+              "55.42",
+              "5.05",
+              "33.33",
+              "10.41",
+              "41.11",
+              "8.39"
+            ],
+            [
+              "NeighborhoodAndBuiltEnvironment",
+              "74.81",
+              "7.14",
+              "31.82",
+              "4.55",
+              "44.62",
+              "5.66"
+            ],
+            [
+              "SeekingApproval",
+              "81.75",
+              "7.40",
+              "61.11",
+              "2.41",
+              "69.91",
+              "4.24"
+            ],
+            [
+              "ShareOptions",
+              "43.98",
+              "6.26",
+              "41.67",
+              "7.22",
+              "42.47",
+              "4.79"
+            ],
+            [
+              "SocialAndCommunityContext",
+              "85.31",
+              "1.16",
+              "83.33",
+              "7.43",
+              "84.23",
+              "4.43"
+            ],
+            [
+              "acknowledgePatientExpertiseKnowledge",
+              "0.00",
+              "0.00",
+              "0.00",
+              "0.00",
+              "0.00",
+              "0.00"
+            ],
+            [
+              "activeParticipation/involvement",
+              "75.23",
+              "1.04",
+              "90.11",
+              "1.90",
+              "81.99",
+              "1.39"
+            ],
+            [
+              "alignment",
+              "93.33",
+              "2.89",
+              "77.78",
+              "2.41",
+              "84.85",
+              "2.62"
+            ],
+            [
+              "build trust",
+              "0.00",
+              "0.00",
+              "0.00",
+              "0.00",
+              "0.00",
+              "0.00"
+            ],
+            [
+              "checkingUnderstanding/clarification",
+              "71.11",
+              "18.36",
+              "28.57",
+              "7.14",
+              "40.70",
+              "10.07"
+            ],
+            [
+              "connection",
+              "85.17",
+              "2.02",
+              "80.77",
+              "0.00",
+              "82.90",
+              "0.95"
+            ],
+            [
+              "expressOpinions",
+              "74.17",
+              "1.44",
+              "72.81",
+              "3.04",
+              "73.43",
+              "0.80"
+            ],
+            [
+              "inviteCollabration",
+              "64.77",
+              "0.65",
+              "63.33",
+              "3.33",
+              "64.02",
+              "1.78"
+            ],
+            [
+              "maintainCommunication",
+              "82.01",
+              "6.42",
+              "77.78",
+              "2.75",
+              "79.73",
+              "3.12"
+            ],
+            [
+              "requestsForOpinion",
+              "61.11",
+              "9.62",
+              "39.39",
+              "13.89",
+              "47.45",
+              "12.36"
+            ],
+            [
+              "salutation",
+              "100.00",
+              "0.00",
+              "100.00",
+              "0.00",
+              "100.00",
+              "0.00"
+            ],
+            [
+              "signoff",
+              "90.37",
+              "0.92",
+              "99.22",
+              "0.68",
+              "94.58",
+              "0.29"
+            ],
+            [
+              "statePreferences",
+              "66.29",
+              "14.03",
+              "44.44",
+              "13.88",
+              "52.95",
+              "14.16"
+            ]
+          ],
+          "numbers": [
+            "1.1",
+            "82.58",
+            "0.65",
+            "77.28",
+            "0.46",
+            "79.84",
+            "0.23",
+            "95.51",
+            "0.30",
+            "68.82",
+            "4.93",
+            "79.93",
+            "3.41",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "82.91",
+            "1.59",
+            "91.61",
+            "0.65",
+            "87.03",
+            "0.59",
+            "91.88",
+            "1.94",
+            "77.78",
+            "3.92",
+            "84.23",
+            "3.09",
+            "72.22",
+            "25.46",
+            "33.33",
+            "14.43",
+            "43.49",
+            "12.28",
+            "72.42",
+            "10.45",
+            "41.67",
+            "0.00",
+            "52.73",
+            "2.78",
+            "73.46",
+            "1.36",
+            "60.42",
+            "6.31",
+            "66.16",
+            "3.81",
+            "55.42",
+            "5.05",
+            "33.33",
+            "10.41",
+            "41.11",
+            "8.39",
+            "74.81",
+            "7.14",
+            "31.82",
+            "4.55",
+            "44.62",
+            "5.66",
+            "81.75",
+            "7.40",
+            "61.11",
+            "2.41",
+            "69.91",
+            "4.24",
+            "43.98",
+            "6.26",
+            "41.67",
+            "7.22",
+            "42.47",
+            "4.79",
+            "85.31",
+            "1.16",
+            "83.33",
+            "7.43",
+            "84.23",
+            "4.43",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "75.23",
+            "1.04",
+            "90.11",
+            "1.90",
+            "81.99",
+            "1.39",
+            "93.33",
+            "2.89",
+            "77.78",
+            "2.41",
+            "84.85",
+            "2.62",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "71.11",
+            "18.36",
+            "28.57",
+            "7.14",
+            "40.70",
+            "10.07",
+            "85.17",
+            "2.02",
+            "80.77",
+            "0.00",
+            "82.90",
+            "0.95",
+            "74.17",
+            "1.44",
+            "72.81",
+            "3.04",
+            "73.43",
+            "0.80",
+            "64.77",
+            "0.65",
+            "63.33",
+            "3.33",
+            "64.02",
+            "1.78",
+            "82.01",
+            "6.42",
+            "77.78",
+            "2.75",
+            "79.73",
+            "3.12",
+            "61.11",
+            "9.62",
+            "39.39",
+            "13.89",
+            "47.45",
+            "12.36",
+            "100.00",
+            "0.00",
+            "100.00",
+            "0.00",
+            "100.00",
+            "0.00",
+            "90.37",
+            "0.92",
+            "99.22",
+            "0.68",
+            "94.58",
+            "0.29",
+            "66.29",
+            "14.03",
+            "44.44",
+            "13.88",
+            "52.95",
+            "14.16"
+          ]
+        },
+        {
+          "table_id": "s023_t002",
+          "caption": "Detailed class-level performance of the PV-BERT-large model on Combo categories. Each reported result is averaged over five independent runs. Mean and standard deviation are provided to indicate the variability across runs.",
+          "label": "tab:combo_detail",
+          "raw_latex": "\\begin{table*}[!h]\n\\centering\n\\caption{Detailed class-level performance of the PV-BERT-large model on Combo categories. Each reported result is averaged over five independent runs. Mean and standard deviation are provided to indicate the variability across runs.}\n\\label{tab:combo_detail}\n\\small\n\\renewcommand{\\arraystretch}{1.1}\n\\begin{tabular}{>{\\raggedright\\arraybackslash}p{4.8cm}|cc|cc|cc}\n\\hline\n\\textbf{Class Label} & \\textbf{Precision$_{mean}$} & \\textbf{Precision$_{std}$} &\n\\textbf{Recall$_{mean}$} & \\textbf{Recall$_{std}$} & \\textbf{F1$_{mean}$} & \\textbf{F1$_{std}$} \\\\\n\\hline\nAll & 81.53 & 0.56 & 74.54 & 0.70 & 77.87 & 0.21 \\\\\n\\hline\nCareCoordinationPatient\\_None & 86.44 & 7.40 & 62.39 & 1.48 & 72.33 & 1.75 \\\\\n\\hline\nCareCoordinationProvider\\_None & 76.60 & 1.56 & 68.57 & 2.86 & 72.35 & 2.02 \\\\\n\\hline\n\\makecell[l]{PartnershipPatient\\_Appreciation/\\\\Gratitude} & 90.16 & 0.27 & 70.51 & 2.22 & 79.12 & 1.50 \\\\\n\\hline\n\\makecell[l]{PartnershipPatient\\_Clinical\\\\care} & 86.16 & 2.14 & 88.12 & 0.99 & 87.12 & 1.39 \\\\\n\\hline\n\\makecell[l]{PartnershipPatient\\_\\\\activeParticipation/involvement} & 75.23 & 1.04 & 90.11 & 1.90 & 81.99 & 1.39 \\\\\n\\hline\nPartnershipPatient\\_alignment & 96.30 & 6.42 & 83.33 & 14.43 & 89.16 & 11.24 \\\\\n\\hline\nPartnershipPatient\\_build trust & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\\\\n\\hline\nPartnershipPatient\\_connection & 94.44 & 4.81 & 78.57 & 0.00 & 85.74 & 1.95 \\\\\n\\hline\nPartnershipPatient\\_expressOpinions & 74.17 & 1.44 & 72.81 & 3.04 & 73.43 & 0.80 \\\\\n\\hline\nPartnershipPatient\\_salutation & 98.06 & 1.92 & 96.15 & 0.00 & 97.09 & 0.94 \\\\\n\\hline\nPartnershipPatient\\_signoff & 83.07 & 0.71 & 99.35 & 1.13 & 90.48 & 0.52 \\\\\n\\hline\nPartnershipPatient\\_statePreferences & 66.29 & 14.03 & 44.44 & 13.88 & 52.95 & 14.16 \\\\\n\\hline\n\\makecell[l]{PartnershipProvider\\_Appreciation/\\\\Gratitude} & 100.00 & 0.00 & 40.00 & 20.00 & 55.16 & 20.90 \\\\\n\\hline\n\\makecell[l]{PartnershipProvider\\_Clinical\\\\Care} & 74.56 & 2.24 & 90.48 & 2.06 & 81.73 & 1.50 \\\\\n\\hline\n\\makecell[l]{PartnershipProvider\\_acknowledge\\\\PatientExpertiseKnowledge} & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\\\\n\\hline\nPartnershipProvider\\_alignment & 78.11 & 9.33 & 66.67 & 0.00 & 71.77 & 3.83 \\\\\n\\hline\nPartnershipProvider\\_build trust & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\\\\n\\hline\n\\makecell[l]{PartnershipProvider\\_\\\\checkingUnderstanding/clarification} & 71.11 & 18.36 & 28.57 & 7.14 & 40.70 & 10.07 \\\\\n\\hline\nPartnershipProvider\\_connection & 76.92 & 0.00 & 83.33 & 0.00 & 80.00 & 0.00 \\\\\n\\hline\n\\makecell[l]{PartnershipProvider\\_invite\\\\Collabration} & 64.77 & 0.65 & 63.33 & 3.33 & 64.02 & 1.78 \\\\\n\\hline\n\\makecell[l]{PartnershipProvider\\_maintain\\\\Communication} & 82.01 & 6.42 & 77.78 & 2.75 & 79.73 & 3.12 \\\\\n\\hline\n\\makecell[l]{PartnershipProvider\\_requestsFor\\\\Opinion} & 61.11 & 9.62 & 39.39 & 13.89 & 47.45 & 12.36 \\\\\n\\hline\nPartnershipProvider\\_salutation & 95.68 & 0.05 & 98.52 & 1.28 & 97.08 & 0.65 \\\\\n\\hline\nPartnershipProvider\\_signoff & 93.84 & 2.98 & 89.22 & 1.70 & 91.47 & 2.25 \\\\\n\\hline\nSDOH\\_EconomicStability & 91.88 & 1.94 & 77.78 & 3.92 & 84.23 & 3.09 \\\\\n\\hline\n\\makecell[l]{SDOH\\_EducationAccessAnd\\\\Quality} & 72.22 & 25.46 & 33.33 & 14.43 & 43.49 & 12.28 \\\\\n\\hline\n\\makecell[l]{SDOH\\_HealthCareAccessAnd\\\\Quality} & 73.46 & 1.36 & 60.42 & 6.31 & 66.16 & 3.81 \\\\\n\\hline\n\\makecell[l]{SDOH\\_NeighborhoodAndBuilt\\\\Environment} & 74.81 & 7.14 & 31.82 & 4.55 & 44.62 & 5.66 \\\\\n\\hline\nSDOH\\_SocialAndCommunityContext & 85.31 & 1.16 & 83.33 & 7.43 & 84.23 & 4.43 \\\\\n\\hline\n\\makecell[l]{SharedDecisionPatient\\_\\\\ApprovalofDecision/Reinforcement} & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\\\\n\\hline\n\\makecell[l]{SharedDecisionPatient\\_Explore\\\\Options} & 72.42 & 10.45 & 41.67 & 0.00 & 52.73 & 2.78 \\\\\n\\hline\n\\makecell[l]{SharedDecisionPatient\\_Seeking\\\\Approval} & 81.75 & 7.40 & 61.11 & 2.41 & 69.91 & 4.24 \\\\\n\\hline\n\\makecell[l]{SharedDecisionProvider\\_Approval/\\\\Reinforcement} & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\\\\n\\hline\n\\makecell[l]{SharedDecisionProvider\\_Make\\\\Decision} & 55.42 & 5.05 & 33.33 & 10.41 & 41.11 & 8.39 \\\\\n\\hline\n\\makecell[l]{SharedDecisionProvider\\_Share\\\\Options} & 43.98 & 6.26 & 41.67 & 7.22 & 42.47 & 4.79 \\\\\n\\hline\n\\makecell[l]{SocioEmotionalBehaviour\\_\\\\None} & 86.78 & 2.53 & 65.61 & 3.30 & 74.67 & 2.17 \\\\\n\\hline\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: Detailed class-level performance of the PV-BERT-large model on Combo categories. Each reported result is averaged over five independent runs. Mean and standard deviation are provided to indicate the variability across runs.",
+          "rows": [],
+          "numbers": [
+            "1.1",
+            "4.8",
+            "81.53",
+            "0.56",
+            "74.54",
+            "0.70",
+            "77.87",
+            "0.21",
+            "86.44",
+            "7.40",
+            "62.39",
+            "1.48",
+            "72.33",
+            "1.75",
+            "76.60",
+            "1.56",
+            "68.57",
+            "2.86",
+            "72.35",
+            "2.02",
+            "90.16",
+            "0.27",
+            "70.51",
+            "2.22",
+            "79.12",
+            "1.50",
+            "86.16",
+            "2.14",
+            "88.12",
+            "0.99",
+            "87.12",
+            "1.39",
+            "75.23",
+            "1.04",
+            "90.11",
+            "1.90",
+            "81.99",
+            "1.39",
+            "96.30",
+            "6.42",
+            "83.33",
+            "14.43",
+            "89.16",
+            "11.24",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "94.44",
+            "4.81",
+            "78.57",
+            "0.00",
+            "85.74",
+            "1.95",
+            "74.17",
+            "1.44",
+            "72.81",
+            "3.04",
+            "73.43",
+            "0.80",
+            "98.06",
+            "1.92",
+            "96.15",
+            "0.00",
+            "97.09",
+            "0.94",
+            "83.07",
+            "0.71",
+            "99.35",
+            "1.13",
+            "90.48",
+            "0.52",
+            "66.29",
+            "14.03",
+            "44.44",
+            "13.88",
+            "52.95",
+            "14.16",
+            "100.00",
+            "0.00",
+            "40.00",
+            "20.00",
+            "55.16",
+            "20.90",
+            "74.56",
+            "2.24",
+            "90.48",
+            "2.06",
+            "81.73",
+            "1.50",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "78.11",
+            "9.33",
+            "66.67",
+            "0.00",
+            "71.77",
+            "3.83",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "71.11",
+            "18.36",
+            "28.57",
+            "7.14",
+            "40.70",
+            "10.07",
+            "76.92",
+            "0.00",
+            "83.33",
+            "0.00",
+            "80.00",
+            "0.00",
+            "64.77",
+            "0.65",
+            "63.33",
+            "3.33",
+            "64.02",
+            "1.78",
+            "82.01",
+            "6.42",
+            "77.78",
+            "2.75",
+            "79.73",
+            "3.12",
+            "61.11",
+            "9.62",
+            "39.39",
+            "13.89",
+            "47.45",
+            "12.36",
+            "95.68",
+            "0.05",
+            "98.52",
+            "1.28",
+            "97.08",
+            "0.65",
+            "93.84",
+            "2.98",
+            "89.22",
+            "1.70",
+            "91.47",
+            "2.25",
+            "91.88",
+            "1.94",
+            "77.78",
+            "3.92",
+            "84.23",
+            "3.09",
+            "72.22",
+            "25.46",
+            "33.33",
+            "14.43",
+            "43.49",
+            "12.28",
+            "73.46",
+            "1.36",
+            "60.42",
+            "6.31",
+            "66.16",
+            "3.81",
+            "74.81",
+            "7.14",
+            "31.82",
+            "4.55",
+            "44.62",
+            "5.66",
+            "85.31",
+            "1.16",
+            "83.33",
+            "7.43",
+            "84.23",
+            "4.43",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "72.42",
+            "10.45",
+            "41.67",
+            "0.00",
+            "52.73",
+            "2.78",
+            "81.75",
+            "7.40",
+            "61.11",
+            "2.41",
+            "69.91",
+            "4.24",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "55.42",
+            "5.05",
+            "33.33",
+            "10.41",
+            "41.11",
+            "8.39",
+            "43.98",
+            "6.26",
+            "41.67",
+            "7.22",
+            "42.47",
+            "4.79",
+            "86.78",
+            "2.53",
+            "65.61",
+            "3.30",
+            "74.67",
+            "2.17"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s024",
+      "level": "subsubsection",
+      "title": "Combo-Level Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s024_p001",
+          "text": "Table [ref:tab:combo_detail] presents class-level results for the PV-BERT-large encoder within the PVminer framework on the Combo-level classification task. This task is the most challenging of the three evaluated settings because each label combines both a Code and a Subcode, resulting in a larger and more semantically complex label space. The model achieves an overall F1-score of 77.87 \\%, with precision of 81.53 \\% and recall of 74.54 \\%, indicating strong performance despite the expanded output structure.",
+          "numbers": [
+            {
+              "value": "77.87",
+              "context": "The model achieves an overall F1-score of 77.87 \\%, with precision of 81.53 \\% and recall of 74.54 \\%, indicating strong performance despite the expanded output structure."
+            },
+            {
+              "value": "81.53",
+              "context": "The model achieves an overall F1-score of 77.87 \\%, with precision of 81.53 \\% and recall of 74.54 \\%, indicating strong performance despite the expanded output structure."
+            },
+            {
+              "value": "74.54",
+              "context": "The model achieves an overall F1-score of 77.87 \\%, with precision of 81.53 \\% and recall of 74.54 \\%, indicating strong performance despite the expanded output structure."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s024_p002",
+          "text": "Performance varies across individual Combo categories. Behaviors with consistent lexical cues or frequent representation in the dataset show strong results. Examples include PartnershipPatient\\_salutation (F1 = 97.09 \\%), Partnership\\-Patient\\_signoff (F1 = 90.48 \\%), PartnershipPatient\\_clinical care (F1 = 87.12 \\%), PartnershipPatient\\_alignment (F1 = 89.16 \\%), and PartnershipProvider\\_signoff (F1 = 91.47 \\%). These combinations tend to be expressed using stable phrasing patterns, which supports more reliable model detection.",
+          "numbers": [
+            {
+              "value": "97.09",
+              "context": "Examples include PartnershipPatient\\_salutation (F1 = 97.09 \\%), Partnership\\-Patient\\_signoff (F1 = 90.48 \\%), PartnershipPatient\\_clinical care (F1 = 87.12 \\%), PartnershipPatient\\_alignment (F1 = 89.16 \\%), and PartnershipProvider\\_signoff (F1 = 91.47 \\%)."
+            },
+            {
+              "value": "90.48",
+              "context": "Examples include PartnershipPatient\\_salutation (F1 = 97.09 \\%), Partnership\\-Patient\\_signoff (F1 = 90.48 \\%), PartnershipPatient\\_clinical care (F1 = 87.12 \\%), PartnershipPatient\\_alignment (F1 = 89.16 \\%), and PartnershipProvider\\_signoff (F1 = 91.47 \\%)."
+            },
+            {
+              "value": "87.12",
+              "context": "Examples include PartnershipPatient\\_salutation (F1 = 97.09 \\%), Partnership\\-Patient\\_signoff (F1 = 90.48 \\%), PartnershipPatient\\_clinical care (F1 = 87.12 \\%), PartnershipPatient\\_alignment (F1 = 89.16 \\%), and PartnershipProvider\\_signoff (F1 = 91.47 \\%)."
+            },
+            {
+              "value": "89.16",
+              "context": "Examples include PartnershipPatient\\_salutation (F1 = 97.09 \\%), Partnership\\-Patient\\_signoff (F1 = 90.48 \\%), PartnershipPatient\\_clinical care (F1 = 87.12 \\%), PartnershipPatient\\_alignment (F1 = 89.16 \\%), and PartnershipProvider\\_signoff (F1 = 91.47 \\%)."
+            },
+            {
+              "value": "91.47",
+              "context": "Examples include PartnershipPatient\\_salutation (F1 = 97.09 \\%), Partnership\\-Patient\\_signoff (F1 = 90.48 \\%), PartnershipPatient\\_clinical care (F1 = 87.12 \\%), PartnershipPatient\\_alignment (F1 = 89.16 \\%), and PartnershipProvider\\_signoff (F1 = 91.47 \\%)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s024_p003",
+          "text": "The model also performs well on several SDOH-related combinations, such as SDOH\\_EconomicStability (F1 = 84.23 \\%) and SDOH\\_SocialAndCommunityContext (F1 = 84.23 \\%). These results suggest that the model effectively captures references to financial strain, community support, and related contextual indicators when embedded within broader communicative behaviors.",
+          "numbers": [
+            {
+              "value": "84.23",
+              "context": "The model also performs well on several SDOH-related combinations, such as SDOH\\_EconomicStability (F1 = 84.23 \\%) and SDOH\\_SocialAndCommunityContext (F1 = 84.23 \\%)."
+            },
+            {
+              "value": "84.23",
+              "context": "The model also performs well on several SDOH-related combinations, such as SDOH\\_EconomicStability (F1 = 84.23 \\%) and SDOH\\_SocialAndCommunityContext (F1 = 84.23 \\%)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s024_p004",
+          "text": "Performance decreases for Combo categories that are infrequent, semantically abstract, or linguistically diffuse. Several categories, such as PartnershipPatient\\_build trust and SharedDecisionProvider\\_Approval/Reinforcement, receive zero-valued metrics due to extremely small sample sizes. Other challenging combinations include Shared\\-Decision\\-Provider\\_MakeDecision (F1 = 41.11 \\%), Shared\\-Decision\\- Patient\\_ExploreOptions (F1 = 52.73 \\%), and SDOH\\_\\-Neighborhood\\-AndBuiltEnvironment (F1 = 44.62 \\%). These combinations often require interpreting implicit reasoning or contextual inferences that may not be directly encoded in surface wording.",
+          "numbers": [
+            {
+              "value": "41.11",
+              "context": "Other challenging combinations include Shared\\-Decision\\-Provider\\_MakeDecision (F1 = 41.11 \\%), Shared\\-Decision\\- Patient\\_ExploreOptions (F1 = 52.73 \\%), and SDOH\\_\\-Neighborhood\\-AndBuiltEnvironment (F1 = 44.62 \\%)."
+            },
+            {
+              "value": "52.73",
+              "context": "Other challenging combinations include Shared\\-Decision\\-Provider\\_MakeDecision (F1 = 41.11 \\%), Shared\\-Decision\\- Patient\\_ExploreOptions (F1 = 52.73 \\%), and SDOH\\_\\-Neighborhood\\-AndBuiltEnvironment (F1 = 44.62 \\%)."
+            },
+            {
+              "value": "44.62",
+              "context": "Other challenging combinations include Shared\\-Decision\\-Provider\\_MakeDecision (F1 = 41.11 \\%), Shared\\-Decision\\- Patient\\_ExploreOptions (F1 = 52.73 \\%), and SDOH\\_\\-Neighborhood\\-AndBuiltEnvironment (F1 = 44.62 \\%)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s024_p005",
+          "text": "Overall, the PV-BERT-large model demonstrates strong capacity to identify complex, multi-dimensional communicative behaviors when these are frequent or expressed through stable lexical patterns. However, low-resource, conceptually subtle, or variably expressed combinations remain difficult. Future work may explore label smoothing, hierarchical architectures, or data augmentation techniques to improve robustness on sparse or semantically abstract Combo categories.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s025",
+      "level": "subsection",
+      "title": "Ablation Study of PVminer",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s025_p001",
+          "text": "To assess the contribution of each component in PVminer, we conduct an ablation study using our pre-trained PV-BERT-large encoder as the base model. Three configurations are evaluated: (1) the encoder alone, (2) the encoder with author identity prepended as a special token (e.g., PATIENT or PROVIDER), and (3) the full PVminer configuration, which incorporates both author identity and topic keywords derived from the BERTopic model. This design isolates the effect of conversational metadata and topic-aware augmentation on the three classification tasks. Table [ref:tab:ablation] summarizes the results.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Three configurations are evaluated: (1) the encoder alone, (2) the encoder with author identity prepended as a special token (e.g., PATIENT or PROVIDER), and (3) the full PVminer configuration, which incorporates both author identity and topic keywords derived from the BERTopic model."
+            },
+            {
+              "value": "2",
+              "context": "Three configurations are evaluated: (1) the encoder alone, (2) the encoder with author identity prepended as a special token (e.g., PATIENT or PROVIDER), and (3) the full PVminer configuration, which incorporates both author identity and topic keywords derived from the BERTopic model."
+            },
+            {
+              "value": "3",
+              "context": "Three configurations are evaluated: (1) the encoder alone, (2) the encoder with author identity prepended as a special token (e.g., PATIENT or PROVIDER), and (3) the full PVminer configuration, which incorporates both author identity and topic keywords derived from the BERTopic model."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s025_p002",
+          "text": "The base PV-BERT-large encoder achieves F1-scores of 78.62 \\% on Code-level prediction, 76.21 \\% on Subcode-level prediction, and 73.94 \\% on Combo-level prediction. Adding author identity yields consistent gains across all tasks, improving Code-level F1 to 79.21 \\%, Subcode-level F1 to 77.01 \\%, and Combo-level F1 to 75.33 \\%. These improvements confirm that speaker role provides valuable contextual information, helping the model differentiate between patient-initiated requests and provider-delivered instructions.",
+          "numbers": [
+            {
+              "value": "78.62",
+              "context": "The base PV-BERT-large encoder achieves F1-scores of 78.62 \\% on Code-level prediction, 76.21 \\% on Subcode-level prediction, and 73.94 \\% on Combo-level prediction."
+            },
+            {
+              "value": "76.21",
+              "context": "The base PV-BERT-large encoder achieves F1-scores of 78.62 \\% on Code-level prediction, 76.21 \\% on Subcode-level prediction, and 73.94 \\% on Combo-level prediction."
+            },
+            {
+              "value": "73.94",
+              "context": "The base PV-BERT-large encoder achieves F1-scores of 78.62 \\% on Code-level prediction, 76.21 \\% on Subcode-level prediction, and 73.94 \\% on Combo-level prediction."
+            },
+            {
+              "value": "79.21",
+              "context": "Adding author identity yields consistent gains across all tasks, improving Code-level F1 to 79.21 \\%, Subcode-level F1 to 77.01 \\%, and Combo-level F1 to 75.33 \\%."
+            },
+            {
+              "value": "77.01",
+              "context": "Adding author identity yields consistent gains across all tasks, improving Code-level F1 to 79.21 \\%, Subcode-level F1 to 77.01 \\%, and Combo-level F1 to 75.33 \\%."
+            },
+            {
+              "value": "75.33",
+              "context": "Adding author identity yields consistent gains across all tasks, improving Code-level F1 to 79.21 \\%, Subcode-level F1 to 77.01 \\%, and Combo-level F1 to 75.33 \\%."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s025_p003",
+          "text": "The full PVminer configuration, which incorporates both author identity and topic keywords, achieves the highest performance on every task: 82.25 \\% on Code-level prediction, 79.84 \\% on Subcode-level prediction, and 77.87 \\% on Combo-level prediction. Topic augmentation provides particularly substantial gains, indicating that high-level semantic cues derived from unlabeled messages complement encoder representations and enhance the model's ability to identify complex and overlapping communicative behaviors.",
+          "numbers": [
+            {
+              "value": "82.25",
+              "context": "The full PVminer configuration, which incorporates both author identity and topic keywords, achieves the highest performance on every task: 82.25 \\% on Code-level prediction, 79.84 \\% on Subcode-level prediction, and 77.87 \\% on Combo-level prediction."
+            },
+            {
+              "value": "79.84",
+              "context": "The full PVminer configuration, which incorporates both author identity and topic keywords, achieves the highest performance on every task: 82.25 \\% on Code-level prediction, 79.84 \\% on Subcode-level prediction, and 77.87 \\% on Combo-level prediction."
+            },
+            {
+              "value": "77.87",
+              "context": "The full PVminer configuration, which incorporates both author identity and topic keywords, achieves the highest performance on every task: 82.25 \\% on Code-level prediction, 79.84 \\% on Subcode-level prediction, and 77.87 \\% on Combo-level prediction."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s025_p004",
+          "text": "Overall, the ablation results show that both components contribute meaningfully to performance, and that the combination of domain-specific pre-training, author identity, and topic-aware augmentation is essential for achieving the highest accuracy in structured patient voice detection.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s025_t001",
+          "caption": "Ablation study of PVminer using the PV-BERT-large encoder. Results show mean and standard deviation across five runs with different random seeds.",
+          "label": "tab:ablation",
+          "raw_latex": "\\begin{table*}[!t]\n\\centering\n\\caption{Ablation study of PVminer using the PV-BERT-large encoder. Results show mean and standard deviation across five runs with different random seeds.}\n\\label{tab:ablation}\n\\small\n\\renewcommand{\\arraystretch}{1.2}\n\\begin{tabular}{l|cc|cc|cc}\n\\hline\n\\textbf{Method} & \\textbf{Code F1 Mean} & \\textbf{Std} & \\textbf{Subcode F1 Mean} & \\textbf{Std} & \\textbf{Combo F1 Mean} & \\textbf{Std} \\\\\n\\hline\nPV-BERT-large & 78.62 & 1.30 & 76.21 & 1.75 & 73.94 & 1.75 \\\\\nPV-BERT-large + author & 79.21 & 0.66 & 77.01 & 0.59 & 75.33 & 0.86 \\\\\nPV-BERT-large + author + topic & \\textbf{82.25} & 0.33 & \\textbf{79.84} & 0.19 & \\textbf{77.87} & 0.17 \\\\\n\\hline\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: Ablation study of PVminer using the PV-BERT-large encoder. Results show mean and standard deviation across five runs with different random seeds.\nMethod | Code F1 Mean | Std | Subcode F1 Mean | Std | Combo F1 Mean | Std\nPV-BERT-large | 78.62 | 1.30 | 76.21 | 1.75 | 73.94 | 1.75\nPV-BERT-large + author | 79.21 | 0.66 | 77.01 | 0.59 | 75.33 | 0.86\nPV-BERT-large + author + topic | 82.25 | 0.33 | 79.84 | 0.19 | 77.87 | 0.17",
+          "rows": [
+            [
+              "Method",
+              "Code F1 Mean",
+              "Std",
+              "Subcode F1 Mean",
+              "Std",
+              "Combo F1 Mean",
+              "Std"
+            ],
+            [
+              "PV-BERT-large",
+              "78.62",
+              "1.30",
+              "76.21",
+              "1.75",
+              "73.94",
+              "1.75"
+            ],
+            [
+              "PV-BERT-large + author",
+              "79.21",
+              "0.66",
+              "77.01",
+              "0.59",
+              "75.33",
+              "0.86"
+            ],
+            [
+              "PV-BERT-large + author + topic",
+              "82.25",
+              "0.33",
+              "79.84",
+              "0.19",
+              "77.87",
+              "0.17"
+            ]
+          ],
+          "numbers": [
+            "1.2",
+            "78.62",
+            "1.30",
+            "76.21",
+            "1.75",
+            "73.94",
+            "1.75",
+            "79.21",
+            "0.66",
+            "77.01",
+            "0.59",
+            "75.33",
+            "0.86",
+            "82.25",
+            "0.33",
+            "79.84",
+            "0.19",
+            "77.87",
+            "0.17"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s026",
+      "level": "section",
+      "title": "Discussion",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s027",
+      "level": "subsection",
+      "title": "Clinical Implications",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s027_p001",
+          "text": "Patient-generated communication data in general, particularly, patient-provider messages contain diverse expressions of patient voice, yet their unstructured nature makes large scale interpretation difficult. By structuring Codes, Subcodes, and Combo level patterns, PVminer enables more timely and data informed clinical workflows.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s027_p002",
+          "text": "At the clinical level, identifying information giving and information seeking behaviors supports continuous monitoring between visits. Subcodes related to symptoms, drug questions, scheduling, and care coordination can signal emerging concerns that warrant prompt follow up. Automated recognition of these patterns may help care teams triage messages, prioritize high risk cases, and reduce delays in managing side effects or treatment barriers.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s027_p003",
+          "text": "PVminer also captures relationship oriented behaviors that are largely absent from structured electronic health record fields. Categories such as PartnershipPatient alignment or PartnershipProvider maintain Communication reflect rapport, engagement, and shared understanding. Detecting these cues in text may help clinicians assess communication quality and identify patients who may need additional support.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s027_p004",
+          "text": "In addition, recognizing SDOH related content such as EconomicStability or NeighborhoodAndBuilt Environment reveals broader contextual challenges that influence adherence and health outcomes. Integrating these signals into clinical workflows may support earlier identification of unmet needs and facilitate timely referral to support services.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s027_p005",
+          "text": "Overall, PVminer offers a scalable foundation for improved triage, quality monitoring, and patient engagement in digital communication settings, with potential applications in message routing, longitudinal tracking, and decision support.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s028",
+      "level": "subsection",
+      "title": "Comparative Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s028_p001",
+          "text": "To evaluate PVminer, we employ two domain-specific pre-trained encoders, PV-BERT-base and PV-BERT-large. Both encoders are used within the complete PVminer framework, in which topic keywords derived from the BERTopic model are appended to each input message during fine-tuning. Because topic-aware augmentation is a core component of PVminer, we do not separately evaluate standalone PV-BERT variants without topic enrichment. All reported results therefore reflect the full PVminer design.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s028_p002",
+          "text": "Given the complexity of multi-label communication coding and the inherent ambiguity of patient-authored messages, these scores indicate that PVminer provides a stable and effective framework for structured patient voice extraction. The consistently high results across diverse pre-trained models also demonstrate that PVminer generalizes well regardless of encoder origin (general-domain, biomedical, or scientific).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s028_p003",
+          "text": "From the Code classification results, the results confirm two key findings: (1) PVminer is an effective framework for interpreting patient voice, achieving consistently strong performance across all encoders; and (2) domain-specific pre-training on patient-provider communication data yields the most accurate and reliable representations for capturing communicative intent in secure messages.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "From the Code classification results, the results confirm two key findings: (1) PVminer is an effective framework for interpreting patient voice, achieving consistently strong performance across all encoders; and (2) domain-specific pre-training on patient-provider communication data yields the most accurate and reliable representations for capturing communicative intent in secure messages."
+            },
+            {
+              "value": "2",
+              "context": "From the Code classification results, the results confirm two key findings: (1) PVminer is an effective framework for interpreting patient voice, achieving consistently strong performance across all encoders; and (2) domain-specific pre-training on patient-provider communication data yields the most accurate and reliable representations for capturing communicative intent in secure messages."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p004",
+          "text": "From the Subcode classification results, because all models operate within the same PVminer pipeline, these results highlight two key conclusions. First, PVminer consistently achieves high absolute performance on a complex multi-label task, indicating that topic-augmented, domain-aware modeling is effective for structured patient voice extraction. Second, domain-specific pre-training on patient-provider messages yields the most accurate and reliable representations for distinguishing subcode categories. The strong performance of PV-BERT-base in particular underscores the value of aligning pre-training corpora with the linguistic characteristics of patient-generated text.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s028_p005",
+          "text": "From the Combo classification results, this task is the most challenging of the three, as it requires capturing interactions across multiple communicative dimensions and accurately modeling subtle dependencies within composite labels. As a result, all models show moderately lower performance compared to Code- or Subcode-level prediction. Because all encoders operate within the same PVminer pipeline, these results highlight two key findings. First, PVminer achieves consistently strong performance on the most complex task in this study, with all models surpassing 73\\% F1 despite the expanded label space and multi-label dependencies. Second, domain-specific pre-training on large-scale patient-generated text yields the most accurate Composite label representations, confirming that PV-BERT encoders are better aligned with the linguistic and structural characteristics of patient-authored communication. Collectively, these results demonstrate that PVminer provides a robust and scalable framework for modeling the intertwined communicative and contextual signals that constitute the patient voice.",
+          "numbers": [
+            {
+              "value": "73",
+              "context": "First, PVminer achieves consistently strong performance on the most complex task in this study, with all models surpassing 73\\% F1 despite the expanded label space and multi-label dependencies."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s029",
+      "level": "subsection",
+      "title": "PV detection via PV-BERT-large",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s029_p001",
+          "text": "From the results of each Code, these results show that PVminer is effective for discovering structured, frequent, and lexically salient communication behaviors in patient-provider messages. At the same time, categories that are sparse, semantically abstract, or heavily context-dependent remain challenging.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s029_p002",
+          "text": "From the results of each Subcode, the PV-BERT-large encoder within PVminer captures a wide range of communicative behaviors at the subcode level, especially those that are lexically grounded or structurally consistent. However, subcodes that are infrequent, semantically subtle, or highly context-dependent remain challenging.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s029_p003",
+          "text": "From the results of each Combo, Overall, the PV-BERT-large model demonstrates strong capacity to identify complex, multi-dimensional communicative behaviors when these are frequent or expressed through stable lexical patterns. However, low-resource, conceptually subtle, or variably expressed combinations remain difficult.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s030",
+      "level": "subsection",
+      "title": "Comparative Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s030_p001",
+          "text": "To evaluate PVminer, we employ two domain-specific pre-trained encoders, PV-BERT-base and PV-BERT-large. Both encoders are integrated into the complete PVminer framework, in which topic keywords derived from the BERTopic model are appended to each input message during fine-tuning. Because topic-aware augmentation is a core component of PVminer, we do not separately evaluate standalone PV-BERT variants without topic enrichment. Accordingly, all reported results reflect the full PVminer design.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s030_p002",
+          "text": "Given the complexity of multi-label communication coding and the inherent ambiguity of patient-authored messages, the achieved performance levels indicate that PVminer provides a stable and effective framework for structured patient voice extraction. The consistently strong results observed across diverse pre-trained encoders further demonstrate that PVminer generalizes well regardless of encoder origin, including general-domain, biomedical, and scientific models.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s030_p003",
+          "text": "From the Code-level classification results, two key findings emerge. First, PVminer consistently achieves strong performance across all evaluated encoders, confirming its effectiveness as a unified framework for interpreting patient voice. Second, domain-specific pre-training on patient--provider communication data yields the most accurate and reliable representations for capturing high-level communicative intent in secure messages.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s030_p004",
+          "text": "From the Subcode-level classification results, because all models operate within the same PVminer pipeline, two complementary conclusions can be drawn. First, PVminer maintains high absolute performance on a challenging multi-label task, indicating that topic-augmented and domain-aware modeling is effective for fine-grained patient voice extraction. Second, domain-specific pre-training on patient--provider messages produces the most accurate and reliable representations for distinguishing subcode categories. The particularly strong performance of PV-BERT-base underscores the value of aligning pre-training corpora with the linguistic characteristics of patient-generated text.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s030_p005",
+          "text": "From the Combo-level classification results, this task proves to be the most challenging of the three, as it requires modeling interactions across multiple communicative dimensions and capturing subtle dependencies within composite labels. As expected, all models exhibit moderately lower performance compared to Code- and Subcode-level prediction. Nevertheless, because all encoders operate within the same PVminer pipeline, two important findings remain evident. First, PVminer achieves consistently strong performance on the most complex task in this study, with all models exceeding 73\\% F1 despite the expanded label space and multi-label dependencies. Second, domain-specific pre-training on large-scale patient-generated text yields the most accurate composite label representations, confirming that PV-BERT encoders are better aligned with the linguistic and structural characteristics of patient-authored communication. Collectively, these results demonstrate that PVminer provides a robust and scalable framework for modeling the intertwined communicative and contextual signals that constitute the patient voice.",
+          "numbers": [
+            {
+              "value": "73",
+              "context": "First, PVminer achieves consistently strong performance on the most complex task in this study, with all models exceeding 73\\% F1 despite the expanded label space and multi-label dependencies."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s031",
+      "level": "subsection",
+      "title": "PV Detection via PV-BERT-large",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s031_p001",
+          "text": "From the Code-level results, PVminer demonstrates strong effectiveness in identifying structured, frequent, and lexically salient communication behaviors in patient--provider messages. These results indicate that the framework reliably captures high-level patient voice categories when linguistic cues are explicit and consistently expressed. At the same time, categories that are sparse, semantically abstract, or heavily context-dependent remain more challenging.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s031_p002",
+          "text": "From the Subcode-level results, the PV-BERT-large encoder within the PVminer framework captures a broad range of fine-grained communicative behaviors, particularly those that are lexically grounded or structurally consistent across messages. However, subcodes that are infrequent, semantically subtle, or highly context-dependent continue to present difficulties, reflecting both data sparsity and the nuanced nature of certain communicative intents.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s031_p003",
+          "text": "From the Combo-level results, the PV-BERT-large model demonstrates strong capacity to identify complex, multi-dimensional communicative behaviors when these combinations are frequent or expressed through stable lexical patterns. In contrast, low-resource, conceptually subtle, or variably expressed Code-Subcode combinations remain difficult to detect, highlighting the increased complexity introduced by composite labels.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s032",
+      "level": "subsection",
+      "title": "Challenges",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s032_p001",
+          "text": "Despite strong overall performance, PVminer struggles with categories including SharedDecision, NeighborhoodAndBuiltEnvironment, and build trust. These are not frequent and not lexically present and need to be implied and they have sub-sub codes.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s032_p002",
+          "text": "These challenges stem from both sparse supervision and the inherent ambiguity of emotional language. Secure messages are often short and decontextualized, yet emotional meaning may depend on prior messages, patient history, or shifts in tone that a single message cannot capture. Furthermore, most pre-trained encoders are optimized for factual or biomedical text and have limited exposure to affective communication, reducing their ability to model pragmatic and relational nuances.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s032_p003",
+          "text": "Future work should incorporate more emotionally rich examples, explore conversation aware modeling using message threads, and evaluate approaches designed to capture affect or discourse level signals.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s033",
+      "level": "subsection",
+      "title": "Challenges in Detecting Implicit and Structurally Complex Patient Voice Expressions",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s033_p001",
+          "text": "Despite strong overall performance across Code-, Subcode-, and Combo-level tasks, PVminer remains challenged by patient voice categories that are infrequent, weakly lexicalized, or primarily conveyed through implicit meaning rather than explicit surface cues. In particular, Shared Decision-Making behaviors and certain Social Determinants of Health (SDOH) categories, most notably Neighborhood and Built Environment, exhibit consistently lower performance compared to more frequent and lexically salient categories.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s033_p002",
+          "text": "Shared Decision-Making expressions, especially from the provider side, often require the model to infer intent from contextual negotiation, implied agreement, or multi-turn reasoning, rather than from explicit decision-oriented language. Collaborative decision processes may be embedded within clinical explanations or recommendations without overt markers such as ``decide,'' ``approve,'' or ``choose.'' In addition, these categories are relatively sparse in the annotated dataset, limiting the model’s ability to learn stable representations.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s033_p003",
+          "text": "Similarly, SDOH categories related to Neighborhood and Built Environment are challenging because relevant information is often indirectly referenced (e.g., transportation barriers, housing instability, or environmental constraints) rather than explicitly named. Such signals may be implied through descriptions of missed appointments, delayed care, or logistical difficulties, requiring broader contextual inference beyond keyword-based recognition. Moreover, these categories represent high-level constructs that implicitly encompass multiple underlying factors. These sub-sub domains that are not explicitly represented in the current annotation schema.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s033_p004",
+          "text": "These challenges point to important directions for future work. Improving performance on implicit and structurally complex patient voice categories will likely require (1) expanding annotated data for low-frequency labels, (2) incorporating hierarchical or label-aware modeling strategies that better reflect nested decision-making and contextual structures, and (3) modeling conversational context across message threads to capture meaning that unfolds over multiple turns. Addressing these limitations is essential for advancing reliable extraction of nuanced patient voice elements that are critical for understanding shared decision-making processes and lived environmental constraints in patient-provider communication.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Improving performance on implicit and structurally complex patient voice categories will likely require (1) expanding annotated data for low-frequency labels, (2) incorporating hierarchical or label-aware modeling strategies that better reflect nested decision-making and contextual structures, and (3) modeling conversational context across message threads to capture meaning that unfolds over multiple turns."
+            },
+            {
+              "value": "2",
+              "context": "Improving performance on implicit and structurally complex patient voice categories will likely require (1) expanding annotated data for low-frequency labels, (2) incorporating hierarchical or label-aware modeling strategies that better reflect nested decision-making and contextual structures, and (3) modeling conversational context across message threads to capture meaning that unfolds over multiple turns."
+            },
+            {
+              "value": "3",
+              "context": "Improving performance on implicit and structurally complex patient voice categories will likely require (1) expanding annotated data for low-frequency labels, (2) incorporating hierarchical or label-aware modeling strategies that better reflect nested decision-making and contextual structures, and (3) modeling conversational context across message threads to capture meaning that unfolds over multiple turns."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s034",
+      "level": "subsection",
+      "title": "Limitations and Future Directions",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s034_p001",
+          "text": "This work is limited by the size and imbalance of the annotated dataset. Privacy constraints and the cost of expert annotation restrict access to richly labeled patient generated text. While PVminer benefits from large scale unlabeled pre-training, expanding the annotated corpus will be important for improving coverage of infrequent communicative behaviors.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s034_p002",
+          "text": "Severe class imbalance further challenges learning. Because the task is multi label and multi class, simple up sampling is not feasible. Future work should develop augmentation strategies that respect the structured label space and maintain semantic fidelity. Adversarial augmentation represents a promising research direction, as well-constructed adversarial samples can maintain realistic data variations while substantially enhancing training sample diversity . This makes the resulting models more robust to unavoidable data noise while preserving or improving their generalization ability .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s034_p003",
+          "text": "Performance is also reduced for rare categories that are underrepresented and often expressed indirectly, such as shared decision-making and Neighborhood and Built Environment. These categories rely on implied meaning rather than explicit lexical cues, making them more difficult to detect reliably. Future work will focus on enhancing the structure and design of PVMiner methods to better capture the nuances of such categories, which are grounded in the dynamics of how patients communicate their needs, social barriers, and involvement in navigating their plan of care. Expanding annotated examples, applying targeted oversampling strategies, and incorporating affect-aware or context-sensitive modeling approaches may further improve the detection of these Subcodes.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s034_p004",
+          "text": "Finally, the current system treats each message independently. Many patient voice expressions unfold across multiple turns, and incorporating conversational context may improve recognition of shared decision making, longitudinal concerns, or evolving symptoms. Future research should explore hierarchical encoders, conversation level representations, and temporal modeling.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s034_p005",
+          "text": "Addressing these limitations will strengthen the reliability of automated patient voice analysis and improve integration into clinical workflows.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s035",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s035_p001",
+          "text": "This study formulates patient voice detection in secure patient-provider messages as a multi-label, multi-class classification task over Codes, Subcodes, and Combo-level labels. In doing so, it defines a structured prediction problem that captures overlapping communicative and social dimensions of patient-generated text, rather than constraining messages to a single dominant category.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s035_p002",
+          "text": "We present PVminer, a domain-adapted NLP framework for structuring patient voice in secure patient-provider communication. The framework integrates three components: pre-training of patient-specific BERT encoders on large-scale patient-generated messages, topic modeling for thematic augmentation, and multi-label prediction of hierarchical labels. Within this framework, the PV-BERT-base and PV-BERT-large encoders achieve higher performance than general-domain and biomedical pre-trained models across all classification tasks, demonstrating the value of pre-training directly on patient-authored text.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s035_p003",
+          "text": "The ablation study further shows that each component of PVminer contributes meaningfully to overall performance. Incorporating author information yields measurable gains, and adding topic-based augmentation provides the largest improvement across Code, Subcode, and Combo classification. These findings confirm that PVminer effectively combines linguistic, contextual, and thematic cues to enhance the structured interpretation of patient-generated messages.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s035_p004",
+          "text": "By transforming unstructured text into structured communicative and social signals, PVminer offers foundational infrastructure for downstream applications such as triage support, quality monitoring, and analyses of how patients express needs, preferences, and barriers in digital communication. At the same time, the work highlights persistent challenges related to data imbalance, detection of emotionally nuanced categories, and the absence of conversation context when classifying single messages.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s035_p005",
+          "text": "Future work should expand annotated resources, explore label-aware augmentation and adversarial training strategies, and develop context-sensitive modeling of patient-provider exchanges over time. Advancing these directions will further strengthen the ability of PVminer-based systems to interpret patient voice and support more patient-centered clinical decision making.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s036",
+      "level": "section",
+      "title": "Competing interests",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s037",
+      "level": "section",
+      "title": "Funding Statement",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s037_p001",
+          "text": "This work was supported by the Patient-Centered Outcomes Research Institute (PCORI) under Award No. ME-2023C2-31367 (to S.F.).",
+          "numbers": [
+            {
+              "value": "2023",
+              "context": "ME-2023C2-31367 (to S.F.)."
+            },
+            {
+              "value": "-31367",
+              "context": "ME-2023C2-31367 (to S.F.)."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s038",
+      "level": "section",
+      "title": "Author Contributions Statement",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s038_p001",
+          "text": "S.F. conceptualized the study, designed the methodology and data analysis plan, and led the writing and revision of the manuscript. L.M. conducted the experiments and the analysis, contributed to the interpretation of the results, and co-wrote the manuscript. Y.W., S.T., G.P., and A.K. assisted with conducting the experiments. A.H., S.L., and A.R. provided domain expertise in patient care and supported the accuracy and integrity of the content. All authors reviewed and approved the final manuscript.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s039",
+      "level": "section",
+      "title": "Data Availability Statement",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s039_p001",
+          "text": "The data analyzed in this study consist of de-identified patient–provider secure messages and associated annotations derived from clinical systems. Due to privacy, ethical, and institutional restrictions, these data are not publicly available. Access to the data may be considered upon reasonable request to the corresponding author and with appropriate institutional review board (IRB) approval and data use agreements in place.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s040",
+      "level": "section",
+      "title": "Appendix: A. Code and Subcode Definitions",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s040_p001",
+          "text": "The annotation schema consists of eight major Codes, each representing a distinct communicative or social construct within the patient voice. Each major code has a corresponding set of Subcodes that capture more specific communicative intents. Below are concise summaries of these key categories:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s040_p002",
+          "text": "0.5em 1. Social Determinants of Health (SDOH). Refers to contextual, social, and environmental conditions influencing an individual's health and well-being. Subcodes:",
+          "numbers": [
+            {
+              "value": "0.5",
+              "context": "0.5em 1."
+            },
+            {
+              "value": "1",
+              "context": "0.5em 1."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s040_p003",
+          "text": "Economic Stability: Financial security and resources to afford healthcare, housing, food, and other necessities. Education Access and Quality: Availability and quality of educational opportunities and the ability to obtain and apply health knowledge. Healthcare Access and Quality: Ability to obtain necessary health services and the standard of care received. Neighborhood and Built Environment: Physical and social surroundings such as housing, transportation, safety, and environmental quality. Social and Community Context: Social relationships, interactions, and community-level conditions affecting health outcomes.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s040_p004",
+          "text": "2. Partnership from the Patient Side. Captures patients’ active engagement and collaboration in their healthcare through communication and participation. Subcodes:",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "2."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s040_p005",
+          "text": "Active Participation/Involvement: Patient provides information, asks questions, or contributes to decision-making. Express Opinions: Sharing thoughts, perspectives, or feedback regarding care and treatment. Signoff: Courteous closure that marks completion of a message. State Preferences: Communicating personal values or desired treatment approaches. Alignment: Building mutual understanding and trust-based relationships with the provider. Appreciation/Gratitude: Expressing thanks or acknowledgment of provider support. Connection: Non-clinical or relational communication that strengthens rapport. Salutation: Greeting or addressing the provider by name or title. Clinical Care: Describing symptoms, treatments, or medical experiences from the patient’s perspective. Build Trust: Expressing confidence in the provider’s competence and integrity.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s040_p006",
+          "text": "3. Partnership from the Provider Side. Represents providers’ behaviors promoting collaboration, equality, and patient empowerment. Subcodes:",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "3."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s040_p007",
+          "text": "Invite Collaboration: Encouraging patients to participate in care or decision-making. Request for Opinion: Seeking patient input or feedback on treatment decisions. Checking Understanding/Clarification: Confirming patient comprehension of information. Appreciation/Gratitude: Expressing thanks or acknowledgment toward the patient. Signoff: Courteous ending signaling completion of communication. Acknowledge Patient Expertise/Knowledge: Recognizing the patient’s experiential knowledge. Maintain Communication: Informing the patient about next steps or updates in care. Alignment: Ensuring mutual understanding and shared goals between provider and patient. Connection: Relational remarks that enhance rapport beyond medical context. Salutation: Greeting or addressing the patient respectfully. Clinical Care: Delivering or planning medical treatment, diagnosis, or procedures. Build Trust: Establishing confidence through transparency and reliability.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s040_p008",
+          "text": "4. Shared Decision-Making from the Patient Side. Denotes patients’ participation in exploring and approving treatment options aligned with personal values. Subcodes:",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "4."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s040_p009",
+          "text": "Explore Options: Asking about or discussing possible treatment choices. Seeking Approval: Requesting permission or confirmation from the provider. Approval of Decision: Expressing agreement or affirmation of a chosen plan.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s040_p010",
+          "text": "5. Shared Decision-Making from the Provider Side. Captures providers’ facilitation of collaborative decision-making through two-way dialogue. Subcodes:",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "5."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s040_p011",
+          "text": "Share Options: Presenting available alternatives and explaining benefits or risks. Summarize and Confirm Understanding: Recapping and verifying patient comprehension of discussed options. Make Decision: Finalizing a treatment plan jointly with the patient. Approval of Decision/Reinforcement: Providing validation and encouragement after decision-making.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s040_p012",
+          "text": "6. Socioemotional Behavior. Encompasses empathy, reassurance, appreciation, and other affective or relational expressions demonstrating emotional understanding and support. No Subcodes are defined.",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "6."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s040_p013",
+          "text": "7. Care Coordination Provider. Refers to the provider’s organization and integration of healthcare services to ensure effective and timely patient care. No Subcodes are defined.",
+          "numbers": [
+            {
+              "value": "7",
+              "context": "7."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s040_p014",
+          "text": "8. Care Coordination Patient. Represents the patient’s communication efforts to coordinate care among multiple providers or services. No Subcodes are defined.",
+          "numbers": [
+            {
+              "value": "8",
+              "context": "8."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s040_p015",
+          "text": "These hierarchical categories enable PVminer to capture both the content and the relational intent embedded in patient discourse, supporting downstream analyses that link language use to social context, decision-making, and health outcomes.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s014",
+    "s015",
+    "s016",
+    "s025"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 40,
+    "result_section_count": 4,
+    "paragraph_count": 141,
+    "table_count": 10,
+    "equation_count": 3,
+    "number_mention_count": 157
+  }
+}

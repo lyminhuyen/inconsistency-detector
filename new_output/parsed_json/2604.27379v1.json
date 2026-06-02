@@ -1,0 +1,1011 @@
+{
+  "paper_id": "2604.27379v1",
+  "metadata": {
+    "arxiv_id": "2604.27379v1",
+    "title": "Proactive Dialogue Model with Intent Prediction",
+    "authors": [
+      "Yang Luo"
+    ],
+    "published": "2026-04-30T03:46:49Z",
+    "updated": "2026-04-30T03:46:49Z",
+    "summary": "Dialogue models are inherently reactive, responding to the current user turn without anticipating upcoming intents, which leads to redundant interactions in multi-intent settings. We address this limitation by introducing a lightweight intent-transition prior derived from dialogue data and injected into the system prompt at inference time. We instantiate this prior using a Temporal Bayesian Network (T-BN) trained on per-turn intent annotations in MultiWOZ 2.2. The T-BN achieves Recall@5 = 0.787 and MRR = 0.576 on 1,071 held-out USER-turn pairs. In a ground-truth replay over 200 dialogues, BN-guided generation improves Coverage AUC from 0.742 to 0.856 and reduces the number of turns required to reach 75% intent coverage from 3.95 to 2.73. These results show that lightweight intent-transition guidance enables more proactive and efficient dialogue behavior without modifying the underlying language model.",
+    "categories": [
+      "cs.CL",
+      "cs.LG"
+    ],
+    "primary_category": "cs.CL",
+    "pdf_url": "https://arxiv.org/pdf/2604.27379v1",
+    "abs_url": "https://arxiv.org/abs/2604.27379v1",
+    "source_url": "https://arxiv.org/e-print/2604.27379",
+    "matched_query": "cat:cs.LG AND all:\"AUC\" AND all:\"results\"",
+    "candidate_score": 7,
+    "matched_keywords": [
+      "auc",
+      "percentage_pattern",
+      "recall",
+      "results"
+    ]
+  },
+  "source_archive": "paper_collection/source/2604.27379v1.tar.gz",
+  "main_tex": "main.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Unlike chit-chat dialogue models that emphasize emotional support and persona consistency , task-oriented dialogue (TOD) systems rely fundamentally on the ability to identify and act upon user intents. While large language models (LLMs) have significantly improved response generation through strong natural language understanding and domain knowledge , they remain largely reactive, focusing on the current utterance without explicitly modeling how user intents evolve across turns. In practice, real-world conversations are inherently multi-intent and sequential : users progressively reveal goals such as searching, booking, and follow-up actions. This pattern appears consistently across customer service, education , and many task-driven scenarios. This mismatch highlights a core limitation not in generation itself, but in how intent structure is discovered, represented, and utilized.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "A growing body of work has explored intent discovery and mining from dialogue data, aiming to construct meaningful intent vocabularies and uncover latent structure in user behavior . Early approaches rely on clustering and representation learning to group semantically similar utterances, reducing annotation costs while improving coverage of user needs . More recent advances emphasize large-scale mining from real interaction logs, where intent categories are not predefined but emerge from data through iterative abstraction and validation with the support of LLM utilities , demonstrating that intent discovery can be framed as a data-driven process that combines clustering, semantic evaluation, and label refinement to construct high-quality intent taxonomies . This line of research highlights that intent is not static but context-dependent and temporally structured.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "Despite progress in intent discovery, existing dialogue systems rarely leverage mined intent structures beyond per-turn classification or retrieval. Most systems treat intents as isolated labels rather than components of a dynamic process , ignoring how one intent leads to another. As a result, even when intent vocabularies are well-defined, systems fail to anticipate upcoming user needs and cannot exploit the sequential regularities present in dialogue data.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "In this work, we improve dialogue efficiency by incorporating a data-driven prior over intent transitions into the generation process. Rather than treating intents independently, we model short-horizon dependencies between successive intents and expose this structure as an auxiliary conditioning signal during inference. Concretely, we instantiate this prior using a Temporal Bayesian Network (T-BN) trained on MultiWOZ 2.2, which estimates P( x _ t+1 x _t) . At runtime, the current utterance is mapped to relevant intent nodes, and the resulting distribution over next intents is formatted as an intent-prior block and injected into the system prompt. This design biases generation toward likely follow-up intents observed in the data, without modifying the underlying LLM.",
+          "numbers": [
+            {
+              "value": "2.2",
+              "context": "Concretely, we instantiate this prior using a Temporal Bayesian Network (T-BN) trained on MultiWOZ 2.2, which estimates P( x _ t+1 x _t) ."
+            },
+            {
+              "value": "1 x",
+              "context": "Concretely, we instantiate this prior using a Temporal Bayesian Network (T-BN) trained on MultiWOZ 2.2, which estimates P( x _ t+1 x _t) ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Related Work",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "Task-oriented Dialogue System The MultiWOZ corpus series has driven a decade of research on multi-domain task-oriented dialogue (TOD), spanning neural dialogue state trackers such as TRADE and TripPy , as well as end-to-end sequence-to-sequence systems including SimpleTOD , SOLOIST , and PPTOD . More recently, proposed an orchestration-free framework for customer-service automation based on flowchart-guided distillation, achieving state-of-the-art performance with lightweight language models suitable for local deployment. This line of work highlights the importance of incorporating explicit procedural knowledge into task-oriented dialogue systems, particularly for enforcing workflow constraints. Furthermore, speech-enabled systems have emerged, capturing user intents through ASR technologies . These advances enable TOD systems to move beyond text-only interaction toward more realistic spoken dialogue scenarios.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p002",
+          "text": "Structure learning and temporal causal discovery. NOTEARS recasts DAG structure learning as a continuous optimization problem, enabling gradient-based induction of causal graphs. The framework has since been extended to non-parametric functional forms , graph-neural parameterizations , and score-based acyclicity regularizers . Temporal and dynamic Bayesian networks were formalized decades earlier , and recent time-series extensions of NOTEARS, such as DYNOTEARS , jointly learn intra- and inter-slice edges.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p003",
+          "text": "Intent discovery and proactive dialogue. Considering the diversity of customer expressions in dialogue interactions , mining true user intent is both challenging and important. Discovering the intent vocabulary has been studied through unsupervised clustering of utterance embeddings and, more recently, through LLM-in-the-loop cluster evaluation and naming , which support the iterative discovery of high-quality intents. Proactive dialogue systems aim to anticipate user needs rather than merely react , but most existing approaches rely on handcrafted recommendation rules or retrieval over historical trajectories.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "section",
+      "title": "Proposed Method",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "To capture probabilistic transitions between user intents, we build the model in two stages (see Figure [ref:fig:overview]): first, a static intent abstraction over the corpus, then a temporal Bayesian Network that lifts this abstraction into one-step transitions used to guide generation.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Probabilistic Bayesian Network Abstractions",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "We construct a Bayesian Network (BN) over dialogue intents in two steps: extracting an intent vocabulary and matrix from the corpus, then learning structure and parameters from this matrix.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsubsection",
+      "title": "Intent Discovery",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "In this work, we use the ground-truth intent annotations from MultiWOZ 2.2 to demonstrate the effectiveness of BN-guided intent prediction in task-oriented dialogue systems.",
+          "numbers": [
+            {
+              "value": "2.2",
+              "context": "In this work, we use the ground-truth intent annotations from MultiWOZ 2.2 to demonstrate the effectiveness of BN-guided intent prediction in task-oriented dialogue systems."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "Normalization and Vocabulary: For each USER turn, we extract the active\\_intent from the dialogue-state frames. We exclude NONE labels and normalize surface forms into a canonical Action-Object hyphenated format (e.g., find-restaurant, book-hotel). This process yields a vocabulary of K=8 core intents: find/book for hotel, restaurant, and train, alongside find-attraction and find-taxi.",
+          "numbers": [
+            {
+              "value": "8",
+              "context": "This process yields a vocabulary of K=8 core intents: find/book for hotel, restaurant, and train, alongside find-attraction and find-taxi."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p003",
+          "text": "Matrix Construction: We represent the corpus as a binary turn--intent matrix M \\ 0,1\\ ^ T K . Each entry is defined as:",
+          "numbers": [
+            {
+              "value": "0,1",
+              "context": "Matrix Construction: We represent the corpus as a binary turn--intent matrix M \\ 0,1\\ ^ T K ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p004",
+          "text": "where T is the total number of USER turns in the corpus. Each row is tagged with its parent dialogue identifier and within-dialogue turn index, which are required to form temporal pairs in Stage 2.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Each row is tagged with its parent dialogue identifier and within-dialogue turn index, which are required to form temporal pairs in Stage 2."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s005_e001",
+          "raw_latex": "\\begin{equation}\n    M_{t,j} = \\mathbb{I}(\\text{intent}_j \\text{ is active at turn } t)\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s006",
+      "level": "subsubsection",
+      "title": "Structure and Parameter Learning",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "Given the intent matrix M , we learn the directed acyclic graph (DAG) structure and the underlying probability distributions:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "Structure Learning: We use the NOTEARS (Non-combinatorial Optimization for Learned Acyclic Graphs) algorithm to learn the DAG. Edge weights W below a threshold are pruned to keep the graph sparse and interpretable.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p003",
+          "text": "Parameter Estimation: Once the structure is defined, we fit the Conditional Probability Distributions (CPDs) for each node using a Bayesian Estimator. This allows the model to estimate the conditional probability P(I_i Pa(I_i)) , where Pa(I_i) denotes the parent nodes of intent I_i , capturing the probabilistic nature of user behavior.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Knowledge Injection",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "Based on the processed intent matrix, we construct a temporal Bayesian Network (BN) to model the probabilistic transitions between user intents.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsubsection",
+      "title": "Lagged Design Matrix",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "To capture transitions rather than mere co-occurrence, we transform M into a lagged matrix representing consecutive USER-turn pairs (t, t + 1) . Each instance is encoded as a tuple , where x _t, x _ t+1 \\ 0,1\\ ^ K are intent indicators and _t is a categorical progress feature derived by bucketing the normalized turn index t / T_ into three bins: \\ early, mid, late \\ . For notation, we denote temporal copies of intent j as j_ t and j_ t+1 .",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "To capture transitions rather than mere co-occurrence, we transform M into a lagged matrix representing consecutive USER-turn pairs (t, t + 1) ."
+            },
+            {
+              "value": "1",
+              "context": "Each instance is encoded as a tuple , where x _t, x _ t+1 \\ 0,1\\ ^ K are intent indicators and _t is a categorical progress feature derived by bucketing the normalized turn index t / T_ into three bins: \\ early, mid, late \\ ."
+            },
+            {
+              "value": "0,1",
+              "context": "Each instance is encoded as a tuple , where x _t, x _ t+1 \\ 0,1\\ ^ K are intent indicators and _t is a categorical progress feature derived by bucketing the normalized turn index t / T_ into three bins: \\ early, mid, late \\ ."
+            },
+            {
+              "value": "1",
+              "context": "For notation, we denote temporal copies of intent j as j_ t and j_ t+1 ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsubsection",
+      "title": "Structure and Parameter Learning",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "We learn the DAG G using the NOTEARS framework over 2K + 3 variables. To ensure physical causality, we impose a tabu-edge constraint that forbids any back-step edges ( j_ t+1 i_ t ). Following structure induction, we fit the conditional probability distributions (CPDs) using a Bayesian Estimator with a BDeu prior. This network B allows us to compute the one-step transition distribution:",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "We learn the DAG G using the NOTEARS framework over 2K + 3 variables."
+            },
+            {
+              "value": "3",
+              "context": "We learn the DAG G using the NOTEARS framework over 2K + 3 variables."
+            },
+            {
+              "value": "1",
+              "context": "To ensure physical causality, we impose a tabu-edge constraint that forbids any back-step edges ( j_ t+1 i_ t )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "which serves as the probabilistic prior for the subsequent generation stage.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s009_e001",
+          "raw_latex": "\\begin{equation}\nP(\\mathbf{x}_{t+1} \\mid \\mathbf{x}_t, \\rho_t)\n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s010",
+      "level": "subsubsection",
+      "title": "BN-Guided Proactive Generation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "During dialogue execution, the TemporalBNReasoner generates proactive guidance through the following four-step pipeline:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "(a) Utterance Grounding: The user utterance u is embedded via (u) to compute cosine similarity against canonical intent names. The top- k nodes ( k=5 ) form the observation set O (u) = Top- k\\ ( (u), (j))\\ _ j V _t .",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "The top- k nodes ( k=5 ) form the observation set O (u) = Top- k\\ ( (u), (j))\\ _ j V _t ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p003",
+          "text": "(b) Intent Inference: For each j_t O (u) , we set evidence j_t=1 and perform variable elimination to derive the posterior distribution over future intents P( x _ t+1 O (u)) .",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "(b) Intent Inference: For each j_t O (u) , we set evidence j_t=1 and perform variable elimination to derive the posterior distribution over future intents P( x _ t+1 O (u)) ."
+            },
+            {
+              "value": "1",
+              "context": "(b) Intent Inference: For each j_t O (u) , we set evidence j_t=1 and perform variable elimination to derive the posterior distribution over future intents P( x _ t+1 O (u)) ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p004",
+          "text": "(c) Probabilistic Gating: We filter predictions using a confidence threshold (e.g., P > 0.5 ). Only high-probability intents are retrieved as ``proactive insights,'' preventing the LLM from volunteering low-confidence or irrelevant suggestions.",
+          "numbers": [
+            {
+              "value": "0.5",
+              "context": "(c) Probabilistic Gating: We filter predictions using a confidence threshold (e.g., P > 0.5 )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p005",
+          "text": "(d) Causal-insight Injection: The surviving insights are formatted as a causal-insight block and prepended to the system prompt. The final response y is sampled as:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p006",
+          "text": "where h is the dialogue history and C is the BN-derived guidance. Two heuristics keep the prompt clean: if the gate returns nothing, no insight block is emitted, and the user's immediate request always takes precedence over any anticipated next intent.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s010_e001",
+          "raw_latex": "\\begin{equation}\ny \\sim P_{\\text{LLM}}(y \\mid u, h, \\mathcal{C})\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s011",
+      "level": "section",
+      "title": "Experimental Setup",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "Benchmark Dataset",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "We conduct all experiments on MultiWOZ 2.2, a large multi-domain task-oriented dialogue corpus spanning seven domains (hotel, restaurant, train, taxi, attraction, police, hospital). Intent labels are taken directly from the per-turn active\\_intent annotation.",
+          "numbers": [
+            {
+              "value": "2.2",
+              "context": "We conduct all experiments on MultiWOZ 2.2, a large multi-domain task-oriented dialogue corpus spanning seven domains (hotel, restaurant, train, taxi, attraction, police, hospital)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "We partition the corpus at the dialogue level under a fixed random seed (seed = 42 ) so that no dialogue contributes simultaneously to structure learning and to evaluation. Two disjoint held-out subsets are drawn from the test split: (i) a knowledge-abstraction subset of 200 dialogues, yielding 1 , 071 consecutive USER-turn pairs ( x _t, x _ t+1 ) across the K = 8 canonical intents, on which we evaluate the intrinsic predictive fidelity of the induced temporal BN under a deterministic 80/20 dialogue-level split; and (ii) the same 200 held-out dialogues are used for a ground-truth replay Track B evaluation in which BN next-intent predictions are compared against the actual subsequent intents without any LLM generation call, enabling a large-scale and reproducible efficiency assessment. The remaining training dialogues are used exclusively for Stage-2 structure and parameter learning.",
+          "numbers": [
+            {
+              "value": "42",
+              "context": "We partition the corpus at the dialogue level under a fixed random seed (seed = 42 ) so that no dialogue contributes simultaneously to structure learning and to evaluation."
+            },
+            {
+              "value": "200",
+              "context": "Two disjoint held-out subsets are drawn from the test split: (i) a knowledge-abstraction subset of 200 dialogues, yielding 1 , 071 consecutive USER-turn pairs ( x _t, x _ t+1 ) across the K = 8 canonical intents, on which we evaluate the intrinsic predictive fidelity of the induced temporal BN under a deterministic 80/20 dialogue-level split; and (ii) the same 200 held-out dialogues are used for a ground-truth replay Track B evaluation in which BN next-intent predictions are compared against the actual subsequent intents without any LLM generation call, enabling a large-scale and reproducible efficiency assessment."
+            },
+            {
+              "value": "1",
+              "context": "Two disjoint held-out subsets are drawn from the test split: (i) a knowledge-abstraction subset of 200 dialogues, yielding 1 , 071 consecutive USER-turn pairs ( x _t, x _ t+1 ) across the K = 8 canonical intents, on which we evaluate the intrinsic predictive fidelity of the induced temporal BN under a deterministic 80/20 dialogue-level split; and (ii) the same 200 held-out dialogues are used for a ground-truth replay Track B evaluation in which BN next-intent predictions are compared against the actual subsequent intents without any LLM generation call, enabling a large-scale and reproducible efficiency assessment."
+            },
+            {
+              "value": "071",
+              "context": "Two disjoint held-out subsets are drawn from the test split: (i) a knowledge-abstraction subset of 200 dialogues, yielding 1 , 071 consecutive USER-turn pairs ( x _t, x _ t+1 ) across the K = 8 canonical intents, on which we evaluate the intrinsic predictive fidelity of the induced temporal BN under a deterministic 80/20 dialogue-level split; and (ii) the same 200 held-out dialogues are used for a ground-truth replay Track B evaluation in which BN next-intent predictions are compared against the actual subsequent intents without any LLM generation call, enabling a large-scale and reproducible efficiency assessment."
+            },
+            {
+              "value": "1",
+              "context": "Two disjoint held-out subsets are drawn from the test split: (i) a knowledge-abstraction subset of 200 dialogues, yielding 1 , 071 consecutive USER-turn pairs ( x _t, x _ t+1 ) across the K = 8 canonical intents, on which we evaluate the intrinsic predictive fidelity of the induced temporal BN under a deterministic 80/20 dialogue-level split; and (ii) the same 200 held-out dialogues are used for a ground-truth replay Track B evaluation in which BN next-intent predictions are compared against the actual subsequent intents without any LLM generation call, enabling a large-scale and reproducible efficiency assessment."
+            },
+            {
+              "value": "8",
+              "context": "Two disjoint held-out subsets are drawn from the test split: (i) a knowledge-abstraction subset of 200 dialogues, yielding 1 , 071 consecutive USER-turn pairs ( x _t, x _ t+1 ) across the K = 8 canonical intents, on which we evaluate the intrinsic predictive fidelity of the induced temporal BN under a deterministic 80/20 dialogue-level split; and (ii) the same 200 held-out dialogues are used for a ground-truth replay Track B evaluation in which BN next-intent predictions are compared against the actual subsequent intents without any LLM generation call, enabling a large-scale and reproducible efficiency assessment."
+            },
+            {
+              "value": "80",
+              "context": "Two disjoint held-out subsets are drawn from the test split: (i) a knowledge-abstraction subset of 200 dialogues, yielding 1 , 071 consecutive USER-turn pairs ( x _t, x _ t+1 ) across the K = 8 canonical intents, on which we evaluate the intrinsic predictive fidelity of the induced temporal BN under a deterministic 80/20 dialogue-level split; and (ii) the same 200 held-out dialogues are used for a ground-truth replay Track B evaluation in which BN next-intent predictions are compared against the actual subsequent intents without any LLM generation call, enabling a large-scale and reproducible efficiency assessment."
+            },
+            {
+              "value": "20",
+              "context": "Two disjoint held-out subsets are drawn from the test split: (i) a knowledge-abstraction subset of 200 dialogues, yielding 1 , 071 consecutive USER-turn pairs ( x _t, x _ t+1 ) across the K = 8 canonical intents, on which we evaluate the intrinsic predictive fidelity of the induced temporal BN under a deterministic 80/20 dialogue-level split; and (ii) the same 200 held-out dialogues are used for a ground-truth replay Track B evaluation in which BN next-intent predictions are compared against the actual subsequent intents without any LLM generation call, enabling a large-scale and reproducible efficiency assessment."
+            },
+            {
+              "value": "200",
+              "context": "Two disjoint held-out subsets are drawn from the test split: (i) a knowledge-abstraction subset of 200 dialogues, yielding 1 , 071 consecutive USER-turn pairs ( x _t, x _ t+1 ) across the K = 8 canonical intents, on which we evaluate the intrinsic predictive fidelity of the induced temporal BN under a deterministic 80/20 dialogue-level split; and (ii) the same 200 held-out dialogues are used for a ground-truth replay Track B evaluation in which BN next-intent predictions are compared against the actual subsequent intents without any LLM generation call, enabling a large-scale and reproducible efficiency assessment."
+            },
+            {
+              "value": "2",
+              "context": "The remaining training dialogues are used exclusively for Stage-2 structure and parameter learning."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Evaluation Metrics",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "We evaluate along two complementary axes: the intrinsic quality of the learned temporal abstraction (Track A), and the extrinsic quality of dialogues produced when the abstraction is used to steer an LLM (Track B).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "Track A -- Knowledge Abstraction. We evaluate the intrinsic predictive fidelity of the induced temporal BN using standard ranking metrics and structural diagnostics. Ranking Performance is measured by Recall@ k ( k \\ 1,3,5\\ ) and Mean Reciprocal Rank (MRR) of the ground-truth next intent. Structural Soundness is assessed via edge stability under 5-fold cross-validation and the count of backward edges (\\_\\_t1 \\_\\_t) to verify causal constraints.",
+          "numbers": [
+            {
+              "value": "1,3",
+              "context": "Ranking Performance is measured by Recall@ k ( k \\ 1,3,5\\ ) and Mean Reciprocal Rank (MRR) of the ground-truth next intent."
+            },
+            {
+              "value": "5",
+              "context": "Ranking Performance is measured by Recall@ k ( k \\ 1,3,5\\ ) and Mean Reciprocal Rank (MRR) of the ground-truth next intent."
+            },
+            {
+              "value": "5",
+              "context": "Structural Soundness is assessed via edge stability under 5-fold cross-validation and the count of backward edges (\\_\\_t1 \\_\\_t) to verify causal constraints."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "Track B -- End-to-end Dialogue Quality. We assess the downstream impact through both human-centric and task-oriented dimensions. Subjective Quality is rated on a 1--5 Likert scale for Anticipation and Helpfulness by a blinded LLM-judge. Objective Performance is quantified by Intent Hit Rate, Jaccard Similarity, and dialogue efficiency metrics, specifically Average Turns ( T ) and Turn-Reduction Rate ( _ turn ).",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Subjective Quality is rated on a 1--5 Likert scale for Anticipation and Helpfulness by a blinded LLM-judge."
+            },
+            {
+              "value": "-5",
+              "context": "Subjective Quality is rated on a 1--5 Likert scale for Anticipation and Helpfulness by a blinded LLM-judge."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "subsection",
+      "title": "Baselines",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "To isolate the contribution of the BN guidance signal, all systems share the same LLM backbone (MiniMax-M2.5). We compare our Temporal BN against: (i) Plain-LLM, a context-conditioned generator without BN guidance; (ii) Random Transition, which draws next-intents uniformly from the vocabulary; (iii) Marginal (no-lag), which relies on empirical frequencies P( x _ t+1 ) without temporal conditioning; and (iv) Bigram (lag-1 context), which conditions on both the previous intent x _ t-1 and the current intent x _t , with backoff to marginal when the bigram context is unseen.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "To isolate the contribution of the BN guidance signal, all systems share the same LLM backbone (MiniMax-M2.5)."
+            },
+            {
+              "value": "1",
+              "context": "We compare our Temporal BN against: (i) Plain-LLM, a context-conditioned generator without BN guidance; (ii) Random Transition, which draws next-intents uniformly from the vocabulary; (iii) Marginal (no-lag), which relies on empirical frequencies P( x _ t+1 ) without temporal conditioning; and (iv) Bigram (lag-1 context), which conditions on both the previous intent x _ t-1 and the current intent x _t , with backoff to marginal when the bigram context is unseen."
+            },
+            {
+              "value": "1",
+              "context": "We compare our Temporal BN against: (i) Plain-LLM, a context-conditioned generator without BN guidance; (ii) Random Transition, which draws next-intents uniformly from the vocabulary; (iii) Marginal (no-lag), which relies on empirical frequencies P( x _ t+1 ) without temporal conditioning; and (iv) Bigram (lag-1 context), which conditions on both the previous intent x _ t-1 and the current intent x _t , with backoff to marginal when the bigram context is unseen."
+            },
+            {
+              "value": "1",
+              "context": "We compare our Temporal BN against: (i) Plain-LLM, a context-conditioned generator without BN guidance; (ii) Random Transition, which draws next-intents uniformly from the vocabulary; (iii) Marginal (no-lag), which relies on empirical frequencies P( x _ t+1 ) without temporal conditioning; and (iv) Bigram (lag-1 context), which conditions on both the previous intent x _ t-1 and the current intent x _t , with backoff to marginal when the bigram context is unseen."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "section",
+      "title": "Results and Discussion",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "subsection",
+      "title": "Main Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "We evaluate the temporal BN as an inference-time prior over 200 held-out dialogues via ground-truth replay: the BN's top- k predicted next intents are compared directly against the actual subsequent USER-turn intents from the MultiWOZ test split, with no LLM generation in the loop. Removing the generator removes LLM-judge variance and makes the comparison reproducible at scale.",
+          "numbers": [
+            {
+              "value": "200",
+              "context": "We evaluate the temporal BN as an inference-time prior over 200 held-out dialogues via ground-truth replay: the BN's top- k predicted next intents are compared directly against the actual subsequent USER-turn intents from the MultiWOZ test split, with no LLM generation in the loop."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p002",
+          "text": "The BN-guided arm raises Coverage AUC by +0.114 (from 0.742 to 0.856 ) and shortens the path to 75\\% intent coverage by 1.22 turns ( 3.95 2.73 , a -30.9\\% relative reduction). The per-dialogue turn reduction is +1.04 1.69 , with most of the gain concentrated in multi-intent dialogues where proactive anticipation can resolve a later goal before the user explicitly states it.",
+          "numbers": [
+            {
+              "value": "+0.114",
+              "context": "The BN-guided arm raises Coverage AUC by +0.114 (from 0.742 to 0.856 ) and shortens the path to 75\\% intent coverage by 1.22 turns ( 3.95 2.73 , a -30.9\\% relative reduction)."
+            },
+            {
+              "value": "0.742",
+              "context": "The BN-guided arm raises Coverage AUC by +0.114 (from 0.742 to 0.856 ) and shortens the path to 75\\% intent coverage by 1.22 turns ( 3.95 2.73 , a -30.9\\% relative reduction)."
+            },
+            {
+              "value": "0.856",
+              "context": "The BN-guided arm raises Coverage AUC by +0.114 (from 0.742 to 0.856 ) and shortens the path to 75\\% intent coverage by 1.22 turns ( 3.95 2.73 , a -30.9\\% relative reduction)."
+            },
+            {
+              "value": "75",
+              "context": "The BN-guided arm raises Coverage AUC by +0.114 (from 0.742 to 0.856 ) and shortens the path to 75\\% intent coverage by 1.22 turns ( 3.95 2.73 , a -30.9\\% relative reduction)."
+            },
+            {
+              "value": "1.22",
+              "context": "The BN-guided arm raises Coverage AUC by +0.114 (from 0.742 to 0.856 ) and shortens the path to 75\\% intent coverage by 1.22 turns ( 3.95 2.73 , a -30.9\\% relative reduction)."
+            },
+            {
+              "value": "3.95",
+              "context": "The BN-guided arm raises Coverage AUC by +0.114 (from 0.742 to 0.856 ) and shortens the path to 75\\% intent coverage by 1.22 turns ( 3.95 2.73 , a -30.9\\% relative reduction)."
+            },
+            {
+              "value": "2.73",
+              "context": "The BN-guided arm raises Coverage AUC by +0.114 (from 0.742 to 0.856 ) and shortens the path to 75\\% intent coverage by 1.22 turns ( 3.95 2.73 , a -30.9\\% relative reduction)."
+            },
+            {
+              "value": "-30.9",
+              "context": "The BN-guided arm raises Coverage AUC by +0.114 (from 0.742 to 0.856 ) and shortens the path to 75\\% intent coverage by 1.22 turns ( 3.95 2.73 , a -30.9\\% relative reduction)."
+            },
+            {
+              "value": "+1.04",
+              "context": "The per-dialogue turn reduction is +1.04 1.69 , with most of the gain concentrated in multi-intent dialogues where proactive anticipation can resolve a later goal before the user explicitly states it."
+            },
+            {
+              "value": "1.69",
+              "context": "The per-dialogue turn reduction is +1.04 1.69 , with most of the gain concentrated in multi-intent dialogues where proactive anticipation can resolve a later goal before the user explicitly states it."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s016_t001",
+          "caption": "Main results on MultiWOZ 2.2 under ground-truth replay over n =",
+          "label": "tab:main",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\small\n\\caption{Main results on MultiWOZ 2.2 under ground-truth replay over $n{=}200$ held-out dialogues (threshold $\\tau{=}0.5$, top-$k{=}5$). Baseline = cumulative coverage using only actual user intents; BN-Guided = coverage augmented by BN top-5 predictions.}\n\\label{tab:main}\n\\begin{tabular}{lccc}\n\\toprule\n\\textbf{Metric} & \\textbf{Baseline} & \\textbf{BN-Guided} & \\textbf{$\\Delta$} \\\\\n\\midrule\nCoverage AUC ($\\uparrow$)             & 0.742 & \\textbf{0.856} & $+0.114$ \\\\\nTurns to 75\\% coverage ($\\downarrow$) & 3.95  & \\textbf{2.73}  & $-1.22$  \\\\\nTurn Reduction ($\\uparrow$)           &---   & $+1.04 \\pm 1.69$ & ---    \\\\\nIntent Hit Rate ($\\uparrow$)          & ---   & $0.538 \\pm 0.235$ & ---   \\\\\nIntent Jaccard ($\\uparrow$)           & ---   & $0.185 \\pm 0.092$ & ---   \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Main results on MultiWOZ 2.2 under ground-truth replay over n =\nMetric | Baseline | BN-Guided\nCoverage AUC ( ) | 0.742 | 0.856 | +0.114\nTurns to 75\\% coverage ( ) | 3.95 | 2.73 | -1.22\nTurn Reduction ( ) | --- | +1.04 1.69 | ---\nIntent Hit Rate ( ) | --- | 0.538 0.235 | ---\nIntent Jaccard ( ) | --- | 0.185 0.092 | ---",
+          "rows": [
+            [
+              "Metric",
+              "Baseline",
+              "BN-Guided"
+            ],
+            [
+              "Coverage AUC ( )",
+              "0.742",
+              "0.856",
+              "+0.114"
+            ],
+            [
+              "Turns to 75\\% coverage ( )",
+              "3.95",
+              "2.73",
+              "-1.22"
+            ],
+            [
+              "Turn Reduction ( )",
+              "---",
+              "+1.04 1.69",
+              "---"
+            ],
+            [
+              "Intent Hit Rate ( )",
+              "---",
+              "0.538 0.235",
+              "---"
+            ],
+            [
+              "Intent Jaccard ( )",
+              "---",
+              "0.185 0.092",
+              "---"
+            ]
+          ],
+          "numbers": [
+            "2.2",
+            "200",
+            "0.5",
+            "5",
+            "5",
+            "0.742",
+            "0.856",
+            "+0.114",
+            "75",
+            "3.95",
+            "2.73",
+            "-1.22",
+            "+1.04",
+            "1.69",
+            "0.538",
+            "0.235",
+            "0.185",
+            "0.092"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "subsection",
+      "title": "Performance of Knowledge Abstraction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "We now evaluate the temporal BN intrinsically, independent of any downstream LLM. Table [ref:tab:kb] reports next-intent prediction on the 1 , 071 held-out USER-turn pairs described in Section [ref:ssec:dataset].",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Table [ref:tab:kb] reports next-intent prediction on the 1 , 071 held-out USER-turn pairs described in Section [ref:ssec:dataset]."
+            },
+            {
+              "value": "071",
+              "context": "Table [ref:tab:kb] reports next-intent prediction on the 1 , 071 held-out USER-turn pairs described in Section [ref:ssec:dataset]."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p002",
+          "text": "The Temporal BN reaches Recall@5 = 0.787 and MRR = 0.576 , above the random baseline ( 0.517 / 0.324 ) and the marginal baseline ( 0.783 / 0.461 ). The MRR gap ( 0.576 vs.\\ 0.461 ) matters because the Stage-3 guidance prompt only consumes the top-ranked intents, so placing the true next intent near the top --- not merely inside the top-5 --- is what determines whether the prompt actually helps. Conditioning on x _t therefore yields a +24.9\\% relative MRR gain over the lag-free baseline that models only P( x _ t+1 ) . The Bigram baseline (R@5 = 0.583 ) underperforms Marginal (R@5 = 0.783 ): many (I_ t-1 , I_t) contexts appear only once in training, so its backoff fires too often. The BN's structured graph supplies more stable conditioning than raw n-gram counts.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "The Temporal BN reaches Recall@5 = 0.787 and MRR = 0.576 , above the random baseline ( 0.517 / 0.324 ) and the marginal baseline ( 0.783 / 0.461 )."
+            },
+            {
+              "value": "0.787",
+              "context": "The Temporal BN reaches Recall@5 = 0.787 and MRR = 0.576 , above the random baseline ( 0.517 / 0.324 ) and the marginal baseline ( 0.783 / 0.461 )."
+            },
+            {
+              "value": "0.576",
+              "context": "The Temporal BN reaches Recall@5 = 0.787 and MRR = 0.576 , above the random baseline ( 0.517 / 0.324 ) and the marginal baseline ( 0.783 / 0.461 )."
+            },
+            {
+              "value": "0.517",
+              "context": "The Temporal BN reaches Recall@5 = 0.787 and MRR = 0.576 , above the random baseline ( 0.517 / 0.324 ) and the marginal baseline ( 0.783 / 0.461 )."
+            },
+            {
+              "value": "0.324",
+              "context": "The Temporal BN reaches Recall@5 = 0.787 and MRR = 0.576 , above the random baseline ( 0.517 / 0.324 ) and the marginal baseline ( 0.783 / 0.461 )."
+            },
+            {
+              "value": "0.783",
+              "context": "The Temporal BN reaches Recall@5 = 0.787 and MRR = 0.576 , above the random baseline ( 0.517 / 0.324 ) and the marginal baseline ( 0.783 / 0.461 )."
+            },
+            {
+              "value": "0.461",
+              "context": "The Temporal BN reaches Recall@5 = 0.787 and MRR = 0.576 , above the random baseline ( 0.517 / 0.324 ) and the marginal baseline ( 0.783 / 0.461 )."
+            },
+            {
+              "value": "0.576",
+              "context": "The MRR gap ( 0.576 vs.\\ 0.461 ) matters because the Stage-3 guidance prompt only consumes the top-ranked intents, so placing the true next intent near the top --- not merely inside the top-5 --- is what determines whether the prompt actually helps."
+            },
+            {
+              "value": "0.461",
+              "context": "The MRR gap ( 0.576 vs.\\ 0.461 ) matters because the Stage-3 guidance prompt only consumes the top-ranked intents, so placing the true next intent near the top --- not merely inside the top-5 --- is what determines whether the prompt actually helps."
+            },
+            {
+              "value": "3",
+              "context": "The MRR gap ( 0.576 vs.\\ 0.461 ) matters because the Stage-3 guidance prompt only consumes the top-ranked intents, so placing the true next intent near the top --- not merely inside the top-5 --- is what determines whether the prompt actually helps."
+            },
+            {
+              "value": "5",
+              "context": "The MRR gap ( 0.576 vs.\\ 0.461 ) matters because the Stage-3 guidance prompt only consumes the top-ranked intents, so placing the true next intent near the top --- not merely inside the top-5 --- is what determines whether the prompt actually helps."
+            },
+            {
+              "value": "+24.9",
+              "context": "Conditioning on x _t therefore yields a +24.9\\% relative MRR gain over the lag-free baseline that models only P( x _ t+1 ) ."
+            },
+            {
+              "value": "1",
+              "context": "Conditioning on x _t therefore yields a +24.9\\% relative MRR gain over the lag-free baseline that models only P( x _ t+1 ) ."
+            },
+            {
+              "value": "5",
+              "context": "The Bigram baseline (R@5 = 0.583 ) underperforms Marginal (R@5 = 0.783 ): many (I_ t-1 , I_t) contexts appear only once in training, so its backoff fires too often."
+            },
+            {
+              "value": "0.583",
+              "context": "The Bigram baseline (R@5 = 0.583 ) underperforms Marginal (R@5 = 0.783 ): many (I_ t-1 , I_t) contexts appear only once in training, so its backoff fires too often."
+            },
+            {
+              "value": "5",
+              "context": "The Bigram baseline (R@5 = 0.583 ) underperforms Marginal (R@5 = 0.783 ): many (I_ t-1 , I_t) contexts appear only once in training, so its backoff fires too often."
+            },
+            {
+              "value": "0.783",
+              "context": "The Bigram baseline (R@5 = 0.583 ) underperforms Marginal (R@5 = 0.783 ): many (I_ t-1 , I_t) contexts appear only once in training, so its backoff fires too often."
+            },
+            {
+              "value": "1",
+              "context": "The Bigram baseline (R@5 = 0.583 ) underperforms Marginal (R@5 = 0.783 ): many (I_ t-1 , I_t) contexts appear only once in training, so its backoff fires too often."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p003",
+          "text": "Structural soundness. The tabu-edge constraint introduced in Section [ref:ssec:tbn] drives the number of backward (\\_\\_t1 \\_\\_t) edges in the learned graph to zero, confirming that forward-only causality is hard-enforced rather than softly preferred. Under 5-fold cross-validation, 6/8 of the temporal self-persistence edges are robust in the sense of appearing in 4/5 folds with a weight standard deviation below 0.10 , and all robust edges have 100\\% cross-fold consistency. The strongest self-persistence edge is find-taxi\\_\\_t find-taxi\\_\\_t1 ( w = 0.59 0.06 ), reflecting the tendency of users to iteratively refine taxi queries across consecutive turns.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "Under 5-fold cross-validation, 6/8 of the temporal self-persistence edges are robust in the sense of appearing in 4/5 folds with a weight standard deviation below 0.10 , and all robust edges have 100\\% cross-fold consistency."
+            },
+            {
+              "value": "6",
+              "context": "Under 5-fold cross-validation, 6/8 of the temporal self-persistence edges are robust in the sense of appearing in 4/5 folds with a weight standard deviation below 0.10 , and all robust edges have 100\\% cross-fold consistency."
+            },
+            {
+              "value": "8",
+              "context": "Under 5-fold cross-validation, 6/8 of the temporal self-persistence edges are robust in the sense of appearing in 4/5 folds with a weight standard deviation below 0.10 , and all robust edges have 100\\% cross-fold consistency."
+            },
+            {
+              "value": "4",
+              "context": "Under 5-fold cross-validation, 6/8 of the temporal self-persistence edges are robust in the sense of appearing in 4/5 folds with a weight standard deviation below 0.10 , and all robust edges have 100\\% cross-fold consistency."
+            },
+            {
+              "value": "5",
+              "context": "Under 5-fold cross-validation, 6/8 of the temporal self-persistence edges are robust in the sense of appearing in 4/5 folds with a weight standard deviation below 0.10 , and all robust edges have 100\\% cross-fold consistency."
+            },
+            {
+              "value": "0.10",
+              "context": "Under 5-fold cross-validation, 6/8 of the temporal self-persistence edges are robust in the sense of appearing in 4/5 folds with a weight standard deviation below 0.10 , and all robust edges have 100\\% cross-fold consistency."
+            },
+            {
+              "value": "100",
+              "context": "Under 5-fold cross-validation, 6/8 of the temporal self-persistence edges are robust in the sense of appearing in 4/5 folds with a weight standard deviation below 0.10 , and all robust edges have 100\\% cross-fold consistency."
+            },
+            {
+              "value": "0.59",
+              "context": "The strongest self-persistence edge is find-taxi\\_\\_t find-taxi\\_\\_t1 ( w = 0.59 0.06 ), reflecting the tendency of users to iteratively refine taxi queries across consecutive turns."
+            },
+            {
+              "value": "0.06",
+              "context": "The strongest self-persistence edge is find-taxi\\_\\_t find-taxi\\_\\_t1 ( w = 0.59 0.06 ), reflecting the tendency of users to iteratively refine taxi queries across consecutive turns."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p004",
+          "text": "Per-intent breakdown. Recall@5 is not uniform across the 8 intents. find-restaurant, find-train, find-attraction and find-hotel achieve a perfect 1.00 ; book-restaurant reaches 0.89 ; but find-taxi ( 0.57 ), book-hotel ( 0.36 ), and especially book-train ( 0.00 ) lag behind. The two failing book-* intents coincide with the rarest transitions in the training corpus, and we attribute the gap to data sparsity: with only K = 8 intents and a large imbalance in their marginal frequencies, NOTEARS is under-regularised for tail transitions. Addressing this will require either a larger training slice of MultiWOZ or an explicit re-balancing of rare transitions in the lagged matrix, both of which we leave to future work.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "Recall@5 is not uniform across the 8 intents."
+            },
+            {
+              "value": "8",
+              "context": "Recall@5 is not uniform across the 8 intents."
+            },
+            {
+              "value": "1.00",
+              "context": "find-restaurant, find-train, find-attraction and find-hotel achieve a perfect 1.00 ; book-restaurant reaches 0.89 ; but find-taxi ( 0.57 ), book-hotel ( 0.36 ), and especially book-train ( 0.00 ) lag behind."
+            },
+            {
+              "value": "0.89",
+              "context": "find-restaurant, find-train, find-attraction and find-hotel achieve a perfect 1.00 ; book-restaurant reaches 0.89 ; but find-taxi ( 0.57 ), book-hotel ( 0.36 ), and especially book-train ( 0.00 ) lag behind."
+            },
+            {
+              "value": "0.57",
+              "context": "find-restaurant, find-train, find-attraction and find-hotel achieve a perfect 1.00 ; book-restaurant reaches 0.89 ; but find-taxi ( 0.57 ), book-hotel ( 0.36 ), and especially book-train ( 0.00 ) lag behind."
+            },
+            {
+              "value": "0.36",
+              "context": "find-restaurant, find-train, find-attraction and find-hotel achieve a perfect 1.00 ; book-restaurant reaches 0.89 ; but find-taxi ( 0.57 ), book-hotel ( 0.36 ), and especially book-train ( 0.00 ) lag behind."
+            },
+            {
+              "value": "0.00",
+              "context": "find-restaurant, find-train, find-attraction and find-hotel achieve a perfect 1.00 ; book-restaurant reaches 0.89 ; but find-taxi ( 0.57 ), book-hotel ( 0.36 ), and especially book-train ( 0.00 ) lag behind."
+            },
+            {
+              "value": "8",
+              "context": "The two failing book-* intents coincide with the rarest transitions in the training corpus, and we attribute the gap to data sparsity: with only K = 8 intents and a large imbalance in their marginal frequencies, NOTEARS is under-regularised for tail transitions."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p005",
+          "text": "Structural quality. At threshold = 0.5 , the learned graph contains 29 edges across 22 nodes (average degree 2.64 , within the interpretable [2,4] target band). Two of the eight temporal self-persistence edges exceed the 0.2 -bit information gain threshold (find-train: 0.265 bits; find-restaurant: 0.245 bits). Over 20 random-DAG trials with the same node/edge counts, the learned BN achieves Recall@5 = 0.787 versus 0.550 0.312 for random structures ( +43.1\\% ), confirming that the learned causal graph is substantially more predictive than a random baseline.",
+          "numbers": [
+            {
+              "value": "0.5",
+              "context": "At threshold = 0.5 , the learned graph contains 29 edges across 22 nodes (average degree 2.64 , within the interpretable [2,4] target band)."
+            },
+            {
+              "value": "29",
+              "context": "At threshold = 0.5 , the learned graph contains 29 edges across 22 nodes (average degree 2.64 , within the interpretable [2,4] target band)."
+            },
+            {
+              "value": "22",
+              "context": "At threshold = 0.5 , the learned graph contains 29 edges across 22 nodes (average degree 2.64 , within the interpretable [2,4] target band)."
+            },
+            {
+              "value": "2.64",
+              "context": "At threshold = 0.5 , the learned graph contains 29 edges across 22 nodes (average degree 2.64 , within the interpretable [2,4] target band)."
+            },
+            {
+              "value": "2,4",
+              "context": "At threshold = 0.5 , the learned graph contains 29 edges across 22 nodes (average degree 2.64 , within the interpretable [2,4] target band)."
+            },
+            {
+              "value": "0.2",
+              "context": "Two of the eight temporal self-persistence edges exceed the 0.2 -bit information gain threshold (find-train: 0.265 bits; find-restaurant: 0.245 bits)."
+            },
+            {
+              "value": "0.265",
+              "context": "Two of the eight temporal self-persistence edges exceed the 0.2 -bit information gain threshold (find-train: 0.265 bits; find-restaurant: 0.245 bits)."
+            },
+            {
+              "value": "0.245",
+              "context": "Two of the eight temporal self-persistence edges exceed the 0.2 -bit information gain threshold (find-train: 0.265 bits; find-restaurant: 0.245 bits)."
+            },
+            {
+              "value": "20",
+              "context": "Over 20 random-DAG trials with the same node/edge counts, the learned BN achieves Recall@5 = 0.787 versus 0.550 0.312 for random structures ( +43.1\\% ), confirming that the learned causal graph is substantially more predictive than a random baseline."
+            },
+            {
+              "value": "5",
+              "context": "Over 20 random-DAG trials with the same node/edge counts, the learned BN achieves Recall@5 = 0.787 versus 0.550 0.312 for random structures ( +43.1\\% ), confirming that the learned causal graph is substantially more predictive than a random baseline."
+            },
+            {
+              "value": "0.787",
+              "context": "Over 20 random-DAG trials with the same node/edge counts, the learned BN achieves Recall@5 = 0.787 versus 0.550 0.312 for random structures ( +43.1\\% ), confirming that the learned causal graph is substantially more predictive than a random baseline."
+            },
+            {
+              "value": "0.550",
+              "context": "Over 20 random-DAG trials with the same node/edge counts, the learned BN achieves Recall@5 = 0.787 versus 0.550 0.312 for random structures ( +43.1\\% ), confirming that the learned causal graph is substantially more predictive than a random baseline."
+            },
+            {
+              "value": "0.312",
+              "context": "Over 20 random-DAG trials with the same node/edge counts, the learned BN achieves Recall@5 = 0.787 versus 0.550 0.312 for random structures ( +43.1\\% ), confirming that the learned causal graph is substantially more predictive than a random baseline."
+            },
+            {
+              "value": "+43.1",
+              "context": "Over 20 random-DAG trials with the same node/edge counts, the learned BN achieves Recall@5 = 0.787 versus 0.550 0.312 for random structures ( +43.1\\% ), confirming that the learned causal graph is substantially more predictive than a random baseline."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p006",
+          "text": "The Track-A results support two claims. First, a temporal BN induced from ground-truth intent annotations under a tabu-edge constraint gives a structurally clean and empirically strong model of short-horizon intent dynamics in multi-domain dialogue. Second, the gain at the BN level is larger than what propagates into end-to-end dialogue quality (Section [ref:ssec:main-results]), pointing to the probabilistic-guidance-to-LLM interface --- not the abstraction itself --- as the next thing to improve.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s017_t001",
+          "caption": "Next-intent prediction on 1 ,",
+          "label": "tab:kb",
+          "raw_latex": "\\begin{table}[t]\n    \\centering\n    \\small\n    \\caption{Next-intent prediction on $1{,}071$ held-out USER-turn pairs from $200$ dialogues (threshold $\\tau{=}0.5$). Recall@$k$ measures whether the ground-truth next intent appears in the top-$k$ predictions of each method. The Bigram baseline conditions on both the previous and current intent.}\n    \\label{tab:kb}\n    \\begin{tabular}{lcccc}\n    \\toprule\n    \\textbf{Method} & \\textbf{R@1} & \\textbf{R@3} & \\textbf{R@5} & \\textbf{MRR} \\\\\n    \\midrule\n    Random Transition          & $0.107$ & $0.325$ & $0.517$ & $0.324$ \\\\\n    Marginal (no-lag)          & $0.220$ & $0.518$ & $0.783$ & $0.461$ \\\\\n    Bigram (lag-1 context)     & $0.167$ & $0.421$ & $0.583$ & $0.357$ \\\\\n    \\textbf{Ours (Temporal BN)} & $\\mathbf{0.396}$ & $\\mathbf{0.595}$ & $\\mathbf{0.787}$ & $\\mathbf{0.576}$ \\\\\n    \\bottomrule\n    \\end{tabular}\n\\end{table}",
+          "table_text": "caption: Next-intent prediction on 1 ,\nMethod | R@1 | R@3 | R@5 | MRR\nRandom Transition | 0.107 | 0.325 | 0.517 | 0.324\nMarginal (no-lag) | 0.220 | 0.518 | 0.783 | 0.461\nBigram (lag-1 context) | 0.167 | 0.421 | 0.583 | 0.357\nOurs (Temporal BN) | 0.396 | 0.595 | 0.787 | 0.576",
+          "rows": [
+            [
+              "Method",
+              "R@1",
+              "R@3",
+              "R@5",
+              "MRR"
+            ],
+            [
+              "Random Transition",
+              "0.107",
+              "0.325",
+              "0.517",
+              "0.324"
+            ],
+            [
+              "Marginal (no-lag)",
+              "0.220",
+              "0.518",
+              "0.783",
+              "0.461"
+            ],
+            [
+              "Bigram (lag-1 context)",
+              "0.167",
+              "0.421",
+              "0.583",
+              "0.357"
+            ],
+            [
+              "Ours (Temporal BN)",
+              "0.396",
+              "0.595",
+              "0.787",
+              "0.576"
+            ]
+          ],
+          "numbers": [
+            "1",
+            "071",
+            "200",
+            "0.5",
+            "1",
+            "3",
+            "5",
+            "0.107",
+            "0.325",
+            "0.517",
+            "0.324",
+            "0.220",
+            "0.518",
+            "0.783",
+            "0.461",
+            "1",
+            "0.167",
+            "0.421",
+            "0.583",
+            "0.357",
+            "0.396",
+            "0.595",
+            "0.787",
+            "0.576"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "We present a simple yet effective framework that bridges intent structure modeling and dialogue generation through a Temporal Bayesian Network (T-BN). By explicitly capturing short-horizon intent transitions and injecting them as probabilistic guidance at inference time, the proposed approach enables more proactive and efficient task-oriented dialogue without modifying the underlying LLM. Empirical results on MultiWOZ 2.2 show that the T-BN achieves strong intrinsic predictive performance and consistently improves dialogue efficiency in ground-truth replay. These findings suggest that lightweight, interpretable intent-transition models can complement large language models by providing structured foresight. Future work will focus on improving robustness for rare intent transitions, extending to longer temporal dependencies, and refining the interface between probabilistic guidance and generation to better translate modeling gains into end-to-end dialogue quality.",
+          "numbers": [
+            {
+              "value": "2.2",
+              "context": "Empirical results on MultiWOZ 2.2 show that the T-BN achieves strong intrinsic predictive performance and consistently improves dialogue efficiency in ground-truth replay."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s011",
+    "s012",
+    "s013",
+    "s015",
+    "s016"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 18,
+    "result_section_count": 5,
+    "paragraph_count": 41,
+    "table_count": 2,
+    "equation_count": 3,
+    "number_mention_count": 100
+  }
+}

@@ -1,0 +1,3389 @@
+{
+  "paper_id": "2605.04072v1",
+  "metadata": {
+    "arxiv_id": "2605.04072v1",
+    "title": "Sparse Autoencoder Decomposition of Clinical Sequence Model Representations: Feature Complexity, Task Specialisation, and Mortality Prediction",
+    "authors": [
+      "Chris Sainsbury",
+      "Feng Dong",
+      "Andreas Karwath"
+    ],
+    "published": "2026-04-13T12:08:32Z",
+    "updated": "2026-04-13T12:08:32Z",
+    "summary": "Sparse autoencoders (SAEs) have been applied to large language models and protein language models, but not systematically to electronic health record (EHR) foundation models. We train TopK SAEs on FlatASCEND, a 14.5-million-parameter autoregressive clinical sequence model, at all 10 residual stream extraction points on INSPECT (outpatient) and MIMIC-IV (ICU). SAE decomposition reveals progressive abstraction across transformer depth: layer-0 features are near-perfect token detectors (45.7% singleton), while layer-6 features span approximately 30 token types across multiple clinical categories (0.5% singleton). Under full-sequence simple linear probes, SAE features outperform dense representations for discrete event prediction (mortality) while dense representations outperform for continuous magnitude prediction (length of stay) - a probe-level representational phenomenon that does not extend to clinically relevant leakage-safe windows, where dense representations match or exceed SAE features across all tested settings (eICU-CRD 48-hour AUC: SAE 0.871 versus dense 0.880; base model zero-shot, SAE dictionaries trained on eICU activations; MIMIC-IV: 0.836 versus 0.914; INSPECT 1-year/3-year: 0.697 versus 0.800). A delta-mode intervention method reduces SAE perturbation noise by 86x, enabling cleaner feature-level experiments, though the resulting perturbation effects are larger than random controls in 3 of 4 conditions but not formally significant. Feature reproducibility across random seeds is 21%, and individual features should be interpreted as illustrative rather than stable.",
+    "categories": [
+      "cs.LG",
+      "cs.AI",
+      "cs.CL"
+    ],
+    "primary_category": "cs.LG",
+    "pdf_url": "https://arxiv.org/pdf/2605.04072v1",
+    "abs_url": "https://arxiv.org/abs/2605.04072v1",
+    "source_url": "https://arxiv.org/e-print/2605.04072",
+    "matched_query": "cat:cs.LG AND all:\"AUC\" AND all:\"results\"",
+    "candidate_score": 8,
+    "matched_keywords": [
+      "auc",
+      "experiments",
+      "percentage_pattern",
+      "significant",
+      "table"
+    ]
+  },
+  "source_archive": "paper_collection/source/2605.04072v1.tar.gz",
+  "main_tex": "main.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Transformer-based foundation models trained on electronic health records (EHRs) are increasingly effective at downstream clinical prediction tasks, with recent models achieving zero-shot disease forecasting AUC exceeding 0.79 for heart failure. These models learn distributed representations of clinical data, but what these representations encode---and how clinical concepts emerge through transformer depth---remains largely unexplored.",
+          "numbers": [
+            {
+              "value": "0.79",
+              "context": "Transformer-based foundation models trained on electronic health records (EHRs) are increasingly effective at downstream clinical prediction tasks, with recent models achieving zero-shot disease forecasting AUC exceeding 0.79 for heart failure."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "Existing interpretability methods for EHR models are predominantly post-hoc. SHAP values and attention visualisations attribute predictions to input features but do not decompose the model's internal representations into meaningful units. They answer ``which inputs mattered'' but not ``what concepts has the model learned.'' Sparse autoencoders (SAEs) offer a different approach: by training an overcomplete dictionary on a model's internal activations, SAEs decompose distributed representations into sparse linear combinations of interpretable features. This methodology has been applied to large language models, protein language models, and pathology vision transformers, but SAE analysis of EHR foundation models has not, to our knowledge, been systematically examined. Concurrent work by Modi applies SAEs to medical LLMs (MedGemma-27B, OpenBioLLM-70B) processing clinical discharge note text, revealing architecture-dependent polysemy encoding and distributed medical knowledge. Our work complements this by applying SAEs to an EHR foundation model operating on coded clinical sequences rather than free text, revealing task-dependent representational specialisation not previously reported.",
+          "numbers": [
+            {
+              "value": "27",
+              "context": "Concurrent work by Modi applies SAEs to medical LLMs (MedGemma-27B, OpenBioLLM-70B) processing clinical discharge note text, revealing architecture-dependent polysemy encoding and distributed medical knowledge."
+            },
+            {
+              "value": "70",
+              "context": "Concurrent work by Modi applies SAEs to medical LLMs (MedGemma-27B, OpenBioLLM-70B) processing clinical discharge note text, revealing architecture-dependent polysemy encoding and distributed medical knowledge."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "We apply TopK SAEs to FlatASCEND, a 14.5-million-parameter autoregressive clinical sequence model that generates multi-step clinical trajectories with continuous inter-event time prediction. In a companion paper, we showed that FlatASCEND's generated trajectories partially recover directionally consistent pharmacological associations (4 of 10 correct mechanistic drug--outcome directions, plus 2 treatment-context associations, on MIMIC-IV at the patient level). Here we decompose the model's internal representations to characterise what clinical concepts emerge, how they specialise for different prediction tasks, and whether they support mortality prediction at leakage-safe observation windows.",
+          "numbers": [
+            {
+              "value": "14.5",
+              "context": "We apply TopK SAEs to FlatASCEND, a 14.5-million-parameter autoregressive clinical sequence model that generates multi-step clinical trajectories with continuous inter-event time prediction."
+            },
+            {
+              "value": "4",
+              "context": "In a companion paper, we showed that FlatASCEND's generated trajectories partially recover directionally consistent pharmacological associations (4 of 10 correct mechanistic drug--outcome directions, plus 2 treatment-context associations, on MIMIC-IV at the patient level)."
+            },
+            {
+              "value": "10",
+              "context": "In a companion paper, we showed that FlatASCEND's generated trajectories partially recover directionally consistent pharmacological associations (4 of 10 correct mechanistic drug--outcome directions, plus 2 treatment-context associations, on MIMIC-IV at the patient level)."
+            },
+            {
+              "value": "2",
+              "context": "In a companion paper, we showed that FlatASCEND's generated trajectories partially recover directionally consistent pharmacological associations (4 of 10 correct mechanistic drug--outcome directions, plus 2 treatment-context associations, on MIMIC-IV at the patient level)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "[leftmargin=2em] SAE analysis of an EHR foundation model: TopK SAEs trained at all 10 residual stream points on INSPECT and MIMIC-IV, with task-dependent evaluation extended to four datasets including eICU-CRD zero-shot transfer, with feature complexity increasing ten-fold from token detectors at layer 0 to distributed clinical concepts at layer 6 (Section [ref:sec:sae-results]).",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "[leftmargin=2em] SAE analysis of an EHR foundation model: TopK SAEs trained at all 10 residual stream points on INSPECT and MIMIC-IV, with task-dependent evaluation extended to four datasets including eICU-CRD zero-shot transfer, with feature complexity increasing ten-fold from token detectors at layer 0 to distributed clinical concepts at layer 6 (Section [ref:sec:sae-results])."
+            },
+            {
+              "value": "10",
+              "context": "[leftmargin=2em] SAE analysis of an EHR foundation model: TopK SAEs trained at all 10 residual stream points on INSPECT and MIMIC-IV, with task-dependent evaluation extended to four datasets including eICU-CRD zero-shot transfer, with feature complexity increasing ten-fold from token detectors at layer 0 to distributed clinical concepts at layer 6 (Section [ref:sec:sae-results])."
+            },
+            {
+              "value": "0",
+              "context": "[leftmargin=2em] SAE analysis of an EHR foundation model: TopK SAEs trained at all 10 residual stream points on INSPECT and MIMIC-IV, with task-dependent evaluation extended to four datasets including eICU-CRD zero-shot transfer, with feature complexity increasing ten-fold from token detectors at layer 0 to distributed clinical concepts at layer 6 (Section [ref:sec:sae-results])."
+            },
+            {
+              "value": "6",
+              "context": "[leftmargin=2em] SAE analysis of an EHR foundation model: TopK SAEs trained at all 10 residual stream points on INSPECT and MIMIC-IV, with task-dependent evaluation extended to four datasets including eICU-CRD zero-shot transfer, with feature complexity increasing ten-fold from token detectors at layer 0 to distributed clinical concepts at layer 6 (Section [ref:sec:sae-results])."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "Task-dependent representational specialisation: under full-sequence simple linear probes, SAE features outperform dense representations for discrete event prediction (mortality) while dense representations outperform for continuous magnitude prediction (length of stay), a pattern that persists at K = 128; at leakage-safe windows, this advantage is reduced or reversed (Sections [ref:sec:specialisation]--[ref:sec:mortality]).",
+          "numbers": [
+            {
+              "value": "128",
+              "context": "Task-dependent representational specialisation: under full-sequence simple linear probes, SAE features outperform dense representations for discrete event prediction (mortality) while dense representations outperform for continuous magnitude prediction (length of stay), a pattern that persists at K = 128; at leakage-safe windows, this advantage is reduced or reversed (Sections [ref:sec:specialisation]--[ref:sec:mortality])."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p006",
+          "text": "Leakage-safe mortality prediction: setting-dependent observation windows (48 hours ICU, 365 days outpatient) as an approach to evaluating clinical prediction without end-of-stay information leakage; at leakage-safe windows, dense representations matched or exceeded SAE features across all datasets tested, with a small gap on eICU-CRD (0.871 versus 0.880) and a larger gap on MIMIC-IV (0.836 versus 0.914) (Section [ref:sec:mortality]).",
+          "numbers": [
+            {
+              "value": "48",
+              "context": "Leakage-safe mortality prediction: setting-dependent observation windows (48 hours ICU, 365 days outpatient) as an approach to evaluating clinical prediction without end-of-stay information leakage; at leakage-safe windows, dense representations matched or exceeded SAE features across all datasets tested, with a small gap on eICU-CRD (0.871 versus 0.880) and a larger gap on MIMIC-IV (0.836 versus 0.914) (Section [ref:sec:mortality])."
+            },
+            {
+              "value": "365",
+              "context": "Leakage-safe mortality prediction: setting-dependent observation windows (48 hours ICU, 365 days outpatient) as an approach to evaluating clinical prediction without end-of-stay information leakage; at leakage-safe windows, dense representations matched or exceeded SAE features across all datasets tested, with a small gap on eICU-CRD (0.871 versus 0.880) and a larger gap on MIMIC-IV (0.836 versus 0.914) (Section [ref:sec:mortality])."
+            },
+            {
+              "value": "0.871",
+              "context": "Leakage-safe mortality prediction: setting-dependent observation windows (48 hours ICU, 365 days outpatient) as an approach to evaluating clinical prediction without end-of-stay information leakage; at leakage-safe windows, dense representations matched or exceeded SAE features across all datasets tested, with a small gap on eICU-CRD (0.871 versus 0.880) and a larger gap on MIMIC-IV (0.836 versus 0.914) (Section [ref:sec:mortality])."
+            },
+            {
+              "value": "0.880",
+              "context": "Leakage-safe mortality prediction: setting-dependent observation windows (48 hours ICU, 365 days outpatient) as an approach to evaluating clinical prediction without end-of-stay information leakage; at leakage-safe windows, dense representations matched or exceeded SAE features across all datasets tested, with a small gap on eICU-CRD (0.871 versus 0.880) and a larger gap on MIMIC-IV (0.836 versus 0.914) (Section [ref:sec:mortality])."
+            },
+            {
+              "value": "0.836",
+              "context": "Leakage-safe mortality prediction: setting-dependent observation windows (48 hours ICU, 365 days outpatient) as an approach to evaluating clinical prediction without end-of-stay information leakage; at leakage-safe windows, dense representations matched or exceeded SAE features across all datasets tested, with a small gap on eICU-CRD (0.871 versus 0.880) and a larger gap on MIMIC-IV (0.836 versus 0.914) (Section [ref:sec:mortality])."
+            },
+            {
+              "value": "0.914",
+              "context": "Leakage-safe mortality prediction: setting-dependent observation windows (48 hours ICU, 365 days outpatient) as an approach to evaluating clinical prediction without end-of-stay information leakage; at leakage-safe windows, dense representations matched or exceeded SAE features across all datasets tested, with a small gap on eICU-CRD (0.871 versus 0.880) and a larger gap on MIMIC-IV (0.836 versus 0.914) (Section [ref:sec:mortality])."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p007",
+          "text": "Delta-mode intervention: a noise-reduced method for SAE-based feature perturbation that reduces the intervention noise floor by approximately 86 relative to na\\\" i ve reconstruction (Section [ref:sec:perturbation]).",
+          "numbers": [
+            {
+              "value": "86",
+              "context": "Delta-mode intervention: a noise-reduced method for SAE-based feature perturbation that reduces the intervention noise floor by approximately 86 relative to na\\\" i ve reconstruction (Section [ref:sec:perturbation])."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p008",
+          "text": "Reproducibility characterisation: feature stability across random seeds is 21\\%; the core qualitative conclusions appeared stable in the runs examined, but downstream seed-wise variability was not formally quantified (Section [ref:sec:reproducibility]).",
+          "numbers": [
+            {
+              "value": "21",
+              "context": "Reproducibility characterisation: feature stability across random seeds is 21\\%; the core qualitative conclusions appeared stable in the runs examined, but downstream seed-wise variability was not formally quantified (Section [ref:sec:reproducibility])."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Results",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "SAE decomposition reveals progressive abstraction across transformer depth",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "We trained TopK sparse autoencoders on FlatASCEND's residual stream at all 10 extraction points (layers 0--9), decomposing 384-dimensional hidden states into 3,072 sparse features (8 expansion, K = 16 active features per input). SAEs were trained independently per layer per dataset using streaming extraction with dead feature resampling.",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "We trained TopK sparse autoencoders on FlatASCEND's residual stream at all 10 extraction points (layers 0--9), decomposing 384-dimensional hidden states into 3,072 sparse features (8 expansion, K = 16 active features per input)."
+            },
+            {
+              "value": "0",
+              "context": "We trained TopK sparse autoencoders on FlatASCEND's residual stream at all 10 extraction points (layers 0--9), decomposing 384-dimensional hidden states into 3,072 sparse features (8 expansion, K = 16 active features per input)."
+            },
+            {
+              "value": "-9",
+              "context": "We trained TopK sparse autoencoders on FlatASCEND's residual stream at all 10 extraction points (layers 0--9), decomposing 384-dimensional hidden states into 3,072 sparse features (8 expansion, K = 16 active features per input)."
+            },
+            {
+              "value": "384",
+              "context": "We trained TopK sparse autoencoders on FlatASCEND's residual stream at all 10 extraction points (layers 0--9), decomposing 384-dimensional hidden states into 3,072 sparse features (8 expansion, K = 16 active features per input)."
+            },
+            {
+              "value": "3,072",
+              "context": "We trained TopK sparse autoencoders on FlatASCEND's residual stream at all 10 extraction points (layers 0--9), decomposing 384-dimensional hidden states into 3,072 sparse features (8 expansion, K = 16 active features per input)."
+            },
+            {
+              "value": "8",
+              "context": "We trained TopK sparse autoencoders on FlatASCEND's residual stream at all 10 extraction points (layers 0--9), decomposing 384-dimensional hidden states into 3,072 sparse features (8 expansion, K = 16 active features per input)."
+            },
+            {
+              "value": "16",
+              "context": "We trained TopK sparse autoencoders on FlatASCEND's residual stream at all 10 extraction points (layers 0--9), decomposing 384-dimensional hidden states into 3,072 sparse features (8 expansion, K = 16 active features per input)."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsubsection",
+      "title": "Layer-specialised representations: the explained variance U-curve",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "Explained variance (EV) across layers followed a characteristic U-curve: near-perfect reconstruction at the input layer (EV 1.000), a trough at layer 6 (maximal sparse reconstruction difficulty), and partial recovery toward the output (Fig. [ref:fig:ev-ucurve]).",
+          "numbers": [
+            {
+              "value": "1.000",
+              "context": "Explained variance (EV) across layers followed a characteristic U-curve: near-perfect reconstruction at the input layer (EV 1.000), a trough at layer 6 (maximal sparse reconstruction difficulty), and partial recovery toward the output (Fig."
+            },
+            {
+              "value": "6",
+              "context": "Explained variance (EV) across layers followed a characteristic U-curve: near-perfect reconstruction at the input layer (EV 1.000), a trough at layer 6 (maximal sparse reconstruction difficulty), and partial recovery toward the output (Fig."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "The layer-6 trough indicates that these representations are the most difficult to reconstruct sparsely, consistent with distributed internal representations that are furthest from token-level identity. The pattern replicated across INSPECT and MIMIC-IV (Table [ref:tab:ev-curve]); the full 10-layer sweep including the development dataset is shown in Supplementary Table S2. eICU-CRD SAEs were trained for the outcome validation and mortality analysis (Sections [ref:sec:specialisation]--[ref:sec:mortality]) but the full depth-wise complexity characterisation was not repeated on eICU.",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "The layer-6 trough indicates that these representations are the most difficult to reconstruct sparsely, consistent with distributed internal representations that are furthest from token-level identity."
+            },
+            {
+              "value": "10",
+              "context": "The pattern replicated across INSPECT and MIMIC-IV (Table [ref:tab:ev-curve]); the full 10-layer sweep including the development dataset is shown in Supplementary Table S2."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s004_t001",
+          "caption": "Explained variance across selected layers (TopK SAE, expansion 8 , K = 16). The U-curve is consistent across INSPECT and MIMIC-IV, with the trough at layer 6 corresponding to the most distributed representations under this SAE dictionary. The development dataset sweep is shown in Supplementary Table S2.",
+          "label": "tab:ev-curve",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\caption{Explained variance across selected layers (TopK SAE, expansion 8$\\times$, $K$ = 16).  The U-curve is consistent across INSPECT and MIMIC-IV, with the trough at layer 6 corresponding to the most distributed representations under this SAE dictionary.  The development dataset sweep is shown in Supplementary Table~S2.}\n\\label{tab:ev-curve}\n\\small\n\\begin{tabular}{lcc}\n\\toprule\n\\textbf{Layer} & \\textbf{INSPECT} & \\textbf{MIMIC-IV} \\\\\n\\midrule\n0 (input) & 1.000 & 1.000 \\\\\n3 & 0.891 & 0.919 \\\\\n6 (trough) & 0.848 & 0.895 \\\\\n9 (post-ln\\_f) & 0.860 & 0.884 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Explained variance across selected layers (TopK SAE, expansion 8 , K = 16). The U-curve is consistent across INSPECT and MIMIC-IV, with the trough at layer 6 corresponding to the most distributed representations under this SAE dictionary. The development dataset sweep is shown in Supplementary Table S2.\nLayer | INSPECT | MIMIC-IV\n0 (input) | 1.000 | 1.000\n3 | 0.891 | 0.919\n6 (trough) | 0.848 | 0.895\n9 (post-ln\\_f) | 0.860 | 0.884",
+          "rows": [
+            [
+              "Layer",
+              "INSPECT",
+              "MIMIC-IV"
+            ],
+            [
+              "0 (input)",
+              "1.000",
+              "1.000"
+            ],
+            [
+              "3",
+              "0.891",
+              "0.919"
+            ],
+            [
+              "6 (trough)",
+              "0.848",
+              "0.895"
+            ],
+            [
+              "9 (post-ln\\_f)",
+              "0.860",
+              "0.884"
+            ]
+          ],
+          "numbers": [
+            "8",
+            "16",
+            "6",
+            "0",
+            "1.000",
+            "1.000",
+            "3",
+            "0.891",
+            "0.919",
+            "6",
+            "0.848",
+            "0.895",
+            "9",
+            "0.860",
+            "0.884"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsubsection",
+      "title": "Feature complexity increases from token detectors to clinical concepts",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "Feature complexity increases ten-fold from layer 0 to layer 6, as quantified by complexity metrics across depth ( tab:concept-emergence ; Fig. [ref:fig:concept-emergence]).",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Feature complexity increases ten-fold from layer 0 to layer 6, as quantified by complexity metrics across depth ( tab:concept-emergence ; Fig."
+            },
+            {
+              "value": "6",
+              "context": "Feature complexity increases ten-fold from layer 0 to layer 6, as quantified by complexity metrics across depth ( tab:concept-emergence ; Fig."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "Layer-0 features were essentially one-to-one with input tokens: 45.7\\% activated on a single token type, and 85.3\\% drew activations from a single clinical category. By layer 6, features had become distributed clinical concepts: each feature activated on a mean of 29.9 unique token types, only 4.4\\% of features were confined to a single category, and category entropy had increased seven-fold (0.06 to 0.43 nats). This ten-fold increase in mean tokens per feature quantifies the model's progressive abstraction from token identity to clinical concept.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Layer-0 features were essentially one-to-one with input tokens: 45.7\\% activated on a single token type, and 85.3\\% drew activations from a single clinical category."
+            },
+            {
+              "value": "45.7",
+              "context": "Layer-0 features were essentially one-to-one with input tokens: 45.7\\% activated on a single token type, and 85.3\\% drew activations from a single clinical category."
+            },
+            {
+              "value": "85.3",
+              "context": "Layer-0 features were essentially one-to-one with input tokens: 45.7\\% activated on a single token type, and 85.3\\% drew activations from a single clinical category."
+            },
+            {
+              "value": "6",
+              "context": "By layer 6, features had become distributed clinical concepts: each feature activated on a mean of 29.9 unique token types, only 4.4\\% of features were confined to a single category, and category entropy had increased seven-fold (0.06 to 0.43 nats)."
+            },
+            {
+              "value": "29.9",
+              "context": "By layer 6, features had become distributed clinical concepts: each feature activated on a mean of 29.9 unique token types, only 4.4\\% of features were confined to a single category, and category entropy had increased seven-fold (0.06 to 0.43 nats)."
+            },
+            {
+              "value": "4.4",
+              "context": "By layer 6, features had become distributed clinical concepts: each feature activated on a mean of 29.9 unique token types, only 4.4\\% of features were confined to a single category, and category entropy had increased seven-fold (0.06 to 0.43 nats)."
+            },
+            {
+              "value": "0.06",
+              "context": "By layer 6, features had become distributed clinical concepts: each feature activated on a mean of 29.9 unique token types, only 4.4\\% of features were confined to a single category, and category entropy had increased seven-fold (0.06 to 0.43 nats)."
+            },
+            {
+              "value": "0.43",
+              "context": "By layer 6, features had become distributed clinical concepts: each feature activated on a mean of 29.9 unique token types, only 4.4\\% of features were confined to a single category, and category entropy had increased seven-fold (0.06 to 0.43 nats)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p003",
+          "text": "At layer 6 on INSPECT, 92.2\\% of features were category-coherent ( > 50\\% of activations from a single clinical category), with 61.9\\% strongly category-concentrated ( > 80\\% single category). This indicates that even at the layer of maximal sparse reconstruction difficulty, most features retain coherence within a clinical category while spanning multiple individual tokens within that category. We note that category-level coherence is a weaker property than monosemanticity in the SAE literature, where the term typically implies interpretable single-concept features; our categories (LAB, MED, DX, etc.) are coarse groupings.",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "At layer 6 on INSPECT, 92.2\\% of features were category-coherent ( > 50\\% of activations from a single clinical category), with 61.9\\% strongly category-concentrated ( > 80\\% single category)."
+            },
+            {
+              "value": "92.2",
+              "context": "At layer 6 on INSPECT, 92.2\\% of features were category-coherent ( > 50\\% of activations from a single clinical category), with 61.9\\% strongly category-concentrated ( > 80\\% single category)."
+            },
+            {
+              "value": "50",
+              "context": "At layer 6 on INSPECT, 92.2\\% of features were category-coherent ( > 50\\% of activations from a single clinical category), with 61.9\\% strongly category-concentrated ( > 80\\% single category)."
+            },
+            {
+              "value": "61.9",
+              "context": "At layer 6 on INSPECT, 92.2\\% of features were category-coherent ( > 50\\% of activations from a single clinical category), with 61.9\\% strongly category-concentrated ( > 80\\% single category)."
+            },
+            {
+              "value": "80",
+              "context": "At layer 6 on INSPECT, 92.2\\% of features were category-coherent ( > 50\\% of activations from a single clinical category), with 61.9\\% strongly category-concentrated ( > 80\\% single category)."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s005_t001",
+          "caption": "Feature complexity evolution (INSPECT SAEs). By layer 6, features have progressed from near-perfect token detectors to distributed clinical concepts spanning multiple categories.",
+          "label": "tab:concept-emergence",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\caption{Feature complexity evolution (INSPECT SAEs).  By layer 6, features have progressed from near-perfect token detectors to distributed clinical concepts spanning multiple categories.}\n\\label{tab:concept-emergence}\n\\small\n\\begin{tabular}{lcccc}\n\\toprule\n\\textbf{Metric} & \\textbf{Layer 0} & \\textbf{Layer 6} \\\\\n\\midrule\nSingleton features (\\%) & 45.7 & 0.5 \\\\\nMean tokens per feature & 2.9 & 29.9 \\\\\nSingle-category features (\\%) & 85.3 & 4.4 \\\\\nCategory entropy (nats) & 0.06 & 0.43 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Feature complexity evolution (INSPECT SAEs). By layer 6, features have progressed from near-perfect token detectors to distributed clinical concepts spanning multiple categories.\nMetric | Layer 0 | Layer 6\nSingleton features (\\%) | 45.7 | 0.5\nMean tokens per feature | 2.9 | 29.9\nSingle-category features (\\%) | 85.3 | 4.4\nCategory entropy (nats) | 0.06 | 0.43",
+          "rows": [
+            [
+              "Metric",
+              "Layer 0",
+              "Layer 6"
+            ],
+            [
+              "Singleton features (\\%)",
+              "45.7",
+              "0.5"
+            ],
+            [
+              "Mean tokens per feature",
+              "2.9",
+              "29.9"
+            ],
+            [
+              "Single-category features (\\%)",
+              "85.3",
+              "4.4"
+            ],
+            [
+              "Category entropy (nats)",
+              "0.06",
+              "0.43"
+            ]
+          ],
+          "numbers": [
+            "6",
+            "0",
+            "6",
+            "45.7",
+            "0.5",
+            "2.9",
+            "29.9",
+            "85.3",
+            "4.4",
+            "0.06",
+            "0.43"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsubsection",
+      "title": "Feature case studies",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "We selected features with high category-concentration scores for illustrative case studies; given the 21\\% cross-seed reproducibility (Section [ref:sec:reproducibility]), individual feature identities should be interpreted with caution.",
+          "numbers": [
+            {
+              "value": "21",
+              "context": "We selected features with high category-concentration scores for illustrative case studies; given the 21\\% cross-seed reproducibility (Section [ref:sec:reproducibility]), individual feature identities should be interpreted with caution."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "Feature 2187 (MIMIC-IV, layer 6): Elevated troponin with leukocytosis. Top token LAB:TROPONIN\\_T:Q5 (high troponin, 30\\% of activations), with secondary activations on LAB:WBC:Q5 (leukocytosis) and MED:ELECTROLYTE (electrolyte replacement). This feature was the single strongest mortality predictor by univariate Cox regression, illustrating that layer-6 features can capture clinically coherent multi-token patterns.",
+          "numbers": [
+            {
+              "value": "2187",
+              "context": "Feature 2187 (MIMIC-IV, layer 6): Elevated troponin with leukocytosis."
+            },
+            {
+              "value": "6",
+              "context": "Feature 2187 (MIMIC-IV, layer 6): Elevated troponin with leukocytosis."
+            },
+            {
+              "value": "30",
+              "context": "Top token LAB:TROPONIN\\_T:Q5 (high troponin, 30\\% of activations), with secondary activations on LAB:WBC:Q5 (leukocytosis) and MED:ELECTROLYTE (electrolyte replacement)."
+            },
+            {
+              "value": "6",
+              "context": "This feature was the single strongest mortality predictor by univariate Cox regression, illustrating that layer-6 features can capture clinically coherent multi-token patterns."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p003",
+          "text": "Feature 696 (MIMIC-IV, layer 6): ICU sedation pattern. MED:BENZO (benzodiazepine) was the top token, with secondary activations on MED:OPIOID and MED:PROPOFOL ---the combination characteristic of mechanically ventilated ICU patients requiring continuous sedation. Its co-activation across three distinct drug classes demonstrates that layer-6 features encode treatment patterns rather than individual medications.",
+          "numbers": [
+            {
+              "value": "696",
+              "context": "Feature 696 (MIMIC-IV, layer 6): ICU sedation pattern."
+            },
+            {
+              "value": "6",
+              "context": "Feature 696 (MIMIC-IV, layer 6): ICU sedation pattern."
+            },
+            {
+              "value": "6",
+              "context": "Its co-activation across three distinct drug classes demonstrates that layer-6 features encode treatment patterns rather than individual medications."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p004",
+          "text": "Three additional case studies (normal-range sodium, warfarin identity, leukocytosis with antibiotic use) are presented in Supplementary Material.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsubsection",
+      "title": "Reproducibility",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "Feature reproducibility across three random seeds was 21\\% (cosine similarity threshold 0.7), lower than the 30\\% reported for large language model SAEs. This likely reflects the smaller model scale (14.5M versus billions of parameters) and narrower vocabulary. Individual features should therefore be interpreted as statistical properties of the learned representation, not as robust biomarkers. The core qualitative findings (mortality prediction advantage at full sequence, task-specialisation pattern) appeared stable in the runs examined, but formal quantification of downstream seed-wise variability was not performed; the specific features driving aggregate performance varied across seeds.",
+          "numbers": [
+            {
+              "value": "21",
+              "context": "Feature reproducibility across three random seeds was 21\\% (cosine similarity threshold 0.7), lower than the 30\\% reported for large language model SAEs."
+            },
+            {
+              "value": "0.7",
+              "context": "Feature reproducibility across three random seeds was 21\\% (cosine similarity threshold 0.7), lower than the 30\\% reported for large language model SAEs."
+            },
+            {
+              "value": "30",
+              "context": "Feature reproducibility across three random seeds was 21\\% (cosine similarity threshold 0.7), lower than the 30\\% reported for large language model SAEs."
+            },
+            {
+              "value": "14.5",
+              "context": "This likely reflects the smaller model scale (14.5M versus billions of parameters) and narrower vocabulary."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "Hyperparameter sweeps on INSPECT layer 6 (expansion \\ 4, 8, 16\\ , K \\ 8, 16, 32\\ ) confirmed that K dominates explained variance while expansion has minimal effect beyond 4 ; the default configuration ( e = 8, K = 16) sits at the Pareto knee of the sparsity--reconstruction trade-off.",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "Hyperparameter sweeps on INSPECT layer 6 (expansion \\ 4, 8, 16\\ , K \\ 8, 16, 32\\ ) confirmed that K dominates explained variance while expansion has minimal effect beyond 4 ; the default configuration ( e = 8, K = 16) sits at the Pareto knee of the sparsity--reconstruction trade-off."
+            },
+            {
+              "value": "4",
+              "context": "Hyperparameter sweeps on INSPECT layer 6 (expansion \\ 4, 8, 16\\ , K \\ 8, 16, 32\\ ) confirmed that K dominates explained variance while expansion has minimal effect beyond 4 ; the default configuration ( e = 8, K = 16) sits at the Pareto knee of the sparsity--reconstruction trade-off."
+            },
+            {
+              "value": "8",
+              "context": "Hyperparameter sweeps on INSPECT layer 6 (expansion \\ 4, 8, 16\\ , K \\ 8, 16, 32\\ ) confirmed that K dominates explained variance while expansion has minimal effect beyond 4 ; the default configuration ( e = 8, K = 16) sits at the Pareto knee of the sparsity--reconstruction trade-off."
+            },
+            {
+              "value": "16",
+              "context": "Hyperparameter sweeps on INSPECT layer 6 (expansion \\ 4, 8, 16\\ , K \\ 8, 16, 32\\ ) confirmed that K dominates explained variance while expansion has minimal effect beyond 4 ; the default configuration ( e = 8, K = 16) sits at the Pareto knee of the sparsity--reconstruction trade-off."
+            },
+            {
+              "value": "8",
+              "context": "Hyperparameter sweeps on INSPECT layer 6 (expansion \\ 4, 8, 16\\ , K \\ 8, 16, 32\\ ) confirmed that K dominates explained variance while expansion has minimal effect beyond 4 ; the default configuration ( e = 8, K = 16) sits at the Pareto knee of the sparsity--reconstruction trade-off."
+            },
+            {
+              "value": "16",
+              "context": "Hyperparameter sweeps on INSPECT layer 6 (expansion \\ 4, 8, 16\\ , K \\ 8, 16, 32\\ ) confirmed that K dominates explained variance while expansion has minimal effect beyond 4 ; the default configuration ( e = 8, K = 16) sits at the Pareto knee of the sparsity--reconstruction trade-off."
+            },
+            {
+              "value": "32",
+              "context": "Hyperparameter sweeps on INSPECT layer 6 (expansion \\ 4, 8, 16\\ , K \\ 8, 16, 32\\ ) confirmed that K dominates explained variance while expansion has minimal effect beyond 4 ; the default configuration ( e = 8, K = 16) sits at the Pareto knee of the sparsity--reconstruction trade-off."
+            },
+            {
+              "value": "4",
+              "context": "Hyperparameter sweeps on INSPECT layer 6 (expansion \\ 4, 8, 16\\ , K \\ 8, 16, 32\\ ) confirmed that K dominates explained variance while expansion has minimal effect beyond 4 ; the default configuration ( e = 8, K = 16) sits at the Pareto knee of the sparsity--reconstruction trade-off."
+            },
+            {
+              "value": "8",
+              "context": "Hyperparameter sweeps on INSPECT layer 6 (expansion \\ 4, 8, 16\\ , K \\ 8, 16, 32\\ ) confirmed that K dominates explained variance while expansion has minimal effect beyond 4 ; the default configuration ( e = 8, K = 16) sits at the Pareto knee of the sparsity--reconstruction trade-off."
+            },
+            {
+              "value": "16",
+              "context": "Hyperparameter sweeps on INSPECT layer 6 (expansion \\ 4, 8, 16\\ , K \\ 8, 16, 32\\ ) confirmed that K dominates explained variance while expansion has minimal effect beyond 4 ; the default configuration ( e = 8, K = 16) sits at the Pareto knee of the sparsity--reconstruction trade-off."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Task-dependent representational specialisation",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "Across all datasets and all transformer layers tested, a consistent pattern was observed: SAE features outperformed dense layer representations for discrete clinical event prediction (mortality) while dense representations outperformed for continuous magnitude prediction (length-of-stay regression). This comparison used simple mean-pooled logistic regression and ridge regression; the relative performance of sparse and dense representations may differ with more expressive downstream models.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "The pattern was observed at layer 6 across all four datasets ( tab:specialisation-summary ).",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "The pattern was observed at layer 6 across all four datasets ( tab:specialisation-summary )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p003",
+          "text": "The pattern is consistent with TopK sparsity ( K = 16) preserving the largest feature activations---corresponding to discrete clinical concepts such as ``elevated troponin'' or ``receiving vasopressors''---while discarding the small, distributed activations that encode continuous magnitudes. This observation was made under one architecture, one extraction scheme, one pooling strategy, and simple downstream models; whether it generalises to other settings remains to be tested.",
+          "numbers": [
+            {
+              "value": "16",
+              "context": "The pattern is consistent with TopK sparsity ( K = 16) preserving the largest feature activations---corresponding to discrete clinical concepts such as ``elevated troponin'' or ``receiving vasopressors''---while discarding the small, distributed activations that encode continuous magnitudes."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s008_t001",
+          "caption": "Task-dependent specialisation at layer 6. = SAE minus dense representation performance. Positive values indicate SAE superiority. Full-sequence values used for consistency across datasets.",
+          "label": "tab:specialisation-summary",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\caption{Task-dependent specialisation at layer 6.  $\\Delta$ = SAE minus dense representation performance.  Positive values indicate SAE superiority.  Full-sequence values used for consistency across datasets.}\n\\label{tab:specialisation-summary}\n\\small\n\\begin{tabular}{lcc}\n\\toprule\n\\textbf{Dataset} & \\textbf{Mortality $\\Delta$ AUC} & \\textbf{LoS $\\Delta R^2$} \\\\\n\\midrule\nINSPECT & +0.118 & $-$0.540 \\\\\nMIMIC-IV & +0.022 & $-$0.026 \\\\\neICU-CRD (zero-shot) & +0.031 & $-$0.025 \\\\\nDev (diabetes) & +0.075 & $-$0.908 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Task-dependent specialisation at layer 6. = SAE minus dense representation performance. Positive values indicate SAE superiority. Full-sequence values used for consistency across datasets.\nDataset | Mortality AUC | LoS R^2\nINSPECT | +0.118 | - 0.540\nMIMIC-IV | +0.022 | - 0.026\neICU-CRD (zero-shot) | +0.031 | - 0.025\nDev (diabetes) | +0.075 | - 0.908",
+          "rows": [
+            [
+              "Dataset",
+              "Mortality AUC",
+              "LoS R^2"
+            ],
+            [
+              "INSPECT",
+              "+0.118",
+              "- 0.540"
+            ],
+            [
+              "MIMIC-IV",
+              "+0.022",
+              "- 0.026"
+            ],
+            [
+              "eICU-CRD (zero-shot)",
+              "+0.031",
+              "- 0.025"
+            ],
+            [
+              "Dev (diabetes)",
+              "+0.075",
+              "- 0.908"
+            ]
+          ],
+          "numbers": [
+            "6",
+            "2",
+            "+0.118",
+            "0.540",
+            "+0.022",
+            "0.026",
+            "+0.031",
+            "0.025",
+            "+0.075",
+            "0.908"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsubsection",
+      "title": "K -sensitivity analysis",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "To exclude the possibility that this pattern is an artefact of the sparsity threshold, we repeated the analysis at three levels of K on INSPECT layer 6 ( tab:k-sensitivity ; Fig. [ref:fig:k-sensitivity]).",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "To exclude the possibility that this pattern is an artefact of the sparsity threshold, we repeated the analysis at three levels of K on INSPECT layer 6 ( tab:k-sensitivity ; Fig."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "The mortality advantage increased with higher K (0.929 to 0.960), while the length-of-stay disadvantage widened ( R^2 from 0.133 to - 0.152). If the pattern were a thresholding artefact, increasing K should have narrowed both gaps by retaining more information from the original representation. Instead, the divergence suggests task-dependent specialisation: sparse decomposition amplifies features relevant to discrete events at the expense of continuous magnitude information. The pattern persists at K = 128, which retains one-third of all features and is far from a harsh sparsity constraint.",
+          "numbers": [
+            {
+              "value": "0.929",
+              "context": "The mortality advantage increased with higher K (0.929 to 0.960), while the length-of-stay disadvantage widened ( R^2 from 0.133 to - 0.152)."
+            },
+            {
+              "value": "0.960",
+              "context": "The mortality advantage increased with higher K (0.929 to 0.960), while the length-of-stay disadvantage widened ( R^2 from 0.133 to - 0.152)."
+            },
+            {
+              "value": "2",
+              "context": "The mortality advantage increased with higher K (0.929 to 0.960), while the length-of-stay disadvantage widened ( R^2 from 0.133 to - 0.152)."
+            },
+            {
+              "value": "0.133",
+              "context": "The mortality advantage increased with higher K (0.929 to 0.960), while the length-of-stay disadvantage widened ( R^2 from 0.133 to - 0.152)."
+            },
+            {
+              "value": "0.152",
+              "context": "The mortality advantage increased with higher K (0.929 to 0.960), while the length-of-stay disadvantage widened ( R^2 from 0.133 to - 0.152)."
+            },
+            {
+              "value": "128",
+              "context": "The pattern persists at K = 128, which retains one-third of all features and is far from a harsh sparsity constraint."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p003",
+          "text": "Note that the K -sensitivity analysis uses full-sequence INSPECT data, not time-windowed data. The task-dependent specialisation finding concerns a representational property of the SAE decomposition itself---the relationship between sparsity and task performance---not prediction at a specific clinically validated time window.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p004",
+          "text": "Under these full-sequence simple-probe conditions, the choice of representation depends on the prediction task: SAE features for discrete event prediction and dense layer representations for continuous magnitude prediction. However, this pattern does not straightforwardly extend to leakage-safe clinically relevant windows, where dense representations are generally equal or superior for mortality prediction (Section [ref:sec:mortality]).",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s009_t001",
+          "caption": "K -sensitivity analysis (INSPECT, layer 6, full-sequence). Mortality advantage of SAE features increases",
+          "label": "tab:k-sensitivity",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\caption{$K$-sensitivity analysis (INSPECT, layer 6, full-sequence).  Mortality advantage of SAE features \\emph{increases} with $K$, while length-of-stay disadvantage \\emph{widens}.  Dense representation performance is $K$-independent.}\n\\label{tab:k-sensitivity}\n\\small\n\\begin{tabular}{lccc}\n\\toprule\n\\textbf{$K$} & \\textbf{Mortality AUC (SAE)} & \\textbf{LoS $R^2$ (SAE)} & \\textbf{LoS $R^2$ (Dense)} \\\\\n\\midrule\n16 & 0.929 & 0.133 & 0.673 \\\\\n64 & 0.938 & 0.069 & 0.673 \\\\\n128 & 0.960 & $-$0.152 & 0.673 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: K -sensitivity analysis (INSPECT, layer 6, full-sequence). Mortality advantage of SAE features increases\nK | Mortality AUC (SAE) | LoS R^2 (SAE) | LoS R^2 (Dense)\n16 | 0.929 | 0.133 | 0.673\n64 | 0.938 | 0.069 | 0.673\n128 | 0.960 | - 0.152 | 0.673",
+          "rows": [
+            [
+              "K",
+              "Mortality AUC (SAE)",
+              "LoS R^2 (SAE)",
+              "LoS R^2 (Dense)"
+            ],
+            [
+              "16",
+              "0.929",
+              "0.133",
+              "0.673"
+            ],
+            [
+              "64",
+              "0.938",
+              "0.069",
+              "0.673"
+            ],
+            [
+              "128",
+              "0.960",
+              "- 0.152",
+              "0.673"
+            ]
+          ],
+          "numbers": [
+            "6",
+            "2",
+            "2",
+            "16",
+            "0.929",
+            "0.133",
+            "0.673",
+            "64",
+            "0.938",
+            "0.069",
+            "0.673",
+            "128",
+            "0.960",
+            "0.152",
+            "0.673"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Leakage-safe mortality prediction",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsubsection",
+      "title": "The data leakage problem",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "A critical concern for mortality prediction from clinical sequences is that events occurring near the end of a hospital stay---comfort care orders, withdrawal of treatment, terminal laboratory patterns---may encode the mortality outcome directly, inflating apparent predictive performance. We developed a time-windowed evaluation methodology that restricts observations to clinically appropriate windows, transparently reporting both leakage-safe and contaminated results.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsubsection",
+      "title": "Time-windowed analysis: ICU datasets",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "For ICU datasets (eICU-CRD and MIMIC-IV), we evaluated mortality prediction at three observation windows: 24 hours, 48 hours, and full sequence ( tab:time-windowed-icu ; Fig. [ref:fig:time-windowed]). The 48-hour window is the primary leakage-safe evaluation for ICU data.",
+          "numbers": [
+            {
+              "value": "24",
+              "context": "For ICU datasets (eICU-CRD and MIMIC-IV), we evaluated mortality prediction at three observation windows: 24 hours, 48 hours, and full sequence ( tab:time-windowed-icu ; Fig."
+            },
+            {
+              "value": "48",
+              "context": "For ICU datasets (eICU-CRD and MIMIC-IV), we evaluated mortality prediction at three observation windows: 24 hours, 48 hours, and full sequence ( tab:time-windowed-icu ; Fig."
+            },
+            {
+              "value": "48",
+              "context": "The 48-hour window is the primary leakage-safe evaluation for ICU data."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "At the leakage-safe 48-hour window, SAE features and dense layer representations achieved broadly comparable mortality discrimination on eICU-CRD (0.871 versus 0.880), with both substantially outperforming the bag-of-tokens baseline (0.827). On MIMIC-IV at 48 hours, dense representations outperformed SAE features (0.914 versus 0.836), and the bag-of-tokens baseline also outperformed SAE features (0.864 versus 0.836).",
+          "numbers": [
+            {
+              "value": "48",
+              "context": "At the leakage-safe 48-hour window, SAE features and dense layer representations achieved broadly comparable mortality discrimination on eICU-CRD (0.871 versus 0.880), with both substantially outperforming the bag-of-tokens baseline (0.827)."
+            },
+            {
+              "value": "0.871",
+              "context": "At the leakage-safe 48-hour window, SAE features and dense layer representations achieved broadly comparable mortality discrimination on eICU-CRD (0.871 versus 0.880), with both substantially outperforming the bag-of-tokens baseline (0.827)."
+            },
+            {
+              "value": "0.880",
+              "context": "At the leakage-safe 48-hour window, SAE features and dense layer representations achieved broadly comparable mortality discrimination on eICU-CRD (0.871 versus 0.880), with both substantially outperforming the bag-of-tokens baseline (0.827)."
+            },
+            {
+              "value": "0.827",
+              "context": "At the leakage-safe 48-hour window, SAE features and dense layer representations achieved broadly comparable mortality discrimination on eICU-CRD (0.871 versus 0.880), with both substantially outperforming the bag-of-tokens baseline (0.827)."
+            },
+            {
+              "value": "48",
+              "context": "On MIMIC-IV at 48 hours, dense representations outperformed SAE features (0.914 versus 0.836), and the bag-of-tokens baseline also outperformed SAE features (0.864 versus 0.836)."
+            },
+            {
+              "value": "0.914",
+              "context": "On MIMIC-IV at 48 hours, dense representations outperformed SAE features (0.914 versus 0.836), and the bag-of-tokens baseline also outperformed SAE features (0.864 versus 0.836)."
+            },
+            {
+              "value": "0.836",
+              "context": "On MIMIC-IV at 48 hours, dense representations outperformed SAE features (0.914 versus 0.836), and the bag-of-tokens baseline also outperformed SAE features (0.864 versus 0.836)."
+            },
+            {
+              "value": "0.864",
+              "context": "On MIMIC-IV at 48 hours, dense representations outperformed SAE features (0.914 versus 0.836), and the bag-of-tokens baseline also outperformed SAE features (0.864 versus 0.836)."
+            },
+            {
+              "value": "0.836",
+              "context": "On MIMIC-IV at 48 hours, dense representations outperformed SAE features (0.914 versus 0.836), and the bag-of-tokens baseline also outperformed SAE features (0.864 versus 0.836)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p003",
+          "text": "At leakage-safe observation windows, dense layer representations matched or outperformed sparse autoencoder features for mortality prediction across all ICU datasets tested. On eICU-CRD, the cost of interpretability was small (SAE 0.871 versus dense 0.880, a difference of 0.009). On MIMIC-IV at 48 hours, SAE features (0.836) were outperformed not only by dense representations (0.914) but also by the bag-of-tokens baseline (0.864). This means that on MIMIC-IV, the SAE decomposition actively lost predictive information relative to a simple token-counting baseline---a result that should temper any claim that SAE features provide ``free'' interpretability.",
+          "numbers": [
+            {
+              "value": "0.871",
+              "context": "On eICU-CRD, the cost of interpretability was small (SAE 0.871 versus dense 0.880, a difference of 0.009)."
+            },
+            {
+              "value": "0.880",
+              "context": "On eICU-CRD, the cost of interpretability was small (SAE 0.871 versus dense 0.880, a difference of 0.009)."
+            },
+            {
+              "value": "0.009",
+              "context": "On eICU-CRD, the cost of interpretability was small (SAE 0.871 versus dense 0.880, a difference of 0.009)."
+            },
+            {
+              "value": "48",
+              "context": "On MIMIC-IV at 48 hours, SAE features (0.836) were outperformed not only by dense representations (0.914) but also by the bag-of-tokens baseline (0.864)."
+            },
+            {
+              "value": "0.836",
+              "context": "On MIMIC-IV at 48 hours, SAE features (0.836) were outperformed not only by dense representations (0.914) but also by the bag-of-tokens baseline (0.864)."
+            },
+            {
+              "value": "0.914",
+              "context": "On MIMIC-IV at 48 hours, SAE features (0.836) were outperformed not only by dense representations (0.914) but also by the bag-of-tokens baseline (0.864)."
+            },
+            {
+              "value": "0.864",
+              "context": "On MIMIC-IV at 48 hours, SAE features (0.836) were outperformed not only by dense representations (0.914) but also by the bag-of-tokens baseline (0.864)."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s012_t001",
+          "caption": "Time-windowed mortality prediction on ICU datasets. SAE = sparse autoencoder features (layer 6). Dense = dense layer representations. BoT = bag-of-tokens baseline ([DEATH] excluded). eICU-CRD: base model zero-shot transferred from MIMIC-IV; SAE dictionary and downstream probes trained on eICU activations/data. Bootstrap 95\\% CIs shown for the primary eICU 48h comparison. c",
+          "label": "tab:time-windowed-icu",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\caption{Time-windowed mortality prediction on ICU datasets.  SAE = sparse autoencoder features (layer 6).  Dense = dense layer representations.  BoT = bag-of-tokens baseline ([DEATH] excluded).  eICU-CRD: base model zero-shot transferred from MIMIC-IV; SAE dictionary and downstream probes trained on eICU activations/data.  Bootstrap 95\\% CIs shown for the primary eICU 48h comparison.  \\textsuperscript{c}MIMIC-IV 48h CIs not available from stored results; the 0.078 gap between SAE and dense is large relative to typical bootstrap width at this sample size.  *Full-sequence results contaminated by end-of-stay information leakage---reported for transparency only.}\n\\label{tab:time-windowed-icu}\n\\small\n\\begin{tabular}{llccc}\n\\toprule\n\\textbf{Dataset} & \\textbf{Window} & \\textbf{SAE AUC [95\\% CI]} & \\textbf{Dense AUC [95\\% CI]} & \\textbf{BoT AUC} \\\\\n\\midrule\neICU-CRD & 48h & 0.871 [0.843, 0.903] & 0.880 [0.857, 0.903] & 0.827 \\\\\neICU-CRD & Full* & 0.998 & 0.967 & 0.855 \\\\\n\\midrule\nMIMIC-IV & 48h & 0.836\\textsuperscript{c} & 0.914\\textsuperscript{c} & 0.864 \\\\\nMIMIC-IV & Full* & 0.997 & 0.975 & 0.945 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Time-windowed mortality prediction on ICU datasets. SAE = sparse autoencoder features (layer 6). Dense = dense layer representations. BoT = bag-of-tokens baseline ([DEATH] excluded). eICU-CRD: base model zero-shot transferred from MIMIC-IV; SAE dictionary and downstream probes trained on eICU activations/data. Bootstrap 95\\% CIs shown for the primary eICU 48h comparison. c\nDataset | Window | SAE AUC [95\\% CI] | Dense AUC [95\\% CI] | BoT AUC\neICU-CRD | 48h | 0.871 [0.843, 0.903] | 0.880 [0.857, 0.903] | 0.827\neICU-CRD | Full* | 0.998 | 0.967 | 0.855\nMIMIC-IV | 48h | 0.836 c | 0.914 c | 0.864\nMIMIC-IV | Full* | 0.997 | 0.975 | 0.945",
+          "rows": [
+            [
+              "Dataset",
+              "Window",
+              "SAE AUC [95\\% CI]",
+              "Dense AUC [95\\% CI]",
+              "BoT AUC"
+            ],
+            [
+              "eICU-CRD",
+              "48h",
+              "0.871 [0.843, 0.903]",
+              "0.880 [0.857, 0.903]",
+              "0.827"
+            ],
+            [
+              "eICU-CRD",
+              "Full*",
+              "0.998",
+              "0.967",
+              "0.855"
+            ],
+            [
+              "MIMIC-IV",
+              "48h",
+              "0.836 c",
+              "0.914 c",
+              "0.864"
+            ],
+            [
+              "MIMIC-IV",
+              "Full*",
+              "0.997",
+              "0.975",
+              "0.945"
+            ]
+          ],
+          "numbers": [
+            "6",
+            "95",
+            "48",
+            "48",
+            "0.078",
+            "95",
+            "95",
+            "48",
+            "0.871",
+            "0.843",
+            "0.903",
+            "0.880",
+            "0.857",
+            "0.903",
+            "0.827",
+            "0.998",
+            "0.967",
+            "0.855",
+            "48",
+            "0.836",
+            "0.914",
+            "0.864",
+            "0.997",
+            "0.975",
+            "0.945"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsubsection",
+      "title": "Time-windowed analysis: outpatient dataset",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "For the outpatient INSPECT dataset, ICU-style 48-hour windows are inappropriate because deaths occur months to years after observation, not during active clinical deterioration. We evaluated setting-appropriate observation windows ( tab:time-windowed-inspect ).",
+          "numbers": [
+            {
+              "value": "48",
+              "context": "For the outpatient INSPECT dataset, ICU-style 48-hour windows are inappropriate because deaths occur months to years after observation, not during active clinical deterioration."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "At all leakage-safe windows on INSPECT, dense representations matched or exceeded SAE features for mortality prediction. The 48-hour window has too few deaths ( 3) for meaningful evaluation in an outpatient cohort. At the 1-year observation / 3-year outcome window, dense representations outperformed SAE features (0.800 versus 0.697). An attention-pooled mortality head fine-tuned on the frozen base model achieved AUC 0.868 [0.822--0.916] at this window (79 deaths, N = 1,906), demonstrating that task-specific fine-tuning can improve performance beyond mean-pooled linear readouts.",
+          "numbers": [
+            {
+              "value": "48",
+              "context": "The 48-hour window has too few deaths ( 3) for meaningful evaluation in an outpatient cohort."
+            },
+            {
+              "value": "3",
+              "context": "The 48-hour window has too few deaths ( 3) for meaningful evaluation in an outpatient cohort."
+            },
+            {
+              "value": "1",
+              "context": "At the 1-year observation / 3-year outcome window, dense representations outperformed SAE features (0.800 versus 0.697)."
+            },
+            {
+              "value": "3",
+              "context": "At the 1-year observation / 3-year outcome window, dense representations outperformed SAE features (0.800 versus 0.697)."
+            },
+            {
+              "value": "0.800",
+              "context": "At the 1-year observation / 3-year outcome window, dense representations outperformed SAE features (0.800 versus 0.697)."
+            },
+            {
+              "value": "0.697",
+              "context": "At the 1-year observation / 3-year outcome window, dense representations outperformed SAE features (0.800 versus 0.697)."
+            },
+            {
+              "value": "0.868",
+              "context": "An attention-pooled mortality head fine-tuned on the frozen base model achieved AUC 0.868 [0.822--0.916] at this window (79 deaths, N = 1,906), demonstrating that task-specific fine-tuning can improve performance beyond mean-pooled linear readouts."
+            },
+            {
+              "value": "0.822",
+              "context": "An attention-pooled mortality head fine-tuned on the frozen base model achieved AUC 0.868 [0.822--0.916] at this window (79 deaths, N = 1,906), demonstrating that task-specific fine-tuning can improve performance beyond mean-pooled linear readouts."
+            },
+            {
+              "value": "-0.916",
+              "context": "An attention-pooled mortality head fine-tuned on the frozen base model achieved AUC 0.868 [0.822--0.916] at this window (79 deaths, N = 1,906), demonstrating that task-specific fine-tuning can improve performance beyond mean-pooled linear readouts."
+            },
+            {
+              "value": "79",
+              "context": "An attention-pooled mortality head fine-tuned on the frozen base model achieved AUC 0.868 [0.822--0.916] at this window (79 deaths, N = 1,906), demonstrating that task-specific fine-tuning can improve performance beyond mean-pooled linear readouts."
+            },
+            {
+              "value": "1,906",
+              "context": "An attention-pooled mortality head fine-tuned on the frozen base model achieved AUC 0.868 [0.822--0.916] at this window (79 deaths, N = 1,906), demonstrating that task-specific fine-tuning can improve performance beyond mean-pooled linear readouts."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "Setting-dependent observation windows---48 hours for ICU data, 365 days or 1-year/3-year for outpatient data---provide an approach to leakage-safe evaluation, as most published mortality prediction results do not explicitly address the leakage risk posed by end-of-stay clinical events.",
+          "numbers": [
+            {
+              "value": "-48",
+              "context": "Setting-dependent observation windows---48 hours for ICU data, 365 days or 1-year/3-year for outpatient data---provide an approach to leakage-safe evaluation, as most published mortality prediction results do not explicitly address the leakage risk posed by end-of-stay clinical events."
+            },
+            {
+              "value": "365",
+              "context": "Setting-dependent observation windows---48 hours for ICU data, 365 days or 1-year/3-year for outpatient data---provide an approach to leakage-safe evaluation, as most published mortality prediction results do not explicitly address the leakage risk posed by end-of-stay clinical events."
+            },
+            {
+              "value": "1",
+              "context": "Setting-dependent observation windows---48 hours for ICU data, 365 days or 1-year/3-year for outpatient data---provide an approach to leakage-safe evaluation, as most published mortality prediction results do not explicitly address the leakage risk posed by end-of-stay clinical events."
+            },
+            {
+              "value": "3",
+              "context": "Setting-dependent observation windows---48 hours for ICU data, 365 days or 1-year/3-year for outpatient data---provide an approach to leakage-safe evaluation, as most published mortality prediction results do not explicitly address the leakage risk posed by end-of-stay clinical events."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s013_t001",
+          "caption": "Mortality prediction on INSPECT (outpatient). SAE = sparse autoencoder features (layer 6). Dense = dense layer representations. BoT = bag-of-tokens. The 1-year observation / 3-year outcome window is the primary leakage-safe evaluation. *Full-sequence result includes the complete clinical trajectory.",
+          "label": "tab:time-windowed-inspect",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\caption{Mortality prediction on INSPECT (outpatient).  SAE = sparse autoencoder features (layer 6).  Dense = dense layer representations.  BoT = bag-of-tokens.  The 1-year observation / 3-year outcome window is the primary leakage-safe evaluation.  *Full-sequence result includes the complete clinical trajectory.}\n\\label{tab:time-windowed-inspect}\n\\small\n\\begin{tabular}{lccccr}\n\\toprule\n\\textbf{Window} & \\textbf{SAE AUC} & \\textbf{Dense AUC} & \\textbf{BoT AUC} & \\textbf{Deaths} \\\\\n\\midrule\n\\multicolumn{5}{l}{\\textit{Primary leakage-safe evaluation}} \\\\\n1y obs / 3y outcome & 0.697 & 0.800 & 0.785 & 41 \\\\\n\\midrule\n\\multicolumn{5}{l}{\\textit{Underpowered exploratory windows}} \\\\\n48h & 0.587 & 0.630 & 0.625 & $\\sim$3 \\\\\n365d (1 year) & 0.675 & 0.694 & 0.615 & $\\sim$20 \\\\\nFull* & 0.929 & 0.811 & 0.767 & 53 \\\\\n\\bottomrule\n\\end{tabular}\n\\begin{flushleft}\n\\footnotesize\nSeparately, an attention-pooled mortality head fine-tuned on the frozen base model achieved AUC 0.868 [0.822--0.916] at the 1-year/3-year window ($N$ = 1,906, 79 deaths on a different train/val/test split).  This is not directly comparable to the probe results above but demonstrates that task-specific fine-tuning improves substantially on mean-pooled linear readouts.\n\\end{flushleft}\n\\end{table}",
+          "table_text": "caption: Mortality prediction on INSPECT (outpatient). SAE = sparse autoencoder features (layer 6). Dense = dense layer representations. BoT = bag-of-tokens. The 1-year observation / 3-year outcome window is the primary leakage-safe evaluation. *Full-sequence result includes the complete clinical trajectory.\nWindow | SAE AUC | Dense AUC | BoT AUC | Deaths\n5 l Primary leakage-safe evaluation\n1y obs / 3y outcome | 0.697 | 0.800 | 0.785 | 41\n5 l Underpowered exploratory windows\n48h | 0.587 | 0.630 | 0.625 | 3\n365d (1 year) | 0.675 | 0.694 | 0.615 | 20\nFull* | 0.929 | 0.811 | 0.767 | 53",
+          "rows": [
+            [
+              "Window",
+              "SAE AUC",
+              "Dense AUC",
+              "BoT AUC",
+              "Deaths"
+            ],
+            [
+              "5 l Primary leakage-safe evaluation"
+            ],
+            [
+              "1y obs / 3y outcome",
+              "0.697",
+              "0.800",
+              "0.785",
+              "41"
+            ],
+            [
+              "5 l Underpowered exploratory windows"
+            ],
+            [
+              "48h",
+              "0.587",
+              "0.630",
+              "0.625",
+              "3"
+            ],
+            [
+              "365d (1 year)",
+              "0.675",
+              "0.694",
+              "0.615",
+              "20"
+            ],
+            [
+              "Full*",
+              "0.929",
+              "0.811",
+              "0.767",
+              "53"
+            ]
+          ],
+          "numbers": [
+            "6",
+            "1",
+            "3",
+            "5",
+            "1",
+            "3",
+            "0.697",
+            "0.800",
+            "0.785",
+            "41",
+            "5",
+            "48",
+            "0.587",
+            "0.630",
+            "0.625",
+            "3",
+            "365",
+            "1",
+            "0.675",
+            "0.694",
+            "0.615",
+            "20",
+            "0.929",
+            "0.811",
+            "0.767",
+            "53",
+            "0.868",
+            "0.822",
+            "-0.916",
+            "1",
+            "3",
+            "1,906",
+            "79"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "subsection",
+      "title": "Feature perturbation analysis",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "To move beyond correlational evidence, we tested whether specific SAE features are associated with changes in the model's ability to generate treatment-appropriate clinical trajectories. We selected the warfarin INR association as the test case because it has the strongest directional signal in the companion paper (correct direction with the largest effect size among surrogate endpoints; DiD +0.052, Wilcoxon p < 0.001 ).",
+          "numbers": [
+            {
+              "value": "+0.052",
+              "context": "We selected the warfarin INR association as the test case because it has the strongest directional signal in the companion paper (correct direction with the largest effect size among surrogate endpoints; DiD +0.052, Wilcoxon p < 0.001 )."
+            },
+            {
+              "value": "0.001",
+              "context": "We selected the warfarin INR association as the test case because it has the strongest directional signal in the companion paper (correct direction with the largest effect size among surrogate endpoints; DiD +0.052, Wilcoxon p < 0.001 )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p002",
+          "text": "Four experiments targeted SAE features encoding high-INR concepts (identified by their top-token association with LAB:INR:Q4 and LAB:INR:Q5 ). Each experiment ablated targeted features---setting their SAE activations to zero via a forward hook---and re-ran the full warfarin INR testing pipeline (200 patients, 200 samples per arm). A novel delta-mode intervention was used to eliminate reconstruction noise (Methods).",
+          "numbers": [
+            {
+              "value": "200",
+              "context": "Each experiment ablated targeted features---setting their SAE activations to zero via a forward hook---and re-ran the full warfarin INR testing pipeline (200 patients, 200 samples per arm)."
+            },
+            {
+              "value": "200",
+              "context": "Each experiment ablated targeted features---setting their SAE activations to zero via a forward hook---and re-ran the full warfarin INR testing pipeline (200 patients, 200 samples per arm)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p003",
+          "text": "The estimand is the change in the warfarin INR difference-in-differences ( DiD) caused by the intervention relative to the unperturbed model. A negative DiD indicates that ablating or attenuating the targeted features reduced the warfarin-associated INR elevation---the expected direction if those features encode the drug--biomarker relationship. A positive DiD indicates amplification.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s014_p004",
+          "text": "Across the four experiments, targeted INR features produced effects larger in magnitude than size-matched random feature sets in 3 of 4 conditions (1.8--3.1 the random mean); one condition produced an effect in the opposite direction to expectation. The largest effect ( - 0.140 for layer-9 scaled latent attenuation) was 2.5 the random mean. However, in no single experiment did the targeted effect fall strictly outside the distribution of random feature ablation effects. These results are suggestive but not formally significant, reflecting the noise floor imposed by the SAE reconstruction quality (EV 0.85--0.90 at layer 6) and the limited number of random control sets (10--20 per experiment).",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "Across the four experiments, targeted INR features produced effects larger in magnitude than size-matched random feature sets in 3 of 4 conditions (1.8--3.1 the random mean); one condition produced an effect in the opposite direction to expectation."
+            },
+            {
+              "value": "4",
+              "context": "Across the four experiments, targeted INR features produced effects larger in magnitude than size-matched random feature sets in 3 of 4 conditions (1.8--3.1 the random mean); one condition produced an effect in the opposite direction to expectation."
+            },
+            {
+              "value": "1.8",
+              "context": "Across the four experiments, targeted INR features produced effects larger in magnitude than size-matched random feature sets in 3 of 4 conditions (1.8--3.1 the random mean); one condition produced an effect in the opposite direction to expectation."
+            },
+            {
+              "value": "-3.1",
+              "context": "Across the four experiments, targeted INR features produced effects larger in magnitude than size-matched random feature sets in 3 of 4 conditions (1.8--3.1 the random mean); one condition produced an effect in the opposite direction to expectation."
+            },
+            {
+              "value": "0.140",
+              "context": "The largest effect ( - 0.140 for layer-9 scaled latent attenuation) was 2.5 the random mean."
+            },
+            {
+              "value": "9",
+              "context": "The largest effect ( - 0.140 for layer-9 scaled latent attenuation) was 2.5 the random mean."
+            },
+            {
+              "value": "2.5",
+              "context": "The largest effect ( - 0.140 for layer-9 scaled latent attenuation) was 2.5 the random mean."
+            },
+            {
+              "value": "0.85",
+              "context": "These results are suggestive but not formally significant, reflecting the noise floor imposed by the SAE reconstruction quality (EV 0.85--0.90 at layer 6) and the limited number of random control sets (10--20 per experiment)."
+            },
+            {
+              "value": "-0.90",
+              "context": "These results are suggestive but not formally significant, reflecting the noise floor imposed by the SAE reconstruction quality (EV 0.85--0.90 at layer 6) and the limited number of random control sets (10--20 per experiment)."
+            },
+            {
+              "value": "6",
+              "context": "These results are suggestive but not formally significant, reflecting the noise floor imposed by the SAE reconstruction quality (EV 0.85--0.90 at layer 6) and the limited number of random control sets (10--20 per experiment)."
+            },
+            {
+              "value": "10",
+              "context": "These results are suggestive but not formally significant, reflecting the noise floor imposed by the SAE reconstruction quality (EV 0.85--0.90 at layer 6) and the limited number of random control sets (10--20 per experiment)."
+            },
+            {
+              "value": "-20",
+              "context": "These results are suggestive but not formally significant, reflecting the noise floor imposed by the SAE reconstruction quality (EV 0.85--0.90 at layer 6) and the limited number of random control sets (10--20 per experiment)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p005",
+          "text": "The delta-mode intervention is a methodological contribution regardless of the significance result. By adding only the modification effect to the original hidden state rather than replacing it with the full SAE reconstruction, delta-mode reduced the noise floor by approximately 86 relative to na\\\" i ve reconstruct mode (from 0.43 to 0.005 in odds ratio units).",
+          "numbers": [
+            {
+              "value": "86",
+              "context": "By adding only the modification effect to the original hidden state rather than replacing it with the full SAE reconstruction, delta-mode reduced the noise floor by approximately 86 relative to na\\\" i ve reconstruct mode (from 0.43 to 0.005 in odds ratio units)."
+            },
+            {
+              "value": "0.43",
+              "context": "By adding only the modification effect to the original hidden state rather than replacing it with the full SAE reconstruction, delta-mode reduced the noise floor by approximately 86 relative to na\\\" i ve reconstruct mode (from 0.43 to 0.005 in odds ratio units)."
+            },
+            {
+              "value": "0.005",
+              "context": "By adding only the modification effect to the original hidden state rather than replacing it with the full SAE reconstruction, delta-mode reduced the noise floor by approximately 86 relative to na\\\" i ve reconstruct mode (from 0.43 to 0.005 in odds ratio units)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p006",
+          "text": "Retrospective demographic stratification of mortality prediction by race/ethnicity on eICU-CRD (48-hour window) is reported in Supplementary Table S1. Small event counts (28 Black deaths, 10 Hispanic deaths) preclude strong conclusions about equity; no formal calibration or equalized-odds analysis was performed.",
+          "numbers": [
+            {
+              "value": "48",
+              "context": "Retrospective demographic stratification of mortality prediction by race/ethnicity on eICU-CRD (48-hour window) is reported in Supplementary Table S1."
+            },
+            {
+              "value": "28",
+              "context": "Small event counts (28 Black deaths, 10 Hispanic deaths) preclude strong conclusions about equity; no formal calibration or equalized-odds analysis was performed."
+            },
+            {
+              "value": "10",
+              "context": "Small event counts (28 Black deaths, 10 Hispanic deaths) preclude strong conclusions about equity; no formal calibration or equalized-odds analysis was performed."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s014_t001",
+          "caption": "Feature perturbation experiments on the warfarin INR association. DiD = change in warfarin effect size relative to unperturbed model; negative = attenuation (expected for ablation of INR-encoding features). Targeted features encode high-INR concepts; random features are size-matched controls. Ratio = | targeted | / | random mean | .",
+          "label": "tab:perturbation",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\caption{Feature perturbation experiments on the warfarin $\\to$ INR association.  $\\Delta$DiD = change in warfarin effect size relative to unperturbed model; negative = attenuation (expected for ablation of INR-encoding features).  Targeted features encode high-INR concepts; random features are size-matched controls.  Ratio = $|$targeted$|$ / $|$random mean$|$.}\n\\label{tab:perturbation}\n\\small\n\\begin{tabular}{llccc}\n\\toprule\n\\textbf{Experiment} & \\textbf{Mode} & \\textbf{Targeted $\\Delta$DiD} & \\textbf{Random mean $\\Delta$DiD} & \\textbf{Ratio} \\\\\n\\midrule\nLayer 6 reconstruct & Full SAE & +0.034 & +0.011 & 3.1$\\times$ \\\\\nLayer 6 delta & Delta-mode & $-$0.010 & +0.037 & opposite \\\\\nLayer 9 delta & Delta-mode & $-$0.039 & $-$0.022 & 1.8$\\times$ \\\\\nLayer 9 attenuation $\\times$5 & Scaled & $-$0.140 & $-$0.055 & 2.5$\\times$ \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Feature perturbation experiments on the warfarin INR association. DiD = change in warfarin effect size relative to unperturbed model; negative = attenuation (expected for ablation of INR-encoding features). Targeted features encode high-INR concepts; random features are size-matched controls. Ratio = | targeted | / | random mean | .\nExperiment | Mode | Targeted DiD | Random mean DiD | Ratio\nLayer 6 reconstruct | Full SAE | +0.034 | +0.011 | 3.1\nLayer 6 delta | Delta-mode | - 0.010 | +0.037 | opposite\nLayer 9 delta | Delta-mode | - 0.039 | - 0.022 | 1.8\nLayer 9 attenuation 5 | Scaled | - 0.140 | - 0.055 | 2.5",
+          "rows": [
+            [
+              "Experiment",
+              "Mode",
+              "Targeted DiD",
+              "Random mean DiD",
+              "Ratio"
+            ],
+            [
+              "Layer 6 reconstruct",
+              "Full SAE",
+              "+0.034",
+              "+0.011",
+              "3.1"
+            ],
+            [
+              "Layer 6 delta",
+              "Delta-mode",
+              "- 0.010",
+              "+0.037",
+              "opposite"
+            ],
+            [
+              "Layer 9 delta",
+              "Delta-mode",
+              "- 0.039",
+              "- 0.022",
+              "1.8"
+            ],
+            [
+              "Layer 9 attenuation 5",
+              "Scaled",
+              "- 0.140",
+              "- 0.055",
+              "2.5"
+            ]
+          ],
+          "numbers": [
+            "6",
+            "+0.034",
+            "+0.011",
+            "3.1",
+            "6",
+            "0.010",
+            "+0.037",
+            "9",
+            "0.039",
+            "0.022",
+            "1.8",
+            "9",
+            "5",
+            "0.140",
+            "0.055",
+            "2.5"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "section",
+      "title": "Discussion",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "subsection",
+      "title": "SAE decomposition of EHR model representations",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "The SAE analysis provides a view of how FlatASCEND organises clinical knowledge internally. The feature complexity pattern---from token detectors at layer 0 (45.7\\% singleton) to distributed clinical concepts at layer 6 (0.5\\% singleton, 29.9 mean tokens per feature)---quantifies the model's progressive abstraction. The warfarin-encoding feature (Feature 60) that co-activates with INR measurements provides a concrete example: the same internal representation that encodes drug identity is plausibly involved in the warfarin INR pharmacological association reported in the companion paper, though this link remains correlational rather than established by the perturbation analysis.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "The feature complexity pattern---from token detectors at layer 0 (45.7\\% singleton) to distributed clinical concepts at layer 6 (0.5\\% singleton, 29.9 mean tokens per feature)---quantifies the model's progressive abstraction."
+            },
+            {
+              "value": "45.7",
+              "context": "The feature complexity pattern---from token detectors at layer 0 (45.7\\% singleton) to distributed clinical concepts at layer 6 (0.5\\% singleton, 29.9 mean tokens per feature)---quantifies the model's progressive abstraction."
+            },
+            {
+              "value": "6",
+              "context": "The feature complexity pattern---from token detectors at layer 0 (45.7\\% singleton) to distributed clinical concepts at layer 6 (0.5\\% singleton, 29.9 mean tokens per feature)---quantifies the model's progressive abstraction."
+            },
+            {
+              "value": "0.5",
+              "context": "The feature complexity pattern---from token detectors at layer 0 (45.7\\% singleton) to distributed clinical concepts at layer 6 (0.5\\% singleton, 29.9 mean tokens per feature)---quantifies the model's progressive abstraction."
+            },
+            {
+              "value": "29.9",
+              "context": "The feature complexity pattern---from token detectors at layer 0 (45.7\\% singleton) to distributed clinical concepts at layer 6 (0.5\\% singleton, 29.9 mean tokens per feature)---quantifies the model's progressive abstraction."
+            },
+            {
+              "value": "60",
+              "context": "The warfarin-encoding feature (Feature 60) that co-activates with INR measurements provides a concrete example: the same internal representation that encodes drug identity is plausibly involved in the warfarin INR pharmacological association reported in the companion paper, though this link remains correlational rather than established by the perturbation analysis."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "subsection",
+      "title": "Task-dependent specialisation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "The task-dependent specialisation finding is an observation that, to our knowledge, has not been previously reported for EHR models. The pattern---SAE features outperforming for discrete events while dense layer representations outperform for continuous magnitudes---was consistent across datasets. Most SAE evaluations assess features against a single downstream task. By evaluating across multiple outcome types and confirming the pattern across three sparsity levels ( K = 16, 64, 128), we observe that representation choice interacts with task type under these specific experimental conditions. The K -sensitivity analysis provides evidence against a thresholding artefact: if increasing K narrowed both gaps, the pattern would be attributable to information loss; instead, the mortality advantage increased with K (0.929 to 0.960) while the length-of-stay disadvantage widened ( R^2 from 0.133 to - 0.152).",
+          "numbers": [
+            {
+              "value": "16",
+              "context": "By evaluating across multiple outcome types and confirming the pattern across three sparsity levels ( K = 16, 64, 128), we observe that representation choice interacts with task type under these specific experimental conditions."
+            },
+            {
+              "value": "64",
+              "context": "By evaluating across multiple outcome types and confirming the pattern across three sparsity levels ( K = 16, 64, 128), we observe that representation choice interacts with task type under these specific experimental conditions."
+            },
+            {
+              "value": "128",
+              "context": "By evaluating across multiple outcome types and confirming the pattern across three sparsity levels ( K = 16, 64, 128), we observe that representation choice interacts with task type under these specific experimental conditions."
+            },
+            {
+              "value": "0.929",
+              "context": "The K -sensitivity analysis provides evidence against a thresholding artefact: if increasing K narrowed both gaps, the pattern would be attributable to information loss; instead, the mortality advantage increased with K (0.929 to 0.960) while the length-of-stay disadvantage widened ( R^2 from 0.133 to - 0.152)."
+            },
+            {
+              "value": "0.960",
+              "context": "The K -sensitivity analysis provides evidence against a thresholding artefact: if increasing K narrowed both gaps, the pattern would be attributable to information loss; instead, the mortality advantage increased with K (0.929 to 0.960) while the length-of-stay disadvantage widened ( R^2 from 0.133 to - 0.152)."
+            },
+            {
+              "value": "2",
+              "context": "The K -sensitivity analysis provides evidence against a thresholding artefact: if increasing K narrowed both gaps, the pattern would be attributable to information loss; instead, the mortality advantage increased with K (0.929 to 0.960) while the length-of-stay disadvantage widened ( R^2 from 0.133 to - 0.152)."
+            },
+            {
+              "value": "0.133",
+              "context": "The K -sensitivity analysis provides evidence against a thresholding artefact: if increasing K narrowed both gaps, the pattern would be attributable to information loss; instead, the mortality advantage increased with K (0.929 to 0.960) while the length-of-stay disadvantage widened ( R^2 from 0.133 to - 0.152)."
+            },
+            {
+              "value": "0.152",
+              "context": "The K -sensitivity analysis provides evidence against a thresholding artefact: if increasing K narrowed both gaps, the pattern would be attributable to information loss; instead, the mortality advantage increased with K (0.929 to 0.960) while the length-of-stay disadvantage widened ( R^2 from 0.133 to - 0.152)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p002",
+          "text": "This observation was made under one architecture, one extraction scheme, one pooling strategy, and very simple downstream models. Whether this pattern generalises to other model architectures and more expressive readout methods remains to be established. Concurrent work by Modi found that SAE-based interventions are architecture-dependent in medical LLMs (effective for MedGemma, harmful for OpenBioLLM on the same retrieval task), suggesting that the interaction between sparse decomposition and downstream utility may be a general phenomenon across clinical AI modalities.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "subsection",
+      "title": "Mortality prediction at leakage-safe windows",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "At all leakage-safe observation windows, dense layer representations matched or exceeded SAE features for mortality prediction. On MIMIC-IV at 48 hours, SAE features (0.836) were outperformed by both dense representations (0.914) and the bag-of-tokens baseline (0.864), meaning the SAE decomposition actively lost predictive information in that setting. The best defensible claim is therefore narrow: SAE features preserve useful event-level signal on eICU-CRD zero-shot transfer (0.871 versus 0.880, a small gap) while enabling decomposition into interpretable units, but this does not generalise to all datasets. The attention-pooled mortality head on INSPECT (AUC 0.868 at 1-year/3-year) demonstrates that task-specific fine-tuning can improve substantially on mean-pooled linear readouts, suggesting that the base representations are more informative than the simple evaluation pipeline reveals.",
+          "numbers": [
+            {
+              "value": "48",
+              "context": "On MIMIC-IV at 48 hours, SAE features (0.836) were outperformed by both dense representations (0.914) and the bag-of-tokens baseline (0.864), meaning the SAE decomposition actively lost predictive information in that setting."
+            },
+            {
+              "value": "0.836",
+              "context": "On MIMIC-IV at 48 hours, SAE features (0.836) were outperformed by both dense representations (0.914) and the bag-of-tokens baseline (0.864), meaning the SAE decomposition actively lost predictive information in that setting."
+            },
+            {
+              "value": "0.914",
+              "context": "On MIMIC-IV at 48 hours, SAE features (0.836) were outperformed by both dense representations (0.914) and the bag-of-tokens baseline (0.864), meaning the SAE decomposition actively lost predictive information in that setting."
+            },
+            {
+              "value": "0.864",
+              "context": "On MIMIC-IV at 48 hours, SAE features (0.836) were outperformed by both dense representations (0.914) and the bag-of-tokens baseline (0.864), meaning the SAE decomposition actively lost predictive information in that setting."
+            },
+            {
+              "value": "0.871",
+              "context": "The best defensible claim is therefore narrow: SAE features preserve useful event-level signal on eICU-CRD zero-shot transfer (0.871 versus 0.880, a small gap) while enabling decomposition into interpretable units, but this does not generalise to all datasets."
+            },
+            {
+              "value": "0.880",
+              "context": "The best defensible claim is therefore narrow: SAE features preserve useful event-level signal on eICU-CRD zero-shot transfer (0.871 versus 0.880, a small gap) while enabling decomposition into interpretable units, but this does not generalise to all datasets."
+            },
+            {
+              "value": "0.868",
+              "context": "The attention-pooled mortality head on INSPECT (AUC 0.868 at 1-year/3-year) demonstrates that task-specific fine-tuning can improve substantially on mean-pooled linear readouts, suggesting that the base representations are more informative than the simple evaluation pipeline reveals."
+            },
+            {
+              "value": "1",
+              "context": "The attention-pooled mortality head on INSPECT (AUC 0.868 at 1-year/3-year) demonstrates that task-specific fine-tuning can improve substantially on mean-pooled linear readouts, suggesting that the base representations are more informative than the simple evaluation pipeline reveals."
+            },
+            {
+              "value": "3",
+              "context": "The attention-pooled mortality head on INSPECT (AUC 0.868 at 1-year/3-year) demonstrates that task-specific fine-tuning can improve substantially on mean-pooled linear readouts, suggesting that the base representations are more informative than the simple evaluation pipeline reveals."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "subsection",
+      "title": "Limitations",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s019_p001",
+          "text": "SAE reproducibility. Feature stability across seeds is 21\\%, meaning approximately four in five features are not stable across training runs. This is lower than the 30\\% reported for large language model SAEs and likely reflects the smaller model scale. Individual features should be interpreted as statistical properties, not robust biomarkers.",
+          "numbers": [
+            {
+              "value": "21",
+              "context": "Feature stability across seeds is 21\\%, meaning approximately four in five features are not stable across training runs."
+            },
+            {
+              "value": "30",
+              "context": "This is lower than the 30\\% reported for large language model SAEs and likely reflects the smaller model scale."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p002",
+          "text": "Feature perturbation results are not formally significant. While targeted features produced effects 1.8--3.1 larger than random controls in 3 of 4 experiments, no experiment reached formal significance. Larger random control sets and stronger SAEs (higher explained variance) would strengthen this analysis.",
+          "numbers": [
+            {
+              "value": "1.8",
+              "context": "While targeted features produced effects 1.8--3.1 larger than random controls in 3 of 4 experiments, no experiment reached formal significance."
+            },
+            {
+              "value": "-3.1",
+              "context": "While targeted features produced effects 1.8--3.1 larger than random controls in 3 of 4 experiments, no experiment reached formal significance."
+            },
+            {
+              "value": "3",
+              "context": "While targeted features produced effects 1.8--3.1 larger than random controls in 3 of 4 experiments, no experiment reached formal significance."
+            },
+            {
+              "value": "4",
+              "context": "While targeted features produced effects 1.8--3.1 larger than random controls in 3 of 4 experiments, no experiment reached formal significance."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p003",
+          "text": "Simple downstream models. The mortality and length-of-stay comparisons use mean-pooled logistic/ridge regression. More expressive downstream models (attention-pooled heads, fine-tuned classifiers) may change the relative performance of sparse versus dense representations.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p004",
+          "text": "No race/ethnicity tokens. The model has no explicit access to race or ethnicity information. The fairness analysis is retrospective, and small event counts in minority subgroups preclude strong conclusions.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p005",
+          "text": "ICU-dominated open data. Two of three validation datasets are ICU cohorts. Outpatient validation relies on a single dataset (INSPECT, 19,000 patients), limiting generalisability.",
+          "numbers": [
+            {
+              "value": "19,000",
+              "context": "Outpatient validation relies on a single dataset (INSPECT, 19,000 patients), limiting generalisability."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p006",
+          "text": "Single model architecture. All findings are from a single 14.5M-parameter model. Whether SAE decomposition of larger EHR models produces similar patterns is unknown.",
+          "numbers": [
+            {
+              "value": "14.5",
+              "context": "All findings are from a single 14.5M-parameter model."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s020",
+      "level": "section",
+      "title": "Methods",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s021",
+      "level": "subsection",
+      "title": "FlatASCEND model",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s021_p001",
+          "text": "FlatASCEND is a 14.5-million-parameter GPT-2-style autoregressive transformer with ALiBi positional encoding. Each clinical event is represented as a single flat composite token ( , LAB:HBA1C:Q4 , MED:METFORMIN , DX:SEPSIS ). The model has dual output heads: a weight-tied content head for next-token prediction and a zero-inflated log-normal time head for continuous inter-event time prediction. Laboratory and vital sign embeddings use factored representations (measure identity + ordinal level). The scaled configuration uses 384-dimensional hidden states, 8 transformer layers, 12 attention heads, and 1536-dimensional feed-forward layers.",
+          "numbers": [
+            {
+              "value": "14.5",
+              "context": "FlatASCEND is a 14.5-million-parameter GPT-2-style autoregressive transformer with ALiBi positional encoding."
+            },
+            {
+              "value": "2",
+              "context": "FlatASCEND is a 14.5-million-parameter GPT-2-style autoregressive transformer with ALiBi positional encoding."
+            },
+            {
+              "value": "384",
+              "context": "The scaled configuration uses 384-dimensional hidden states, 8 transformer layers, 12 attention heads, and 1536-dimensional feed-forward layers."
+            },
+            {
+              "value": "8",
+              "context": "The scaled configuration uses 384-dimensional hidden states, 8 transformer layers, 12 attention heads, and 1536-dimensional feed-forward layers."
+            },
+            {
+              "value": "12",
+              "context": "The scaled configuration uses 384-dimensional hidden states, 8 transformer layers, 12 attention heads, and 1536-dimensional feed-forward layers."
+            },
+            {
+              "value": "1536",
+              "context": "The scaled configuration uses 384-dimensional hidden states, 8 transformer layers, 12 attention heads, and 1536-dimensional feed-forward layers."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s021_p002",
+          "text": "The model was trained on two open-access PhysioNet datasets (MIMIC-IV and INSPECT) and evaluated in zero-shot transfer on a third (eICU-CRD), plus a proprietary development dataset used for architecture design ( tab:datasets ). The SAE analysis on MIMIC-IV and eICU-CRD used the drug-level 239-token vocabulary variant, which expands 6 medication classes to 33 individual drugs; this is why individual-drug tokens (e.g., MED:ANTICOAGULANT:WARFARIN ) appear in the feature case studies. Generation quality and pharmacological association testing are reported in a companion paper; here we focus on the model's internal representations.",
+          "numbers": [
+            {
+              "value": "239",
+              "context": "The SAE analysis on MIMIC-IV and eICU-CRD used the drug-level 239-token vocabulary variant, which expands 6 medication classes to 33 individual drugs; this is why individual-drug tokens (e.g., MED:ANTICOAGULANT:WARFARIN ) appear in the feature case studies."
+            },
+            {
+              "value": "6",
+              "context": "The SAE analysis on MIMIC-IV and eICU-CRD used the drug-level 239-token vocabulary variant, which expands 6 medication classes to 33 individual drugs; this is why individual-drug tokens (e.g., MED:ANTICOAGULANT:WARFARIN ) appear in the feature case studies."
+            },
+            {
+              "value": "33",
+              "context": "The SAE analysis on MIMIC-IV and eICU-CRD used the drug-level 239-token vocabulary variant, which expands 6 medication classes to 33 individual drugs; this is why individual-drug tokens (e.g., MED:ANTICOAGULANT:WARFARIN ) appear in the feature case studies."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s021_t001",
+          "caption": "Dataset characteristics. Dev = proprietary development dataset used for architecture design. The SAE and mortality analyses on MIMIC-IV used the drug-level 239-token vocabulary (6 medication classes expanded to 33 individual drugs), which is why individual-drug tokens appear in the feature case studies; the companion paper's generation and pharmacological testing used the 220-token class-level variant. eICU-CRD uses the same 239-token vocabulary with MIMIC-derived quintile boundaries; the base model is zero-shot transfer (no adaptation), but SAE dictionaries were trained on eICU activations from this transferred model.",
+          "label": "tab:datasets",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\caption{Dataset characteristics.  Dev = proprietary development dataset used for architecture design.  $\\ddagger$The SAE and mortality analyses on MIMIC-IV used the drug-level 239-token vocabulary (6 medication classes expanded to 33 individual drugs), which is why individual-drug tokens appear in the feature case studies; the companion paper's generation and pharmacological testing used the 220-token class-level variant.  $\\dagger$eICU-CRD uses the same 239-token vocabulary with MIMIC-derived quintile boundaries; the base model is zero-shot transfer (no adaptation), but SAE dictionaries were trained on eICU activations from this transferred model.}\n\\label{tab:datasets}\n\\small\n\\begin{tabular}{llcccrl}\n\\toprule\n\\textbf{Dataset} & \\textbf{Setting} & \\textbf{Hospitals} & \\textbf{N} & \\textbf{Vocabulary} & \\textbf{Mortality} & \\textbf{Access} \\\\\n\\midrule\nDev (diabetes) & Outpatient & 1 system & 61K patients & 76 tokens & --- & Proprietary \\\\\nINSPECT & Outpatient & 1 & 19K patients & 220 tokens & 2.8\\% & PhysioNet \\\\\nMIMIC-IV & ICU & 1 & 425K admissions & 239 tokens\\textsuperscript{$\\ddagger$} & 2.6\\% & PhysioNet \\\\\neICU-CRD & ICU & 208 & 200K stays & 239 tokens\\textsuperscript{$\\dagger$} & 5.3\\% & PhysioNet \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Dataset characteristics. Dev = proprietary development dataset used for architecture design. The SAE and mortality analyses on MIMIC-IV used the drug-level 239-token vocabulary (6 medication classes expanded to 33 individual drugs), which is why individual-drug tokens appear in the feature case studies; the companion paper's generation and pharmacological testing used the 220-token class-level variant. eICU-CRD uses the same 239-token vocabulary with MIMIC-derived quintile boundaries; the base model is zero-shot transfer (no adaptation), but SAE dictionaries were trained on eICU activations from this transferred model.\nDataset | Setting | Hospitals | N | Vocabulary | Mortality | Access\nDev (diabetes) | Outpatient | 1 system | 61K patients | 76 tokens | --- | Proprietary\nINSPECT | Outpatient | 1 | 19K patients | 220 tokens | 2.8\\% | PhysioNet\nMIMIC-IV | ICU | 1 | 425K admissions | 239 tokens | 2.6\\% | PhysioNet\neICU-CRD | ICU | 208 | 200K stays | 239 tokens | 5.3\\% | PhysioNet",
+          "rows": [
+            [
+              "Dataset",
+              "Setting",
+              "Hospitals",
+              "N",
+              "Vocabulary",
+              "Mortality",
+              "Access"
+            ],
+            [
+              "Dev (diabetes)",
+              "Outpatient",
+              "1 system",
+              "61K patients",
+              "76 tokens",
+              "---",
+              "Proprietary"
+            ],
+            [
+              "INSPECT",
+              "Outpatient",
+              "1",
+              "19K patients",
+              "220 tokens",
+              "2.8\\%",
+              "PhysioNet"
+            ],
+            [
+              "MIMIC-IV",
+              "ICU",
+              "1",
+              "425K admissions",
+              "239 tokens",
+              "2.6\\%",
+              "PhysioNet"
+            ],
+            [
+              "eICU-CRD",
+              "ICU",
+              "208",
+              "200K stays",
+              "239 tokens",
+              "5.3\\%",
+              "PhysioNet"
+            ]
+          ],
+          "numbers": [
+            "239",
+            "6",
+            "33",
+            "220",
+            "239",
+            "1",
+            "61",
+            "76",
+            "1",
+            "19",
+            "220",
+            "2.8",
+            "1",
+            "425",
+            "239",
+            "2.6",
+            "208",
+            "200",
+            "239",
+            "5.3"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s022",
+      "level": "subsection",
+      "title": "Sparse autoencoder training",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s023",
+      "level": "subsubsection",
+      "title": "Architecture",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s023_p001",
+          "text": "TopK SAE with expansion factor 8 (384 3,072 features) and K = 16 active features per input. The encoder projects h R ^ 384 to z = TopK (W_ enc h + b _ enc , K) , retaining the K largest activations. The decoder reconstructs h = W_ dec z + b _ dec . Decoder columns were normalised to unit length after each optimiser step.",
+          "numbers": [
+            {
+              "value": "8",
+              "context": "TopK SAE with expansion factor 8 (384 3,072 features) and K = 16 active features per input."
+            },
+            {
+              "value": "384",
+              "context": "TopK SAE with expansion factor 8 (384 3,072 features) and K = 16 active features per input."
+            },
+            {
+              "value": "3,072",
+              "context": "TopK SAE with expansion factor 8 (384 3,072 features) and K = 16 active features per input."
+            },
+            {
+              "value": "16",
+              "context": "TopK SAE with expansion factor 8 (384 3,072 features) and K = 16 active features per input."
+            },
+            {
+              "value": "384",
+              "context": "The encoder projects h R ^ 384 to z = TopK (W_ enc h + b _ enc , K) , retaining the K largest activations."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s024",
+      "level": "subsubsection",
+      "title": "Streaming extraction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s024_p001",
+          "text": "Activations were extracted from the residual stream using PyTorch forward hooks at each extraction point (post-block layer normalisation). A single forward pass through FlatASCEND produced activations at all 10 extraction points simultaneously. Activations were consumed directly by the SAE training loop without disk materialisation.",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "A single forward pass through FlatASCEND produced activations at all 10 extraction points simultaneously."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s025",
+      "level": "subsubsection",
+      "title": "Dead feature resampling",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s025_p001",
+          "text": "Following the methodology of Bricken , features with zero activation across a 1,000-step sliding window were reinitialised by resampling from the highest-loss inputs in the current batch. Resampling was checked every 500 steps.",
+          "numbers": [
+            {
+              "value": "1,000",
+              "context": "Following the methodology of Bricken , features with zero activation across a 1,000-step sliding window were reinitialised by resampling from the highest-loss inputs in the current batch."
+            },
+            {
+              "value": "500",
+              "context": "Resampling was checked every 500 steps."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s026",
+      "level": "subsubsection",
+      "title": "Training hyperparameters",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s026_p001",
+          "text": "SAEs were trained with Adam (learning rate 3 10^ -4 , _1 = 0.9 , _2 = 0.999 ) for 10,000 steps with batch size 16 patients per step. Training loss was mean squared reconstruction error: L _ SAE = \\| h - h \\|_2^2 . SAEs were trained independently at all 10 extraction points per dataset. For eICU-CRD, the base FlatASCEND model is a zero-shot transfer from MIMIC-IV (no adaptation), but SAEs were trained on eICU activations from this transferred model. The ``zero-shot'' designation thus applies to the base model, not to the SAE dictionary.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "SAEs were trained with Adam (learning rate 3 10^ -4 , _1 = 0.9 , _2 = 0.999 ) for 10,000 steps with batch size 16 patients per step."
+            },
+            {
+              "value": "10",
+              "context": "SAEs were trained with Adam (learning rate 3 10^ -4 , _1 = 0.9 , _2 = 0.999 ) for 10,000 steps with batch size 16 patients per step."
+            },
+            {
+              "value": "-4",
+              "context": "SAEs were trained with Adam (learning rate 3 10^ -4 , _1 = 0.9 , _2 = 0.999 ) for 10,000 steps with batch size 16 patients per step."
+            },
+            {
+              "value": "1",
+              "context": "SAEs were trained with Adam (learning rate 3 10^ -4 , _1 = 0.9 , _2 = 0.999 ) for 10,000 steps with batch size 16 patients per step."
+            },
+            {
+              "value": "0.9",
+              "context": "SAEs were trained with Adam (learning rate 3 10^ -4 , _1 = 0.9 , _2 = 0.999 ) for 10,000 steps with batch size 16 patients per step."
+            },
+            {
+              "value": "2",
+              "context": "SAEs were trained with Adam (learning rate 3 10^ -4 , _1 = 0.9 , _2 = 0.999 ) for 10,000 steps with batch size 16 patients per step."
+            },
+            {
+              "value": "0.999",
+              "context": "SAEs were trained with Adam (learning rate 3 10^ -4 , _1 = 0.9 , _2 = 0.999 ) for 10,000 steps with batch size 16 patients per step."
+            },
+            {
+              "value": "10,000",
+              "context": "SAEs were trained with Adam (learning rate 3 10^ -4 , _1 = 0.9 , _2 = 0.999 ) for 10,000 steps with batch size 16 patients per step."
+            },
+            {
+              "value": "16",
+              "context": "SAEs were trained with Adam (learning rate 3 10^ -4 , _1 = 0.9 , _2 = 0.999 ) for 10,000 steps with batch size 16 patients per step."
+            },
+            {
+              "value": "2",
+              "context": "Training loss was mean squared reconstruction error: L _ SAE = \\| h - h \\|_2^2 ."
+            },
+            {
+              "value": "2",
+              "context": "Training loss was mean squared reconstruction error: L _ SAE = \\| h - h \\|_2^2 ."
+            },
+            {
+              "value": "10",
+              "context": "SAEs were trained independently at all 10 extraction points per dataset."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s027",
+      "level": "subsection",
+      "title": "Outcome validation",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s028",
+      "level": "subsubsection",
+      "title": "Per-patient mean feature activations",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s028_p001",
+          "text": "For each patient: (1) forward pass through FlatASCEND on the full token sequence (or windowed subsequence for time-windowed analysis); (2) extract residual stream activation at the target layer; (3) encode through the trained SAE to obtain a 3,072-dimensional sparse feature vector per token position; (4) compute the mean across all token positions, yielding a single feature vector per patient. The same procedure was applied to dense layer representations (384-dimensional mean across positions) without SAE encoding.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "For each patient: (1) forward pass through FlatASCEND on the full token sequence (or windowed subsequence for time-windowed analysis); (2) extract residual stream activation at the target layer; (3) encode through the trained SAE to obtain a 3,072-dimensional sparse feature vector per token position; (4) compute the mean across all token positions, yielding a single feature vector per patient."
+            },
+            {
+              "value": "2",
+              "context": "For each patient: (1) forward pass through FlatASCEND on the full token sequence (or windowed subsequence for time-windowed analysis); (2) extract residual stream activation at the target layer; (3) encode through the trained SAE to obtain a 3,072-dimensional sparse feature vector per token position; (4) compute the mean across all token positions, yielding a single feature vector per patient."
+            },
+            {
+              "value": "3",
+              "context": "For each patient: (1) forward pass through FlatASCEND on the full token sequence (or windowed subsequence for time-windowed analysis); (2) extract residual stream activation at the target layer; (3) encode through the trained SAE to obtain a 3,072-dimensional sparse feature vector per token position; (4) compute the mean across all token positions, yielding a single feature vector per patient."
+            },
+            {
+              "value": "3,072",
+              "context": "For each patient: (1) forward pass through FlatASCEND on the full token sequence (or windowed subsequence for time-windowed analysis); (2) extract residual stream activation at the target layer; (3) encode through the trained SAE to obtain a 3,072-dimensional sparse feature vector per token position; (4) compute the mean across all token positions, yielding a single feature vector per patient."
+            },
+            {
+              "value": "4",
+              "context": "For each patient: (1) forward pass through FlatASCEND on the full token sequence (or windowed subsequence for time-windowed analysis); (2) extract residual stream activation at the target layer; (3) encode through the trained SAE to obtain a 3,072-dimensional sparse feature vector per token position; (4) compute the mean across all token positions, yielding a single feature vector per patient."
+            },
+            {
+              "value": "384",
+              "context": "The same procedure was applied to dense layer representations (384-dimensional mean across positions) without SAE encoding."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s029",
+      "level": "subsubsection",
+      "title": "Mortality prediction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s029_p001",
+          "text": "An L2-regularised logistic regression classifier was trained on per-patient feature vectors with the regularisation parameter C selected by 5-fold cross-validation ( C \\ 0.001, 0.01, 0.1, 1, 10, 100\\ ). AUC-ROC was the primary metric. Bootstrap 95\\% confidence intervals were computed from 500 resamples.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "An L2-regularised logistic regression classifier was trained on per-patient feature vectors with the regularisation parameter C selected by 5-fold cross-validation ( C \\ 0.001, 0.01, 0.1, 1, 10, 100\\ )."
+            },
+            {
+              "value": "0.001",
+              "context": "An L2-regularised logistic regression classifier was trained on per-patient feature vectors with the regularisation parameter C selected by 5-fold cross-validation ( C \\ 0.001, 0.01, 0.1, 1, 10, 100\\ )."
+            },
+            {
+              "value": "0.01",
+              "context": "An L2-regularised logistic regression classifier was trained on per-patient feature vectors with the regularisation parameter C selected by 5-fold cross-validation ( C \\ 0.001, 0.01, 0.1, 1, 10, 100\\ )."
+            },
+            {
+              "value": "0.1",
+              "context": "An L2-regularised logistic regression classifier was trained on per-patient feature vectors with the regularisation parameter C selected by 5-fold cross-validation ( C \\ 0.001, 0.01, 0.1, 1, 10, 100\\ )."
+            },
+            {
+              "value": "1",
+              "context": "An L2-regularised logistic regression classifier was trained on per-patient feature vectors with the regularisation parameter C selected by 5-fold cross-validation ( C \\ 0.001, 0.01, 0.1, 1, 10, 100\\ )."
+            },
+            {
+              "value": "10",
+              "context": "An L2-regularised logistic regression classifier was trained on per-patient feature vectors with the regularisation parameter C selected by 5-fold cross-validation ( C \\ 0.001, 0.01, 0.1, 1, 10, 100\\ )."
+            },
+            {
+              "value": "100",
+              "context": "An L2-regularised logistic regression classifier was trained on per-patient feature vectors with the regularisation parameter C selected by 5-fold cross-validation ( C \\ 0.001, 0.01, 0.1, 1, 10, 100\\ )."
+            },
+            {
+              "value": "95",
+              "context": "Bootstrap 95\\% confidence intervals were computed from 500 resamples."
+            },
+            {
+              "value": "500",
+              "context": "Bootstrap 95\\% confidence intervals were computed from 500 resamples."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s030",
+      "level": "subsubsection",
+      "title": "Clinical baselines",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s030_p001",
+          "text": "Three layer-independent baselines: (1) bag of tokens (normalised token counts, [DEATH] excluded); (2) token presence (binary indicators per token type); (3) sequence length (single feature).",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Three layer-independent baselines: (1) bag of tokens (normalised token counts, [DEATH] excluded); (2) token presence (binary indicators per token type); (3) sequence length (single feature)."
+            },
+            {
+              "value": "2",
+              "context": "Three layer-independent baselines: (1) bag of tokens (normalised token counts, [DEATH] excluded); (2) token presence (binary indicators per token type); (3) sequence length (single feature)."
+            },
+            {
+              "value": "3",
+              "context": "Three layer-independent baselines: (1) bag of tokens (normalised token counts, [DEATH] excluded); (2) token presence (binary indicators per token type); (3) sequence length (single feature)."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s031",
+      "level": "subsubsection",
+      "title": "Time-windowed analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s031_p001",
+          "text": "For the time-windowed evaluation, each patient's token sequence was truncated to include only events from the specified observation window. Observation windows were defined using cumulative inter-event times from the source data (not model-predicted times). For each patient, the cumulative sum of recorded time deltas was compared against the specified window; tokens beyond this threshold were excluded from feature computation but retained for outcome ascertainment. For ICU datasets, 24-hour and 48-hour windows were used; for outpatient data (INSPECT), 48-hour, 365-day, and 1-year observation / 3-year outcome windows were evaluated.",
+          "numbers": [
+            {
+              "value": "24",
+              "context": "For ICU datasets, 24-hour and 48-hour windows were used; for outpatient data (INSPECT), 48-hour, 365-day, and 1-year observation / 3-year outcome windows were evaluated."
+            },
+            {
+              "value": "48",
+              "context": "For ICU datasets, 24-hour and 48-hour windows were used; for outpatient data (INSPECT), 48-hour, 365-day, and 1-year observation / 3-year outcome windows were evaluated."
+            },
+            {
+              "value": "48",
+              "context": "For ICU datasets, 24-hour and 48-hour windows were used; for outpatient data (INSPECT), 48-hour, 365-day, and 1-year observation / 3-year outcome windows were evaluated."
+            },
+            {
+              "value": "365",
+              "context": "For ICU datasets, 24-hour and 48-hour windows were used; for outpatient data (INSPECT), 48-hour, 365-day, and 1-year observation / 3-year outcome windows were evaluated."
+            },
+            {
+              "value": "1",
+              "context": "For ICU datasets, 24-hour and 48-hour windows were used; for outpatient data (INSPECT), 48-hour, 365-day, and 1-year observation / 3-year outcome windows were evaluated."
+            },
+            {
+              "value": "3",
+              "context": "For ICU datasets, 24-hour and 48-hour windows were used; for outpatient data (INSPECT), 48-hour, 365-day, and 1-year observation / 3-year outcome windows were evaluated."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s032",
+      "level": "subsubsection",
+      "title": "Demographic extraction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s032_p001",
+          "text": "Sex and age decile were extracted from demographic tokens in the first 20 positions of each patient's sequence. Race and ethnicity for eICU-CRD were extracted from patient demographic tables (not from model tokens, which do not include race/ethnicity).",
+          "numbers": [
+            {
+              "value": "20",
+              "context": "Sex and age decile were extracted from demographic tokens in the first 20 positions of each patient's sequence."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s033",
+      "level": "subsubsection",
+      "title": "Survival analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s033_p001",
+          "text": "Univariate Cox proportional hazards regression was fitted per SAE feature with Bonferroni correction ( = 0.05 / 3072 ). Harrell's C-index was computed using concordant/discordant pair counting.",
+          "numbers": [
+            {
+              "value": "0.05",
+              "context": "Univariate Cox proportional hazards regression was fitted per SAE feature with Bonferroni correction ( = 0.05 / 3072 )."
+            },
+            {
+              "value": "3072",
+              "context": "Univariate Cox proportional hazards regression was fitted per SAE feature with Bonferroni correction ( = 0.05 / 3072 )."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s034",
+      "level": "subsection",
+      "title": "Delta-mode feature perturbation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s034_p001",
+          "text": "The na\\\" i ve approach to SAE-based feature perturbation replaces the hidden state entirely with the SAE reconstruction, introducing approximately 10\\% reconstruction noise at every position. For single-feature interventions, this noise dominates the signal.",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "The na\\\" i ve approach to SAE-based feature perturbation replaces the hidden state entirely with the SAE reconstruction, introducing approximately 10\\% reconstruction noise at every position."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s034_p002",
+          "text": "Our delta-mode intervention adds only the modification effect to the original hidden state:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s034_p003",
+          "text": "where m is a mask vector (0 for ablated features, 1 otherwise). When no features are modified ( m = 1 ), this reduces exactly to identity ( h = h ), eliminating the noise floor entirely. This reduced the noise floor by approximately 86 relative to the reconstruct mode (from 0.43 to 0.005 in odds ratio units).",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "where m is a mask vector (0 for ablated features, 1 otherwise)."
+            },
+            {
+              "value": "1",
+              "context": "where m is a mask vector (0 for ablated features, 1 otherwise)."
+            },
+            {
+              "value": "1",
+              "context": "When no features are modified ( m = 1 ), this reduces exactly to identity ( h = h ), eliminating the noise floor entirely."
+            },
+            {
+              "value": "86",
+              "context": "This reduced the noise floor by approximately 86 relative to the reconstruct mode (from 0.43 to 0.005 in odds ratio units)."
+            },
+            {
+              "value": "0.43",
+              "context": "This reduced the noise floor by approximately 86 relative to the reconstruct mode (from 0.43 to 0.005 in odds ratio units)."
+            },
+            {
+              "value": "0.005",
+              "context": "This reduced the noise floor by approximately 86 relative to the reconstruct mode (from 0.43 to 0.005 in odds ratio units)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s034_p004",
+          "text": "The scaled latent attenuation variant used m _i = 1 - _i for targeted features, where controls the attenuation magnitude. Although the modification is multiplicative in the latent feature space, the resulting hidden-state intervention is additive via the delta-mode construction. Random feature ablation controls used the same number of features selected uniformly at random (10--20 random sets per experiment).",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "The scaled latent attenuation variant used m _i = 1 - _i for targeted features, where controls the attenuation magnitude."
+            },
+            {
+              "value": "10",
+              "context": "Random feature ablation controls used the same number of features selected uniformly at random (10--20 random sets per experiment)."
+            },
+            {
+              "value": "-20",
+              "context": "Random feature ablation controls used the same number of features selected uniformly at random (10--20 random sets per experiment)."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s034_e001",
+          "raw_latex": "\\begin{equation}\n    \\hat{\\mathbf{h}} = \\mathbf{h} + \\left( W_{\\text{dec}} \\cdot (\\mathbf{z} \\odot \\mathbf{m}) + \\mathbf{b}_{\\text{dec}} \\right) - \\left( W_{\\text{dec}} \\cdot \\mathbf{z} + \\mathbf{b}_{\\text{dec}} \\right)\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s035",
+      "level": "subsection",
+      "title": "Statistical analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s035_p001",
+          "text": "Mortality AUC confidence intervals were computed by bootstrap resampling (500 iterations). Task-dependent specialisation was assessed at three sparsity levels ( K = 16, 64, 128) as a sensitivity analysis. Feature reproducibility was measured by pairwise cosine similarity of decoder weight columns across three random seeds, with features matched using the Hungarian algorithm; 21\\% of features exceeded a cosine similarity of 0.7 across all seed pairs. All p -values are two-sided.",
+          "numbers": [
+            {
+              "value": "500",
+              "context": "Mortality AUC confidence intervals were computed by bootstrap resampling (500 iterations)."
+            },
+            {
+              "value": "16",
+              "context": "Task-dependent specialisation was assessed at three sparsity levels ( K = 16, 64, 128) as a sensitivity analysis."
+            },
+            {
+              "value": "64",
+              "context": "Task-dependent specialisation was assessed at three sparsity levels ( K = 16, 64, 128) as a sensitivity analysis."
+            },
+            {
+              "value": "128",
+              "context": "Task-dependent specialisation was assessed at three sparsity levels ( K = 16, 64, 128) as a sensitivity analysis."
+            },
+            {
+              "value": "21",
+              "context": "Feature reproducibility was measured by pairwise cosine similarity of decoder weight columns across three random seeds, with features matched using the Hungarian algorithm; 21\\% of features exceeded a cosine similarity of 0.7 across all seed pairs."
+            },
+            {
+              "value": "0.7",
+              "context": "Feature reproducibility was measured by pairwise cosine similarity of decoder weight columns across three random seeds, with features matched using the Hungarian algorithm; 21\\% of features exceeded a cosine similarity of 0.7 across all seed pairs."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s036",
+      "level": "section",
+      "title": "AI Technology Disclosure",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s036_p001",
+          "text": "Claude (Anthropic) was used for analysis assistance, code review, and manuscript editing during the preparation of this work. All scientific decisions, experimental design, data analysis, and interpretation were performed by the authors.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s037",
+      "level": "section",
+      "title": "Ethics and Data Access",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s037_p001",
+          "text": "Development dataset access was granted under an institutional data governance framework for research use. MIMIC-IV data was accessed through PhysioNet under the PhysioNet Credentialed Health Data Use Agreement. INSPECT is available through PhysioNet under the Stanford University data use agreement. eICU-CRD data was accessed through PhysioNet. All analyses were conducted on de-identified data.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s038",
+      "level": "section",
+      "title": "Code and Data Availability",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s038_p001",
+          "text": "The model architecture, training pipeline, sparse autoencoder infrastructure, and outcome validation code are hosted at https://github.com/csainsbury/ascend-flat (currently private; contact the corresponding author for collaborator access). MIMIC-IV, INSPECT, and eICU-CRD data are available through PhysioNet with credentialed access.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s039",
+      "level": "section",
+      "title": "Supplementary Material",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s040",
+      "level": "subsection",
+      "title": "Supplementary Table S1: Demographic stratification of mortality prediction (eICU-CRD)",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [
+        {
+          "table_id": "s040_t001",
+          "caption": "",
+          "label": "",
+          "raw_latex": "\\begin{table}[H]\n\\centering\n\\small\n\\begin{tabular}{lrrccc}\n\\toprule\n\\textbf{Group} & \\textbf{N} & \\textbf{Deaths} & \\textbf{SAE AUC} & \\textbf{Dense AUC} & \\textbf{BoT AUC} \\\\\n\\midrule\nOverall & 5,000 & 266 & 0.871 & 0.880 & 0.827 \\\\\n\\midrule\nWhite & 3,811 & 206 & 0.864 & 0.875 & 0.830 \\\\\nBlack & 568 & 28 & 0.911 & 0.913 & 0.838 \\\\\nHispanic & 210 & 10 & 0.878 & 0.861 & 0.853 \\\\\nOther/Unknown & 354 & 19 & 0.878 & 0.881 & 0.786 \\\\\n\\bottomrule\n\\end{tabular}\n\\begin{flushleft}\n\\footnotesize\n48-hour observation window, eICU-CRD zero-shot transfer, layer 6.  Small event counts in minority subgroups (28 Black deaths, 10 Hispanic deaths) limit the precision of these comparisons and preclude strong conclusions about equity.  No formal calibration or equalized-odds analysis was performed.  Race/ethnicity extracted from eICU patient demographic tables (not from model tokens).\n\\end{flushleft}\n\\end{table}",
+          "table_text": "Group | N | Deaths | SAE AUC | Dense AUC | BoT AUC\nOverall | 5,000 | 266 | 0.871 | 0.880 | 0.827\nWhite | 3,811 | 206 | 0.864 | 0.875 | 0.830\nBlack | 568 | 28 | 0.911 | 0.913 | 0.838\nHispanic | 210 | 10 | 0.878 | 0.861 | 0.853\nOther/Unknown | 354 | 19 | 0.878 | 0.881 | 0.786",
+          "rows": [
+            [
+              "Group",
+              "N",
+              "Deaths",
+              "SAE AUC",
+              "Dense AUC",
+              "BoT AUC"
+            ],
+            [
+              "Overall",
+              "5,000",
+              "266",
+              "0.871",
+              "0.880",
+              "0.827"
+            ],
+            [
+              "White",
+              "3,811",
+              "206",
+              "0.864",
+              "0.875",
+              "0.830"
+            ],
+            [
+              "Black",
+              "568",
+              "28",
+              "0.911",
+              "0.913",
+              "0.838"
+            ],
+            [
+              "Hispanic",
+              "210",
+              "10",
+              "0.878",
+              "0.861",
+              "0.853"
+            ],
+            [
+              "Other/Unknown",
+              "354",
+              "19",
+              "0.878",
+              "0.881",
+              "0.786"
+            ]
+          ],
+          "numbers": [
+            "5,000",
+            "266",
+            "0.871",
+            "0.880",
+            "0.827",
+            "3,811",
+            "206",
+            "0.864",
+            "0.875",
+            "0.830",
+            "568",
+            "28",
+            "0.911",
+            "0.913",
+            "0.838",
+            "210",
+            "10",
+            "0.878",
+            "0.861",
+            "0.853",
+            "354",
+            "19",
+            "0.878",
+            "0.881",
+            "0.786",
+            "48",
+            "6",
+            "28",
+            "10"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s041",
+      "level": "subsection",
+      "title": "Supplementary Table S2: Full 10-layer explained variance sweep",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [
+        {
+          "table_id": "s041_t001",
+          "caption": "",
+          "label": "",
+          "raw_latex": "\\begin{table}[H]\n\\centering\n\\small\n\\begin{tabular}{lcc}\n\\toprule\n\\textbf{Layer} & \\textbf{INSPECT} & \\textbf{MIMIC-IV} \\\\\n\\midrule\n0 (input) & 1.000 & 1.000 \\\\\n1 & 0.972 & 0.984 \\\\\n2 & 0.927 & 0.952 \\\\\n3 & 0.891 & 0.919 \\\\\n4 & 0.874 & 0.910 \\\\\n5 & 0.859 & 0.901 \\\\\n6 (trough) & 0.848 & 0.895 \\\\\n7 & 0.855 & 0.891 \\\\\n8 & 0.857 & 0.886 \\\\\n9 (post-ln\\_f) & 0.860 & 0.884 \\\\\n\\bottomrule\n\\end{tabular}\n\\begin{flushleft}\n\\footnotesize\nTopK SAE, expansion 8$\\times$, $K$ = 16.  The U-curve shape is consistent across both datasets, with the trough at layer 6 corresponding to the most distributed representations.  Intermediate layers (1--5) show monotonic decline from input.\n\\end{flushleft}\n\\end{table}",
+          "table_text": "Layer | INSPECT | MIMIC-IV\n0 (input) | 1.000 | 1.000\n1 | 0.972 | 0.984\n2 | 0.927 | 0.952\n3 | 0.891 | 0.919\n4 | 0.874 | 0.910\n5 | 0.859 | 0.901\n6 (trough) | 0.848 | 0.895\n7 | 0.855 | 0.891\n8 | 0.857 | 0.886\n9 (post-ln\\_f) | 0.860 | 0.884",
+          "rows": [
+            [
+              "Layer",
+              "INSPECT",
+              "MIMIC-IV"
+            ],
+            [
+              "0 (input)",
+              "1.000",
+              "1.000"
+            ],
+            [
+              "1",
+              "0.972",
+              "0.984"
+            ],
+            [
+              "2",
+              "0.927",
+              "0.952"
+            ],
+            [
+              "3",
+              "0.891",
+              "0.919"
+            ],
+            [
+              "4",
+              "0.874",
+              "0.910"
+            ],
+            [
+              "5",
+              "0.859",
+              "0.901"
+            ],
+            [
+              "6 (trough)",
+              "0.848",
+              "0.895"
+            ],
+            [
+              "7",
+              "0.855",
+              "0.891"
+            ],
+            [
+              "8",
+              "0.857",
+              "0.886"
+            ],
+            [
+              "9 (post-ln\\_f)",
+              "0.860",
+              "0.884"
+            ]
+          ],
+          "numbers": [
+            "0",
+            "1.000",
+            "1.000",
+            "1",
+            "0.972",
+            "0.984",
+            "2",
+            "0.927",
+            "0.952",
+            "3",
+            "0.891",
+            "0.919",
+            "4",
+            "0.874",
+            "0.910",
+            "5",
+            "0.859",
+            "0.901",
+            "6",
+            "0.848",
+            "0.895",
+            "7",
+            "0.855",
+            "0.891",
+            "8",
+            "0.857",
+            "0.886",
+            "9",
+            "0.860",
+            "0.884",
+            "8",
+            "16",
+            "6",
+            "1",
+            "-5"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s042",
+      "level": "subsection",
+      "title": "Supplementary Table S3: Hyperparameter sensitivity analysis (INSPECT, layer 6)",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [
+        {
+          "table_id": "s042_t001",
+          "caption": "",
+          "label": "",
+          "raw_latex": "\\begin{table}[H]\n\\centering\n\\small\n\\begin{tabular}{ccccc}\n\\toprule\n\\textbf{Expansion} & \\textbf{$K$} & \\textbf{EV} & \\textbf{Mortality AUC} & \\textbf{Features} \\\\\n\\midrule\n4 & 8 & 0.669 & 0.928 & 1,536 \\\\\n4 & 16 & 0.842 & 0.929 & 1,536 \\\\\n4 & 32 & 0.932 & 0.933 & 1,536 \\\\\n8 & 8 & 0.671 & 0.916 & 3,072 \\\\\n\\textbf{8} & \\textbf{16} & \\textbf{0.848} & \\textbf{0.929} & \\textbf{3,072} \\\\\n8 & 32 & 0.939 & 0.938 & 3,072 \\\\\n16 & 8 & 0.672 & 0.920 & 6,144 \\\\\n16 & 16 & 0.851 & 0.932 & 6,144 \\\\\n16 & 32 & 0.941 & 0.940 & 6,144 \\\\\n\\bottomrule\n\\end{tabular}\n\\begin{flushleft}\n\\footnotesize\n$K$ dominates explained variance (EV) while expansion factor has minimal effect beyond 4$\\times$.  The default configuration ($e$ = 8, $K$ = 16, bold) sits at the Pareto knee of the sparsity--reconstruction trade-off.  Mortality AUC is robust across configurations (range 0.916--0.940).\n\\end{flushleft}\n\\end{table}",
+          "table_text": "Expansion | K | EV | Mortality AUC | Features\n4 | 8 | 0.669 | 0.928 | 1,536\n4 | 16 | 0.842 | 0.929 | 1,536\n4 | 32 | 0.932 | 0.933 | 1,536\n8 | 8 | 0.671 | 0.916 | 3,072\n8 | 16 | 0.848 | 0.929 | 3,072\n8 | 32 | 0.939 | 0.938 | 3,072\n16 | 8 | 0.672 | 0.920 | 6,144\n16 | 16 | 0.851 | 0.932 | 6,144\n16 | 32 | 0.941 | 0.940 | 6,144",
+          "rows": [
+            [
+              "Expansion",
+              "K",
+              "EV",
+              "Mortality AUC",
+              "Features"
+            ],
+            [
+              "4",
+              "8",
+              "0.669",
+              "0.928",
+              "1,536"
+            ],
+            [
+              "4",
+              "16",
+              "0.842",
+              "0.929",
+              "1,536"
+            ],
+            [
+              "4",
+              "32",
+              "0.932",
+              "0.933",
+              "1,536"
+            ],
+            [
+              "8",
+              "8",
+              "0.671",
+              "0.916",
+              "3,072"
+            ],
+            [
+              "8",
+              "16",
+              "0.848",
+              "0.929",
+              "3,072"
+            ],
+            [
+              "8",
+              "32",
+              "0.939",
+              "0.938",
+              "3,072"
+            ],
+            [
+              "16",
+              "8",
+              "0.672",
+              "0.920",
+              "6,144"
+            ],
+            [
+              "16",
+              "16",
+              "0.851",
+              "0.932",
+              "6,144"
+            ],
+            [
+              "16",
+              "32",
+              "0.941",
+              "0.940",
+              "6,144"
+            ]
+          ],
+          "numbers": [
+            "4",
+            "8",
+            "0.669",
+            "0.928",
+            "1,536",
+            "4",
+            "16",
+            "0.842",
+            "0.929",
+            "1,536",
+            "4",
+            "32",
+            "0.932",
+            "0.933",
+            "1,536",
+            "8",
+            "8",
+            "0.671",
+            "0.916",
+            "3,072",
+            "8",
+            "16",
+            "0.848",
+            "0.929",
+            "3,072",
+            "8",
+            "32",
+            "0.939",
+            "0.938",
+            "3,072",
+            "16",
+            "8",
+            "0.672",
+            "0.920",
+            "6,144",
+            "16",
+            "16",
+            "0.851",
+            "0.932",
+            "6,144",
+            "16",
+            "32",
+            "0.941",
+            "0.940",
+            "6,144",
+            "4",
+            "8",
+            "16",
+            "0.916",
+            "-0.940"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s043",
+      "level": "subsection",
+      "title": "Supplementary Table S4: Feature perturbation experiments (full detail)",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [
+        {
+          "table_id": "s043_t001",
+          "caption": "",
+          "label": "",
+          "raw_latex": "\\begin{table}[H]\n\\centering\n\\small\n\\begin{tabular}{llccccl}\n\\toprule\n\\textbf{Experiment} & \\textbf{Mode} & \\textbf{Targeted $\\Delta$} & \\textbf{Random mean} & \\textbf{Random range} & \\textbf{Ratio} & \\textbf{Significant?} \\\\\n\\midrule\nLayer 6 reconstruct & Full SAE & +0.034 & +0.011 & [$-$0.09, +0.09] & 3.1$\\times$ & No \\\\\nLayer 6 delta & Delta & $-$0.010 & +0.037 & [$-$0.01, +0.04] & opposite & No \\\\\nLayer 9 delta & Delta & $-$0.039 & $-$0.022 & [$-$0.06, +0.01] & 1.8$\\times$ & No \\\\\nLayer 9 attenuation $\\times$5 & Scaled & $-$0.140 & $-$0.055 & [$-$0.14, +0.02] & 2.5$\\times$ & No \\\\\n\\bottomrule\n\\end{tabular}\n\\begin{flushleft}\n\\footnotesize\nWarfarin $\\to$ INR association, 200 patients, 200 samples per arm.  Targeted features encode high-INR concepts (\\tok{LAB:INR:Q4}, \\tok{LAB:INR:Q5}).  Random controls: 10--20 size-matched random feature sets per experiment.  Targeted effects are larger in magnitude than random mean in 3/4 conditions (one condition opposite to expected direction) but do not fall outside the random distribution in any single experiment.\n\\end{flushleft}\n\\end{table}",
+          "table_text": "Experiment | Mode | Targeted | Random mean | Random range | Ratio | Significant?\nLayer 6 reconstruct | Full SAE | +0.034 | +0.011 | [ - 0.09, +0.09] | 3.1 | No\nLayer 6 delta | Delta | - 0.010 | +0.037 | [ - 0.01, +0.04] | opposite | No\nLayer 9 delta | Delta | - 0.039 | - 0.022 | [ - 0.06, +0.01] | 1.8 | No\nLayer 9 attenuation 5 | Scaled | - 0.140 | - 0.055 | [ - 0.14, +0.02] | 2.5 | No",
+          "rows": [
+            [
+              "Experiment",
+              "Mode",
+              "Targeted",
+              "Random mean",
+              "Random range",
+              "Ratio",
+              "Significant?"
+            ],
+            [
+              "Layer 6 reconstruct",
+              "Full SAE",
+              "+0.034",
+              "+0.011",
+              "[ - 0.09, +0.09]",
+              "3.1",
+              "No"
+            ],
+            [
+              "Layer 6 delta",
+              "Delta",
+              "- 0.010",
+              "+0.037",
+              "[ - 0.01, +0.04]",
+              "opposite",
+              "No"
+            ],
+            [
+              "Layer 9 delta",
+              "Delta",
+              "- 0.039",
+              "- 0.022",
+              "[ - 0.06, +0.01]",
+              "1.8",
+              "No"
+            ],
+            [
+              "Layer 9 attenuation 5",
+              "Scaled",
+              "- 0.140",
+              "- 0.055",
+              "[ - 0.14, +0.02]",
+              "2.5",
+              "No"
+            ]
+          ],
+          "numbers": [
+            "6",
+            "+0.034",
+            "+0.011",
+            "0.09",
+            "+0.09",
+            "3.1",
+            "6",
+            "0.010",
+            "+0.037",
+            "0.01",
+            "+0.04",
+            "9",
+            "0.039",
+            "0.022",
+            "0.06",
+            "+0.01",
+            "1.8",
+            "9",
+            "5",
+            "0.140",
+            "0.055",
+            "0.14",
+            "+0.02",
+            "2.5",
+            "200",
+            "200",
+            "10",
+            "-20",
+            "3",
+            "4"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s044",
+      "level": "subsection",
+      "title": "Supplementary Table S5: Cross-seed feature reproducibility (INSPECT)",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s044_p001",
+          "text": "Feature stability was measured by pairwise cosine similarity of decoder weight columns across 3 random seeds, matched using the Hungarian algorithm. At cosine threshold 0.7:",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "Feature stability was measured by pairwise cosine similarity of decoder weight columns across 3 random seeds, matched using the Hungarian algorithm."
+            },
+            {
+              "value": "0.7",
+              "context": "At cosine threshold 0.7:"
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s044_t001",
+          "caption": "",
+          "label": "",
+          "raw_latex": "\\begin{table}[H]\n\\centering\n\\small\n\\begin{tabular}{lcc}\n\\toprule\n\\textbf{Layer} & \\textbf{Matched (\\%)} & \\textbf{Mean cosine (matched)} \\\\\n\\midrule\n0 (input) & 42.3 & 0.91 \\\\\n3 & 24.1 & 0.82 \\\\\n6 & 21.0 & 0.79 \\\\\n9 & 19.8 & 0.78 \\\\\n\\bottomrule\n\\end{tabular}\n\\begin{flushleft}\n\\footnotesize\nReproducibility decreases with depth, consistent with deeper features being more distributed and less tied to specific input tokens.  The 21\\% figure cited in the main text is for layer 6.  Layer-0 features (42\\% matched) are more stable because they are near-token detectors.\n\\end{flushleft}\n\\end{table}",
+          "table_text": "Layer | Matched (\\%) | Mean cosine (matched)\n0 (input) | 42.3 | 0.91\n3 | 24.1 | 0.82\n6 | 21.0 | 0.79\n9 | 19.8 | 0.78",
+          "rows": [
+            [
+              "Layer",
+              "Matched (\\%)",
+              "Mean cosine (matched)"
+            ],
+            [
+              "0 (input)",
+              "42.3",
+              "0.91"
+            ],
+            [
+              "3",
+              "24.1",
+              "0.82"
+            ],
+            [
+              "6",
+              "21.0",
+              "0.79"
+            ],
+            [
+              "9",
+              "19.8",
+              "0.78"
+            ]
+          ],
+          "numbers": [
+            "0",
+            "42.3",
+            "0.91",
+            "3",
+            "24.1",
+            "0.82",
+            "6",
+            "21.0",
+            "0.79",
+            "9",
+            "19.8",
+            "0.78",
+            "21",
+            "6",
+            "0",
+            "42"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s045",
+      "level": "subsection",
+      "title": "Supplementary: Additional feature case studies",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s045_p001",
+          "text": "Feature 658 (MIMIC-IV, layer 6): Leukocytosis with antibiotic use. Dominated by LAB:WBC:Q5 , this feature activated on 32 unique token types spanning laboratory and medication categories, capturing the co-occurrence of leukocytosis with antibiotic use, fluid administration, and vasopressor support.",
+          "numbers": [
+            {
+              "value": "658",
+              "context": "Feature 658 (MIMIC-IV, layer 6): Leukocytosis with antibiotic use."
+            },
+            {
+              "value": "6",
+              "context": "Feature 658 (MIMIC-IV, layer 6): Leukocytosis with antibiotic use."
+            },
+            {
+              "value": "32",
+              "context": "Dominated by LAB:WBC:Q5 , this feature activated on 32 unique token types spanning laboratory and medication categories, capturing the co-occurrence of leukocytosis with antibiotic use, fluid administration, and vasopressor support."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s045_p002",
+          "text": "Feature 31 (INSPECT, layer 6): Normal-range sodium. LAB:SODIUM:Q3 (normal sodium, quintile 3) accounted for the dominant activation with 100\\% category purity. This illustrates that even at the most distributed layer, some features remain tied to single laboratory values rather than becoming multi-concept abstractions.",
+          "numbers": [
+            {
+              "value": "31",
+              "context": "Feature 31 (INSPECT, layer 6): Normal-range sodium."
+            },
+            {
+              "value": "6",
+              "context": "Feature 31 (INSPECT, layer 6): Normal-range sodium."
+            },
+            {
+              "value": "3",
+              "context": "LAB:SODIUM:Q3 (normal sodium, quintile 3) accounted for the dominant activation with 100\\% category purity."
+            },
+            {
+              "value": "100",
+              "context": "LAB:SODIUM:Q3 (normal sodium, quintile 3) accounted for the dominant activation with 100\\% category purity."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s045_p003",
+          "text": "Feature 60 (MIMIC-IV, layer 6): Warfarin identity. MED:ANTICOAGULANT:WARFARIN dominated (84\\% top-1 fraction). The residual 16\\% of activations on related tokens (other anticoagulants, INR measurements) suggests this feature encodes warfarin use as a clinical concept. The perturbation analysis did not establish a direct causal link from this specific feature to the warfarin INR pharmacological association reported in the companion paper.",
+          "numbers": [
+            {
+              "value": "60",
+              "context": "Feature 60 (MIMIC-IV, layer 6): Warfarin identity."
+            },
+            {
+              "value": "6",
+              "context": "Feature 60 (MIMIC-IV, layer 6): Warfarin identity."
+            },
+            {
+              "value": "84",
+              "context": "MED:ANTICOAGULANT:WARFARIN dominated (84\\% top-1 fraction)."
+            },
+            {
+              "value": "1",
+              "context": "MED:ANTICOAGULANT:WARFARIN dominated (84\\% top-1 fraction)."
+            },
+            {
+              "value": "16",
+              "context": "The residual 16\\% of activations on related tokens (other anticoagulants, INR measurements) suggests this feature encodes warfarin use as a clinical concept."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s045_p004",
+          "text": "li2020behrt Y. Li, S. Rao, J. R. A. Solares, A. Hassaine, R. Ramakrishnan, D. Canoy, Y. Zhu, K. Rahimi, and G. Salimi-Khorshidi. BEHRT : Transformer for electronic health records. Scientific Reports, 10(1):1--12, 2020.",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "li2020behrt Y."
+            },
+            {
+              "value": "10",
+              "context": "Scientific Reports, 10(1):1--12, 2020."
+            },
+            {
+              "value": "1",
+              "context": "Scientific Reports, 10(1):1--12, 2020."
+            },
+            {
+              "value": "1",
+              "context": "Scientific Reports, 10(1):1--12, 2020."
+            },
+            {
+              "value": "-12",
+              "context": "Scientific Reports, 10(1):1--12, 2020."
+            },
+            {
+              "value": "2020",
+              "context": "Scientific Reports, 10(1):1--12, 2020."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s045_p005",
+          "text": "rasmy2021medbert L. Rasmy, Y. Xiang, Z. Xie, C. Tao, and D. Zhi. Med-BERT : pretrained contextualized embeddings on large-scale structured electronic health records for disease prediction. npj Digital Medicine, 4(1):1--13, 2021.",
+          "numbers": [
+            {
+              "value": "021",
+              "context": "rasmy2021medbert L."
+            },
+            {
+              "value": "4",
+              "context": "npj Digital Medicine, 4(1):1--13, 2021."
+            },
+            {
+              "value": "1",
+              "context": "npj Digital Medicine, 4(1):1--13, 2021."
+            },
+            {
+              "value": "1",
+              "context": "npj Digital Medicine, 4(1):1--13, 2021."
+            },
+            {
+              "value": "-13",
+              "context": "npj Digital Medicine, 4(1):1--13, 2021."
+            },
+            {
+              "value": "2021",
+              "context": "npj Digital Medicine, 4(1):1--13, 2021."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s045_p006",
+          "text": "guo2022clmbr L. L. Guo, E. Steinberg, S. L. Fleming, J. Posada, J. Lemmon, S. R. Pfohl, N. H. Shah, J. Fries, and L. Sung. EHR foundation models improve robustness in the presence of temporal distribution shift. arXiv preprint arXiv:2204.13992, 2022.",
+          "numbers": [
+            {
+              "value": "022",
+              "context": "guo2022clmbr L."
+            },
+            {
+              "value": "2204.13992",
+              "context": "arXiv preprint arXiv:2204.13992, 2022."
+            },
+            {
+              "value": "2022",
+              "context": "arXiv preprint arXiv:2204.13992, 2022."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s045_p007",
+          "text": "steinberg2023motor E. Steinberg, J. Fries, Y. Xu, and N. H. Shah. MOTOR : A time-to-event foundation model for structured medical records. arXiv preprint arXiv:2301.03150, 2023.",
+          "numbers": [
+            {
+              "value": "023",
+              "context": "steinberg2023motor E."
+            },
+            {
+              "value": "2301.03150",
+              "context": "arXiv preprint arXiv:2301.03150, 2023."
+            },
+            {
+              "value": "2023",
+              "context": "arXiv preprint arXiv:2301.03150, 2023."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s045_p008",
+          "text": "rajamohan2026raven H. Rajamohan, Y. Yin, T. T. Zheng, . Scaling recurrence-aware foundation models for clinical records via next-visit prediction. arXiv preprint arXiv:2603.24562, 2026.",
+          "numbers": [
+            {
+              "value": "026",
+              "context": "rajamohan2026raven H."
+            },
+            {
+              "value": "2603.24562",
+              "context": "arXiv preprint arXiv:2603.24562, 2026."
+            },
+            {
+              "value": "2026",
+              "context": "arXiv preprint arXiv:2603.24562, 2026."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s045_p009",
+          "text": "chen2025nep Z. Chen, A. Pekis, and K. Brown. Building the EHR foundation model via next event prediction. arXiv preprint arXiv:2509.25591, 2025.",
+          "numbers": [
+            {
+              "value": "025",
+              "context": "chen2025nep Z."
+            },
+            {
+              "value": "2509.25591",
+              "context": "arXiv preprint arXiv:2509.25591, 2025."
+            },
+            {
+              "value": "2025",
+              "context": "arXiv preprint arXiv:2509.25591, 2025."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s045_p010",
+          "text": "lundberg2017shap S. M. Lundberg and S. I. Lee. A unified approach to interpreting model predictions. In Advances in Neural Information Processing Systems, 30:4765--4774, 2017.",
+          "numbers": [
+            {
+              "value": "017",
+              "context": "lundberg2017shap S."
+            },
+            {
+              "value": "30",
+              "context": "In Advances in Neural Information Processing Systems, 30:4765--4774, 2017."
+            },
+            {
+              "value": "4765",
+              "context": "In Advances in Neural Information Processing Systems, 30:4765--4774, 2017."
+            },
+            {
+              "value": "-4774",
+              "context": "In Advances in Neural Information Processing Systems, 30:4765--4774, 2017."
+            },
+            {
+              "value": "2017",
+              "context": "In Advances in Neural Information Processing Systems, 30:4765--4774, 2017."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s045_p011",
+          "text": "bricken2023monosemanticity T. Bricken, A. Templeton, J. Batson, . Towards monosemanticity: Decomposing language models with dictionary learning. Transformer Circuits Thread, Anthropic, 2023.",
+          "numbers": [
+            {
+              "value": "023",
+              "context": "bricken2023monosemanticity T."
+            },
+            {
+              "value": "2023",
+              "context": "Transformer Circuits Thread, Anthropic, 2023."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s045_p012",
+          "text": "cunningham2023sae H. Cunningham, A. Ewart, L. Riggs, R. Huben, and L. Sharkey. Sparse autoencoders find highly interpretable features in language models. In International Conference on Learning Representations, 2023.",
+          "numbers": [
+            {
+              "value": "023",
+              "context": "cunningham2023sae H."
+            },
+            {
+              "value": "2023",
+              "context": "In International Conference on Learning Representations, 2023."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s045_p013",
+          "text": "templeton2024scaling A. Templeton, T. Conerly, J. Marcus, . Scaling monosemanticity: Extracting interpretable features from Claude 3 Sonnet . Transformer Circuits Thread, Anthropic, 2024.",
+          "numbers": [
+            {
+              "value": "024",
+              "context": "templeton2024scaling A."
+            },
+            {
+              "value": "3",
+              "context": "Scaling monosemanticity: Extracting interpretable features from Claude 3 Sonnet ."
+            },
+            {
+              "value": "2024",
+              "context": "Transformer Circuits Thread, Anthropic, 2024."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s045_p014",
+          "text": "orlov2026review A. V. Orlov, M. Schuster, and T. Berger. Sparse dictionary learning for biological foundation models: A comprehensive review. bioRxiv, doi:10.64898/2026.03.04.709491, 2026.",
+          "numbers": [
+            {
+              "value": "026",
+              "context": "orlov2026review A."
+            },
+            {
+              "value": "10.64898",
+              "context": "bioRxiv, doi:10.64898/2026.03.04.709491, 2026."
+            },
+            {
+              "value": "2026.03",
+              "context": "bioRxiv, doi:10.64898/2026.03.04.709491, 2026."
+            },
+            {
+              "value": "04.709491",
+              "context": "bioRxiv, doi:10.64898/2026.03.04.709491, 2026."
+            },
+            {
+              "value": "2026",
+              "context": "bioRxiv, doi:10.64898/2026.03.04.709491, 2026."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s045_p015",
+          "text": "le2024pluto H. Le, J. Song, S. Tran, and A. Nguyen. Learning biologically relevant features in a pathology foundation model using sparse autoencoders. arXiv preprint arXiv:2407.10785, 2024.",
+          "numbers": [
+            {
+              "value": "024",
+              "context": "le2024pluto H."
+            },
+            {
+              "value": "2407.10785",
+              "context": "arXiv preprint arXiv:2407.10785, 2024."
+            },
+            {
+              "value": "2024",
+              "context": "arXiv preprint arXiv:2407.10785, 2024."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s045_p016",
+          "text": "press2022alibi O. Press, N. A. Smith, and M. Lewis. Train short, test long: Attention with linear biases enables input length extrapolation. In International Conference on Learning Representations, 2022.",
+          "numbers": [
+            {
+              "value": "022",
+              "context": "press2022alibi O."
+            },
+            {
+              "value": "2022",
+              "context": "In International Conference on Learning Representations, 2022."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s045_p017",
+          "text": "gao2024topk L. Gao, T. Dupuis, E. Denison, and A. Conmy. Scaling and evaluating sparse autoencoders. arXiv preprint arXiv:2406.04093, 2024.",
+          "numbers": [
+            {
+              "value": "024",
+              "context": "gao2024topk L."
+            },
+            {
+              "value": "2406.04093",
+              "context": "arXiv preprint arXiv:2406.04093, 2024."
+            },
+            {
+              "value": "2024",
+              "context": "arXiv preprint arXiv:2406.04093, 2024."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s045_p018",
+          "text": "paulo2025stability G. Paulo and N. Belrose. Sparse autoencoders trained on the same data learn different features. arXiv preprint arXiv:2501.16615, 2025.",
+          "numbers": [
+            {
+              "value": "025",
+              "context": "paulo2025stability G."
+            },
+            {
+              "value": "2501.16615",
+              "context": "arXiv preprint arXiv:2501.16615, 2025."
+            },
+            {
+              "value": "2025",
+              "context": "arXiv preprint arXiv:2501.16615, 2025."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s045_p019",
+          "text": "knaus1985apache W. A. Knaus, E. A. Draper, D. P. Wagner, and J. E. Zimmerman. APACHE II : A severity of disease classification system. Critical Care Medicine, 13(10):818--829, 1985.",
+          "numbers": [
+            {
+              "value": "985",
+              "context": "knaus1985apache W."
+            },
+            {
+              "value": "13",
+              "context": "Critical Care Medicine, 13(10):818--829, 1985."
+            },
+            {
+              "value": "10",
+              "context": "Critical Care Medicine, 13(10):818--829, 1985."
+            },
+            {
+              "value": "818",
+              "context": "Critical Care Medicine, 13(10):818--829, 1985."
+            },
+            {
+              "value": "-829",
+              "context": "Critical Care Medicine, 13(10):818--829, 1985."
+            },
+            {
+              "value": "1985",
+              "context": "Critical Care Medicine, 13(10):818--829, 1985."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s045_p020",
+          "text": "le1993sapsii J. R. Le Gall, S. Lemeshow, and F. Saulnier. A new simplified acute physiology score ( SAPS II ) based on a European/North American multicenter study. JAMA, 270(24):2957--2963, 1993.",
+          "numbers": [
+            {
+              "value": "993",
+              "context": "le1993sapsii J."
+            },
+            {
+              "value": "270",
+              "context": "JAMA, 270(24):2957--2963, 1993."
+            },
+            {
+              "value": "24",
+              "context": "JAMA, 270(24):2957--2963, 1993."
+            },
+            {
+              "value": "2957",
+              "context": "JAMA, 270(24):2957--2963, 1993."
+            },
+            {
+              "value": "-2963",
+              "context": "JAMA, 270(24):2957--2963, 1993."
+            },
+            {
+              "value": "1993",
+              "context": "JAMA, 270(24):2957--2963, 1993."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s045_p021",
+          "text": "johnson2023mimiciv A. E. W. Johnson, L. Bulgarelli, L. Shen, A. Gayles, A. Shammout, S. Horng, T. J. Pollard, B. Moody, B. Gow, L. Lehman, L. A. Celi, and R. G. Mark. MIMIC-IV , a freely accessible electronic health record dataset. Scientific Data, 10(1):1--9, 2023.",
+          "numbers": [
+            {
+              "value": "023",
+              "context": "johnson2023mimiciv A."
+            },
+            {
+              "value": "10",
+              "context": "Scientific Data, 10(1):1--9, 2023."
+            },
+            {
+              "value": "1",
+              "context": "Scientific Data, 10(1):1--9, 2023."
+            },
+            {
+              "value": "1",
+              "context": "Scientific Data, 10(1):1--9, 2023."
+            },
+            {
+              "value": "-9",
+              "context": "Scientific Data, 10(1):1--9, 2023."
+            },
+            {
+              "value": "2023",
+              "context": "Scientific Data, 10(1):1--9, 2023."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s045_p022",
+          "text": "pollard2018eicu T. J. Pollard, A. E. W. Johnson, J. D. Raffa, L. A. Celi, R. G. Mark, and O. Badawi. The eICU Collaborative Research Database, a freely available multi-center database for critical care research. Scientific Data, 5(1):1--13, 2018.",
+          "numbers": [
+            {
+              "value": "018",
+              "context": "pollard2018eicu T."
+            },
+            {
+              "value": "5",
+              "context": "Scientific Data, 5(1):1--13, 2018."
+            },
+            {
+              "value": "1",
+              "context": "Scientific Data, 5(1):1--13, 2018."
+            },
+            {
+              "value": "1",
+              "context": "Scientific Data, 5(1):1--13, 2018."
+            },
+            {
+              "value": "-13",
+              "context": "Scientific Data, 5(1):1--13, 2018."
+            },
+            {
+              "value": "2018",
+              "context": "Scientific Data, 5(1):1--13, 2018."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s045_p023",
+          "text": "goldberger2000physionet A. L. Goldberger, L. A. N. Amaral, L. Glass, J. M. Hausdorff, P. C. Ivanov, R. G. Mark, J. E. Mietus, G. B. Moody, C. K. Peng, and H. E. Stanley. PhysioBank , PhysioToolkit , and PhysioNet : Components of a new research resource for complex physiologic signals. Circulation, 101(23):e215--e220, 2000.",
+          "numbers": [
+            {
+              "value": "000",
+              "context": "goldberger2000physionet A."
+            },
+            {
+              "value": "101",
+              "context": "Circulation, 101(23):e215--e220, 2000."
+            },
+            {
+              "value": "23",
+              "context": "Circulation, 101(23):e215--e220, 2000."
+            },
+            {
+              "value": "15",
+              "context": "Circulation, 101(23):e215--e220, 2000."
+            },
+            {
+              "value": "20",
+              "context": "Circulation, 101(23):e215--e220, 2000."
+            },
+            {
+              "value": "2000",
+              "context": "Circulation, 101(23):e215--e220, 2000."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s045_p024",
+          "text": "sainsbury2025flatascend C. Sainsbury, F. Dong, and A. Karwath. FlatASCEND : Autoregressive clinical sequence generation with continuous time prediction and association-based pharmacological testing. Preprint, 2025.",
+          "numbers": [
+            {
+              "value": "025",
+              "context": "sainsbury2025flatascend C."
+            },
+            {
+              "value": "2025",
+              "context": "Preprint, 2025."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s045_p025",
+          "text": "modi2026medsae M. Modi, J. E. Krull, D. Johnson, X. Wang, T. D. Gauntner, M. Li, H. Cheng, A. Ma, P. Zhang, D. G. Stover, Z. Li, and Q. Ma. Understanding clinical reasoning variability in medical large language models: A mechanistic interpretability study. medRxiv, doi:10.64898/2026.01.26.26344845, 2026.",
+          "numbers": [
+            {
+              "value": "026",
+              "context": "modi2026medsae M."
+            },
+            {
+              "value": "10.64898",
+              "context": "medRxiv, doi:10.64898/2026.01.26.26344845, 2026."
+            },
+            {
+              "value": "2026.01",
+              "context": "medRxiv, doi:10.64898/2026.01.26.26344845, 2026."
+            },
+            {
+              "value": "26.26344845",
+              "context": "medRxiv, doi:10.64898/2026.01.26.26344845, 2026."
+            },
+            {
+              "value": "2026",
+              "context": "medRxiv, doi:10.64898/2026.01.26.26344845, 2026."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s002",
+    "s003",
+    "s004",
+    "s005",
+    "s006",
+    "s007",
+    "s008",
+    "s009",
+    "s010",
+    "s011",
+    "s012",
+    "s013",
+    "s014",
+    "s043"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 45,
+    "result_section_count": 14,
+    "paragraph_count": 96,
+    "table_count": 13,
+    "equation_count": 1,
+    "number_mention_count": 340
+  }
+}

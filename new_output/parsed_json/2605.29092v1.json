@@ -1,0 +1,2188 @@
+{
+  "paper_id": "2605.29092v1",
+  "metadata": {
+    "arxiv_id": "2605.29092v1",
+    "title": "Lightweight Complementary-Cue Fusion for Robust Video Face Forgery Detection",
+    "authors": [
+      "Sunghwan Baek",
+      "Tariq Anwaar",
+      "Karanveer Singh",
+      "Rita Singh"
+    ],
+    "published": "2026-05-27T20:51:04Z",
+    "updated": "2026-05-27T20:51:04Z",
+    "summary": "Current face video forgery detectors use wide or dual-stream backbones. We show that a single, lightweight fusion of two handcrafted cues can achieve higher accuracy with a much smaller model. Based on the Xception baseline model (21.9 million parameters), we build two detectors: LFWS, which adds a 1x1 convolution to combine a low-frequency Wavelet-Denoised Feature (WDF) with a phase-spectrum channel derived from Spatial-Phase Shallow Learning (SPSL), and LFWL, which merges WDF with Local Binary Patterns (LBP) in the same way. This extra module adds only 292 parameters, keeping the total at 21.9 million, smaller than F3Net (22.5 million) and less than half the size of SRM (55.3 million). Even with this minimal overhead, the fused models increase the average area under the curve (AUC) from 74.8% to 78.6% on FaceForensics++ and from 70.5% to 74.9% on DFDC-Preview, gains of 3.8% and 4.4% over the Xception baseline. They also consistently outperform F3Net, SRM, and SPSL in eight public benchmarks, without extra data or test-time augmentation. These results show that carefully paired, handcrafted features, combined through the lightweight fusion block, can provide competitive robustness at a significantly lower cost than comparable frequency-based detectors. Our findings suggest a need to reevaluate scale-driven design choices in face video forgery detection.",
+    "categories": [
+      "cs.CV",
+      "cs.LG",
+      "cs.MM"
+    ],
+    "primary_category": "cs.CV",
+    "pdf_url": "https://arxiv.org/pdf/2605.29092v1",
+    "abs_url": "https://arxiv.org/abs/2605.29092v1",
+    "source_url": "https://arxiv.org/e-print/2605.29092",
+    "matched_query": "cat:cs.LG AND all:\"AUC\" AND all:\"results\"",
+    "candidate_score": 8,
+    "matched_keywords": [
+      "accuracy",
+      "auc",
+      "percentage_pattern",
+      "results",
+      "significant"
+    ]
+  },
+  "source_archive": "paper_collection/source/2605.29092v1.tar.gz",
+  "main_tex": "arxiv_main.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Powerful generative models, such as GANs and diffusion models, have made it easy to create convincing deepfakes; however, distinguishing them from real images remains a significant challenge . Many recent detectors look for artifacts in a single, narrow representation: Local Binary Patterns (LBP) find local micro-texture anomalies , Fourier-based methods reveal spectral magnitude artifacts , and Spatial-Phase Shallow Learning (SPSL) targets up-sampling artifacts in the phase spectrum . Wavelet-based techniques, in contrast, show that low-frequency structural cues from the wavelet approximation band are also useful . However, most existing methods commit to a single such representation, or require complex full-scale decompositions, which makes them less practical for real-time use and limits their ability to generalize.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "To address this, we introduce a lightweight complementary-cue fusion framework. Our method extracts a compact Wavelet-Denoised Feature (WDF) channel that captures low-frequency structural information, and pairs it with a single complementary handcrafted cue that targets artifacts WDF cannot see: either local micro-texture (LBP) or up-sampling artifacts in the phase spectrum (SPSL). We propose two lightweight fusion variants:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "LFWL: Lightweight Fusion of WDF with LBP (low-frequency structure + local micro-texture) LFWS: Lightweight Fusion of WDF with SPSL (low-frequency structure + phase)",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "In both variants, the two handcrafted maps are merged into a single additional channel before being concatenated with RGB, so the backbone always sees a four-channel input regardless of which complementary cue is used.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "We show consistent improvements over single-cue baselines and earlier fusion methods on eight public benchmarks, including FaceForensics++, Celeb-DF v1/v2, and DFDC. Our approach achieves competitive cross-domain robustness with fewer parameters than comparable frequency-based detectors.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Related Work",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "CNN-Based Detectors",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "Early deepfake detectors used standard Convolutional Neural Networks, such as MesoNet , ResNet , EfficientNet-B4 , and Xception , which were trained on face-swap datasets. While these models performed well on their original data, they often struggled to adapt to new manipulation styles and datasets.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Frequency-Aware Approaches",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "Recent studies have moved away from using only raw RGB pixel values and now use specially designed frequency-based features to detect deepfakes. F3Net fuses multiscale Fourier bands to expose synthesis errors ; SRM adopts steganalysis filters to highlight residual noise ; SPSL keeps only the phase spectrum to expose up-sampling artifacts left by face-forgery pipelines . All three are benchmarked in DeepfakeBench for reproducibility.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Gap and Motivation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "A common pattern in the above detectors is that each one commits to a single handcrafted representation: local micro-texture (LBP), spectral magnitude (F3Net, SRM), phase (SPSL), or low-frequency structure (wavelet methods). Because deepfake artifacts can appear in any of these depending on the synthesis pipeline, single-cue detectors tend to overfit to dataset-specific artifacts and generalize poorly across manipulation styles. A natural remedy is to combine cues, but full-scale multi-stream architectures inflate parameter count and complicate transfer to other backbones. This motivates the central question of our work: can a minimal learnable mixer of one low-frequency structural cue and one complementary cue (phase or local texture) recover most of the cross-domain robustness benefit at negligible cost? We test this by combining a Wavelet-Denoised low-frequency map (WDF) with one complementary handcrafted cue, either LBP (local micro-texture) or an SPSL-derived phase channel , via a single 1 1 convolution that adds only 292 parameters to the backbone.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We test this by combining a Wavelet-Denoised low-frequency map (WDF) with one complementary handcrafted cue, either LBP (local micro-texture) or an SPSL-derived phase channel , via a single 1 1 convolution that adds only 292 parameters to the backbone."
+            },
+            {
+              "value": "1",
+              "context": "We test this by combining a Wavelet-Denoised low-frequency map (WDF) with one complementary handcrafted cue, either LBP (local micro-texture) or an SPSL-derived phase channel , via a single 1 1 convolution that adds only 292 parameters to the backbone."
+            },
+            {
+              "value": "292",
+              "context": "We test this by combining a Wavelet-Denoised low-frequency map (WDF) with one complementary handcrafted cue, either LBP (local micro-texture) or an SPSL-derived phase channel , via a single 1 1 convolution that adds only 292 parameters to the backbone."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "section",
+      "title": "Proposed Method",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Overview of the Architecture",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "Our proposed framework is built upon the Xception backbone to incorporate multiple handcrafted feature streams. As shown in Figure [ref:fig:overview], the model takes as input:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "RGB image: normalized to the range \\([-1, 1]\\). Handcrafted features: extracted via various image-processing techniques, each also normalized to \\([-1, 1]\\).",
+          "numbers": [
+            {
+              "value": "-1",
+              "context": "RGB image: normalized to the range \\([-1, 1]\\)."
+            },
+            {
+              "value": "1",
+              "context": "RGB image: normalized to the range \\([-1, 1]\\)."
+            },
+            {
+              "value": "-1",
+              "context": "Handcrafted features: extracted via various image-processing techniques, each also normalized to \\([-1, 1]\\)."
+            },
+            {
+              "value": "1",
+              "context": "Handcrafted features: extracted via various image-processing techniques, each also normalized to \\([-1, 1]\\)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "We investigate two main strategies for combining these features with the RGB channels:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p004",
+          "text": "Method 1 (Concatenation): Direct concatenation of the handcrafted feature maps and RGB image, fed into the Xception backbone. Method 2 (Learnable Fusion Block): A lightweight, trainable fusion block that fuses two feature streams into a single representation map before concatenation with the RGB image.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Method 1 (Concatenation): Direct concatenation of the handcrafted feature maps and RGB image, fed into the Xception backbone."
+            },
+            {
+              "value": "2",
+              "context": "Method 2 (Learnable Fusion Block): A lightweight, trainable fusion block that fuses two feature streams into a single representation map before concatenation with the RGB image."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p005",
+          "text": "All experiments are implemented on top of the DeepfakeBench framework , which we extend to support both Method 1 (handcrafted features: LBP, WDF) and Method 2 (learnable fusion features: LFWS, LFWL). Our implementation enables consistent training and evaluation of both baseline and proposed models across a unified interface.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "All experiments are implemented on top of the DeepfakeBench framework , which we extend to support both Method 1 (handcrafted features: LBP, WDF) and Method 2 (learnable fusion features: LFWS, LFWL)."
+            },
+            {
+              "value": "2",
+              "context": "All experiments are implemented on top of the DeepfakeBench framework , which we extend to support both Method 1 (handcrafted features: LBP, WDF) and Method 2 (learnable fusion features: LFWS, LFWL)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p006",
+          "text": "After training, the fusion block can be frozen, allowing the fused features alone to be transferred to alternative backbones (e.g., MesoNet, EfficientNet), thereby enabling flexibility and scalability.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Handcrafted Feature maps and Normalization",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "We append three artefact-oriented channels to the RGB tensor:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "Wavelet-Denoised Feature (WDF). The grayscale frame is decomposed by a 3-level 2-D db1 wavelet; all detail coefficients are zeroed and the low-frequency approximation is inverse–transformed, yielding a single coarse map that is re-scaled to [-1,1] .",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "The grayscale frame is decomposed by a 3-level 2-D db1 wavelet; all detail coefficients are zeroed and the low-frequency approximation is inverse–transformed, yielding a single coarse map that is re-scaled to [-1,1] ."
+            },
+            {
+              "value": "2",
+              "context": "The grayscale frame is decomposed by a 3-level 2-D db1 wavelet; all detail coefficients are zeroed and the low-frequency approximation is inverse–transformed, yielding a single coarse map that is re-scaled to [-1,1] ."
+            },
+            {
+              "value": "-1,1",
+              "context": "The grayscale frame is decomposed by a 3-level 2-D db1 wavelet; all detail coefficients are zeroed and the low-frequency approximation is inverse–transformed, yielding a single coarse map that is re-scaled to [-1,1] ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p003",
+          "text": "LBP. We compute uniform Local Binary Patterns (LBP) with radius 1 and P = 8 neighbors using local\\_binary\\_pattern from skimage , resulting in codes ranging from 0 to P + 1 = 9 . To ensure stable, zero-centered inputs for CNN training, we linearly normalize the LBP codes to the range [-1, 1] . The normalization is defined as",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We compute uniform Local Binary Patterns (LBP) with radius 1 and P = 8 neighbors using local\\_binary\\_pattern from skimage , resulting in codes ranging from 0 to P + 1 = 9 ."
+            },
+            {
+              "value": "8",
+              "context": "We compute uniform Local Binary Patterns (LBP) with radius 1 and P = 8 neighbors using local\\_binary\\_pattern from skimage , resulting in codes ranging from 0 to P + 1 = 9 ."
+            },
+            {
+              "value": "0",
+              "context": "We compute uniform Local Binary Patterns (LBP) with radius 1 and P = 8 neighbors using local\\_binary\\_pattern from skimage , resulting in codes ranging from 0 to P + 1 = 9 ."
+            },
+            {
+              "value": "1",
+              "context": "We compute uniform Local Binary Patterns (LBP) with radius 1 and P = 8 neighbors using local\\_binary\\_pattern from skimage , resulting in codes ranging from 0 to P + 1 = 9 ."
+            },
+            {
+              "value": "9",
+              "context": "We compute uniform Local Binary Patterns (LBP) with radius 1 and P = 8 neighbors using local\\_binary\\_pattern from skimage , resulting in codes ranging from 0 to P + 1 = 9 ."
+            },
+            {
+              "value": "-1",
+              "context": "To ensure stable, zero-centered inputs for CNN training, we linearly normalize the LBP codes to the range [-1, 1] ."
+            },
+            {
+              "value": "1",
+              "context": "To ensure stable, zero-centered inputs for CNN training, we linearly normalize the LBP codes to the range [-1, 1] ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p004",
+          "text": "where the denominator P + 2 slightly compresses the upper bound, helping center the distribution closer to zero and improving training stability.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "where the denominator P + 2 slightly compresses the upper bound, helping center the distribution closer to zero and improving training stability."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p005",
+          "text": "SPSL (phase channel). Strictly speaking, SPSL refers to a full detector that combines a spatial (RGB) stream with a phase-spectrum stream. In this work we reuse only the phase-spectrum input branch of that detector as a single handcrafted channel, which we refer to as the ``SPSL channel'' throughout for brevity. Following , we take the grayscale image, apply a 2-D FFT, keep only the phase spectrum ( X ), set the magnitude to 1, and perform an inverse FFT. The resulting real part is a phase-only image already bounded in [-1,1] .",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Following , we take the grayscale image, apply a 2-D FFT, keep only the phase spectrum ( X ), set the magnitude to 1, and perform an inverse FFT."
+            },
+            {
+              "value": "1",
+              "context": "Following , we take the grayscale image, apply a 2-D FFT, keep only the phase spectrum ( X ), set the magnitude to 1, and perform an inverse FFT."
+            },
+            {
+              "value": "-1,1",
+              "context": "The resulting real part is a phase-only image already bounded in [-1,1] ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p006",
+          "text": "Consequently, the WDF, LBP, and RGB channels are explicitly normalised to \\([-1,1]\\); the phase channel already lies in that range, so the tensors\\((R,G,B, WDF , LBP , SPSL )\\) feed the models with balanced magnitudes.",
+          "numbers": [
+            {
+              "value": "-1,1",
+              "context": "Consequently, the WDF, LBP, and RGB channels are explicitly normalised to \\([-1,1]\\); the phase channel already lies in that range, so the tensors\\((R,G,B, WDF , LBP , SPSL )\\) feed the models with balanced magnitudes."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s008_e001",
+          "raw_latex": "\\begin{equation}\n        x_{\\text{norm}} = \\frac{x}{P+2} \\times 2 - 1,\n    \\end{equation}",
+          "numbers": [
+            "2",
+            "2",
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s009",
+      "level": "subsection",
+      "title": "Lightweight Fusion Block (Method 2)",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "Figure [ref:fig:fusion_block] illustrates the proposed module, which compresses two handcrafted maps into a single learned channel and concatenates it with RGB to form a 4-channel input for Xception.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "Figure [ref:fig:fusion_block] illustrates the proposed module, which compresses two handcrafted maps into a single learned channel and concatenates it with RGB to form a 4-channel input for Xception."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "Design. A 1 1 convolution mixes either WDF + phase channel (LFWS) or WDF + LBP (LFWL), followed by Batch Normalization and ReLU. This lightweight block introduces only two additional parameters per spatial location, stabilizes gradients, and couples the WDF low-frequency cue with a complementary cue (phase for LFWS, local micro-texture for LFWL).",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "A 1 1 convolution mixes either WDF + phase channel (LFWS) or WDF + LBP (LFWL), followed by Batch Normalization and ReLU."
+            },
+            {
+              "value": "1",
+              "context": "A 1 1 convolution mixes either WDF + phase channel (LFWS) or WDF + LBP (LFWL), followed by Batch Normalization and ReLU."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p003",
+          "text": "Deployment. After training, mixer weights and BN statistics are frozen, so the block can be reused with other backbones at negligible cost.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p004",
+          "text": "Advantages. Reducing channels with Method 2 makes computation more efficient and helps the network learn a better representation instead of just combining features. Adding 292 extra weights, which is very small compared to the 21.9 million parameters in Xception (less than 0.0014 percent), leads to consistent accuracy improvements. This suggests that learnable pairwise fusion can detect important manipulation artifacts and reduce redundancy, which aligns with previous findings on channel efficiency. .",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Reducing channels with Method 2 makes computation more efficient and helps the network learn a better representation instead of just combining features."
+            },
+            {
+              "value": "292",
+              "context": "Adding 292 extra weights, which is very small compared to the 21.9 million parameters in Xception (less than 0.0014 percent), leads to consistent accuracy improvements."
+            },
+            {
+              "value": "21.9",
+              "context": "Adding 292 extra weights, which is very small compared to the 21.9 million parameters in Xception (less than 0.0014 percent), leads to consistent accuracy improvements."
+            },
+            {
+              "value": "0.0014 percent",
+              "context": "Adding 292 extra weights, which is very small compared to the 21.9 million parameters in Xception (less than 0.0014 percent), leads to consistent accuracy improvements."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Implementation Details",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "Below is a summary of the main training configuration parameters.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "Pretrained Backbone: Xception initialized with the publicly available PyTorch weights used in DeepfakeBench .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p003",
+          "text": "Data Augmentation: Each transformation was applied independently with a probability of 0.5. These included horizontal flipping, random rotation (from -10° to +10°), Gaussian blur (kernel size 3 to 7), brightness and contrast adjustments (±10 \\%), and JPEG compression (quality 40 to 100).",
+          "numbers": [
+            {
+              "value": "0.5",
+              "context": "Data Augmentation: Each transformation was applied independently with a probability of 0.5."
+            },
+            {
+              "value": "-10",
+              "context": "These included horizontal flipping, random rotation (from -10° to +10°), Gaussian blur (kernel size 3 to 7), brightness and contrast adjustments (±10 \\%), and JPEG compression (quality 40 to 100)."
+            },
+            {
+              "value": "+10",
+              "context": "These included horizontal flipping, random rotation (from -10° to +10°), Gaussian blur (kernel size 3 to 7), brightness and contrast adjustments (±10 \\%), and JPEG compression (quality 40 to 100)."
+            },
+            {
+              "value": "3",
+              "context": "These included horizontal flipping, random rotation (from -10° to +10°), Gaussian blur (kernel size 3 to 7), brightness and contrast adjustments (±10 \\%), and JPEG compression (quality 40 to 100)."
+            },
+            {
+              "value": "7",
+              "context": "These included horizontal flipping, random rotation (from -10° to +10°), Gaussian blur (kernel size 3 to 7), brightness and contrast adjustments (±10 \\%), and JPEG compression (quality 40 to 100)."
+            },
+            {
+              "value": "10",
+              "context": "These included horizontal flipping, random rotation (from -10° to +10°), Gaussian blur (kernel size 3 to 7), brightness and contrast adjustments (±10 \\%), and JPEG compression (quality 40 to 100)."
+            },
+            {
+              "value": "40",
+              "context": "These included horizontal flipping, random rotation (from -10° to +10°), Gaussian blur (kernel size 3 to 7), brightness and contrast adjustments (±10 \\%), and JPEG compression (quality 40 to 100)."
+            },
+            {
+              "value": "100",
+              "context": "These included horizontal flipping, random rotation (from -10° to +10°), Gaussian blur (kernel size 3 to 7), brightness and contrast adjustments (±10 \\%), and JPEG compression (quality 40 to 100)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p004",
+          "text": "Normalization: All channels (RGB and handcrafted feature maps) scaled to \\([-1,1]\\) using \\( =0.5\\) and \\( =0.5\\).",
+          "numbers": [
+            {
+              "value": "-1,1",
+              "context": "Normalization: All channels (RGB and handcrafted feature maps) scaled to \\([-1,1]\\) using \\( =0.5\\) and \\( =0.5\\)."
+            },
+            {
+              "value": "0.5",
+              "context": "Normalization: All channels (RGB and handcrafted feature maps) scaled to \\([-1,1]\\) using \\( =0.5\\) and \\( =0.5\\)."
+            },
+            {
+              "value": "0.5",
+              "context": "Normalization: All channels (RGB and handcrafted feature maps) scaled to \\([-1,1]\\) using \\( =0.5\\) and \\( =0.5\\)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p005",
+          "text": "Optimizer: We use the Adam optimizer with a learning rate of \\(2 10^ -4 \\), momentum parameters \\( _1=0.9\\) and \\( _2=0.999\\), an epsilon of \\(1 10^ -8 \\), AMSGrad set to false, and a weight decay of \\(5 10^ -4 \\).",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Optimizer: We use the Adam optimizer with a learning rate of \\(2 10^ -4 \\), momentum parameters \\( _1=0.9\\) and \\( _2=0.999\\), an epsilon of \\(1 10^ -8 \\), AMSGrad set to false, and a weight decay of \\(5 10^ -4 \\)."
+            },
+            {
+              "value": "10",
+              "context": "Optimizer: We use the Adam optimizer with a learning rate of \\(2 10^ -4 \\), momentum parameters \\( _1=0.9\\) and \\( _2=0.999\\), an epsilon of \\(1 10^ -8 \\), AMSGrad set to false, and a weight decay of \\(5 10^ -4 \\)."
+            },
+            {
+              "value": "-4",
+              "context": "Optimizer: We use the Adam optimizer with a learning rate of \\(2 10^ -4 \\), momentum parameters \\( _1=0.9\\) and \\( _2=0.999\\), an epsilon of \\(1 10^ -8 \\), AMSGrad set to false, and a weight decay of \\(5 10^ -4 \\)."
+            },
+            {
+              "value": "1",
+              "context": "Optimizer: We use the Adam optimizer with a learning rate of \\(2 10^ -4 \\), momentum parameters \\( _1=0.9\\) and \\( _2=0.999\\), an epsilon of \\(1 10^ -8 \\), AMSGrad set to false, and a weight decay of \\(5 10^ -4 \\)."
+            },
+            {
+              "value": "0.9",
+              "context": "Optimizer: We use the Adam optimizer with a learning rate of \\(2 10^ -4 \\), momentum parameters \\( _1=0.9\\) and \\( _2=0.999\\), an epsilon of \\(1 10^ -8 \\), AMSGrad set to false, and a weight decay of \\(5 10^ -4 \\)."
+            },
+            {
+              "value": "2",
+              "context": "Optimizer: We use the Adam optimizer with a learning rate of \\(2 10^ -4 \\), momentum parameters \\( _1=0.9\\) and \\( _2=0.999\\), an epsilon of \\(1 10^ -8 \\), AMSGrad set to false, and a weight decay of \\(5 10^ -4 \\)."
+            },
+            {
+              "value": "0.999",
+              "context": "Optimizer: We use the Adam optimizer with a learning rate of \\(2 10^ -4 \\), momentum parameters \\( _1=0.9\\) and \\( _2=0.999\\), an epsilon of \\(1 10^ -8 \\), AMSGrad set to false, and a weight decay of \\(5 10^ -4 \\)."
+            },
+            {
+              "value": "1",
+              "context": "Optimizer: We use the Adam optimizer with a learning rate of \\(2 10^ -4 \\), momentum parameters \\( _1=0.9\\) and \\( _2=0.999\\), an epsilon of \\(1 10^ -8 \\), AMSGrad set to false, and a weight decay of \\(5 10^ -4 \\)."
+            },
+            {
+              "value": "10",
+              "context": "Optimizer: We use the Adam optimizer with a learning rate of \\(2 10^ -4 \\), momentum parameters \\( _1=0.9\\) and \\( _2=0.999\\), an epsilon of \\(1 10^ -8 \\), AMSGrad set to false, and a weight decay of \\(5 10^ -4 \\)."
+            },
+            {
+              "value": "-8",
+              "context": "Optimizer: We use the Adam optimizer with a learning rate of \\(2 10^ -4 \\), momentum parameters \\( _1=0.9\\) and \\( _2=0.999\\), an epsilon of \\(1 10^ -8 \\), AMSGrad set to false, and a weight decay of \\(5 10^ -4 \\)."
+            },
+            {
+              "value": "5",
+              "context": "Optimizer: We use the Adam optimizer with a learning rate of \\(2 10^ -4 \\), momentum parameters \\( _1=0.9\\) and \\( _2=0.999\\), an epsilon of \\(1 10^ -8 \\), AMSGrad set to false, and a weight decay of \\(5 10^ -4 \\)."
+            },
+            {
+              "value": "10",
+              "context": "Optimizer: We use the Adam optimizer with a learning rate of \\(2 10^ -4 \\), momentum parameters \\( _1=0.9\\) and \\( _2=0.999\\), an epsilon of \\(1 10^ -8 \\), AMSGrad set to false, and a weight decay of \\(5 10^ -4 \\)."
+            },
+            {
+              "value": "-4",
+              "context": "Optimizer: We use the Adam optimizer with a learning rate of \\(2 10^ -4 \\), momentum parameters \\( _1=0.9\\) and \\( _2=0.999\\), an epsilon of \\(1 10^ -8 \\), AMSGrad set to false, and a weight decay of \\(5 10^ -4 \\)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p006",
+          "text": "Training Schedule: We trained the model for 10 epochs using a batch size of 32, saving checkpoints after each epoch.",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "Training Schedule: We trained the model for 10 epochs using a batch size of 32, saving checkpoints after each epoch."
+            },
+            {
+              "value": "32",
+              "context": "Training Schedule: We trained the model for 10 epochs using a batch size of 32, saving checkpoints after each epoch."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p007",
+          "text": "Loss Function: We use binary cross-entropy loss for all models except SRM, where Additive Margin Softmax (AM-Softmax) is applied to align with the original implementation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p008",
+          "text": "Hardware: Training was performed on 2 NVIDIA V100 (32\\,GB) GPUs.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Hardware: Training was performed on 2 NVIDIA V100 (32\\,GB) GPUs."
+            },
+            {
+              "value": "00",
+              "context": "Hardware: Training was performed on 2 NVIDIA V100 (32\\,GB) GPUs."
+            },
+            {
+              "value": "32",
+              "context": "Hardware: Training was performed on 2 NVIDIA V100 (32\\,GB) GPUs."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p009",
+          "text": "Manual Seed: All experiments were conducted with the random seed fixed to 1024.",
+          "numbers": [
+            {
+              "value": "1024",
+              "context": "Manual Seed: All experiments were conducted with the random seed fixed to 1024."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "section",
+      "title": "Experiments and Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "This section presents the experimental setup, datasets, and evaluation protocols, followed by qualitative and quantitative analyses of the proposed method. Unless specified otherwise, all implementation details, including optimizer, data augmentation, and normalization, are consistent with those described in Section [ref:sec:Proposed Method].",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "Scope of Comparison",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "Our study deliberately focuses on frequency-aware detectors and standard CNN backbones available in DeepfakeBench (Xception, EfficientNet-B4, ResNet-34, MesoNet, F3Net, SRM, SPSL). The central question we investigate is how complementary handcrafted cues can be combined within a classical CNN framework, so transformer-based, self-supervised, and disentanglement-based detectors are intentionally outside the scope of this work.",
+          "numbers": [
+            {
+              "value": "34",
+              "context": "Our study deliberately focuses on frequency-aware detectors and standard CNN backbones available in DeepfakeBench (Xception, EfficientNet-B4, ResNet-34, MesoNet, F3Net, SRM, SPSL)."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Datasets \\& Setup",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "Training. We train two identical networks under separate protocols to isolate the effect of training-data diversity on cross-domain robustness: (i) FaceForensics++ (c23) , the medium-compression version commonly used in benchmarks, which contains four classic manipulation styles (DF, F2F, FS, NT); and (ii) DFDC Preview (DFDCP) , a 5\\,k-video subset selected for its broader demographic and scene variation, testing generalization beyond familiar manipulations. We do not train on the full Deepfake Detection Challenge (DFDC) dataset ( > 100k videos) due to the compute cost of repeated experiments.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "We train two identical networks under separate protocols to isolate the effect of training-data diversity on cross-domain robustness: (i) FaceForensics++ (c23) , the medium-compression version commonly used in benchmarks, which contains four classic manipulation styles (DF, F2F, FS, NT); and (ii) DFDC Preview (DFDCP) , a 5\\,k-video subset selected for its broader demographic and scene variation, testing generalization beyond familiar manipulations."
+            },
+            {
+              "value": "5",
+              "context": "We train two identical networks under separate protocols to isolate the effect of training-data diversity on cross-domain robustness: (i) FaceForensics++ (c23) , the medium-compression version commonly used in benchmarks, which contains four classic manipulation styles (DF, F2F, FS, NT); and (ii) DFDC Preview (DFDCP) , a 5\\,k-video subset selected for its broader demographic and scene variation, testing generalization beyond familiar manipulations."
+            },
+            {
+              "value": "100",
+              "context": "We do not train on the full Deepfake Detection Challenge (DFDC) dataset ( > 100k videos) due to the compute cost of repeated experiments."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "Testing. Both models are evaluated on eight public benchmarks: FaceForensics++ (c23) , FaceShifter , Google DFD (DeepfakeDetection) , Celeb-DF v1 and v2 , DFDC , DFDCP , and UADFV . The average area under the curve (AUC) is reported across all benchmarks, without separating within-domain and cross-domain results. This unified metric incorporates both straightforward and complex cases, accounts for uncertainty in data provenance, and facilitates fair comparison by avoiding double-counting of datasets.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "Both models are evaluated on eight public benchmarks: FaceForensics++ (c23) , FaceShifter , Google DFD (DeepfakeDetection) , Celeb-DF v1 and v2 , DFDC , DFDCP , and UADFV ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "All datasets are used with their official splits, ensuring a strict separation between training and testing; for instance, FF++ and DFDCP in the evaluation are drawn exclusively from their designated test sets. Each video is sampled into 32 frames, and train/test splits are made at the video level to prevent leakage, with models trained and evaluated on the extracted frames.",
+          "numbers": [
+            {
+              "value": "32",
+              "context": "Each video is sampled into 32 frames, and train/test splits are made at the video level to prevent leakage, with models trained and evaluated on the extracted frames."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "subsection",
+      "title": "Baseline Analysis: Single-Channel Inputs",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "We evaluate the discriminative power of each handcrafted channel by feeding individual channels, Wavelet-Denoised Features (WDF), the SPSL-derived phase channel, and Local Binary Patterns (LBP), into an Xception backbone without concatenating raw RGB images.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s014_p002",
+          "text": "WDF: AUC = 0.9519 Phase channel (SPSL): AUC = 0.9477 LBP: AUC = 0.9388",
+          "numbers": [
+            {
+              "value": "0.9519",
+              "context": "WDF: AUC = 0.9519 Phase channel (SPSL): AUC = 0.9477 LBP: AUC = 0.9388"
+            },
+            {
+              "value": "0.9477",
+              "context": "WDF: AUC = 0.9519 Phase channel (SPSL): AUC = 0.9477 LBP: AUC = 0.9388"
+            },
+            {
+              "value": "0.9388",
+              "context": "WDF: AUC = 0.9519 Phase channel (SPSL): AUC = 0.9477 LBP: AUC = 0.9388"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p003",
+          "text": "WDF achieves the highest AUC, showing that resampling and compression artifacts provide informative signals in low-frequency regions. The phase channel and LBP also yield strong performance, supporting the assertion that phase and local-texture cues encode relevant information for forgery detection. These findings provide a rationale for fusing complementary representations, such as WDF with the phase channel or LBP, to capture a broader spectrum of artifacts. These baseline models were trained and evaluated on the FaceForensics++ dataset without data augmentation.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "subsection",
+      "title": "Fusion Approaches and Final Detection Performance",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "There are two fusion strategies, as detailed in Section [ref:sec:Proposed Method] and illustrated in Figure [ref:fig:overview]. Method 1 utilizes direct concatenation, while Method 2 employs a lightweight fusion block. For Method 2, two fused models are evaluated: LFWS, which combines WDF and the phase channel, and LFWL, which combines WDF and LBP.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Method 1 utilizes direct concatenation, while Method 2 employs a lightweight fusion block."
+            },
+            {
+              "value": "2",
+              "context": "Method 1 utilizes direct concatenation, while Method 2 employs a lightweight fusion block."
+            },
+            {
+              "value": "2",
+              "context": "For Method 2, two fused models are evaluated: LFWS, which combines WDF and the phase channel, and LFWL, which combines WDF and LBP."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p002",
+          "text": "The baseline models consist of standard convolutional neural networks (CNNs), including Xception, Meso-4 (MesoNet), ResNet-34, and EfficientNet-B4, as well as frequency-based models such as F3Net, SRM, and SPSL. Although SPSL utilizes feature concatenation as in Method 1, it is categorized with frequency-based models to maintain consistency with the original implementation and ensure fair comparison.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "The baseline models consist of standard convolutional neural networks (CNNs), including Xception, Meso-4 (MesoNet), ResNet-34, and EfficientNet-B4, as well as frequency-based models such as F3Net, SRM, and SPSL."
+            },
+            {
+              "value": "34",
+              "context": "The baseline models consist of standard convolutional neural networks (CNNs), including Xception, Meso-4 (MesoNet), ResNet-34, and EfficientNet-B4, as well as frequency-based models such as F3Net, SRM, and SPSL."
+            },
+            {
+              "value": "1",
+              "context": "Although SPSL utilizes feature concatenation as in Method 1, it is categorized with frequency-based models to maintain consistency with the original implementation and ensure fair comparison."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p003",
+          "text": "All handcrafted feature maps are normalized or rescaled to the range [-1,1] prior to fusion or concatenation. This preprocessing step ensures balanced training across feature representations.",
+          "numbers": [
+            {
+              "value": "-1,1",
+              "context": "All handcrafted feature maps are normalized or rescaled to the range [-1,1] prior to fusion or concatenation."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "subsubsection",
+      "title": "Trained on FaceForensics++ (c23)",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "Overall Results. Table [ref:tab:method_ffpp] reports AUC scores across eight benchmarks for models trained solely on FaceForensics++ (c23). The results include baseline CNNs, handcrafted feature-based variants, frequency-based models (F3Net, SRM, SPSL), and our proposed approaches (Method 1: concatenation; Method 2: lightweight fusion).",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "Table [ref:tab:method_ffpp] reports AUC scores across eight benchmarks for models trained solely on FaceForensics++ (c23)."
+            },
+            {
+              "value": "1",
+              "context": "The results include baseline CNNs, handcrafted feature-based variants, frequency-based models (F3Net, SRM, SPSL), and our proposed approaches (Method 1: concatenation; Method 2: lightweight fusion)."
+            },
+            {
+              "value": "2",
+              "context": "The results include baseline CNNs, handcrafted feature-based variants, frequency-based models (F3Net, SRM, SPSL), and our proposed approaches (Method 1: concatenation; Method 2: lightweight fusion)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p002",
+          "text": "Fusion methods generalize best. Among all models, Method 2 fusions demonstrate the strongest generalization. LFWS (fusing WDF + phase channel) achieves the highest average AUC of blue 0.7858 , outperforming every baseline and frequency-based method. LFWL (WDF + LBP) also ranks second with blue 0.7786 , followed closely by WDF ( blue 0.7708 ). These results show the complementary nature of handcrafted features when fused with a learnable module.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Among all models, Method 2 fusions demonstrate the strongest generalization."
+            },
+            {
+              "value": "0.7858",
+              "context": "LFWS (fusing WDF + phase channel) achieves the highest average AUC of blue 0.7858 , outperforming every baseline and frequency-based method."
+            },
+            {
+              "value": "0.7786",
+              "context": "LFWL (WDF + LBP) also ranks second with blue 0.7786 , followed closely by WDF ( blue 0.7708 )."
+            },
+            {
+              "value": "0.7708",
+              "context": "LFWL (WDF + LBP) also ranks second with blue 0.7786 , followed closely by WDF ( blue 0.7708 )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p003",
+          "text": "Notable improvements on challenging datasets. On cross-domain benchmarks, including Celeb-DF-v1 and Celeb-DF-v2, LFWS achieves AUC scores of 0.7875 and 0.7548, respectively. These values are significantly higher than those of all baseline models, including SRM and F3Net. The results indicate that the fused representations provide increased robustness to dataset shifts and previously unseen manipulations.",
+          "numbers": [
+            {
+              "value": "0.7875",
+              "context": "On cross-domain benchmarks, including Celeb-DF-v1 and Celeb-DF-v2, LFWS achieves AUC scores of 0.7875 and 0.7548, respectively."
+            },
+            {
+              "value": "0.7548",
+              "context": "On cross-domain benchmarks, including Celeb-DF-v1 and Celeb-DF-v2, LFWS achieves AUC scores of 0.7875 and 0.7548, respectively."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p004",
+          "text": "Method 2 outperforms Method 1. Direct concatenation in Method 1 yields only modest improvements over the baselines and does not achieve the performance of Method 2. This performance gap demonstrates the benefit of a lightweight, trainable fusion block that compresses and non-linearly refines feature interactions, rather than simply stacking them.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Method 2 outperforms Method 1."
+            },
+            {
+              "value": "1",
+              "context": "Method 2 outperforms Method 1."
+            },
+            {
+              "value": "1",
+              "context": "Direct concatenation in Method 1 yields only modest improvements over the baselines and does not achieve the performance of Method 2."
+            },
+            {
+              "value": "2",
+              "context": "Direct concatenation in Method 1 yields only modest improvements over the baselines and does not achieve the performance of Method 2."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p005",
+          "text": "Baseline CNNs and frequency-based methods plateau. While SRM (\\(0.7672\\)) and F3Net (\\(0.7689\\)) perform competitively, they do not surpass the handcrafted + fusion combinations. Among CNN baselines, EfficientNet-B4 (\\(0.7621\\)) is the best, though it still falls short of the fusion-based approaches.",
+          "numbers": [
+            {
+              "value": "0.7672",
+              "context": "While SRM (\\(0.7672\\)) and F3Net (\\(0.7689\\)) perform competitively, they do not surpass the handcrafted + fusion combinations."
+            },
+            {
+              "value": "0.7689",
+              "context": "While SRM (\\(0.7672\\)) and F3Net (\\(0.7689\\)) perform competitively, they do not surpass the handcrafted + fusion combinations."
+            },
+            {
+              "value": "0.7621",
+              "context": "Among CNN baselines, EfficientNet-B4 (\\(0.7621\\)) is the best, though it still falls short of the fusion-based approaches."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s016_t001",
+          "caption": "Forgery detection AUC trained on FF++ (c23).",
+          "label": "tab:method_ffpp",
+          "raw_latex": "\\begin{table*}[t]\n\\centering\n\\footnotesize\n\\setlength{\\tabcolsep}{3.5pt}\n\\renewcommand{\\arraystretch}{1.15}\n\\caption{\\textbf{Forgery detection AUC trained on FF++ (c23).}\nTop-3 average AUC values are highlighted in \\textbf{\\textcolor{topAUC}{deep blue}}.\nThe bottom row reports the relative change (\\%) in average AUC over the Xception baseline,\nillustrating the benefit of integrating handcrafted and fused features for cross-domain robustness.}\n\\label{tab:method_ffpp}\n\\begin{tabular}{l YYYY YYY YY YY}\n\\toprule\n& \\multicolumn{4}{c}{\\cellcolor{grpA}\\textbf{Baseline CNNs}}\n& \\multicolumn{3}{c}{\\cellcolor{grpB}\\textbf{Frequency-based}}\n& \\multicolumn{2}{c}{\\cellcolor{grpC}\\textbf{Method 1}}\n& \\multicolumn{2}{c}{\\cellcolor{grpD}\\textbf{Method 2: Fusion}} \\\\\n\\cmidrule(lr){2-5}\\cmidrule(lr){6-8}\\cmidrule(lr){9-10}\\cmidrule(lr){11-12}\n\\textbf{Dataset}\n& {\\textbf{Xcept}} & {\\textbf{Meso4}} & {\\textbf{RNet34}} & {\\textbf{EffB4}}\n& {\\textbf{F3Net}} & {\\textbf{SRM}}  & {\\textbf{SPSL}}\n& {\\textbf{LBP}}   & {\\textbf{WDF}}\n& {\\textbf{LFWS}}  & {\\textbf{LFWL}} \\\\\n\\midrule\nFaceForensics++ & 0.9805 & 0.7135 & 0.9665 & 0.9765 & 0.9791 & 0.9770 & 0.9789 & 0.9662 & 0.9778 & 0.9761 & 0.9741 \\\\\n\\midrule\nFaceShifter     & 0.6248 & 0.6275 & 0.5506 & 0.6062 & 0.6062 & 0.5663 & 0.6629 & 0.6434 & 0.6581 & 0.6163 & 0.6150 \\\\\nDFD             & 0.8042 & 0.5524 & 0.7691 & 0.8535 & 0.8281 & 0.8111 & 0.8141 & 0.7983 & 0.8088 & 0.8241 & 0.8146 \\\\\nCeleb-DF-v1     & 0.6238 & 0.6022 & 0.6607 & 0.7363 & 0.7052 & 0.7466 & 0.6734 & 0.7106 & 0.6860 & 0.7875 & 0.7188 \\\\\nCeleb-DF-v2     & 0.6875 & 0.6080 & 0.6712 & 0.6684 & 0.7083 & 0.7345 & 0.6999 & 0.7216 & 0.7108 & 0.7548 & 0.7324 \\\\\nDFDCP           & 0.6764 & 0.5734 & 0.6355 & 0.6737 & 0.7259 & 0.7019 & 0.7249 & 0.7149 & 0.7244 & 0.6991 & 0.7345 \\\\\nDFDC            & 0.6862 & 0.5720 & 0.6932 & 0.6747 & 0.6938 & 0.6838 & 0.7024 & 0.6940 & 0.6838 & 0.7172 & 0.7072 \\\\\nUADFV           & 0.8966 & 0.8714 & 0.9099 & 0.9072 & 0.9043 & 0.9163 & 0.8805 & 0.8975 & 0.9167 & 0.9110 & 0.9325 \\\\\n\\midrule\n\\rowcolor{rowAvg}\n\\textbf{Avg AUC}\n& \\bfseries 0.7475 & \\bfseries 0.6401 & \\bfseries 0.7321 & \\bfseries 0.7621\n& \\bfseries 0.7689 & \\bfseries 0.7672 & \\bfseries 0.7671\n& \\bfseries 0.7683 & {\\bfseries\\color{topAUC} 0.7708}\n& {\\bfseries\\color{topAUC} 0.7858} & {\\bfseries\\color{topAUC} 0.7786} \\\\\n\\rowcolor{rowImp}\n\\textbf{$\\Delta$ vs.\\ Xcept (\\%)}\n& \\multicolumn{1}{c}{\\bfseries --}\n& \\multicolumn{1}{c}{\\bfseries $-$10.74}\n& \\multicolumn{1}{c}{\\bfseries $-$1.54}\n& \\multicolumn{1}{c}{\\bfseries $+$1.46}\n& \\multicolumn{1}{c}{\\bfseries $+$2.14}\n& \\multicolumn{1}{c}{\\bfseries $+$1.97}\n& \\multicolumn{1}{c}{\\bfseries $+$1.96}\n& \\multicolumn{1}{c}{\\bfseries $+$2.08}\n& \\multicolumn{1}{c}{\\bfseries $+$2.33}\n& \\multicolumn{1}{c}{\\bfseries $+$3.83}\n& \\multicolumn{1}{c}{\\bfseries $+$3.11} \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: Forgery detection AUC trained on FF++ (c23).\n4 c grpA Baseline CNNs | 3 c grpB Frequency-based | 2 c grpC Method 1 | 2 c grpD Method 2: Fusion\n(lr) 2-5 (lr) 6-8 (lr) 9-10 (lr) 11-12 Dataset | Xcept | Meso4 | RNet34 | EffB4 | F3Net | SRM | SPSL | LBP | WDF | LFWS | LFWL\nFaceForensics++ | 0.9805 | 0.7135 | 0.9665 | 0.9765 | 0.9791 | 0.9770 | 0.9789 | 0.9662 | 0.9778 | 0.9761 | 0.9741\nFaceShifter | 0.6248 | 0.6275 | 0.5506 | 0.6062 | 0.6062 | 0.5663 | 0.6629 | 0.6434 | 0.6581 | 0.6163 | 0.6150\nDFD | 0.8042 | 0.5524 | 0.7691 | 0.8535 | 0.8281 | 0.8111 | 0.8141 | 0.7983 | 0.8088 | 0.8241 | 0.8146\nCeleb-DF-v1 | 0.6238 | 0.6022 | 0.6607 | 0.7363 | 0.7052 | 0.7466 | 0.6734 | 0.7106 | 0.6860 | 0.7875 | 0.7188\nCeleb-DF-v2 | 0.6875 | 0.6080 | 0.6712 | 0.6684 | 0.7083 | 0.7345 | 0.6999 | 0.7216 | 0.7108 | 0.7548 | 0.7324\nDFDCP | 0.6764 | 0.5734 | 0.6355 | 0.6737 | 0.7259 | 0.7019 | 0.7249 | 0.7149 | 0.7244 | 0.6991 | 0.7345\nDFDC | 0.6862 | 0.5720 | 0.6932 | 0.6747 | 0.6938 | 0.6838 | 0.7024 | 0.6940 | 0.6838 | 0.7172 | 0.7072\nUADFV | 0.8966 | 0.8714 | 0.9099 | 0.9072 | 0.9043 | 0.9163 | 0.8805 | 0.8975 | 0.9167 | 0.9110 | 0.9325\nrowAvg Avg AUC | 0.7475 | 0.6401 | 0.7321 | 0.7621 | 0.7689 | 0.7672 | 0.7671 | 0.7683 | topAUC 0.7708 | topAUC 0.7858 | topAUC 0.7786\nrowImp vs.\\ Xcept (\\%) | -- | - 10.74 | - 1.54 | + 1.46 | + 2.14 | + 1.97 | + 1.96 | + 2.08 | + 2.33 | + 3.83 | + 3.11",
+          "rows": [
+            [
+              "4 c grpA Baseline CNNs",
+              "3 c grpB Frequency-based",
+              "2 c grpC Method 1",
+              "2 c grpD Method 2: Fusion"
+            ],
+            [
+              "(lr) 2-5 (lr) 6-8 (lr) 9-10 (lr) 11-12 Dataset",
+              "Xcept",
+              "Meso4",
+              "RNet34",
+              "EffB4",
+              "F3Net",
+              "SRM",
+              "SPSL",
+              "LBP",
+              "WDF",
+              "LFWS",
+              "LFWL"
+            ],
+            [
+              "FaceForensics++",
+              "0.9805",
+              "0.7135",
+              "0.9665",
+              "0.9765",
+              "0.9791",
+              "0.9770",
+              "0.9789",
+              "0.9662",
+              "0.9778",
+              "0.9761",
+              "0.9741"
+            ],
+            [
+              "FaceShifter",
+              "0.6248",
+              "0.6275",
+              "0.5506",
+              "0.6062",
+              "0.6062",
+              "0.5663",
+              "0.6629",
+              "0.6434",
+              "0.6581",
+              "0.6163",
+              "0.6150"
+            ],
+            [
+              "DFD",
+              "0.8042",
+              "0.5524",
+              "0.7691",
+              "0.8535",
+              "0.8281",
+              "0.8111",
+              "0.8141",
+              "0.7983",
+              "0.8088",
+              "0.8241",
+              "0.8146"
+            ],
+            [
+              "Celeb-DF-v1",
+              "0.6238",
+              "0.6022",
+              "0.6607",
+              "0.7363",
+              "0.7052",
+              "0.7466",
+              "0.6734",
+              "0.7106",
+              "0.6860",
+              "0.7875",
+              "0.7188"
+            ],
+            [
+              "Celeb-DF-v2",
+              "0.6875",
+              "0.6080",
+              "0.6712",
+              "0.6684",
+              "0.7083",
+              "0.7345",
+              "0.6999",
+              "0.7216",
+              "0.7108",
+              "0.7548",
+              "0.7324"
+            ],
+            [
+              "DFDCP",
+              "0.6764",
+              "0.5734",
+              "0.6355",
+              "0.6737",
+              "0.7259",
+              "0.7019",
+              "0.7249",
+              "0.7149",
+              "0.7244",
+              "0.6991",
+              "0.7345"
+            ],
+            [
+              "DFDC",
+              "0.6862",
+              "0.5720",
+              "0.6932",
+              "0.6747",
+              "0.6938",
+              "0.6838",
+              "0.7024",
+              "0.6940",
+              "0.6838",
+              "0.7172",
+              "0.7072"
+            ],
+            [
+              "UADFV",
+              "0.8966",
+              "0.8714",
+              "0.9099",
+              "0.9072",
+              "0.9043",
+              "0.9163",
+              "0.8805",
+              "0.8975",
+              "0.9167",
+              "0.9110",
+              "0.9325"
+            ],
+            [
+              "rowAvg Avg AUC",
+              "0.7475",
+              "0.6401",
+              "0.7321",
+              "0.7621",
+              "0.7689",
+              "0.7672",
+              "0.7671",
+              "0.7683",
+              "topAUC 0.7708",
+              "topAUC 0.7858",
+              "topAUC 0.7786"
+            ],
+            [
+              "rowImp vs.\\ Xcept (\\%)",
+              "--",
+              "- 10.74",
+              "- 1.54",
+              "+ 1.46",
+              "+ 2.14",
+              "+ 1.97",
+              "+ 1.96",
+              "+ 2.08",
+              "+ 2.33",
+              "+ 3.83",
+              "+ 3.11"
+            ]
+          ],
+          "numbers": [
+            "3.5",
+            "1.15",
+            "3",
+            "3",
+            "4",
+            "3",
+            "2",
+            "1",
+            "2",
+            "2",
+            "2",
+            "-5",
+            "6",
+            "-8",
+            "9",
+            "-10",
+            "11",
+            "-12",
+            "4",
+            "0.9805",
+            "0.7135",
+            "0.9665",
+            "0.9765",
+            "0.9791",
+            "0.9770",
+            "0.9789",
+            "0.9662",
+            "0.9778",
+            "0.9761",
+            "0.9741",
+            "0.6248",
+            "0.6275",
+            "0.5506",
+            "0.6062",
+            "0.6062",
+            "0.5663",
+            "0.6629",
+            "0.6434",
+            "0.6581",
+            "0.6163",
+            "0.6150",
+            "0.8042",
+            "0.5524",
+            "0.7691",
+            "0.8535",
+            "0.8281",
+            "0.8111",
+            "0.8141",
+            "0.7983",
+            "0.8088",
+            "0.8241",
+            "0.8146",
+            "0.6238",
+            "0.6022",
+            "0.6607",
+            "0.7363",
+            "0.7052",
+            "0.7466",
+            "0.6734",
+            "0.7106",
+            "0.6860",
+            "0.7875",
+            "0.7188",
+            "0.6875",
+            "0.6080",
+            "0.6712",
+            "0.6684",
+            "0.7083",
+            "0.7345",
+            "0.6999",
+            "0.7216",
+            "0.7108",
+            "0.7548",
+            "0.7324",
+            "0.6764",
+            "0.5734",
+            "0.6355",
+            "0.6737",
+            "0.7259",
+            "0.7019",
+            "0.7249",
+            "0.7149",
+            "0.7244",
+            "0.6991",
+            "0.7345",
+            "0.6862",
+            "0.5720",
+            "0.6932",
+            "0.6747",
+            "0.6938",
+            "0.6838",
+            "0.7024",
+            "0.6940",
+            "0.6838",
+            "0.7172",
+            "0.7072",
+            "0.8966",
+            "0.8714",
+            "0.9099",
+            "0.9072",
+            "0.9043",
+            "0.9163",
+            "0.8805",
+            "0.8975",
+            "0.9167",
+            "0.9110",
+            "0.9325",
+            "0.7475",
+            "0.6401",
+            "0.7321",
+            "0.7621",
+            "0.7689",
+            "0.7672",
+            "0.7671",
+            "0.7683",
+            "0.7708",
+            "0.7858",
+            "0.7786",
+            "1",
+            "1",
+            "10.74",
+            "1",
+            "1.54",
+            "1",
+            "1.46",
+            "1",
+            "2.14",
+            "1",
+            "1.97",
+            "1",
+            "1.96",
+            "1",
+            "2.08",
+            "1",
+            "2.33",
+            "1",
+            "3.83",
+            "1",
+            "3.11"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "subsubsection",
+      "title": "Trained on DFDCP",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "Overall Results. Table [ref:tab:method_dfdcp] lists AUC scores for models trained on DFDCP (same number of videos as FF++ but broader real-world variability) and evaluated on eight benchmarks.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p002",
+          "text": "Fusion methods generalize best. Method 2 again produces the two strongest detectors: LFWS ( blue 0.7495 ), LFWL ( blue 0.7470 ).",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Method 2 again produces the two strongest detectors: LFWS ( blue 0.7495 ), LFWL ( blue 0.7470 )."
+            },
+            {
+              "value": "0.7495",
+              "context": "Method 2 again produces the two strongest detectors: LFWS ( blue 0.7495 ), LFWL ( blue 0.7470 )."
+            },
+            {
+              "value": "0.7470",
+              "context": "Method 2 again produces the two strongest detectors: LFWS ( blue 0.7495 ), LFWL ( blue 0.7470 )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p003",
+          "text": "Single-cue gains shrink, fusion gains grow. With changed dataset from FF++ to DFDCP, the relative improvements of F3Net/SRM change to –1.42 \\% / +1.59 \\% , whereas LFWS/LFWL rise to +4.44 \\% / +4.19 \\% . This indicates that single-cue detectors overfit to the specific artifacts present in the training set, whereas the learnable fusion block still discovers complementary structural and phase/texture evidence that transfers.",
+          "numbers": [
+            {
+              "value": "1.42",
+              "context": "With changed dataset from FF++ to DFDCP, the relative improvements of F3Net/SRM change to –1.42 \\% / +1.59 \\% , whereas LFWS/LFWL rise to +4.44 \\% / +4.19 \\% ."
+            },
+            {
+              "value": "+1.59",
+              "context": "With changed dataset from FF++ to DFDCP, the relative improvements of F3Net/SRM change to –1.42 \\% / +1.59 \\% , whereas LFWS/LFWL rise to +4.44 \\% / +4.19 \\% ."
+            },
+            {
+              "value": "+4.44",
+              "context": "With changed dataset from FF++ to DFDCP, the relative improvements of F3Net/SRM change to –1.42 \\% / +1.59 \\% , whereas LFWS/LFWL rise to +4.44 \\% / +4.19 \\% ."
+            },
+            {
+              "value": "+4.19",
+              "context": "With changed dataset from FF++ to DFDCP, the relative improvements of F3Net/SRM change to –1.42 \\% / +1.59 \\% , whereas LFWS/LFWL rise to +4.44 \\% / +4.19 \\% ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p004",
+          "text": "Superior cross-domain robustness. Although individual frequency-based baselines outperform the fusion models on certain datasets, the fusion block delivers the highest average AUC across all tests . This overall lead suggests that our method captures manipulation-invariant features that generalize across demographic variations and previously unseen forgery styles, rather than overfitting to dataset-specific artifacts.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p005",
+          "text": "When training datasets are matched in size but differ in style, the LFWS and LFWL models maintain or increase their performance advantage. This result demonstrates robustness that does not depend on the statistics of any single dataset.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s017_t001",
+          "caption": "Forgery detection AUC trained on DFDCP.",
+          "label": "tab:method_dfdcp",
+          "raw_latex": "\\begin{table*}[t]\n\\centering\n\\footnotesize\n\\setlength{\\tabcolsep}{3.5pt}\n\\renewcommand{\\arraystretch}{1.15}\n\\caption{\\textbf{Forgery detection AUC trained on DFDCP.}\nTop-3 average AUC values are highlighted in \\textbf{\\textcolor{topAUC}{deep blue}}.\nThe bottom row reports the relative change (\\%) in average AUC over the Xception baseline,\nillustrating the benefit of integrating handcrafted and fused features for cross-domain robustness.}\n\\label{tab:method_dfdcp}\n\\begin{tabular}{l YYYY YYY YY YY}\n\\toprule\n& \\multicolumn{4}{c}{\\cellcolor{grpA}\\textbf{Baseline CNNs}}\n& \\multicolumn{3}{c}{\\cellcolor{grpB}\\textbf{Frequency-based}}\n& \\multicolumn{2}{c}{\\cellcolor{grpC}\\textbf{Method 1}}\n& \\multicolumn{2}{c}{\\cellcolor{grpD}\\textbf{Method 2: Fusion}} \\\\\n\\cmidrule(lr){2-5}\\cmidrule(lr){6-8}\\cmidrule(lr){9-10}\\cmidrule(lr){11-12}\n\\textbf{Dataset}\n& {\\textbf{Xcept}} & {\\textbf{Meso4}} & {\\textbf{RNet34}} & {\\textbf{EffB4}}\n& {\\textbf{F3Net}} & {\\textbf{SRM}}  & {\\textbf{SPSL}}\n& {\\textbf{LBP}}   & {\\textbf{WDF}}\n& {\\textbf{LFWS}}  & {\\textbf{LFWL}} \\\\\n\\midrule\nDFDCP            & 0.9408 & 0.7937 & 0.9411 & 0.9313 & 0.9245 & 0.9380 & 0.9209 & 0.9213 & 0.9168 & 0.9262 & 0.9224 \\\\\n\\midrule\nDFDC             & 0.6744 & 0.5729 & 0.6334 & 0.6890 & 0.6612 & 0.6856 & 0.6809 & 0.6713 & 0.6882 & 0.7061 & 0.6716 \\\\\nFaceForensics++  & 0.6295 & 0.6132 & 0.6074 & 0.6462 & 0.6264 & 0.6404 & 0.6499 & 0.6274 & 0.6556 & 0.6464 & 0.6457 \\\\\nFaceShifter      & 0.4932 & 0.6246 & 0.4990 & 0.5419 & 0.5108 & 0.5237 & 0.5211 & 0.5519 & 0.5305 & 0.5561 & 0.5761 \\\\\nDFD              & 0.7401 & 0.6453 & 0.7004 & 0.7610 & 0.7062 & 0.7812 & 0.7515 & 0.7065 & 0.7294 & 0.7688 & 0.7385 \\\\\nCeleb-DF-v1      & 0.6996 & 0.6504 & 0.6066 & 0.6583 & 0.6497 & 0.6486 & 0.6565 & 0.7134 & 0.7181 & 0.7488 & 0.7659 \\\\\nCeleb-DF-v2      & 0.6873 & 0.6737 & 0.6928 & 0.6956 & 0.6812 & 0.7188 & 0.6797 & 0.7180 & 0.7297 & 0.7539 & 0.7651 \\\\\nUADFV            & 0.7757 & 0.8451 & 0.7710 & 0.8000 & 0.7669 & 0.8317 & 0.7937 & 0.8676 & 0.8749 & 0.8896 & 0.8903 \\\\\n\\midrule\n\\rowcolor{rowAvg}\n\\textbf{Avg AUC}\n& \\bfseries 0.7051 & \\bfseries 0.6774 & \\bfseries 0.6815 & \\bfseries 0.7154\n& \\bfseries 0.6909 & \\bfseries 0.7210 & \\bfseries 0.7068\n& \\bfseries 0.7222 & {\\bfseries\\color{topAUC} 0.7304}\n& {\\bfseries\\color{topAUC} 0.7495} & {\\bfseries\\color{topAUC} 0.7470} \\\\\n\\rowcolor{rowImp}\n\\textbf{$\\Delta$ vs.\\ Xcept (\\%)}\n& \\multicolumn{1}{c}{\\bfseries --}\n& \\multicolumn{1}{c}{\\bfseries $-$2.77}\n& \\multicolumn{1}{c}{\\bfseries $-$2.36}\n& \\multicolumn{1}{c}{\\bfseries $+$1.03}\n& \\multicolumn{1}{c}{\\bfseries $-$1.42}\n& \\multicolumn{1}{c}{\\bfseries $+$1.59}\n& \\multicolumn{1}{c}{\\bfseries $+$0.17}\n& \\multicolumn{1}{c}{\\bfseries $+$1.71}\n& \\multicolumn{1}{c}{\\bfseries $+$2.53}\n& \\multicolumn{1}{c}{\\bfseries $+$4.44}\n& \\multicolumn{1}{c}{\\bfseries $+$4.19} \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: Forgery detection AUC trained on DFDCP.\n4 c grpA Baseline CNNs | 3 c grpB Frequency-based | 2 c grpC Method 1 | 2 c grpD Method 2: Fusion\n(lr) 2-5 (lr) 6-8 (lr) 9-10 (lr) 11-12 Dataset | Xcept | Meso4 | RNet34 | EffB4 | F3Net | SRM | SPSL | LBP | WDF | LFWS | LFWL\nDFDCP | 0.9408 | 0.7937 | 0.9411 | 0.9313 | 0.9245 | 0.9380 | 0.9209 | 0.9213 | 0.9168 | 0.9262 | 0.9224\nDFDC | 0.6744 | 0.5729 | 0.6334 | 0.6890 | 0.6612 | 0.6856 | 0.6809 | 0.6713 | 0.6882 | 0.7061 | 0.6716\nFaceForensics++ | 0.6295 | 0.6132 | 0.6074 | 0.6462 | 0.6264 | 0.6404 | 0.6499 | 0.6274 | 0.6556 | 0.6464 | 0.6457\nFaceShifter | 0.4932 | 0.6246 | 0.4990 | 0.5419 | 0.5108 | 0.5237 | 0.5211 | 0.5519 | 0.5305 | 0.5561 | 0.5761\nDFD | 0.7401 | 0.6453 | 0.7004 | 0.7610 | 0.7062 | 0.7812 | 0.7515 | 0.7065 | 0.7294 | 0.7688 | 0.7385\nCeleb-DF-v1 | 0.6996 | 0.6504 | 0.6066 | 0.6583 | 0.6497 | 0.6486 | 0.6565 | 0.7134 | 0.7181 | 0.7488 | 0.7659\nCeleb-DF-v2 | 0.6873 | 0.6737 | 0.6928 | 0.6956 | 0.6812 | 0.7188 | 0.6797 | 0.7180 | 0.7297 | 0.7539 | 0.7651\nUADFV | 0.7757 | 0.8451 | 0.7710 | 0.8000 | 0.7669 | 0.8317 | 0.7937 | 0.8676 | 0.8749 | 0.8896 | 0.8903\nrowAvg Avg AUC | 0.7051 | 0.6774 | 0.6815 | 0.7154 | 0.6909 | 0.7210 | 0.7068 | 0.7222 | topAUC 0.7304 | topAUC 0.7495 | topAUC 0.7470\nrowImp vs.\\ Xcept (\\%) | -- | - 2.77 | - 2.36 | + 1.03 | - 1.42 | + 1.59 | + 0.17 | + 1.71 | + 2.53 | + 4.44 | + 4.19",
+          "rows": [
+            [
+              "4 c grpA Baseline CNNs",
+              "3 c grpB Frequency-based",
+              "2 c grpC Method 1",
+              "2 c grpD Method 2: Fusion"
+            ],
+            [
+              "(lr) 2-5 (lr) 6-8 (lr) 9-10 (lr) 11-12 Dataset",
+              "Xcept",
+              "Meso4",
+              "RNet34",
+              "EffB4",
+              "F3Net",
+              "SRM",
+              "SPSL",
+              "LBP",
+              "WDF",
+              "LFWS",
+              "LFWL"
+            ],
+            [
+              "DFDCP",
+              "0.9408",
+              "0.7937",
+              "0.9411",
+              "0.9313",
+              "0.9245",
+              "0.9380",
+              "0.9209",
+              "0.9213",
+              "0.9168",
+              "0.9262",
+              "0.9224"
+            ],
+            [
+              "DFDC",
+              "0.6744",
+              "0.5729",
+              "0.6334",
+              "0.6890",
+              "0.6612",
+              "0.6856",
+              "0.6809",
+              "0.6713",
+              "0.6882",
+              "0.7061",
+              "0.6716"
+            ],
+            [
+              "FaceForensics++",
+              "0.6295",
+              "0.6132",
+              "0.6074",
+              "0.6462",
+              "0.6264",
+              "0.6404",
+              "0.6499",
+              "0.6274",
+              "0.6556",
+              "0.6464",
+              "0.6457"
+            ],
+            [
+              "FaceShifter",
+              "0.4932",
+              "0.6246",
+              "0.4990",
+              "0.5419",
+              "0.5108",
+              "0.5237",
+              "0.5211",
+              "0.5519",
+              "0.5305",
+              "0.5561",
+              "0.5761"
+            ],
+            [
+              "DFD",
+              "0.7401",
+              "0.6453",
+              "0.7004",
+              "0.7610",
+              "0.7062",
+              "0.7812",
+              "0.7515",
+              "0.7065",
+              "0.7294",
+              "0.7688",
+              "0.7385"
+            ],
+            [
+              "Celeb-DF-v1",
+              "0.6996",
+              "0.6504",
+              "0.6066",
+              "0.6583",
+              "0.6497",
+              "0.6486",
+              "0.6565",
+              "0.7134",
+              "0.7181",
+              "0.7488",
+              "0.7659"
+            ],
+            [
+              "Celeb-DF-v2",
+              "0.6873",
+              "0.6737",
+              "0.6928",
+              "0.6956",
+              "0.6812",
+              "0.7188",
+              "0.6797",
+              "0.7180",
+              "0.7297",
+              "0.7539",
+              "0.7651"
+            ],
+            [
+              "UADFV",
+              "0.7757",
+              "0.8451",
+              "0.7710",
+              "0.8000",
+              "0.7669",
+              "0.8317",
+              "0.7937",
+              "0.8676",
+              "0.8749",
+              "0.8896",
+              "0.8903"
+            ],
+            [
+              "rowAvg Avg AUC",
+              "0.7051",
+              "0.6774",
+              "0.6815",
+              "0.7154",
+              "0.6909",
+              "0.7210",
+              "0.7068",
+              "0.7222",
+              "topAUC 0.7304",
+              "topAUC 0.7495",
+              "topAUC 0.7470"
+            ],
+            [
+              "rowImp vs.\\ Xcept (\\%)",
+              "--",
+              "- 2.77",
+              "- 2.36",
+              "+ 1.03",
+              "- 1.42",
+              "+ 1.59",
+              "+ 0.17",
+              "+ 1.71",
+              "+ 2.53",
+              "+ 4.44",
+              "+ 4.19"
+            ]
+          ],
+          "numbers": [
+            "3.5",
+            "1.15",
+            "3",
+            "4",
+            "3",
+            "2",
+            "1",
+            "2",
+            "2",
+            "2",
+            "-5",
+            "6",
+            "-8",
+            "9",
+            "-10",
+            "11",
+            "-12",
+            "4",
+            "0.9408",
+            "0.7937",
+            "0.9411",
+            "0.9313",
+            "0.9245",
+            "0.9380",
+            "0.9209",
+            "0.9213",
+            "0.9168",
+            "0.9262",
+            "0.9224",
+            "0.6744",
+            "0.5729",
+            "0.6334",
+            "0.6890",
+            "0.6612",
+            "0.6856",
+            "0.6809",
+            "0.6713",
+            "0.6882",
+            "0.7061",
+            "0.6716",
+            "0.6295",
+            "0.6132",
+            "0.6074",
+            "0.6462",
+            "0.6264",
+            "0.6404",
+            "0.6499",
+            "0.6274",
+            "0.6556",
+            "0.6464",
+            "0.6457",
+            "0.4932",
+            "0.6246",
+            "0.4990",
+            "0.5419",
+            "0.5108",
+            "0.5237",
+            "0.5211",
+            "0.5519",
+            "0.5305",
+            "0.5561",
+            "0.5761",
+            "0.7401",
+            "0.6453",
+            "0.7004",
+            "0.7610",
+            "0.7062",
+            "0.7812",
+            "0.7515",
+            "0.7065",
+            "0.7294",
+            "0.7688",
+            "0.7385",
+            "0.6996",
+            "0.6504",
+            "0.6066",
+            "0.6583",
+            "0.6497",
+            "0.6486",
+            "0.6565",
+            "0.7134",
+            "0.7181",
+            "0.7488",
+            "0.7659",
+            "0.6873",
+            "0.6737",
+            "0.6928",
+            "0.6956",
+            "0.6812",
+            "0.7188",
+            "0.6797",
+            "0.7180",
+            "0.7297",
+            "0.7539",
+            "0.7651",
+            "0.7757",
+            "0.8451",
+            "0.7710",
+            "0.8000",
+            "0.7669",
+            "0.8317",
+            "0.7937",
+            "0.8676",
+            "0.8749",
+            "0.8896",
+            "0.8903",
+            "0.7051",
+            "0.6774",
+            "0.6815",
+            "0.7154",
+            "0.6909",
+            "0.7210",
+            "0.7068",
+            "0.7222",
+            "0.7304",
+            "0.7495",
+            "0.7470",
+            "1",
+            "1",
+            "2.77",
+            "1",
+            "2.36",
+            "1",
+            "1.03",
+            "1",
+            "1.42",
+            "1",
+            "1.59",
+            "1",
+            "0.17",
+            "1",
+            "1.71",
+            "1",
+            "2.53",
+            "1",
+            "4.44",
+            "1",
+            "4.19"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "subsection",
+      "title": "Ablation Study: Frozen Fusion Block Transferability",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "We train LFWS and LFWL with Xception on FaceForensics++ (c23), freeze the fusion block, and attach it, without any retraining, to Meso-4 (MesoNet), ResNet-34, and EfficientNet-B4 (Tab. [ref:tab:auc_comparison_all]; Fig. [ref:fig:frozen_fusion_block]).",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "We train LFWS and LFWL with Xception on FaceForensics++ (c23), freeze the fusion block, and attach it, without any retraining, to Meso-4 (MesoNet), ResNet-34, and EfficientNet-B4 (Tab."
+            },
+            {
+              "value": "4",
+              "context": "We train LFWS and LFWL with Xception on FaceForensics++ (c23), freeze the fusion block, and attach it, without any retraining, to Meso-4 (MesoNet), ResNet-34, and EfficientNet-B4 (Tab."
+            },
+            {
+              "value": "34",
+              "context": "We train LFWS and LFWL with Xception on FaceForensics++ (c23), freeze the fusion block, and attach it, without any retraining, to Meso-4 (MesoNet), ResNet-34, and EfficientNet-B4 (Tab."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p002",
+          "text": "Backbone-wise analysis. The frozen fusion block trained on Xception is reused directly, isolating its cross-backbone generalization. While both LFWS and LFWL consistently improve performance across backbones (see Tab. [ref:tab:auc_comparison_all]), we focus on the LFWS results for clarity. Xception achieves the highest improvement, with an increase of 3.8 in area under the curve (AUC). The frozen block processes feature statistics identical to those present during training. ResNet-34 demonstrates a 2.7 increase in AUC. The initial 3×3 convolutional layers and residual connections maintain the integrated feature representation, facilitating effective block transfer. EfficientNet-B4 shows a 0.9 increase in AUC. Because squeeze-and-excitation (SE) layers already perform channel re-weighting , further gains are small and only matter when accuracy changes of less than 1\\% are significant. Meso-4 (MesoNet) achieves a 1.0 increase in AUC. While aggressive down-sampling reduces the effect of the extra channel, adding 292 parameters still helps edge models with fewer than five million parameters.",
+          "numbers": [
+            {
+              "value": "3.8",
+              "context": "Xception achieves the highest improvement, with an increase of 3.8 in area under the curve (AUC)."
+            },
+            {
+              "value": "34",
+              "context": "ResNet-34 demonstrates a 2.7 increase in AUC."
+            },
+            {
+              "value": "2.7",
+              "context": "ResNet-34 demonstrates a 2.7 increase in AUC."
+            },
+            {
+              "value": "3",
+              "context": "The initial 3×3 convolutional layers and residual connections maintain the integrated feature representation, facilitating effective block transfer."
+            },
+            {
+              "value": "3",
+              "context": "The initial 3×3 convolutional layers and residual connections maintain the integrated feature representation, facilitating effective block transfer."
+            },
+            {
+              "value": "0.9",
+              "context": "EfficientNet-B4 shows a 0.9 increase in AUC."
+            },
+            {
+              "value": "1",
+              "context": "Because squeeze-and-excitation (SE) layers already perform channel re-weighting , further gains are small and only matter when accuracy changes of less than 1\\% are significant."
+            },
+            {
+              "value": "4",
+              "context": "Meso-4 (MesoNet) achieves a 1.0 increase in AUC."
+            },
+            {
+              "value": "1.0",
+              "context": "Meso-4 (MesoNet) achieves a 1.0 increase in AUC."
+            },
+            {
+              "value": "292",
+              "context": "While aggressive down-sampling reduces the effect of the extra channel, adding 292 parameters still helps edge models with fewer than five million parameters."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p003",
+          "text": "The frozen fusion block is transferable across architectures, with the largest relative gains observed on mid-depth convolutional neural networks such as Xception and ResNet-34. These networks retain sufficient capacity to utilize an additional handcrafted channel without significantly increasing model size.",
+          "numbers": [
+            {
+              "value": "34",
+              "context": "The frozen fusion block is transferable across architectures, with the largest relative gains observed on mid-depth convolutional neural networks such as Xception and ResNet-34."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s018_t001",
+          "caption": "AUC comparison across alternative backbones.",
+          "label": "tab:auc_comparison_all",
+          "raw_latex": "\\begin{table*}[t]\n\\centering\n\\scriptsize\n\\setlength{\\tabcolsep}{3pt}\n\\renewcommand{\\arraystretch}{1.05}\n\\caption{\\textbf{AUC comparison across alternative backbones.}\nBaseline backbones without additional features are included for reference.\nThe bottom two rows summarize the average AUC across all datasets and the relative change (\\%)\nover each backbone's baseline, demonstrating the added value of incorporating handcrafted features\nthrough the (frozen) fusion block.}\n\\label{tab:auc_comparison_all}\n\\begin{tabular}{l YYYY YYYY YYYY}\n\\toprule\n& \\multicolumn{4}{c}{\\cellcolor{grpA}\\textbf{Baseline}}\n& \\multicolumn{4}{c}{\\cellcolor{grpC}\\textbf{LFWL (frozen)}}\n& \\multicolumn{4}{c}{\\cellcolor{grpD}\\textbf{LFWS (frozen)}} \\\\\n\\cmidrule(lr){2-5}\\cmidrule(lr){6-9}\\cmidrule(lr){10-13}\n\\textbf{Dataset}\n& {\\textbf{Xcept}} & {\\textbf{EffB4}} & {\\textbf{RNet34}} & {\\textbf{Meso4}}\n& {\\textbf{Xcept}} & {\\textbf{EffB4}} & {\\textbf{RNet34}} & {\\textbf{Meso4}}\n& {\\textbf{Xcept}} & {\\textbf{EffB4}} & {\\textbf{RNet34}} & {\\textbf{Meso4}} \\\\\n\\midrule\nFaceForensics++ & 0.9805 & 0.9765 & 0.9665 & 0.7135 & 0.9741 & 0.9787 & 0.9605 & 0.6922 & 0.9761 & 0.9801 & 0.9616 & 0.6653 \\\\\n\\midrule\nFaceShifter     & 0.6248 & 0.6062 & 0.5506 & 0.6275 & 0.6150 & 0.6002 & 0.5986 & 0.5904 & 0.6163 & 0.6381 & 0.6006 & 0.6031 \\\\\nDFD             & 0.8042 & 0.8535 & 0.7691 & 0.5524 & 0.8146 & 0.8387 & 0.7996 & 0.5671 & 0.8241 & 0.8385 & 0.7699 & 0.6235 \\\\\nCeleb-DF-v1     & 0.6238 & 0.7363 & 0.6607 & 0.6022 & 0.7188 & 0.7262 & 0.7836 & 0.5383 & 0.7875 & 0.7238 & 0.7830 & 0.6310 \\\\\nCeleb-DF-v2     & 0.6875 & 0.6684 & 0.6712 & 0.6080 & 0.7324 & 0.7430 & 0.7638 & 0.6135 & 0.7548 & 0.6958 & 0.7238 & 0.6175 \\\\\nDFDCP           & 0.6764 & 0.6737 & 0.6355 & 0.5734 & 0.7345 & 0.7078 & 0.6752 & 0.6744 & 0.6991 & 0.6753 & 0.6639 & 0.6255 \\\\\nDFDC            & 0.6862 & 0.6747 & 0.6932 & 0.5720 & 0.7072 & 0.6980 & 0.6610 & 0.5886 & 0.7172 & 0.6930 & 0.6527 & 0.5701 \\\\\nUADFV           & 0.8966 & 0.9072 & 0.9099 & 0.8714 & 0.9325 & 0.9454 & 0.8983 & 0.8691 & 0.9110 & 0.9205 & 0.9149 & 0.8637 \\\\\n\\midrule\n\\rowcolor{rowAvg}\n\\textbf{Avg AUC}\n& \\bfseries 0.7475 & \\bfseries 0.7621 & \\bfseries 0.7321 & \\bfseries 0.6401\n& \\bfseries 0.7786 & \\bfseries 0.7798 & \\bfseries 0.7676 & \\bfseries 0.6417\n& \\bfseries 0.7858 & \\bfseries 0.7706 & \\bfseries 0.7588 & \\bfseries 0.6500 \\\\\n\\rowcolor{rowImp}\n\\textbf{$\\Delta$ vs.\\ Baseline (\\%)}\n& \\multicolumn{1}{c}{\\bfseries --}\n& \\multicolumn{1}{c}{\\bfseries --}\n& \\multicolumn{1}{c}{\\bfseries --}\n& \\multicolumn{1}{c}{\\bfseries --}\n& \\multicolumn{1}{c}{\\bfseries $+$3.11}\n& \\multicolumn{1}{c}{\\bfseries $+$1.77}\n& \\multicolumn{1}{c}{\\bfseries $+$3.55}\n& \\multicolumn{1}{c}{\\bfseries $+$0.16}\n& \\multicolumn{1}{c}{\\bfseries $+$3.83}\n& \\multicolumn{1}{c}{\\bfseries $+$0.85}\n& \\multicolumn{1}{c}{\\bfseries $+$2.67}\n& \\multicolumn{1}{c}{\\bfseries $+$0.99} \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: AUC comparison across alternative backbones.\n4 c grpA Baseline | 4 c grpC LFWL (frozen) | 4 c grpD LFWS (frozen)\n(lr) 2-5 (lr) 6-9 (lr) 10-13 Dataset | Xcept | EffB4 | RNet34 | Meso4 | Xcept | EffB4 | RNet34 | Meso4 | Xcept | EffB4 | RNet34 | Meso4\nFaceForensics++ | 0.9805 | 0.9765 | 0.9665 | 0.7135 | 0.9741 | 0.9787 | 0.9605 | 0.6922 | 0.9761 | 0.9801 | 0.9616 | 0.6653\nFaceShifter | 0.6248 | 0.6062 | 0.5506 | 0.6275 | 0.6150 | 0.6002 | 0.5986 | 0.5904 | 0.6163 | 0.6381 | 0.6006 | 0.6031\nDFD | 0.8042 | 0.8535 | 0.7691 | 0.5524 | 0.8146 | 0.8387 | 0.7996 | 0.5671 | 0.8241 | 0.8385 | 0.7699 | 0.6235\nCeleb-DF-v1 | 0.6238 | 0.7363 | 0.6607 | 0.6022 | 0.7188 | 0.7262 | 0.7836 | 0.5383 | 0.7875 | 0.7238 | 0.7830 | 0.6310\nCeleb-DF-v2 | 0.6875 | 0.6684 | 0.6712 | 0.6080 | 0.7324 | 0.7430 | 0.7638 | 0.6135 | 0.7548 | 0.6958 | 0.7238 | 0.6175\nDFDCP | 0.6764 | 0.6737 | 0.6355 | 0.5734 | 0.7345 | 0.7078 | 0.6752 | 0.6744 | 0.6991 | 0.6753 | 0.6639 | 0.6255\nDFDC | 0.6862 | 0.6747 | 0.6932 | 0.5720 | 0.7072 | 0.6980 | 0.6610 | 0.5886 | 0.7172 | 0.6930 | 0.6527 | 0.5701\nUADFV | 0.8966 | 0.9072 | 0.9099 | 0.8714 | 0.9325 | 0.9454 | 0.8983 | 0.8691 | 0.9110 | 0.9205 | 0.9149 | 0.8637\nrowAvg Avg AUC | 0.7475 | 0.7621 | 0.7321 | 0.6401 | 0.7786 | 0.7798 | 0.7676 | 0.6417 | 0.7858 | 0.7706 | 0.7588 | 0.6500\nrowImp vs.\\ Baseline (\\%) | -- | -- | -- | -- | + 3.11 | + 1.77 | + 3.55 | + 0.16 | + 3.83 | + 0.85 | + 2.67 | + 0.99",
+          "rows": [
+            [
+              "4 c grpA Baseline",
+              "4 c grpC LFWL (frozen)",
+              "4 c grpD LFWS (frozen)"
+            ],
+            [
+              "(lr) 2-5 (lr) 6-9 (lr) 10-13 Dataset",
+              "Xcept",
+              "EffB4",
+              "RNet34",
+              "Meso4",
+              "Xcept",
+              "EffB4",
+              "RNet34",
+              "Meso4",
+              "Xcept",
+              "EffB4",
+              "RNet34",
+              "Meso4"
+            ],
+            [
+              "FaceForensics++",
+              "0.9805",
+              "0.9765",
+              "0.9665",
+              "0.7135",
+              "0.9741",
+              "0.9787",
+              "0.9605",
+              "0.6922",
+              "0.9761",
+              "0.9801",
+              "0.9616",
+              "0.6653"
+            ],
+            [
+              "FaceShifter",
+              "0.6248",
+              "0.6062",
+              "0.5506",
+              "0.6275",
+              "0.6150",
+              "0.6002",
+              "0.5986",
+              "0.5904",
+              "0.6163",
+              "0.6381",
+              "0.6006",
+              "0.6031"
+            ],
+            [
+              "DFD",
+              "0.8042",
+              "0.8535",
+              "0.7691",
+              "0.5524",
+              "0.8146",
+              "0.8387",
+              "0.7996",
+              "0.5671",
+              "0.8241",
+              "0.8385",
+              "0.7699",
+              "0.6235"
+            ],
+            [
+              "Celeb-DF-v1",
+              "0.6238",
+              "0.7363",
+              "0.6607",
+              "0.6022",
+              "0.7188",
+              "0.7262",
+              "0.7836",
+              "0.5383",
+              "0.7875",
+              "0.7238",
+              "0.7830",
+              "0.6310"
+            ],
+            [
+              "Celeb-DF-v2",
+              "0.6875",
+              "0.6684",
+              "0.6712",
+              "0.6080",
+              "0.7324",
+              "0.7430",
+              "0.7638",
+              "0.6135",
+              "0.7548",
+              "0.6958",
+              "0.7238",
+              "0.6175"
+            ],
+            [
+              "DFDCP",
+              "0.6764",
+              "0.6737",
+              "0.6355",
+              "0.5734",
+              "0.7345",
+              "0.7078",
+              "0.6752",
+              "0.6744",
+              "0.6991",
+              "0.6753",
+              "0.6639",
+              "0.6255"
+            ],
+            [
+              "DFDC",
+              "0.6862",
+              "0.6747",
+              "0.6932",
+              "0.5720",
+              "0.7072",
+              "0.6980",
+              "0.6610",
+              "0.5886",
+              "0.7172",
+              "0.6930",
+              "0.6527",
+              "0.5701"
+            ],
+            [
+              "UADFV",
+              "0.8966",
+              "0.9072",
+              "0.9099",
+              "0.8714",
+              "0.9325",
+              "0.9454",
+              "0.8983",
+              "0.8691",
+              "0.9110",
+              "0.9205",
+              "0.9149",
+              "0.8637"
+            ],
+            [
+              "rowAvg Avg AUC",
+              "0.7475",
+              "0.7621",
+              "0.7321",
+              "0.6401",
+              "0.7786",
+              "0.7798",
+              "0.7676",
+              "0.6417",
+              "0.7858",
+              "0.7706",
+              "0.7588",
+              "0.6500"
+            ],
+            [
+              "rowImp vs.\\ Baseline (\\%)",
+              "--",
+              "--",
+              "--",
+              "--",
+              "+ 3.11",
+              "+ 1.77",
+              "+ 3.55",
+              "+ 0.16",
+              "+ 3.83",
+              "+ 0.85",
+              "+ 2.67",
+              "+ 0.99"
+            ]
+          ],
+          "numbers": [
+            "3",
+            "1.05",
+            "4",
+            "4",
+            "4",
+            "2",
+            "-5",
+            "6",
+            "-9",
+            "10",
+            "-13",
+            "4",
+            "4",
+            "4",
+            "0.9805",
+            "0.9765",
+            "0.9665",
+            "0.7135",
+            "0.9741",
+            "0.9787",
+            "0.9605",
+            "0.6922",
+            "0.9761",
+            "0.9801",
+            "0.9616",
+            "0.6653",
+            "0.6248",
+            "0.6062",
+            "0.5506",
+            "0.6275",
+            "0.6150",
+            "0.6002",
+            "0.5986",
+            "0.5904",
+            "0.6163",
+            "0.6381",
+            "0.6006",
+            "0.6031",
+            "0.8042",
+            "0.8535",
+            "0.7691",
+            "0.5524",
+            "0.8146",
+            "0.8387",
+            "0.7996",
+            "0.5671",
+            "0.8241",
+            "0.8385",
+            "0.7699",
+            "0.6235",
+            "0.6238",
+            "0.7363",
+            "0.6607",
+            "0.6022",
+            "0.7188",
+            "0.7262",
+            "0.7836",
+            "0.5383",
+            "0.7875",
+            "0.7238",
+            "0.7830",
+            "0.6310",
+            "0.6875",
+            "0.6684",
+            "0.6712",
+            "0.6080",
+            "0.7324",
+            "0.7430",
+            "0.7638",
+            "0.6135",
+            "0.7548",
+            "0.6958",
+            "0.7238",
+            "0.6175",
+            "0.6764",
+            "0.6737",
+            "0.6355",
+            "0.5734",
+            "0.7345",
+            "0.7078",
+            "0.6752",
+            "0.6744",
+            "0.6991",
+            "0.6753",
+            "0.6639",
+            "0.6255",
+            "0.6862",
+            "0.6747",
+            "0.6932",
+            "0.5720",
+            "0.7072",
+            "0.6980",
+            "0.6610",
+            "0.5886",
+            "0.7172",
+            "0.6930",
+            "0.6527",
+            "0.5701",
+            "0.8966",
+            "0.9072",
+            "0.9099",
+            "0.8714",
+            "0.9325",
+            "0.9454",
+            "0.8983",
+            "0.8691",
+            "0.9110",
+            "0.9205",
+            "0.9149",
+            "0.8637",
+            "0.7475",
+            "0.7621",
+            "0.7321",
+            "0.6401",
+            "0.7786",
+            "0.7798",
+            "0.7676",
+            "0.6417",
+            "0.7858",
+            "0.7706",
+            "0.7588",
+            "0.6500",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "3.11",
+            "1",
+            "1.77",
+            "1",
+            "3.55",
+            "1",
+            "0.16",
+            "1",
+            "3.83",
+            "1",
+            "0.85",
+            "1",
+            "2.67",
+            "1",
+            "0.99"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "section",
+      "title": "Discussion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s019_p001",
+          "text": "Lightweight fusion vs.\\ direct concatenation. Appending handcrafted feature maps directly to RGB (Method 1) already raises AUC over a vanilla CNN, but our lightweight block (Method 2) consistently does better while adding fewer parameters. The key difference is that Method 2 first compresses two handcrafted maps into a single learned channel and then concatenates it with RGB, preserving the original 4-channel input shape. Across eight benchmarks, Method 2 delivers the highest average AUC, indicating that learned mixing of complementary cues is superior to na\\\"ive stacking. Both fusion variants (LFWL: WDF + LBP; LFWS: WDF + phase channel) surpass their Method 1 counterparts, confirming that the gain stems from better feature synergy rather than model capacity.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Appending handcrafted feature maps directly to RGB (Method 1) already raises AUC over a vanilla CNN, but our lightweight block (Method 2) consistently does better while adding fewer parameters."
+            },
+            {
+              "value": "2",
+              "context": "Appending handcrafted feature maps directly to RGB (Method 1) already raises AUC over a vanilla CNN, but our lightweight block (Method 2) consistently does better while adding fewer parameters."
+            },
+            {
+              "value": "2",
+              "context": "The key difference is that Method 2 first compresses two handcrafted maps into a single learned channel and then concatenates it with RGB, preserving the original 4-channel input shape."
+            },
+            {
+              "value": "4",
+              "context": "The key difference is that Method 2 first compresses two handcrafted maps into a single learned channel and then concatenates it with RGB, preserving the original 4-channel input shape."
+            },
+            {
+              "value": "2",
+              "context": "Across eight benchmarks, Method 2 delivers the highest average AUC, indicating that learned mixing of complementary cues is superior to na\\\"ive stacking."
+            },
+            {
+              "value": "1",
+              "context": "Both fusion variants (LFWL: WDF + LBP; LFWS: WDF + phase channel) surpass their Method 1 counterparts, confirming that the gain stems from better feature synergy rather than model capacity."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p002",
+          "text": "Why does fusion generalize better than single-cue detectors? A useful lens is the change in the relative improvement of single-cue baselines vs.\\ fusion when the training set shifts from FF++ to DFDCP. F3Net's relative gain drops from +2.14\\% to -1.42\\% and SRM's from +1.97\\% to +1.59\\% , whereas LFWS/LFWL rise from +3.83\\%/+3.11\\% to +4.44\\%/+4.19\\% . Single-cue detectors appear to latch onto artifacts specific to the training set, while the lightweight fusion block continues to discover complementary evidence (low-frequency structure combined with either phase or local micro-texture) that transfers across domains.",
+          "numbers": [
+            {
+              "value": "+2.14",
+              "context": "F3Net's relative gain drops from +2.14\\% to -1.42\\% and SRM's from +1.97\\% to +1.59\\% , whereas LFWS/LFWL rise from +3.83\\%/+3.11\\% to +4.44\\%/+4.19\\% ."
+            },
+            {
+              "value": "-1.42",
+              "context": "F3Net's relative gain drops from +2.14\\% to -1.42\\% and SRM's from +1.97\\% to +1.59\\% , whereas LFWS/LFWL rise from +3.83\\%/+3.11\\% to +4.44\\%/+4.19\\% ."
+            },
+            {
+              "value": "+1.97",
+              "context": "F3Net's relative gain drops from +2.14\\% to -1.42\\% and SRM's from +1.97\\% to +1.59\\% , whereas LFWS/LFWL rise from +3.83\\%/+3.11\\% to +4.44\\%/+4.19\\% ."
+            },
+            {
+              "value": "+1.59",
+              "context": "F3Net's relative gain drops from +2.14\\% to -1.42\\% and SRM's from +1.97\\% to +1.59\\% , whereas LFWS/LFWL rise from +3.83\\%/+3.11\\% to +4.44\\%/+4.19\\% ."
+            },
+            {
+              "value": "+3.83",
+              "context": "F3Net's relative gain drops from +2.14\\% to -1.42\\% and SRM's from +1.97\\% to +1.59\\% , whereas LFWS/LFWL rise from +3.83\\%/+3.11\\% to +4.44\\%/+4.19\\% ."
+            },
+            {
+              "value": "+3.11",
+              "context": "F3Net's relative gain drops from +2.14\\% to -1.42\\% and SRM's from +1.97\\% to +1.59\\% , whereas LFWS/LFWL rise from +3.83\\%/+3.11\\% to +4.44\\%/+4.19\\% ."
+            },
+            {
+              "value": "+4.44",
+              "context": "F3Net's relative gain drops from +2.14\\% to -1.42\\% and SRM's from +1.97\\% to +1.59\\% , whereas LFWS/LFWL rise from +3.83\\%/+3.11\\% to +4.44\\%/+4.19\\% ."
+            },
+            {
+              "value": "+4.19",
+              "context": "F3Net's relative gain drops from +2.14\\% to -1.42\\% and SRM's from +1.97\\% to +1.59\\% , whereas LFWS/LFWL rise from +3.83\\%/+3.11\\% to +4.44\\%/+4.19\\% ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p003",
+          "text": "Where do the fused models look? (Grad-CAM) Figure [ref:fig:gradcam] shows model attention on a forged frame. Xception attends broadly to the nose and mouth; SPSL focuses on phase artifacts near the jaw; LBP highlights fine-grained textures around the lips; and WDF concentrates on the face boundary and hairline, where deepfake blending often introduces lighting and color inconsistencies. The fusion variants (LFWS, LFWL) yield more balanced and focused attention across these discriminative regions, suggesting that the 1 1 mixer integrates rather than averages the underlying cues.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "The fusion variants (LFWS, LFWL) yield more balanced and focused attention across these discriminative regions, suggesting that the 1 1 mixer integrates rather than averages the underlying cues."
+            },
+            {
+              "value": "1",
+              "context": "The fusion variants (LFWS, LFWL) yield more balanced and focused attention across these discriminative regions, suggesting that the 1 1 mixer integrates rather than averages the underlying cues."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p004",
+          "text": "Transferability of the frozen block. The frozen-block experiment (Section [ref:subsec:frozen_block]) further indicates that the mixer learns architecture-agnostic statistics: a block trained once with Xception on FF++ lifts AUC on Meso-4, ResNet-34, and EfficientNet-B4 without any fine-tuning. The largest relative gains appear in mid-depth networks (Xception, ResNet-34), which have enough capacity to exploit the extra channel without the diminishing returns observed on deeper EfficientNet-B4. A single, once-trained mixer therefore generalizes broadly across both datasets and backbones.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "The frozen-block experiment (Section [ref:subsec:frozen_block]) further indicates that the mixer learns architecture-agnostic statistics: a block trained once with Xception on FF++ lifts AUC on Meso-4, ResNet-34, and EfficientNet-B4 without any fine-tuning."
+            },
+            {
+              "value": "34",
+              "context": "The frozen-block experiment (Section [ref:subsec:frozen_block]) further indicates that the mixer learns architecture-agnostic statistics: a block trained once with Xception on FF++ lifts AUC on Meso-4, ResNet-34, and EfficientNet-B4 without any fine-tuning."
+            },
+            {
+              "value": "34",
+              "context": "The largest relative gains appear in mid-depth networks (Xception, ResNet-34), which have enough capacity to exploit the extra channel without the diminishing returns observed on deeper EfficientNet-B4."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s020",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s020_p001",
+          "text": "We presented a lightweight fusion block that combines two handcrafted streams, WDF together with either LBP (LFWL) or the SPSL-derived phase channel (LFWS), into a single learned channel that is concatenated with RGB before being passed to a standard CNN backbone. The block adds only 292 parameters to a 21.9M-parameter Xception ( <\\!0.0014\\% overhead), keeping the overall model smaller than F3Net (22.5M) and less than half the size of SRM (55.3M).",
+          "numbers": [
+            {
+              "value": "292",
+              "context": "The block adds only 292 parameters to a 21.9M-parameter Xception ( <\\!0.0014\\% overhead), keeping the overall model smaller than F3Net (22.5M) and less than half the size of SRM (55.3M)."
+            },
+            {
+              "value": "21.9",
+              "context": "The block adds only 292 parameters to a 21.9M-parameter Xception ( <\\!0.0014\\% overhead), keeping the overall model smaller than F3Net (22.5M) and less than half the size of SRM (55.3M)."
+            },
+            {
+              "value": "0.0014",
+              "context": "The block adds only 292 parameters to a 21.9M-parameter Xception ( <\\!0.0014\\% overhead), keeping the overall model smaller than F3Net (22.5M) and less than half the size of SRM (55.3M)."
+            },
+            {
+              "value": "22.5",
+              "context": "The block adds only 292 parameters to a 21.9M-parameter Xception ( <\\!0.0014\\% overhead), keeping the overall model smaller than F3Net (22.5M) and less than half the size of SRM (55.3M)."
+            },
+            {
+              "value": "55.3",
+              "context": "The block adds only 292 parameters to a 21.9M-parameter Xception ( <\\!0.0014\\% overhead), keeping the overall model smaller than F3Net (22.5M) and less than half the size of SRM (55.3M)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p002",
+          "text": "Despite this minimal cost, the two fused detectors achieve the highest average AUC among the eight detectors compared on eight public benchmarks, raising AUC from 74.8\\% to 78.6\\% when trained on FaceForensics++ and from 70.5\\% to 74.9\\% when trained on DFDC-Preview (gains of +3.8\\% and +4.4\\% over the Xception baseline). The block is also transferable: once trained with Xception, the frozen mixer improves Meso-4, ResNet-34, and EfficientNet-B4 with no retraining.",
+          "numbers": [
+            {
+              "value": "74.8",
+              "context": "Despite this minimal cost, the two fused detectors achieve the highest average AUC among the eight detectors compared on eight public benchmarks, raising AUC from 74.8\\% to 78.6\\% when trained on FaceForensics++ and from 70.5\\% to 74.9\\% when trained on DFDC-Preview (gains of +3.8\\% and +4.4\\% over the Xception baseline)."
+            },
+            {
+              "value": "78.6",
+              "context": "Despite this minimal cost, the two fused detectors achieve the highest average AUC among the eight detectors compared on eight public benchmarks, raising AUC from 74.8\\% to 78.6\\% when trained on FaceForensics++ and from 70.5\\% to 74.9\\% when trained on DFDC-Preview (gains of +3.8\\% and +4.4\\% over the Xception baseline)."
+            },
+            {
+              "value": "70.5",
+              "context": "Despite this minimal cost, the two fused detectors achieve the highest average AUC among the eight detectors compared on eight public benchmarks, raising AUC from 74.8\\% to 78.6\\% when trained on FaceForensics++ and from 70.5\\% to 74.9\\% when trained on DFDC-Preview (gains of +3.8\\% and +4.4\\% over the Xception baseline)."
+            },
+            {
+              "value": "74.9",
+              "context": "Despite this minimal cost, the two fused detectors achieve the highest average AUC among the eight detectors compared on eight public benchmarks, raising AUC from 74.8\\% to 78.6\\% when trained on FaceForensics++ and from 70.5\\% to 74.9\\% when trained on DFDC-Preview (gains of +3.8\\% and +4.4\\% over the Xception baseline)."
+            },
+            {
+              "value": "+3.8",
+              "context": "Despite this minimal cost, the two fused detectors achieve the highest average AUC among the eight detectors compared on eight public benchmarks, raising AUC from 74.8\\% to 78.6\\% when trained on FaceForensics++ and from 70.5\\% to 74.9\\% when trained on DFDC-Preview (gains of +3.8\\% and +4.4\\% over the Xception baseline)."
+            },
+            {
+              "value": "+4.4",
+              "context": "Despite this minimal cost, the two fused detectors achieve the highest average AUC among the eight detectors compared on eight public benchmarks, raising AUC from 74.8\\% to 78.6\\% when trained on FaceForensics++ and from 70.5\\% to 74.9\\% when trained on DFDC-Preview (gains of +3.8\\% and +4.4\\% over the Xception baseline)."
+            },
+            {
+              "value": "4",
+              "context": "The block is also transferable: once trained with Xception, the frozen mixer improves Meso-4, ResNet-34, and EfficientNet-B4 with no retraining."
+            },
+            {
+              "value": "34",
+              "context": "The block is also transferable: once trained with Xception, the frozen mixer improves Meso-4, ResNet-34, and EfficientNet-B4 with no retraining."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p003",
+          "text": "Taken together, these results suggest that carefully paired handcrafted features, combined through a minimal learnable mixer, can match or exceed the cross-domain robustness of much larger frequency-based detectors. We see this as evidence for reconsidering scale-driven design choices in face video forgery detection and as a starting point for richer but still lightweight fusion strategies, including more than two streams, attention-based mixing, and learned per-pixel weights.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s021",
+      "level": "section",
+      "title": "Limitations",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s021_p001",
+          "text": "We note several limitations of this study. (i) Single-seed runs. All results are reported from a single training run with a fixed random seed (1024); we did not measure run-to-run variance, so reported gains should be interpreted as point estimates rather than statistically validated effects. (ii) Restricted comparison set. We deliberately focus on frequency-aware detectors and standard CNN backbones available in DeepfakeBench, since the central question is how complementary handcrafted cues can be combined within a classical CNN framework. We do not compare against transformer-based, self-supervised, or disentanglement-based methods (e.g., UCF); claims about competitiveness should be read relative to this comparison set. (iii) Training-set scale. We train on FaceForensics++ (c23) and DFDC-Preview rather than the full DFDC dataset, due to compute constraints, which may limit the strength of generalization claims. (iv) Pairwise fusion only. Our fusion is restricted to pairwise combinations of WDF (low-frequency structure) with one complementary cue (phase or local micro-texture); whether richer fusion strategies (more streams, attention-based mixing, learned per-pixel weights) would yield further gains is left to future work.",
+          "numbers": [
+            {
+              "value": "1024",
+              "context": "All results are reported from a single training run with a fixed random seed (1024); we did not measure run-to-run variance, so reported gains should be interpreted as point estimates rather than statistically validated effects."
+            },
+            {
+              "value": "3",
+              "context": "We train on FaceForensics++ (c23) and DFDC-Preview rather than the full DFDC dataset, due to compute constraints, which may limit the strength of generalization claims."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s011",
+    "s012",
+    "s013",
+    "s014",
+    "s015",
+    "s016",
+    "s017",
+    "s018"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 21,
+    "result_section_count": 8,
+    "paragraph_count": 65,
+    "table_count": 3,
+    "equation_count": 1,
+    "number_mention_count": 150
+  }
+}

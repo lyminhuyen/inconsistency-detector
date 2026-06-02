@@ -1,0 +1,2144 @@
+{
+  "paper_id": "2605.14736v2",
+  "metadata": {
+    "arxiv_id": "2605.14736v2",
+    "title": "IsoNet: Spatially-aware audio-visual target speech extraction in complex acoustic environments",
+    "authors": [
+      "Dinanath Padhya",
+      "Sajen Maharjan",
+      "Binita Adhikari",
+      "Ishwor Raj Pokharel"
+    ],
+    "published": "2026-05-14T12:00:13Z",
+    "updated": "2026-05-15T13:21:30Z",
+    "summary": "Target speech extraction remains difficult for compact devices because monaural neural models lack spatial evidence and classical beamformers lose resolving power when the microphone aperture is only a few centimetres. We present IsoNet, a user-selectable audio-visual target speech extraction system for a compact 4-microphone array. IsoNet combines complex multi-channel STFT features, GCC-PHAT spatial cues, face-conditioned visual embeddings, and auxiliary direction-of-arrival supervision inside a U-Net mask estimation network. Three curriculum variants were trained on 25,000 simulated VoxCeleb mixtures with progressively difficult SNR regimes. On a hard test set spanning -1 to 10 dB SNR, IsoNet-CL1 achieves 9.31 dB SI-SDR, a 4.85 dB improvement over the mixture, with PESQ 2.13 and STOI 0.84. Oracle delay-and-sum and MVDR beamformers degrade the same mixtures by 4.82 dB and 6.08 dB SI-SDRi, respectively, showing that the proposed learned multimodal conditioning solves a regime where conventional spatial filtering is ineffective. Ablation studies show consistent gains from visual conditioning, GCC-PHAT features, and extended delay-bin encoding. The results establish a compact-array, face-selectable speech extraction baseline under controlled simulation and identify the remaining barriers to real deployment, especially phase reconstruction, multi-interferer mixtures, and simulation-to-real transfer.",
+    "categories": [
+      "cs.SD",
+      "cs.LG"
+    ],
+    "primary_category": "cs.SD",
+    "pdf_url": "https://arxiv.org/pdf/2605.14736v2",
+    "abs_url": "https://arxiv.org/abs/2605.14736v2",
+    "source_url": "https://arxiv.org/e-print/2605.14736",
+    "matched_query": "cat:cs.LG AND all:\"ablation study\"",
+    "candidate_score": 6,
+    "matched_keywords": [
+      "ablation",
+      "results",
+      "table"
+    ]
+  },
+  "source_archive": "paper_collection/source/2605.14736v2.tar.gz",
+  "main_tex": "isonet_ieee.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Human listeners routinely attend to one voice while suppressing competing talkers, a perceptual ability known as the cocktail party effect . This ability depends on more than acoustic energy. The listener combines binaural timing, room context, head motion, face visibility, and lip movement to decide which source should be attended. Computational systems still struggle with this setting, particularly when the device has a compact microphone array and the target is selected by a user rather than determined by a blind separation model.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "The practical need is clear. Voice assistants, meeting devices, augmented reality headsets, hearing support tools, robots, and camera-equipped embedded systems all require selective listening in everyday reverberant spaces. A natural interaction is select-to-listen: the user chooses a visible speaker, and the system enhances that speaker while suppressing others. This formulation differs from blind speech separation because the output must correspond to a specific visible target. It also differs from classical beamforming because the target cue is not only an angle, but a multimodal identity signal supported by the face, image-plane location, and spatial audio.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "Classical beamforming methods such as delay-and-sum (DAS), minimum variance distortionless response (MVDR), and generalized sidelobe cancelers rely on sufficiently informative array geometry . They work well when the aperture is large relative to the acoustic wavelength and when the steering vector is reliable. Compact devices violate both conditions. Speech spans approximately 300 to 3400 Hz, and a 9 cm array has weak angular resolution over much of this band. Reverberation further corrupts direction estimates and covariance matrices. As shown later, even oracle target direction does not make classical beamforming effective for our compact array.",
+          "numbers": [
+            {
+              "value": "300",
+              "context": "Speech spans approximately 300 to 3400 Hz, and a 9 cm array has weak angular resolution over much of this band."
+            },
+            {
+              "value": "3400",
+              "context": "Speech spans approximately 300 to 3400 Hz, and a 9 cm array has weak angular resolution over much of this band."
+            },
+            {
+              "value": "9",
+              "context": "Speech spans approximately 300 to 3400 Hz, and a 9 cm array has weak angular resolution over much of this band."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "Neural speech separation offers a different path. Masking networks , Conv-TasNet , dual-path recurrent models , and transformer-based separators learn strong speech priors from data. However, monaural systems do not know which visible person the user selected, and blind source separation typically uses permutation-invariant training , which is poorly matched to explicit target selection. Audio-visual systems address part of this gap by adding face or lip cues , but many are evaluated in monaural settings, on larger arrays, or under task formulations that do not expose the compact-device failure mode.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "This paper studies a specific and demanding setting: user-selected target speech extraction using a compact 4-microphone array and a camera. The central hypothesis is that visual target conditioning and explicit spatial features can compensate for the weak spatial selectivity of compact arrays. The hypothesis is not that learned models replace all physical constraints. Rather, the model should learn when spatial delay cues are reliable, when visual identity helps, and when the reference mixture must be treated as a corrupted carrier for mask-based reconstruction.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "This paper studies a specific and demanding setting: user-selected target speech extraction using a compact 4-microphone array and a camera."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p006",
+          "text": "The main contributions are as follows. First, we propose IsoNet, a compact-array audio-visual target speech extraction architecture that combines complex multi-channel spectral features, GCC-PHAT delay features, frozen ResNet-18 face embeddings, and auxiliary DOA supervision in a U-Net mask estimator. Second, we develop a controlled PyRoomAcoustics simulation pipeline using VoxCeleb speech, randomized rooms, compact tetrahedral microphone geometry, target face crops, and source metadata. Third, we evaluate curriculum learning under progressively difficult SNR regimes and show that moderate hardening, 1 to 10 dB, is stronger than extreme hardening, -1 to 10 dB, for the available data scale. Fourth, we provide ablations for modality use and GCC-PHAT delay bins, plus oracle beamforming baselines that demonstrate why compact-array target extraction requires learned multimodal fusion.",
+          "numbers": [
+            {
+              "value": "18",
+              "context": "First, we propose IsoNet, a compact-array audio-visual target speech extraction architecture that combines complex multi-channel spectral features, GCC-PHAT delay features, frozen ResNet-18 face embeddings, and auxiliary DOA supervision in a U-Net mask estimator."
+            },
+            {
+              "value": "1",
+              "context": "Third, we evaluate curriculum learning under progressively difficult SNR regimes and show that moderate hardening, 1 to 10 dB, is stronger than extreme hardening, -1 to 10 dB, for the available data scale."
+            },
+            {
+              "value": "10",
+              "context": "Third, we evaluate curriculum learning under progressively difficult SNR regimes and show that moderate hardening, 1 to 10 dB, is stronger than extreme hardening, -1 to 10 dB, for the available data scale."
+            },
+            {
+              "value": "-1",
+              "context": "Third, we evaluate curriculum learning under progressively difficult SNR regimes and show that moderate hardening, 1 to 10 dB, is stronger than extreme hardening, -1 to 10 dB, for the available data scale."
+            },
+            {
+              "value": "10",
+              "context": "Third, we evaluate curriculum learning under progressively difficult SNR regimes and show that moderate hardening, 1 to 10 dB, is stronger than extreme hardening, -1 to 10 dB, for the available data scale."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p007",
+          "text": "The study is deliberately framed as a systems contribution rather than a broad leaderboard claim. The question is not whether a large separator can achieve high SI-SDR on a standard monaural benchmark, but whether a practical camera-array device can preserve user intent when the acoustic aperture is too small for conventional spatial filtering. This framing makes the negative beamforming result central rather than incidental: it defines the operating region in which multimodal learning becomes necessary. IsoNet is therefore evaluated against the actual failure mode of compact devices: weak time delays, reverberation, and target ambiguity under explicit face selection.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Related work",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "Classical spatial filtering",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "Microphone array processing enhances sound from a desired direction by delaying and weighting channels before summation. DAS is simple and robust, but has broad lobes on small arrays. MVDR improves interference rejection by minimizing output power subject to a distortionless constraint, but it depends on accurate covariance estimation and steering vectors . Generalized sidelobe cancelers and related adaptive beamformers improve flexibility, yet their assumptions remain vulnerable to reverberation, short utterances, and calibration mismatch. GCC-PHAT is widely used for time-delay estimation because phase normalization reduces sensitivity to spectral coloration. In compact arrays, however, the physically possible delays occupy only a few samples at 16 kHz, so the direct-path peak is easily blurred by reflections.",
+          "numbers": [
+            {
+              "value": "16",
+              "context": "In compact arrays, however, the physically possible delays occupy only a few samples at 16 kHz, so the direct-path peak is easily blurred by reflections."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Neural speech separation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "Deep separation systems commonly estimate time-frequency masks, complex spectra, or time-domain basis coefficients. Conv-TasNet showed that learned time-domain encoders can outperform ideal magnitude masking in certain conditions, while dual-path RNNs and transformer separators improved long-context modeling. U-Net structures remain attractive for spectrogram-domain extraction because skip connections preserve local harmonic structure while the bottleneck captures global context. For target extraction, however, the network needs a conditioning signal that specifies the desired speaker. Without that conditioning, the output ordering becomes ambiguous and user control is lost.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Audio-visual extraction and multimodal conditioning",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "Audio-visual separation uses face or lip information to resolve ambiguity when speakers overlap. Looking to Listen showed that visual streams can guide separation in multi-speaker video, and VisualVoice used cross-modal consistency to strengthen separation. Multi-channel audio-visual work by Gu et al. demonstrated the value of combining visual and spatial cues, but used a 6-microphone circular array and a task setting that differs from compact, user-selected extraction. Active speaker detection systems also show the importance of long-term visual dynamics, though their objective is detection rather than waveform recovery.",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "demonstrated the value of combining visual and spatial cues, but used a 6-microphone circular array and a task setting that differs from compact, user-selected extraction."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "Multimodal fusion can be implemented through concatenation, attention, or feature-wise modulation such as FiLM . IsoNet uses bottleneck conditioning rather than a large cross-attention module. This choice keeps the trainable parameter count modest, avoids overfitting in a 25,000-sample training regime, and directly conditions the most compressed audio representation on visual and spatial evidence. The design is deliberately simple enough to diagnose with ablations.",
+          "numbers": [
+            {
+              "value": "25,000",
+              "context": "This choice keeps the trainable parameter count modest, avoids overfitting in a 25,000-sample training regime, and directly conditions the most compressed audio representation on visual and spatial evidence."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p003",
+          "text": "This fusion choice also reflects the expected reliability pattern of the modalities. Audio features carry the strongest speech prior, GCC-PHAT features provide geometry and room cues, and the face stream identifies the intended speaker when several speech-like sources are present. A large attention model could learn richer interactions, but it would also make it harder to determine whether gains come from identity, geometry, or capacity. Bottleneck conditioning gives a clear test: if visual and spatial embeddings help after the audio U-Net has already compressed the scene, then those modalities are contributing information that the multi-channel spectrogram alone did not make easy to exploit.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "section",
+      "title": "Proposed method",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Signal model and extraction objective",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "Let a compact array of M microphones observe a reverberant mixture containing target speech s[n] , interfering speech u[n] , room impulse responses h_m^ (s) and h_m^ (u) , and sensor noise v_m[n] . The microphone signal is",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "In the STFT domain, the mixture at microphone m can be approximated as",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "The goal is to recover the target waveform selected by the user through a face track. IsoNet estimates a magnitude mask m (f,t) for a reference microphone, here channel 0. The enhanced STFT is",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "IsoNet estimates a magnitude mask m (f,t) for a reference microphone, here channel 0."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p004",
+          "text": "This reference-phase reconstruction is not the theoretical optimum, but it is stable, interpretable, and appropriate for studying whether multimodal conditioning improves mask estimation. Its limitations are discussed in Section [ref:sec:limitations].",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s007_e001",
+          "raw_latex": "\\begin{equation}\n   x_m[n] = (s[n] * h_m^{(s)}[n]) + (u[n] * h_m^{(u)}[n]) + v_m[n].\n   \\label{eq:signal_model}\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s007_e002",
+          "raw_latex": "\\begin{equation}\n   X_m(f,t) \\approx S(f,t)H_m^{(s)}(f,t) + U(f,t)H_m^{(u)}(f,t) + V_m(f,t).\n   \\label{eq:stft_model}\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s007_e003",
+          "raw_latex": "\\begin{equation}\n   \\hat{S}(f,t) = \\hat{m}(f,t)|X_{ref}(f,t)|e^{j\\angle X_{ref}(f,t)}.\n   \\label{eq:mask_reconstruction}\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Multi-channel spectral input",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "For each microphone, IsoNet computes a complex STFT using a 512-point FFT, a Hann window, and 10 ms hop size. Real and imaginary parts from all microphones are concatenated channel-wise:",
+          "numbers": [
+            {
+              "value": "512",
+              "context": "For each microphone, IsoNet computes a complex STFT using a 512-point FFT, a Hann window, and 10 ms hop size."
+            },
+            {
+              "value": "10 ms",
+              "context": "For each microphone, IsoNet computes a complex STFT using a 512-point FFT, a Hann window, and 10 ms hop size."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "For M=4 , the U-Net receives an 8-channel tensor. This representation preserves phase differences across microphones instead of collapsing the recording into a single magnitude spectrogram. The U-Net therefore has access to spatial information even before explicit GCC-PHAT features are added.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "For M=4 , the U-Net receives an 8-channel tensor."
+            },
+            {
+              "value": "8",
+              "context": "For M=4 , the U-Net receives an 8-channel tensor."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s008_e001",
+          "raw_latex": "\\begin{equation}\n   \\mathbf{Z}(f,t)=\\left[\\Re(\\mathbf{X}_1),\\ldots,\\Re(\\mathbf{X}_M),\\Im(\\mathbf{X}_1),\\ldots,\\Im(\\mathbf{X}_M)\\right].\n   \\label{eq:complex_input}\n\\end{equation}",
+          "numbers": [
+            "1",
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s009",
+      "level": "subsection",
+      "title": "GCC-PHAT spatial encoder",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "IsoNet also computes explicit pairwise delay features. For microphone pair (i,j) , the GCC-PHAT function is",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "The 4-microphone array yields six unique microphone pairs. We extract 64 delay bins centered at zero lag, producing a 6 64 tensor. Although the maximum physical delay for the approximately 9.4 cm aperture is only about 4.4 samples at 16 kHz, the wider window captures correlation side-lobes shaped by room reflections. These side-lobes are not precise DOA measurements, but they carry useful spatial and reverberation context. A two-layer MLP maps the flattened GCC-PHAT tensor to a 256-dimensional spatial embedding. An auxiliary head predicts [ ( ), ( ), ( ), ( )] , avoiding angle wraparound discontinuities.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "The 4-microphone array yields six unique microphone pairs."
+            },
+            {
+              "value": "64",
+              "context": "We extract 64 delay bins centered at zero lag, producing a 6 64 tensor."
+            },
+            {
+              "value": "6",
+              "context": "We extract 64 delay bins centered at zero lag, producing a 6 64 tensor."
+            },
+            {
+              "value": "64",
+              "context": "We extract 64 delay bins centered at zero lag, producing a 6 64 tensor."
+            },
+            {
+              "value": "9.4",
+              "context": "Although the maximum physical delay for the approximately 9.4 cm aperture is only about 4.4 samples at 16 kHz, the wider window captures correlation side-lobes shaped by room reflections."
+            },
+            {
+              "value": "4.4",
+              "context": "Although the maximum physical delay for the approximately 9.4 cm aperture is only about 4.4 samples at 16 kHz, the wider window captures correlation side-lobes shaped by room reflections."
+            },
+            {
+              "value": "16",
+              "context": "Although the maximum physical delay for the approximately 9.4 cm aperture is only about 4.4 samples at 16 kHz, the wider window captures correlation side-lobes shaped by room reflections."
+            },
+            {
+              "value": "256",
+              "context": "A two-layer MLP maps the flattened GCC-PHAT tensor to a 256-dimensional spatial embedding."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s009_e001",
+          "raw_latex": "\\begin{equation}\n   R_{ij}(\\Delta)=\\mathcal{F}^{-1}\\left\\{\\frac{X_i(f)X_j^*(f)}{|X_i(f)X_j^*(f)|+\\epsilon}\\right\\}(\\Delta).\n   \\label{eq:gcc_phat}\n\\end{equation}",
+          "numbers": [
+            "-1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Visual conditioning and U-Net fusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "The visual stream uses grayscale face crops of size 112 by 112 from the selected speaker. A ResNet-18 encoder with the classification head removed extracts frame-level features, and temporal average pooling gives a 512-dimensional face embedding. The encoder is frozen to reduce overfitting and training cost. This means the current system uses face-conditioned target identity and rough visual context, not explicit lip-motion modeling.",
+          "numbers": [
+            {
+              "value": "112",
+              "context": "The visual stream uses grayscale face crops of size 112 by 112 from the selected speaker."
+            },
+            {
+              "value": "112",
+              "context": "The visual stream uses grayscale face crops of size 112 by 112 from the selected speaker."
+            },
+            {
+              "value": "18",
+              "context": "A ResNet-18 encoder with the classification head removed extracts frame-level features, and temporal average pooling gives a 512-dimensional face embedding."
+            },
+            {
+              "value": "512",
+              "context": "A ResNet-18 encoder with the classification head removed extracts frame-level features, and temporal average pooling gives a 512-dimensional face embedding."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "At the U-Net bottleneck, IsoNet pools the audio feature map to a 512-dimensional audio context vector a . It concatenates this vector with visual embedding v , spatial embedding s , and normalized face coordinates p :",
+          "numbers": [
+            {
+              "value": "512",
+              "context": "At the U-Net bottleneck, IsoNet pools the audio feature map to a 512-dimensional audio context vector a ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p003",
+          "text": "The fusion network g( ) is a two-layer MLP with input dimension 1282, ReLU activations, and dropout 0.3. The resulting conditioning vector is broadcast over the bottleneck feature map before decoding.",
+          "numbers": [
+            {
+              "value": "1282",
+              "context": "The fusion network g( ) is a two-layer MLP with input dimension 1282, ReLU activations, and dropout 0.3."
+            },
+            {
+              "value": "0.3",
+              "context": "The fusion network g( ) is a two-layer MLP with input dimension 1282, ReLU activations, and dropout 0.3."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s010_t001",
+          "caption": "Channel configuration of the IsoNet U-Net backbone.",
+          "label": "tab:unet_channels",
+          "raw_latex": "\\begin{table}[!t]\n   \\centering\n   \\small\n   \\begin{tabular}{@{}ll@{}}\n      \\toprule\n      \\textbf{Stage} & \\textbf{Channels}     \\\\\n      \\midrule\n      Input          & 8 (Re/Im x 4 mics)    \\\\\n      Encoder        & 32, 64, 128, 256, 512 \\\\\n      Fusion MLP     & 1282, 512, 512        \\\\\n      Decoder        & 256, 128, 64, 32      \\\\\n      Output         & 1 (mask)              \\\\\n      \\bottomrule\n   \\end{tabular}\n   \\caption{Channel configuration of the IsoNet U-Net backbone.}\n   \\label{tab:unet_channels}\n\\end{table}",
+          "table_text": "caption: Channel configuration of the IsoNet U-Net backbone.",
+          "rows": [],
+          "numbers": [
+            "8",
+            "4",
+            "32",
+            "64",
+            "128",
+            "256",
+            "512",
+            "1282",
+            "512",
+            "512",
+            "256",
+            "128",
+            "64",
+            "32",
+            "1"
+          ]
+        }
+      ],
+      "equations": [
+        {
+          "equation_id": "s010_e001",
+          "raw_latex": "\\begin{equation}\n   \\mathbf{c}=g([\\mathbf{a},\\mathbf{v},\\mathbf{s},\\mathbf{p}])\\in\\mathbb{R}^{512}.\n   \\label{eq:fusion}\n\\end{equation}",
+          "numbers": [
+            "512"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Training objective and inference",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "The model is trained with a magnitude reconstruction loss and an auxiliary DOA loss:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "where a denotes the ground-truth angle vector. Evaluation uses SI-SDR:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p003",
+          "text": "Inference follows a fixed sequence: compute STFTs, construct the 8-channel complex input, compute GCC-PHAT features, encode selected face crops, predict the mask, apply it to the reference magnitude, and reconstruct the waveform by inverse STFT. The auxiliary DOA output is used only during training and analysis.",
+          "numbers": [
+            {
+              "value": "8",
+              "context": "Inference follows a fixed sequence: compute STFTs, construct the 8-channel complex input, compute GCC-PHAT features, encode selected face crops, predict the mask, apply it to the reference magnitude, and reconstruct the waveform by inverse STFT."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s011_e001",
+          "raw_latex": "\\begin{equation}\n   \\mathcal{L}=\\left\\lVert |\\hat{\\mathbf{S}}|-|\\mathbf{S}|\\right\\rVert_1 + \\lambda\\left\\lVert\\hat{\\mathbf{a}}-\\mathbf{a}\\right\\rVert_2^2,\\quad \\lambda=0.5.\n   \\label{eq:loss}\n\\end{equation}",
+          "numbers": [
+            "1",
+            "2",
+            "2",
+            "0.5"
+          ]
+        },
+        {
+          "equation_id": "s011_e002",
+          "raw_latex": "\\begin{equation}\n   \\text{SI-SDR}(\\mathbf{s},\\hat{\\mathbf{s}})=10\\log_{10}\\left(\\frac{||\\alpha\\mathbf{s}||^2}{||\\alpha\\mathbf{s}-\\hat{\\mathbf{s}}||^2}\\right),\\quad \\alpha=\\frac{\\langle\\hat{\\mathbf{s}},\\mathbf{s}\\rangle}{||\\mathbf{s}||^2}.\n   \\label{eq:sisdr}\n\\end{equation}",
+          "numbers": [
+            "10",
+            "10",
+            "2",
+            "2",
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s012",
+      "level": "section",
+      "title": "Dataset and experimental protocol",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Simulation pipeline",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "Large-scale aligned datasets containing clean references, multi-channel audio, synchronized video, target face tracks, and geometry metadata are scarce. We therefore construct a controlled VoxCeleb-Sim corpus using VoxCeleb speech and PyRoomAcoustics . Each source clip is trimmed to 4 seconds and resampled to 16 kHz. Face detection stores normalized bounding boxes per frame; detected regions are converted to grayscale crops for the visual encoder.",
+          "numbers": [
+            {
+              "value": "4 sec",
+              "context": "Each source clip is trimmed to 4 seconds and resampled to 16 kHz."
+            },
+            {
+              "value": "16",
+              "context": "Each source clip is trimmed to 4 seconds and resampled to 16 kHz."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "The array is a compact tetrahedral geometry: three microphones on a base circle of radius 5 cm and one microphone above the center at height 8 cm. The maximum baseline is approximately 9.4 cm, close to what small embedded camera-audio systems can accommodate.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "The array is a compact tetrahedral geometry: three microphones on a base circle of radius 5 cm and one microphone above the center at height 8 cm."
+            },
+            {
+              "value": "8",
+              "context": "The array is a compact tetrahedral geometry: three microphones on a base circle of radius 5 cm and one microphone above the center at height 8 cm."
+            },
+            {
+              "value": "9.4",
+              "context": "The maximum baseline is approximately 9.4 cm, close to what small embedded camera-audio systems can accommodate."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "Rooms are randomized with dimensions from 4 to 10 m, 3.5 to 8 m, and 2.5 to 3.5 m. Reverberation times range from 0.19 to 0.82 s. Targets are placed within the camera field of view, with azimuth within 45^ , elevation within 20^ , and distance from 0.8 to 1.5 m. Interferers are placed randomly. Room impulse responses are generated with the image source method, and low-level sensor noise is added at -50 dB.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "Rooms are randomized with dimensions from 4 to 10 m, 3.5 to 8 m, and 2.5 to 3.5 m."
+            },
+            {
+              "value": "10",
+              "context": "Rooms are randomized with dimensions from 4 to 10 m, 3.5 to 8 m, and 2.5 to 3.5 m."
+            },
+            {
+              "value": "3.5",
+              "context": "Rooms are randomized with dimensions from 4 to 10 m, 3.5 to 8 m, and 2.5 to 3.5 m."
+            },
+            {
+              "value": "8",
+              "context": "Rooms are randomized with dimensions from 4 to 10 m, 3.5 to 8 m, and 2.5 to 3.5 m."
+            },
+            {
+              "value": "2.5",
+              "context": "Rooms are randomized with dimensions from 4 to 10 m, 3.5 to 8 m, and 2.5 to 3.5 m."
+            },
+            {
+              "value": "3.5",
+              "context": "Rooms are randomized with dimensions from 4 to 10 m, 3.5 to 8 m, and 2.5 to 3.5 m."
+            },
+            {
+              "value": "0.19",
+              "context": "Reverberation times range from 0.19 to 0.82 s."
+            },
+            {
+              "value": "0.82",
+              "context": "Reverberation times range from 0.19 to 0.82 s."
+            },
+            {
+              "value": "45",
+              "context": "Targets are placed within the camera field of view, with azimuth within 45^ , elevation within 20^ , and distance from 0.8 to 1.5 m."
+            },
+            {
+              "value": "20",
+              "context": "Targets are placed within the camera field of view, with azimuth within 45^ , elevation within 20^ , and distance from 0.8 to 1.5 m."
+            },
+            {
+              "value": "0.8",
+              "context": "Targets are placed within the camera field of view, with azimuth within 45^ , elevation within 20^ , and distance from 0.8 to 1.5 m."
+            },
+            {
+              "value": "1.5",
+              "context": "Targets are placed within the camera field of view, with azimuth within 45^ , elevation within 20^ , and distance from 0.8 to 1.5 m."
+            },
+            {
+              "value": "-50",
+              "context": "Room impulse responses are generated with the image source method, and low-level sensor noise is added at -50 dB."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p004",
+          "text": "Each training sample contains the 4-channel mixture, selected-speaker face frames, the clean target reference, target location metadata, and room parameters. This tuple is what enables both supervised extraction and auxiliary geometric regularization.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "Each training sample contains the 4-channel mixture, selected-speaker face frames, the clean target reference, target location metadata, and room parameters."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s013_t001",
+          "caption": "Dataset statistics for the simulated VoxCeleb multi-channel mixtures.",
+          "label": "tab:dataset_stats",
+          "raw_latex": "\\begin{table}[!t]\n   \\centering\n   \\small\n   \\begin{tabular}{@{}ll@{}}\n      \\toprule\n      \\textbf{Property}          & \\textbf{Value}                    \\\\\n      \\midrule\n      Samples                    & 25,000 clips                      \\\\\n      Clip length                & 4.0 s                             \\\\\n      Audio                      & 16 kHz, 4-channel mixed           \\\\\n      Train/test split           & 80/20                             \\\\\n      SNR range                  & -1 to 20 dB, curriculum dependent \\\\\n      RT60                       & 0.19 to 0.82 s, mean 0.38 s       \\\\\n      Target azimuth / elevation & $\\pm45^{\\circ}$ / $\\pm20^{\\circ}$ \\\\\n      Target distance            & 0.8 to 1.5 m, mean 1.15 m         \\\\\n      \\bottomrule\n   \\end{tabular}\n   \\caption{Dataset statistics for the simulated VoxCeleb multi-channel mixtures.}\n   \\label{tab:dataset_stats}\n\\end{table}",
+          "table_text": "caption: Dataset statistics for the simulated VoxCeleb multi-channel mixtures.",
+          "rows": [],
+          "numbers": [
+            "25,000",
+            "4.0",
+            "16",
+            "4",
+            "80",
+            "20",
+            "-1",
+            "20",
+            "0",
+            "0.19",
+            "0.82",
+            "0.38",
+            "5",
+            "0",
+            "0.8",
+            "1.5",
+            "1.15"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "subsection",
+      "title": "Curriculum learning and optimization",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "The three training regimes are designed to test how much acoustic difficulty should be introduced during training. IsoNet-Base trains on 5 to 20 dB SNR mixtures. IsoNet-CL1 trains on 1 to 10 dB mixtures. IsoNet-CL2 trains on -1 to 10 dB mixtures. All models are evaluated on the same hard -1 to 10 dB test set, so the comparison measures generalization to difficult overlap rather than simply matching training and test conditions.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "IsoNet-Base trains on 5 to 20 dB SNR mixtures."
+            },
+            {
+              "value": "20",
+              "context": "IsoNet-Base trains on 5 to 20 dB SNR mixtures."
+            },
+            {
+              "value": "1",
+              "context": "IsoNet-CL1 trains on 1 to 10 dB mixtures."
+            },
+            {
+              "value": "10",
+              "context": "IsoNet-CL1 trains on 1 to 10 dB mixtures."
+            },
+            {
+              "value": "-1",
+              "context": "IsoNet-CL2 trains on -1 to 10 dB mixtures."
+            },
+            {
+              "value": "10",
+              "context": "IsoNet-CL2 trains on -1 to 10 dB mixtures."
+            },
+            {
+              "value": "-1",
+              "context": "All models are evaluated on the same hard -1 to 10 dB test set, so the comparison measures generalization to difficult overlap rather than simply matching training and test conditions."
+            },
+            {
+              "value": "10",
+              "context": "All models are evaluated on the same hard -1 to 10 dB test set, so the comparison measures generalization to difficult overlap rather than simply matching training and test conditions."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p002",
+          "text": "All models train for 10 epochs with AdamW, learning rate 10^ -4 , weight decay 10^ -5 , cosine annealing, gradient clipping at 1.0, mixed precision, and effective batch size 16. Training on an RTX 3090 takes approximately 5 to 6 hours per model. The complete model contains 17.92M parameters, of which 5.95M are trainable and 11.2M belong to the frozen visual encoder.",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "All models train for 10 epochs with AdamW, learning rate 10^ -4 , weight decay 10^ -5 , cosine annealing, gradient clipping at 1.0, mixed precision, and effective batch size 16."
+            },
+            {
+              "value": "10",
+              "context": "All models train for 10 epochs with AdamW, learning rate 10^ -4 , weight decay 10^ -5 , cosine annealing, gradient clipping at 1.0, mixed precision, and effective batch size 16."
+            },
+            {
+              "value": "-4",
+              "context": "All models train for 10 epochs with AdamW, learning rate 10^ -4 , weight decay 10^ -5 , cosine annealing, gradient clipping at 1.0, mixed precision, and effective batch size 16."
+            },
+            {
+              "value": "10",
+              "context": "All models train for 10 epochs with AdamW, learning rate 10^ -4 , weight decay 10^ -5 , cosine annealing, gradient clipping at 1.0, mixed precision, and effective batch size 16."
+            },
+            {
+              "value": "-5",
+              "context": "All models train for 10 epochs with AdamW, learning rate 10^ -4 , weight decay 10^ -5 , cosine annealing, gradient clipping at 1.0, mixed precision, and effective batch size 16."
+            },
+            {
+              "value": "1.0",
+              "context": "All models train for 10 epochs with AdamW, learning rate 10^ -4 , weight decay 10^ -5 , cosine annealing, gradient clipping at 1.0, mixed precision, and effective batch size 16."
+            },
+            {
+              "value": "16",
+              "context": "All models train for 10 epochs with AdamW, learning rate 10^ -4 , weight decay 10^ -5 , cosine annealing, gradient clipping at 1.0, mixed precision, and effective batch size 16."
+            },
+            {
+              "value": "3090",
+              "context": "Training on an RTX 3090 takes approximately 5 to 6 hours per model."
+            },
+            {
+              "value": "5",
+              "context": "Training on an RTX 3090 takes approximately 5 to 6 hours per model."
+            },
+            {
+              "value": "6",
+              "context": "Training on an RTX 3090 takes approximately 5 to 6 hours per model."
+            },
+            {
+              "value": "17.92",
+              "context": "The complete model contains 17.92M parameters, of which 5.95M are trainable and 11.2M belong to the frozen visual encoder."
+            },
+            {
+              "value": "5.95",
+              "context": "The complete model contains 17.92M parameters, of which 5.95M are trainable and 11.2M belong to the frozen visual encoder."
+            },
+            {
+              "value": "11.2",
+              "context": "The complete model contains 17.92M parameters, of which 5.95M are trainable and 11.2M belong to the frozen visual encoder."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s014_t001",
+          "caption": "Curriculum variants used for model comparison.",
+          "label": "tab:curriculum",
+          "raw_latex": "\\begin{table}[!t]\n   \\centering\n   \\small\n   \\adjustbox{max width=\\columnwidth}{\n      \\begin{tabular}{@{}lll@{}}\n         \\toprule\n         \\textbf{Model} & \\textbf{Training SNR (dB)} & \\textbf{Intended role}             \\\\\n         \\midrule\n         IsoNet-Base    & 5 to 20                    & Stable learning, moderate overlap  \\\\\n         IsoNet-CL1     & 1 to 10                    & Robust extraction, equal loudness  \\\\\n         IsoNet-CL2     & -1 to 10                   & Exposure to target-buried mixtures \\\\\n         \\bottomrule\n      \\end{tabular}}\n   \\caption{Curriculum variants used for model comparison.}\n   \\label{tab:curriculum}\n\\end{table}",
+          "table_text": "caption: Curriculum variants used for model comparison.",
+          "rows": [],
+          "numbers": [
+            "5",
+            "20",
+            "1",
+            "10",
+            "-1",
+            "10"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "subsection",
+      "title": "Metrics",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "We report SI-SDR as the primary signal-level metric, SDR and SAR for distortion and artifact behavior, PESQ for perceptual quality, and STOI for intelligibility. SI-SDR improvement is computed relative to the unprocessed mixture. PESQ and STOI are included because a model can improve SI-SDR while still introducing speech artifacts that matter perceptually.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "section",
+      "title": "Results and discussion",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "subsection",
+      "title": "Main quantitative results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "Table [ref:tab:main_results] reports performance on the hard test set. IsoNet-CL1 achieves the strongest overall result with 9.31 dB SI-SDR and 4.85 dB SI-SDR improvement over the mixture.",
+          "numbers": [
+            {
+              "value": "9.31",
+              "context": "IsoNet-CL1 achieves the strongest overall result with 9.31 dB SI-SDR and 4.85 dB SI-SDR improvement over the mixture."
+            },
+            {
+              "value": "4.85",
+              "context": "IsoNet-CL1 achieves the strongest overall result with 9.31 dB SI-SDR and 4.85 dB SI-SDR improvement over the mixture."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p002",
+          "text": "The improvement is consistent across signal and perceptual metrics. PESQ rises from 1.40 to 2.13, and STOI rises from 0.72 to 0.84. Near-identical SDR and SAR indicate that IsoNet mainly suppresses interfering speech rather than trading interference for strong artifacts. The CL2 result is important: training on the hardest distribution does not produce the best model. For this data scale, extreme negative-SNR exposure appears to encourage overly aggressive masking.",
+          "numbers": [
+            {
+              "value": "1.40",
+              "context": "PESQ rises from 1.40 to 2.13, and STOI rises from 0.72 to 0.84."
+            },
+            {
+              "value": "2.13",
+              "context": "PESQ rises from 1.40 to 2.13, and STOI rises from 0.72 to 0.84."
+            },
+            {
+              "value": "0.72",
+              "context": "PESQ rises from 1.40 to 2.13, and STOI rises from 0.72 to 0.84."
+            },
+            {
+              "value": "0.84",
+              "context": "PESQ rises from 1.40 to 2.13, and STOI rises from 0.72 to 0.84."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s017_t001",
+          "caption": "Quantitative comparison of IsoNet variants on the -1 to 10 dB test set. Bold indicates best performance.",
+          "label": "tab:main_results",
+          "raw_latex": "\\begin{table*}[!t]\n   \\centering\n   \\small\n   \\begin{tabular}{@{}lcccccc@{}}\n      \\toprule\n      \\textbf{Model} & \\textbf{SI-SDR (dB)}     & \\textbf{SDR (dB)}        & \\textbf{SAR (dB)}        & \\textbf{PESQ}            & \\textbf{STOI}            & \\textbf{Params (M)} \\\\\n      \\midrule\n      Input Mixture  & $4.46 \\pm 3.12$          & $4.51 \\pm 3.11$          & $4.51 \\pm 3.11$          & $1.40 \\pm 0.25$          & $0.72 \\pm 0.10$          & N/A                 \\\\\n      IsoNet-Base    & $8.62 \\pm 3.77$          & $8.78 \\pm 3.79$          & $8.78 \\pm 3.79$          & $1.98 \\pm 0.53$          & $0.83 \\pm 0.09$          & 17.92               \\\\\n      IsoNet-CL1     & $\\mathbf{9.31 \\pm 3.76}$ & $\\mathbf{9.58 \\pm 3.77}$ & $\\mathbf{9.58 \\pm 3.77}$ & $\\mathbf{2.13 \\pm 0.56}$ & $\\mathbf{0.84 \\pm 0.09}$ & 17.92               \\\\\n      IsoNet-CL2     & $9.13 \\pm 3.80$          & $9.36 \\pm 3.82$          & $9.36 \\pm 3.82$          & $2.11 \\pm 0.56$          & $0.84 \\pm 0.09$          & 17.92               \\\\\n      \\bottomrule\n   \\end{tabular}\n   \\caption{Quantitative comparison of IsoNet variants on the -1 to 10 dB test set. Bold indicates best performance.}\n   \\label{tab:main_results}\n\\end{table*}",
+          "table_text": "caption: Quantitative comparison of IsoNet variants on the -1 to 10 dB test set. Bold indicates best performance.",
+          "rows": [],
+          "numbers": [
+            "4.46",
+            "3.12",
+            "4.51",
+            "3.11",
+            "4.51",
+            "3.11",
+            "1.40",
+            "0.25",
+            "0.72",
+            "0.10",
+            "8.62",
+            "3.77",
+            "8.78",
+            "3.79",
+            "8.78",
+            "3.79",
+            "1.98",
+            "0.53",
+            "0.83",
+            "0.09",
+            "17.92",
+            "9.31",
+            "3.76",
+            "9.58",
+            "3.77",
+            "9.58",
+            "3.77",
+            "2.13",
+            "0.56",
+            "0.84",
+            "0.09",
+            "17.92",
+            "9.13",
+            "3.80",
+            "9.36",
+            "3.82",
+            "9.36",
+            "3.82",
+            "2.11",
+            "0.56",
+            "0.84",
+            "0.09",
+            "17.92",
+            "-1",
+            "10"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "subsection",
+      "title": "SNR-stratified behavior",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "The largest improvements occur when the mixture is hardest. In the [-1,1) dB bin, IsoNet-CL1 improves SI-SDR by 5.71 dB. At [7,10] dB, the absolute SI-SDR is higher, 12.39 dB, but the improvement is smaller because the mixture is already cleaner. CL1 outperforms CL2 in every bin, including the lowest SNR bin. This pattern suggests that the best curriculum is not the harshest one, but the one that exposes the model to difficult examples while preserving enough target-dominant time-frequency evidence for stable mask learning.",
+          "numbers": [
+            {
+              "value": "-1,1",
+              "context": "In the [-1,1) dB bin, IsoNet-CL1 improves SI-SDR by 5.71 dB."
+            },
+            {
+              "value": "5.71",
+              "context": "In the [-1,1) dB bin, IsoNet-CL1 improves SI-SDR by 5.71 dB."
+            },
+            {
+              "value": "7,10",
+              "context": "At [7,10] dB, the absolute SI-SDR is higher, 12.39 dB, but the improvement is smaller because the mixture is already cleaner."
+            },
+            {
+              "value": "12.39",
+              "context": "At [7,10] dB, the absolute SI-SDR is higher, 12.39 dB, but the improvement is smaller because the mixture is already cleaner."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p002",
+          "text": "This result is important because negative-SNR training is often treated as automatically beneficial. Our results show a more specific behavior: once the target is buried too often, a magnitude-mask model trained with reference phase receives weaker and less consistent supervision. The model may learn to suppress aggressively, which improves some individual spectrograms but slightly reduces aggregate perceptual and distortion metrics. A stronger curriculum should therefore adapt difficulty based on validation behavior, not only on a fixed SNR schedule.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s018_t001",
+          "caption": "Per-SNR performance on the hard test set.",
+          "label": "tab:per_snr",
+          "raw_latex": "\\begin{table*}[!t]\n   \\centering\n   \\small\n   \\begin{tabular}{@{}llccccc@{}}\n      \\toprule\n      \\textbf{Model} & \\textbf{SNR Range (dB)} & \\textbf{N} & \\textbf{SI-SDR (dB)} & \\textbf{SI-SDRi (dB)} & \\textbf{PESQ} & \\textbf{STOI} \\\\\n      \\midrule\n      IsoNet-Base    & [-1,1)                  & 765        & 4.85                 & 4.85                  & 1.57          & 0.75          \\\\\n                     & [1,3)                   & 843        & 6.64                 & 4.64                  & 1.74          & 0.80          \\\\\n                     & [3,5)                   & 801        & 8.25                 & 4.25                  & 1.92          & 0.83          \\\\\n                     & [5,7)                   & 809        & 9.98                 & 3.96                  & 2.13          & 0.86          \\\\\n                     & [7,10]                  & 1151       & 11.87                & 3.44                  & 2.38          & 0.89          \\\\\n      \\midrule\n      IsoNet-CL1     & [-1,1)                  & 765        & 5.72                 & 5.71                  & 1.70          & 0.77          \\\\\n                     & [1,3)                   & 843        & 7.43                 & 5.42                  & 1.88          & 0.81          \\\\\n                     & [3,5)                   & 801        & 8.96                 & 4.97                  & 2.06          & 0.84          \\\\\n                     & [5,7)                   & 809        & 10.62                & 4.60                  & 2.28          & 0.86          \\\\\n                     & [7,10]                  & 1151       & 12.39                & 3.96                  & 2.54          & 0.89          \\\\\n      \\midrule\n      IsoNet-CL2     & [-1,1)                  & 765        & 5.40                 & 5.40                  & 1.68          & 0.77          \\\\\n                     & [1,3)                   & 843        & 7.20                 & 5.19                  & 1.86          & 0.81          \\\\\n                     & [3,5)                   & 801        & 8.77                 & 4.77                  & 2.05          & 0.84          \\\\\n                     & [5,7)                   & 809        & 10.49                & 4.48                  & 2.26          & 0.86          \\\\\n                     & [7,10]                  & 1151       & 12.33                & 3.90                  & 2.53          & 0.89          \\\\\n      \\bottomrule\n   \\end{tabular}\n   \\caption{Per-SNR performance on the hard test set.}\n   \\label{tab:per_snr}\n\\end{table*}",
+          "table_text": "caption: Per-SNR performance on the hard test set.",
+          "rows": [],
+          "numbers": [
+            "-1,1",
+            "765",
+            "4.85",
+            "4.85",
+            "1.57",
+            "0.75",
+            "1,3",
+            "843",
+            "6.64",
+            "4.64",
+            "1.74",
+            "0.80",
+            "3,5",
+            "801",
+            "8.25",
+            "4.25",
+            "1.92",
+            "0.83",
+            "5,7",
+            "809",
+            "9.98",
+            "3.96",
+            "2.13",
+            "0.86",
+            "7,10",
+            "1151",
+            "11.87",
+            "3.44",
+            "2.38",
+            "0.89",
+            "-1,1",
+            "765",
+            "5.72",
+            "5.71",
+            "1.70",
+            "0.77",
+            "1,3",
+            "843",
+            "7.43",
+            "5.42",
+            "1.88",
+            "0.81",
+            "3,5",
+            "801",
+            "8.96",
+            "4.97",
+            "2.06",
+            "0.84",
+            "5,7",
+            "809",
+            "10.62",
+            "4.60",
+            "2.28",
+            "0.86",
+            "7,10",
+            "1151",
+            "12.39",
+            "3.96",
+            "2.54",
+            "0.89",
+            "-1,1",
+            "765",
+            "5.40",
+            "5.40",
+            "1.68",
+            "0.77",
+            "1,3",
+            "843",
+            "7.20",
+            "5.19",
+            "1.86",
+            "0.81",
+            "3,5",
+            "801",
+            "8.77",
+            "4.77",
+            "2.05",
+            "0.84",
+            "5,7",
+            "809",
+            "10.49",
+            "4.48",
+            "2.26",
+            "0.86",
+            "7,10",
+            "1151",
+            "12.33",
+            "3.90",
+            "2.53",
+            "0.89"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "subsection",
+      "title": "Classical beamforming baselines",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s019_p001",
+          "text": "The beamforming result is one of the strongest pieces of evidence in the study. Even with oracle target direction, DAS and MVDR reduce SI-SDR below the unprocessed mixture. The approximately 9.4 cm aperture yields broad main lobes in the speech band, while reverberation and short 4-second covariance estimates make spatial nulling unreliable. MVDR performs worse than DAS because covariance estimation is unstable in this compact, reverberant, two-speaker setting. IsoNet therefore does not merely outperform a weak baseline; it succeeds in a regime where classical assumptions do not provide a usable solution.",
+          "numbers": [
+            {
+              "value": "9.4",
+              "context": "The approximately 9.4 cm aperture yields broad main lobes in the speech band, while reverberation and short 4-second covariance estimates make spatial nulling unreliable."
+            },
+            {
+              "value": "4",
+              "context": "The approximately 9.4 cm aperture yields broad main lobes in the speech band, while reverberation and short 4-second covariance estimates make spatial nulling unreliable."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s019_t001",
+          "caption": "Classical beamforming baselines using oracle target DOA on the hard test set.",
+          "label": "tab:beamforming",
+          "raw_latex": "\\begin{table}[!t]\n   \\centering\n   \\small\n   \\adjustbox{max width=\\columnwidth}{\n      \\begin{tabular}{@{}lcccc@{}}\n         \\toprule\n         \\textbf{Method} & \\textbf{SI-SDR (dB)} & \\textbf{SI-SDRi (dB)} & \\textbf{PESQ} & \\textbf{STOI} \\\\\n         \\midrule\n         Unprocessed Mix & 4.46                 & N/A                   & 1.40          & 0.72          \\\\\n         DAS Beamformer  & -0.36                & -4.82                 & 1.35          & 0.65          \\\\\n         MVDR Beamformer & -1.62                & -6.08                 & 1.27          & 0.64          \\\\\n         IsoNet-CL1      & 9.31                 & +4.85                 & 2.13          & 0.84          \\\\\n         \\bottomrule\n      \\end{tabular}}\n   \\caption{Classical beamforming baselines using oracle target DOA on the hard test set.}\n   \\label{tab:beamforming}\n\\end{table}",
+          "table_text": "caption: Classical beamforming baselines using oracle target DOA on the hard test set.",
+          "rows": [],
+          "numbers": [
+            "4.46",
+            "1.40",
+            "0.72",
+            "-0.36",
+            "-4.82",
+            "1.35",
+            "0.65",
+            "-1.62",
+            "-6.08",
+            "1.27",
+            "0.64",
+            "9.31",
+            "+4.85",
+            "2.13",
+            "0.84"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s020",
+      "level": "subsection",
+      "title": "Ablation studies",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s020_p001",
+          "text": "The GCC-PHAT delay-bin ablation tests whether the model benefits from delay structure beyond the direct physical range.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s020_p002",
+          "text": "Using 64 bins improves SI-SDR by 0.75 dB over 16 bins. Since 16 bins already cover the direct-path delay range, the improvement supports the view that reflected correlation structure provides useful context for a learned model.",
+          "numbers": [
+            {
+              "value": "64",
+              "context": "Using 64 bins improves SI-SDR by 0.75 dB over 16 bins."
+            },
+            {
+              "value": "0.75",
+              "context": "Using 64 bins improves SI-SDR by 0.75 dB over 16 bins."
+            },
+            {
+              "value": "16",
+              "context": "Using 64 bins improves SI-SDR by 0.75 dB over 16 bins."
+            },
+            {
+              "value": "16",
+              "context": "Since 16 bins already cover the direct-path delay range, the improvement supports the view that reflected correlation structure provides useful context for a learned model."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p003",
+          "text": "The modality ablation isolates the contribution of visual and spatial conditioning.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s020_p004",
+          "text": "Audio-only IsoNet already exceeds the beamforming baselines because the U-Net learns speech structure from multi-channel spectra. Visual conditioning adds 0.30 dB SI-SDR and raises STOI, indicating better target selection. Spatial conditioning adds 0.28 dB SI-SDR with fewer parameters than the visual branch. Combining both gives the best result. The gains are modest but systematic, which is expected because the audio backbone is already strong and the test data contains one visible target and one interferer. In more ambiguous multi-face or same-gender mixtures, these conditioning signals are likely to be more decisive.",
+          "numbers": [
+            {
+              "value": "0.30",
+              "context": "Visual conditioning adds 0.30 dB SI-SDR and raises STOI, indicating better target selection."
+            },
+            {
+              "value": "0.28",
+              "context": "Spatial conditioning adds 0.28 dB SI-SDR with fewer parameters than the visual branch."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s020_t001",
+          "caption": "GCC-PHAT bin ablation on the hard test set.",
+          "label": "tab:gcc_ablation",
+          "raw_latex": "\\begin{table}[!t]\n   \\centering\n   \\small\n   \\adjustbox{max width=\\columnwidth}{\n      \\begin{tabular}{@{}lcccc@{}}\n         \\toprule\n         \\textbf{Model} & \\textbf{SI-SDR} & \\textbf{SI-SDRi} & \\textbf{PESQ} & \\textbf{STOI} \\\\\n         \\midrule\n         GCC-16         & 8.56            & 4.10             & 1.94          & 0.823         \\\\\n         GCC-64         & 9.31            & 4.85             & 2.13          & 0.841         \\\\\n         \\bottomrule\n      \\end{tabular}}\n   \\caption{GCC-PHAT bin ablation on the hard test set.}\n   \\label{tab:gcc_ablation}\n\\end{table}",
+          "table_text": "caption: GCC-PHAT bin ablation on the hard test set.",
+          "rows": [],
+          "numbers": [
+            "16",
+            "8.56",
+            "4.10",
+            "1.94",
+            "0.823",
+            "64",
+            "9.31",
+            "4.85",
+            "2.13",
+            "0.841"
+          ]
+        },
+        {
+          "table_id": "s020_t002",
+          "caption": "Modality ablation on the hard test set. Combining all modalities yields the best performance, with +0.44 dB over audio-only.",
+          "label": "tab:modality_ablation",
+          "raw_latex": "\\begin{table}[!t]\n   \\centering\n   \\small\n   \\adjustbox{max width=\\columnwidth}{\n      \\begin{tabular}{@{}lccccc@{}}\n         \\toprule\n         \\textbf{Variant} & \\textbf{Params (M)} & \\textbf{SI-SDR} & \\textbf{SI-SDRi} & \\textbf{PESQ} & \\textbf{STOI} \\\\\n         \\midrule\n         Audio-only       & 4.19                & 8.87            & 4.42             & 2.00          & 0.826         \\\\\n         A+V              & 17.46               & 9.17            & 4.71             & 2.06          & 0.838         \\\\\n         A+S              & 4.91                & 9.15            & 4.69             & 2.06          & 0.833         \\\\\n         Full (A+V+S)     & 17.92               & 9.31            & 4.85             & 2.13          & 0.841         \\\\\n         \\bottomrule\n      \\end{tabular}}\n   \\caption{Modality ablation on the hard test set. Combining all modalities yields the best performance, with +0.44 dB over audio-only.}\n   \\label{tab:modality_ablation}\n\\end{table}",
+          "table_text": "caption: Modality ablation on the hard test set. Combining all modalities yields the best performance, with +0.44 dB over audio-only.",
+          "rows": [],
+          "numbers": [
+            "4.19",
+            "8.87",
+            "4.42",
+            "2.00",
+            "0.826",
+            "17.46",
+            "9.17",
+            "4.71",
+            "2.06",
+            "0.838",
+            "4.91",
+            "9.15",
+            "4.69",
+            "2.06",
+            "0.833",
+            "17.92",
+            "9.31",
+            "4.85",
+            "2.13",
+            "0.841",
+            "+0.44"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s021",
+      "level": "subsection",
+      "title": "Computational and qualitative analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s021_p001",
+          "text": "IsoNet is parameter-efficient relative to prior audio-visual systems, but its current visual branch is computationally expensive because ResNet-18 is applied frame-wise. The audio-only and audio-spatial variants are much lighter, requiring under 9 GFLOPs. This suggests a clear engineering path: replace frame-wise ResNet processing with cached embeddings, a lightweight lip encoder, or temporally sparse visual sampling.",
+          "numbers": [
+            {
+              "value": "18",
+              "context": "IsoNet is parameter-efficient relative to prior audio-visual systems, but its current visual branch is computationally expensive because ResNet-18 is applied frame-wise."
+            },
+            {
+              "value": "9",
+              "context": "The audio-only and audio-spatial variants are much lighter, requiring under 9 GFLOPs."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s021_p002",
+          "text": "The qualitative comparisons are consistent with the aggregate metrics. Base suppresses large interfering components but leaves more residual energy in overlapping speech regions. CL1 and CL2 produce cleaner spectrograms and better waveform alignment with the reference. CL2 can look strong on individual samples, but the full-test metrics favor CL1, indicating that aggressive masking may introduce subtle distortions even when spectrograms appear clean.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s021_t001",
+          "caption": "Computational cost comparison. Latency was measured for a single 4-second clip on RTX 3050.",
+          "label": "tab:compute_cost",
+          "raw_latex": "\\begin{table}[!t]\n   \\centering\n   \\small\n   \\adjustbox{max width=\\columnwidth}{\n      \\begin{tabular}{@{}lccc@{}}\n         \\toprule\n         \\textbf{Method}                            & \\textbf{Params (M)} & \\textbf{GFLOPs} & \\textbf{Latency (ms)} \\\\\n         \\midrule\n         Looking to Listen \\cite{ephrat2018looking} & 36.9                & 90.0            & N/A                   \\\\\n         VisualVoice \\cite{gao2021visualvoice}      & 50.2                & 120.0           & N/A                   \\\\\n         Conv-TasNet \\cite{luo2019convtasnet}       & 5.1                 & 10.8            & N/A                   \\\\\n         Gu et al. \\cite{gu2020multichannel}        & 23.4                & 45.0            & N/A                   \\\\\n         IsoNet-Full                                & 17.92               & 189.1           & 596.9                 \\\\\n         IsoNet audio-only                          & 4.19                & 8.7             & 145.5                 \\\\\n         IsoNet A+S                                 & 4.91                & 8.9             & 154.9                 \\\\\n         \\bottomrule\n      \\end{tabular}}\n   \\caption{Computational cost comparison. Latency was measured for a single 4-second clip on RTX 3050.}\n   \\label{tab:compute_cost}\n\\end{table}",
+          "table_text": "caption: Computational cost comparison. Latency was measured for a single 4-second clip on RTX 3050.",
+          "rows": [],
+          "numbers": [
+            "018",
+            "36.9",
+            "90.0",
+            "021",
+            "50.2",
+            "120.0",
+            "019",
+            "5.1",
+            "10.8",
+            "020",
+            "23.4",
+            "45.0",
+            "17.92",
+            "189.1",
+            "596.9",
+            "4.19",
+            "8.7",
+            "145.5",
+            "4.91",
+            "8.9",
+            "154.9",
+            "4",
+            "3050"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s022",
+      "level": "subsection",
+      "title": "Comparison with prior work and novelty",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s022_p001",
+          "text": "The novelty of IsoNet is the combination of four constraints that are rarely evaluated together: compact-array geometry, explicit face-based user selection, multi-channel spatial features, and hard low-SNR testing. The 9.31 dB SI-SDR result should not be read as a universal state-of-the-art claim across datasets. Its significance is narrower and stronger: in a compact-array setting where oracle beamforming fails, multimodal conditioning provides a reliable extraction gain while preserving user control. At the favorable [7,10] dB bin, IsoNet-CL1 reaches 12.39 dB SI-SDR, which is competitive with reported audio-visual systems evaluated under cleaner or less constrained conditions. The harder average test mixture, one-interferer speech overlap, reverberation range, and small aperture explain the lower aggregate SI-SDR compared with large-array or anechoic benchmarks.",
+          "numbers": [
+            {
+              "value": "9.31",
+              "context": "The 9.31 dB SI-SDR result should not be read as a universal state-of-the-art claim across datasets."
+            },
+            {
+              "value": "7,10",
+              "context": "At the favorable [7,10] dB bin, IsoNet-CL1 reaches 12.39 dB SI-SDR, which is competitive with reported audio-visual systems evaluated under cleaner or less constrained conditions."
+            },
+            {
+              "value": "12.39",
+              "context": "At the favorable [7,10] dB bin, IsoNet-CL1 reaches 12.39 dB SI-SDR, which is competitive with reported audio-visual systems evaluated under cleaner or less constrained conditions."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p002",
+          "text": "The comparison also clarifies what should be considered novel in this paper. IsoNet is not simply a U-Net with extra inputs. Its contribution is the alignment of task definition, sensing geometry, and evaluation pressure. The model receives the same cues a real user-facing device would have: a selected face, a compact microphone array, and a short reverberant recording. The experiments then ask whether those cues are sufficient to recover the intended speaker when classical spatial filtering is known to fail. This makes the work most relevant to deployable select-to-listen systems, not only to offline speech separation benchmarks.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s022_t001",
+          "caption": "Contextual comparison with prior systems. Scores are not directly comparable because datasets, array geometry, and task definitions differ.",
+          "label": "tab:prior_work",
+          "raw_latex": "\\begin{table*}[!t]\n   \\centering\n   \\small\n   \\begin{tabular}{@{}lccccc@{}}\n      \\toprule\n      \\textbf{Method}                            & \\textbf{Channels} & \\textbf{Dataset} & \\textbf{SI-SDR (dB)} & \\textbf{PESQ} & \\textbf{User selection} \\\\\n      \\midrule\n      DAS Beamformer, oracle DOA                 & 4                 & VoxCeleb-Sim     & -0.36                & 1.35          & N/A                     \\\\\n      MVDR Beamformer, oracle DOA                & 4                 & VoxCeleb-Sim     & -1.62                & 1.27          & N/A                     \\\\\n      Looking to Listen \\cite{ephrat2018looking} & 1                 & AVSpeech         & 10.2                 & N/A           & Yes                     \\\\\n      VisualVoice \\cite{gao2021visualvoice}      & 1                 & FAIR-Play        & 11.8                 & N/A           & No                      \\\\\n      Gu et al. \\cite{gu2020multichannel}        & 6                 & WSJ0-mix         & 12 to 14             & N/A           & No                      \\\\\n      IsoNet-CL1                                 & 4                 & VoxCeleb-Sim     & 9.31                 & 2.13          & Yes                     \\\\\n      \\bottomrule\n   \\end{tabular}\n   \\caption{Contextual comparison with prior systems. Scores are not directly comparable because datasets, array geometry, and task definitions differ.}\n   \\label{tab:prior_work}\n\\end{table*}",
+          "table_text": "caption: Contextual comparison with prior systems. Scores are not directly comparable because datasets, array geometry, and task definitions differ.",
+          "rows": [],
+          "numbers": [
+            "4",
+            "-0.36",
+            "1.35",
+            "4",
+            "-1.62",
+            "1.27",
+            "018",
+            "1",
+            "10.2",
+            "021",
+            "1",
+            "11.8",
+            "020",
+            "6",
+            "12",
+            "14",
+            "4",
+            "9.31",
+            "2.13"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s023",
+      "level": "subsection",
+      "title": "Practical deployment considerations",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s023_p001",
+          "text": "A deployable system requires accurate camera-array calibration to map image-plane face coordinates to acoustic DOA, along with audio-video synchronization within roughly 10 to 20 ms. Robust face tracking under pose variation and occlusion is also essential; incorporating temporal lip dynamics and confidence-aware fusion would strengthen real-world performance.",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "A deployable system requires accurate camera-array calibration to map image-plane face coordinates to acoustic DOA, along with audio-video synchronization within roughly 10 to 20 ms."
+            },
+            {
+              "value": "20 ms",
+              "context": "A deployable system requires accurate camera-array calibration to map image-plane face coordinates to acoustic DOA, along with audio-video synchronization within roughly 10 to 20 ms."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s024",
+      "level": "subsection",
+      "title": "Limitations and future work",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s024_p001",
+          "text": "The current evaluation considers one interfering speaker at a time. Extending to multi-interferer scenes and non-stationary background noise would further test robustness. Phase reconstruction reuses the mixture phase, which becomes less accurate at low SNR. Complex mask prediction or learned phase refinement could improve perceptual quality in these conditions. The visual encoder is frozen and provides appearance-level identity cues; incorporating temporal lip dynamics is expected to strengthen separation when speakers have similar voice characteristics. The gap between CL1 and CL2 suggests that an adaptive curriculum or a larger training set would help the model generalize to extreme negative-SNR conditions.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s025",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s025_p001",
+          "text": "This paper presented IsoNet, an audio-visual target speech extraction system designed for compact microphone arrays where classical spatial filtering is ineffective. The architecture unifies multi-channel complex spectral features, GCC-PHAT spatial cues, face-conditioned visual embeddings, and auxiliary DOA supervision within a U-Net mask estimation framework. A key design insight is that each modality addresses a distinct failure mode: spatial features resolve angular ambiguity, visual conditioning resolves speaker identity, and DOA supervision regularizes the spatial encoding.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s025_p002",
+          "text": "On the VoxCeleb-Sim test set spanning -1 to 10 dB SNR, IsoNet-CL1 achieves 9.31 dB SI-SDR (4.85 dB improvement over the mixture), PESQ 2.13, and STOI 0.84. Under the same conditions, oracle delay-and-sum and MVDR beamformers degrade the signal by 4.82 dB and 6.08 dB respectively, confirming that learned multimodal fusion is not merely helpful but necessary for this compact geometry. In the favorable 7 to 10 dB SNR range, IsoNet-CL1 reaches 12.39 dB SI-SDR, which is competitive with prior audio-visual systems evaluated under less constrained conditions.",
+          "numbers": [
+            {
+              "value": "-1",
+              "context": "On the VoxCeleb-Sim test set spanning -1 to 10 dB SNR, IsoNet-CL1 achieves 9.31 dB SI-SDR (4.85 dB improvement over the mixture), PESQ 2.13, and STOI 0.84."
+            },
+            {
+              "value": "10",
+              "context": "On the VoxCeleb-Sim test set spanning -1 to 10 dB SNR, IsoNet-CL1 achieves 9.31 dB SI-SDR (4.85 dB improvement over the mixture), PESQ 2.13, and STOI 0.84."
+            },
+            {
+              "value": "9.31",
+              "context": "On the VoxCeleb-Sim test set spanning -1 to 10 dB SNR, IsoNet-CL1 achieves 9.31 dB SI-SDR (4.85 dB improvement over the mixture), PESQ 2.13, and STOI 0.84."
+            },
+            {
+              "value": "4.85",
+              "context": "On the VoxCeleb-Sim test set spanning -1 to 10 dB SNR, IsoNet-CL1 achieves 9.31 dB SI-SDR (4.85 dB improvement over the mixture), PESQ 2.13, and STOI 0.84."
+            },
+            {
+              "value": "2.13",
+              "context": "On the VoxCeleb-Sim test set spanning -1 to 10 dB SNR, IsoNet-CL1 achieves 9.31 dB SI-SDR (4.85 dB improvement over the mixture), PESQ 2.13, and STOI 0.84."
+            },
+            {
+              "value": "0.84",
+              "context": "On the VoxCeleb-Sim test set spanning -1 to 10 dB SNR, IsoNet-CL1 achieves 9.31 dB SI-SDR (4.85 dB improvement over the mixture), PESQ 2.13, and STOI 0.84."
+            },
+            {
+              "value": "4.82",
+              "context": "Under the same conditions, oracle delay-and-sum and MVDR beamformers degrade the signal by 4.82 dB and 6.08 dB respectively, confirming that learned multimodal fusion is not merely helpful but necessary for this compact geometry."
+            },
+            {
+              "value": "6.08",
+              "context": "Under the same conditions, oracle delay-and-sum and MVDR beamformers degrade the signal by 4.82 dB and 6.08 dB respectively, confirming that learned multimodal fusion is not merely helpful but necessary for this compact geometry."
+            },
+            {
+              "value": "7",
+              "context": "In the favorable 7 to 10 dB SNR range, IsoNet-CL1 reaches 12.39 dB SI-SDR, which is competitive with prior audio-visual systems evaluated under less constrained conditions."
+            },
+            {
+              "value": "10",
+              "context": "In the favorable 7 to 10 dB SNR range, IsoNet-CL1 reaches 12.39 dB SI-SDR, which is competitive with prior audio-visual systems evaluated under less constrained conditions."
+            },
+            {
+              "value": "12.39",
+              "context": "In the favorable 7 to 10 dB SNR range, IsoNet-CL1 reaches 12.39 dB SI-SDR, which is competitive with prior audio-visual systems evaluated under less constrained conditions."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s025_p003",
+          "text": "Curriculum learning experiments show that moderate SNR hardening during training (1 to 10 dB) outperforms both easy-only and extreme regimes, indicating that curriculum design matters as much as model capacity for compact-array extraction. Ablation studies confirm consistent gains from visual conditioning, GCC-PHAT features, and extended delay-bin encoding, validating each component of the proposed architecture.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Curriculum learning experiments show that moderate SNR hardening during training (1 to 10 dB) outperforms both easy-only and extreme regimes, indicating that curriculum design matters as much as model capacity for compact-array extraction."
+            },
+            {
+              "value": "10",
+              "context": "Curriculum learning experiments show that moderate SNR hardening during training (1 to 10 dB) outperforms both easy-only and extreme regimes, indicating that curriculum design matters as much as model capacity for compact-array extraction."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s025_p004",
+          "text": "The results establish that face-selected, compact-array speech extraction is achievable with strong separation quality, and that the combination of spatial, spectral, and visual cues provides a viable path toward deployable select-to-listen devices.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s026",
+      "level": "section",
+      "title": "Acknowledgements",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s026_p001",
+          "text": "This research did not receive any specific grant from funding agencies in the public, commercial, or not-for-profit sectors.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s027",
+      "level": "section",
+      "title": "Conflict of interest",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s027_p001",
+          "text": "The authors declare that they have no conflict of interest.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s028",
+      "level": "section",
+      "title": "Data availability",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s028_p001",
+          "text": "The data supporting the findings of this study are available from the corresponding author upon reasonable request.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s028_p002",
+          "text": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'. Using the pattern for ** the default language instead. = l@#1 #2",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "1",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "1",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "2",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "2",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "0",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "4",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "2",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "3",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "4",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "2",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "1",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "1",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "1",
+              "context": "= l@#1 #2"
+            },
+            {
+              "value": "2",
+              "context": "= l@#1 #2"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p003",
+          "text": "cherry1953cocktail E. C. Cherry, ``Some experiments on the recognition of speech, with one and with two ears,'' J. Acoust. Soc. Am., vol. 25, no. 5, pp. 975--979, 1953.",
+          "numbers": [
+            {
+              "value": "953",
+              "context": "cherry1953cocktail E."
+            },
+            {
+              "value": "25",
+              "context": "25, no."
+            },
+            {
+              "value": "5",
+              "context": "5, pp."
+            },
+            {
+              "value": "975",
+              "context": "975--979, 1953."
+            },
+            {
+              "value": "-979",
+              "context": "975--979, 1953."
+            },
+            {
+              "value": "1953",
+              "context": "975--979, 1953."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p004",
+          "text": "vanveen1988beamforming B. D. Van Veen and K. M. Buckley, ``Beamforming: A versatile approach to spatial filtering,'' IEEE ASSP Mag., vol. 5, no. 2, pp. 4--24, Apr. 1988.",
+          "numbers": [
+            {
+              "value": "988",
+              "context": "vanveen1988beamforming B."
+            },
+            {
+              "value": "5",
+              "context": "5, no."
+            },
+            {
+              "value": "2",
+              "context": "2, pp."
+            },
+            {
+              "value": "4",
+              "context": "4--24, Apr."
+            },
+            {
+              "value": "-24",
+              "context": "4--24, Apr."
+            },
+            {
+              "value": "1988",
+              "context": "1988."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p005",
+          "text": "gannot2017consolidated S. Gannot, E. Vincent, S. Markovich-Golan, and A. Ozerov, ``A consolidated perspective on multimicrophone speech enhancement and source separation,'' IEEE/ACM Trans. Audio, Speech, Language Process., vol. 25, no. 4, pp. 692--730, Apr. 2017.",
+          "numbers": [
+            {
+              "value": "017",
+              "context": "gannot2017consolidated S."
+            },
+            {
+              "value": "25",
+              "context": "25, no."
+            },
+            {
+              "value": "4",
+              "context": "4, pp."
+            },
+            {
+              "value": "692",
+              "context": "692--730, Apr."
+            },
+            {
+              "value": "-730",
+              "context": "692--730, Apr."
+            },
+            {
+              "value": "2017",
+              "context": "2017."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p006",
+          "text": "capon1969mvdr J. Capon, ``High-resolution frequency-wavenumber spectrum analysis,'' Proc. IEEE, vol. 57, no. 8, pp. 1408--1418, Aug. 1969.",
+          "numbers": [
+            {
+              "value": "969",
+              "context": "capon1969mvdr J."
+            },
+            {
+              "value": "57",
+              "context": "57, no."
+            },
+            {
+              "value": "8",
+              "context": "8, pp."
+            },
+            {
+              "value": "1408",
+              "context": "1408--1418, Aug."
+            },
+            {
+              "value": "-1418",
+              "context": "1408--1418, Aug."
+            },
+            {
+              "value": "1969",
+              "context": "1969."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p007",
+          "text": "griffiths1982gsc L. J. Griffiths and C. W. Jim, ``An alternative approach to linearly constrained adaptive beamforming,'' IEEE Trans. Antennas Propag., vol. 30, no. 1, pp. 27--34, Jan. 1982.",
+          "numbers": [
+            {
+              "value": "982",
+              "context": "griffiths1982gsc L."
+            },
+            {
+              "value": "30",
+              "context": "30, no."
+            },
+            {
+              "value": "1",
+              "context": "1, pp."
+            },
+            {
+              "value": "27",
+              "context": "27--34, Jan."
+            },
+            {
+              "value": "-34",
+              "context": "27--34, Jan."
+            },
+            {
+              "value": "1982",
+              "context": "1982."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p008",
+          "text": "wang2014training Y. Wang and D. Wang, ``Towards scaling up classification-based speech separation,'' IEEE Trans. Audio, Speech, Language Process., vol. 21, no. 7, pp. 1381--1390, Jul. 2013.",
+          "numbers": [
+            {
+              "value": "014",
+              "context": "wang2014training Y."
+            },
+            {
+              "value": "21",
+              "context": "21, no."
+            },
+            {
+              "value": "7",
+              "context": "7, pp."
+            },
+            {
+              "value": "1381",
+              "context": "1381--1390, Jul."
+            },
+            {
+              "value": "-1390",
+              "context": "1381--1390, Jul."
+            },
+            {
+              "value": "2013",
+              "context": "2013."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p009",
+          "text": "luo2019convtasnet Y. Luo and N. Mesgarani, ``Conv-tasnet: Surpassing ideal time-frequency magnitude masking for speech separation,'' IEEE/ACM Trans. Audio, Speech, Language Process., vol. 27, no. 8, pp. 1256--1266, Aug. 2019.",
+          "numbers": [
+            {
+              "value": "019",
+              "context": "luo2019convtasnet Y."
+            },
+            {
+              "value": "27",
+              "context": "27, no."
+            },
+            {
+              "value": "8",
+              "context": "8, pp."
+            },
+            {
+              "value": "1256",
+              "context": "1256--1266, Aug."
+            },
+            {
+              "value": "-1266",
+              "context": "1256--1266, Aug."
+            },
+            {
+              "value": "2019",
+              "context": "2019."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p010",
+          "text": "luo2020dualpath Y. Luo, Z. Chen, and T. Yoshioka, ``Dual-path rnn: Efficient long sequence modeling for time-domain single-channel speech separation,'' in Proc. IEEE Int. Conf. Acoust., Speech, Signal Process. (ICASSP), May 2020, pp. 46--50.",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "luo2020dualpath Y."
+            },
+            {
+              "value": "2020",
+              "context": "(ICASSP), May 2020, pp."
+            },
+            {
+              "value": "46",
+              "context": "46--50."
+            },
+            {
+              "value": "-50",
+              "context": "46--50."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p011",
+          "text": "subakan2021attention C. Subakan, M. Ravanelli, S. Cornell, M. Bronzi, and J. Zhong, ``Attention is all you need in speech separation,'' in Proc. IEEE Int. Conf. Acoust., Speech, Signal Process. (ICASSP), Jun. 2021, pp. 21--25.",
+          "numbers": [
+            {
+              "value": "021",
+              "context": "subakan2021attention C."
+            },
+            {
+              "value": "2021",
+              "context": "2021, pp."
+            },
+            {
+              "value": "21",
+              "context": "21--25."
+            },
+            {
+              "value": "-25",
+              "context": "21--25."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p012",
+          "text": "kolbaek2017pit M. Kolb k, D. Yu, Z.-H. Tan, and J. Jensen, ``Multitalker speech separation with utterance-level permutation invariant training of deep recurrent neural networks,'' IEEE/ACM Trans. Audio, Speech, Language Process., vol. 25, no. 10, pp. 1901--1913, Oct. 2017.",
+          "numbers": [
+            {
+              "value": "017",
+              "context": "kolbaek2017pit M."
+            },
+            {
+              "value": "25",
+              "context": "25, no."
+            },
+            {
+              "value": "10",
+              "context": "10, pp."
+            },
+            {
+              "value": "1901",
+              "context": "1901--1913, Oct."
+            },
+            {
+              "value": "-1913",
+              "context": "1901--1913, Oct."
+            },
+            {
+              "value": "2017",
+              "context": "2017."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p013",
+          "text": "ephrat2018looking A. Ephrat, I. Mosseri, O. Lang, T. Dekel, K. Wilson, A. Hassidim, W. T. Freeman, and M. Rubinstein, ``Looking to listen at the cocktail party: A speaker-independent audio-visual model for speech separation,'' ACM Trans. Graph. (SIGGRAPH), vol. 37, no. 4, pp. 1--11, Aug. 2018.",
+          "numbers": [
+            {
+              "value": "018",
+              "context": "ephrat2018looking A."
+            },
+            {
+              "value": "37",
+              "context": "37, no."
+            },
+            {
+              "value": "4",
+              "context": "4, pp."
+            },
+            {
+              "value": "1",
+              "context": "1--11, Aug."
+            },
+            {
+              "value": "-11",
+              "context": "1--11, Aug."
+            },
+            {
+              "value": "2018",
+              "context": "2018."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p014",
+          "text": "gao2021visualvoice R. Gao and K. Grauman, ``Visualvoice: Audio-visual speech separation with cross-modal consistency,'' in Proc. IEEE Conf. Comput. Vis. Pattern Recognit. (CVPR), Jun. 2021, pp. 15\\,490--15\\,500.",
+          "numbers": [
+            {
+              "value": "021",
+              "context": "gao2021visualvoice R."
+            },
+            {
+              "value": "2021",
+              "context": "2021, pp."
+            },
+            {
+              "value": "15",
+              "context": "15\\,490--15\\,500."
+            },
+            {
+              "value": "490",
+              "context": "15\\,490--15\\,500."
+            },
+            {
+              "value": "-15",
+              "context": "15\\,490--15\\,500."
+            },
+            {
+              "value": "500",
+              "context": "15\\,490--15\\,500."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p015",
+          "text": "michelsanti2021avse D. Michelsanti, Z.-H. Tan, S.-X. Zhang, Y. Xu, M. Yu, D. Yu, and J. Jensen, ``An overview of deep-learning-based audio-visual speech enhancement and separation,'' IEEE/ACM Trans. Audio, Speech, Language Process., vol. 29, pp. 1368--1396, 2021.",
+          "numbers": [
+            {
+              "value": "021",
+              "context": "michelsanti2021avse D."
+            },
+            {
+              "value": "29",
+              "context": "29, pp."
+            },
+            {
+              "value": "1368",
+              "context": "1368--1396, 2021."
+            },
+            {
+              "value": "-1396",
+              "context": "1368--1396, 2021."
+            },
+            {
+              "value": "2021",
+              "context": "1368--1396, 2021."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p016",
+          "text": "knapp1976gcc C. Knapp and G. Carter, ``The generalized correlation method for estimation of time delay,'' IEEE Trans. Acoust., Speech, Signal Process., vol. 24, no. 4, pp. 320--327, Aug. 1976.",
+          "numbers": [
+            {
+              "value": "976",
+              "context": "knapp1976gcc C."
+            },
+            {
+              "value": "24",
+              "context": "24, no."
+            },
+            {
+              "value": "4",
+              "context": "4, pp."
+            },
+            {
+              "value": "320",
+              "context": "320--327, Aug."
+            },
+            {
+              "value": "-327",
+              "context": "320--327, Aug."
+            },
+            {
+              "value": "1976",
+              "context": "1976."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p017",
+          "text": "ronneberger2015unet O. Ronneberger, P. Fischer, and T. Brox, ``U-net: Convolutional networks for biomedical image segmentation,'' in Proc. Int. Conf. Med. Image Comput. Comput.-Assist. Intervent. (MICCAI), 2015, pp. 234--241.",
+          "numbers": [
+            {
+              "value": "015",
+              "context": "ronneberger2015unet O."
+            },
+            {
+              "value": "2015",
+              "context": "(MICCAI), 2015, pp."
+            },
+            {
+              "value": "234",
+              "context": "234--241."
+            },
+            {
+              "value": "-241",
+              "context": "234--241."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p018",
+          "text": "gu2020multichannel R. Gu, S.-X. Zhang, Y. Xu, L. Chen, Y. Zou, and D. Yu, ``Multi-modal multi-channel target speech separation,'' IEEE J. Sel. Topics Signal Process., vol. 14, no. 3, pp. 530--541, Mar. 2020.",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "gu2020multichannel R."
+            },
+            {
+              "value": "14",
+              "context": "14, no."
+            },
+            {
+              "value": "3",
+              "context": "3, pp."
+            },
+            {
+              "value": "530",
+              "context": "530--541, Mar."
+            },
+            {
+              "value": "-541",
+              "context": "530--541, Mar."
+            },
+            {
+              "value": "2020",
+              "context": "2020."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p019",
+          "text": "tao2021talknet R. Tao, Z. Pan, R. K. Das, X. Qian, M. Z. Shou, and H. Li, ``Is someone speaking? exploring long-term temporal features for audio-visual active speaker detection,'' in Proc. ACM Int. Conf. Multimedia, 2021, pp. 3927--3935.",
+          "numbers": [
+            {
+              "value": "021",
+              "context": "tao2021talknet R."
+            },
+            {
+              "value": "2021",
+              "context": "Multimedia, 2021, pp."
+            },
+            {
+              "value": "3927",
+              "context": "3927--3935."
+            },
+            {
+              "value": "-3935",
+              "context": "3927--3935."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p020",
+          "text": "perez2018film E. Perez, F. Strub, H. De Vries , V. Dumoulin, and A. Courville, ``Film: Visual reasoning with a general conditioning layer,'' in Proc. AAAI Conf. Artif. Intell., 2018, pp. 3942--3951.",
+          "numbers": [
+            {
+              "value": "018",
+              "context": "perez2018film E."
+            },
+            {
+              "value": "2018",
+              "context": "Intell., 2018, pp."
+            },
+            {
+              "value": "3942",
+              "context": "3942--3951."
+            },
+            {
+              "value": "-3951",
+              "context": "3942--3951."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p021",
+          "text": "he2016resnet K. He, X. Zhang, S. Ren, and J. Sun, ``Deep residual learning for image recognition,'' in Proc. IEEE Conf. Comput. Vis. Pattern Recognit. (CVPR), 2016, pp. 770--778.",
+          "numbers": [
+            {
+              "value": "016",
+              "context": "he2016resnet K."
+            },
+            {
+              "value": "2016",
+              "context": "(CVPR), 2016, pp."
+            },
+            {
+              "value": "770",
+              "context": "770--778."
+            },
+            {
+              "value": "-778",
+              "context": "770--778."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p022",
+          "text": "nagrani2020voxceleb A. Nagrani, J. S. Chung, W. Xie, and A. Zisserman, ``Voxceleb: Large-scale speaker verification in the wild,'' Computer Speech \\& Language, vol. 60, pp. 1--27, 2020.",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "nagrani2020voxceleb A."
+            },
+            {
+              "value": "60",
+              "context": "60, pp."
+            },
+            {
+              "value": "1",
+              "context": "1--27, 2020."
+            },
+            {
+              "value": "-27",
+              "context": "1--27, 2020."
+            },
+            {
+              "value": "2020",
+              "context": "1--27, 2020."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p023",
+          "text": "scheibler2018pyroomacoustics R. Scheibler, E. Bezzam, and I. Dokmanić, ``Pyroomacoustics: A python package for audio room simulation and array processing,'' in Proc. IEEE Int. Conf. Acoust., Speech, Signal Process. (ICASSP), Calgary, AB, Canada, Apr. 2018, pp. 351--355.",
+          "numbers": [
+            {
+              "value": "018",
+              "context": "scheibler2018pyroomacoustics R."
+            },
+            {
+              "value": "2018",
+              "context": "2018, pp."
+            },
+            {
+              "value": "351",
+              "context": "351--355."
+            },
+            {
+              "value": "-355",
+              "context": "351--355."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s012",
+    "s013",
+    "s014",
+    "s015",
+    "s016",
+    "s017",
+    "s020"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 28,
+    "result_section_count": 7,
+    "paragraph_count": 77,
+    "table_count": 10,
+    "equation_count": 8,
+    "number_mention_count": 236
+  }
+}

@@ -1,0 +1,1019 @@
+{
+  "paper_id": "2605.14883v1",
+  "metadata": {
+    "arxiv_id": "2605.14883v1",
+    "title": "BCI-Based Assessment of Ocular Response Time Using Dynamic Time Warping Leveraging an RDWT-Driven Deep Neural Framework",
+    "authors": [
+      "Shantanu Sarkar",
+      "Sai Shashank Gandavarapu",
+      "Jeff Feng",
+      "Saurabh Prasad",
+      "Reza Khanbabaie",
+      "Jose L. Contreras-Vidal"
+    ],
+    "published": "2026-05-14T14:28:11Z",
+    "updated": "2026-05-14T14:28:11Z",
+    "summary": "Mild traumatic brain injury (mTBI) is a prevalent condition that remains difficult to diagnose in its early stages. Oculomotor dysfunction is a well-established marker of mTBI, motivating the development of portable tools that capture both eye-movement behavior and underlying neurophysiology. In this work, we present an initial framework that integrates electroencephalogram (EEG) with augmented-reality (AR)-based Vestibular/Ocular Motor Screening (VOMS) tasks to estimate subject-specific ocular response times. Pre-processed EEG signals, obtained through band-pass filtering and average referencing, are analyzed using a Redundant Discrete Wavelet Transform (RDWT)-driven deep neural framework. The RDWT coefficients are subjected to trainable zero-phase convolutional filtering and reconstructed into the time domain via inverse RDWT, followed by channel-wise temporal and spatial filtering using 2D convolution layers and convolutional-LSTM-based decoding. An ablation study demonstrates that wavelet-domain filtering serves as an effective denoising strategy, improving prediction performance. Sliding-window predictions were validated using Pearson correlation (>= 0.5), and Dynamic Time Warping (DTW) was subsequently used to estimate ocular response times. DTW-derived metrics revealed significant inter-subject differences across all VOM tasks, supported by Mann-Whitney U tests. Cross-correlation analysis further revealed task-dependent temporal behaviors: pursuit tasks exhibited reactive tracking, whereas saccades showed anticipatory responses. Overall, the results highlight pursuit tasks as particularly informative for distinguishing timing differences and demonstrate the potential of RDWT-based EEG features combined with DTW metrics for multimodal mTBI assessment.",
+    "categories": [
+      "eess.SP",
+      "cs.HC",
+      "cs.LG"
+    ],
+    "primary_category": "eess.SP",
+    "pdf_url": "https://arxiv.org/pdf/2605.14883v1",
+    "abs_url": "https://arxiv.org/abs/2605.14883v1",
+    "source_url": "https://arxiv.org/e-print/2605.14883",
+    "matched_query": "cat:cs.LG AND all:\"ablation study\"",
+    "candidate_score": 7,
+    "matched_keywords": [
+      "ablation",
+      "results",
+      "significant",
+      "table"
+    ]
+  },
+  "source_archive": "paper_collection/source/2605.14883v1.tar.gz",
+  "main_tex": "SyntecV0.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Traumatic brain injury (TBI) refers to a disruption of normal brain function caused by a bump, blow, jolt, or penetrating head injury . Military service members (SMs) face elevated risks of TBI from falls, car accidents, strikes, and blast exposures in combat or training. In the US and worldwide, millions of concussion cases occur among civilians. Based on symptoms and severity, TBI is classified into three levels: mild, moderate, and severe. Mild TBI (mTBI) symptoms include headache, dizziness, nausea, cognitive fog, and memory loss. According to the Defense and Veterans Brain Injury Center (DVBIC), more than 528,450 TBIs among U.S. SMs worldwide have been reported between 2000 and 2025, with over 81.8\\% classified as mild (mTBI) (Fig. [ref:fig1]) . Despite its prevalence and extensive diagnostic research, mTBI remains poorly understood and difficult to diagnose . Computerized cognitive tests such as ImPACT , symptom checklists such as the Post-Concussion Symptom Scale (PCSS) , and clinical assessments with some scoring system like the Balance Error Scoring System (BESS) are commonly used for evaluating concussions.",
+          "numbers": [
+            {
+              "value": "528,450",
+              "context": "According to the Defense and Veterans Brain Injury Center (DVBIC), more than 528,450 TBIs among U.S."
+            },
+            {
+              "value": "2000",
+              "context": "SMs worldwide have been reported between 2000 and 2025, with over 81.8\\% classified as mild (mTBI) (Fig."
+            },
+            {
+              "value": "2025",
+              "context": "SMs worldwide have been reported between 2000 and 2025, with over 81.8\\% classified as mild (mTBI) (Fig."
+            },
+            {
+              "value": "81.8",
+              "context": "SMs worldwide have been reported between 2000 and 2025, with over 81.8\\% classified as mild (mTBI) (Fig."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "While these tools are widely used in both clinical and athletic settings, concerns persist regarding their reliability, particularly in the absence of baseline metrics, their test-retest reliability over time, and limitations imposed by other psychological and physical conditions . However, study using ImPACT have shown moderately reliable metrics for visual-motor speed and reaction time . Neurophysiological methods such as electroencephalogram (EEG) and electrooculography(EOG) capture brain dynamics and ocular movements, yet their clinical application is hindered by low signal-to-noise ratios (SNR) and artifacts . Given the time-sensitive nature of TBI, rapid, field-applicable tools are essential. However, no effective method or product is available to address this gap . Practicing effective tracking of TBI recovery over time remains challenging, as no existing device is suited for this task . The study demonstrated that the Vestibular/Ocular Motor Screening (VOMS) assessment is a reliable tool for identifying patients with concussion . \\\\ Based on these insights, we propose `SynTec', a lightweight, wearable multimodal approach that integrates an augmented-reality (AR) display, eye tracking, and EEG/EOG into a single portable platform for neuro-ocular response time assessment, aimed at supporting mTBI evaluation and longitudinal recovery monitoring. Preliminary prototype testing revealed consistent neurophysiological and oculomotor trends across subjects, suggesting the feasibility of a rapid, field-deployable approach to brain assessment for time-sensitive conditions such as mTBI and concussion. SynTec is intended to support field-based evaluation of visual–motor reaction time and associated neurophysiological signals. Our AI-driven signal processing and boosting techniques will provide clear, real-time analysis of multimodal data, enabling medics and patients make rapid, confident calls about mTBI. Beyond initial diagnosis, SynTec will establish personalized baseline profiles and track brain recovery in real time over weeks to months, offering clearer insight into healing progress. With its modular and flexible design, SynTec has the potential to adapt to other conditions involving eye movement and coordination deficits, such as autism spectrum disorder and Parkinson's disease, where eye-tracking and reaction tests are established tools for diagnosis . \\\\ For the proof of Concept (PoC), we developed an initial framework and evaluated it using two control subjects across four VOMS tasks encompassing both saccades and pursuits in the horizontal and vertical directions. Our results showed that pursuit paradigms yielded the most distinguishable inter-subject ocular response times when leveraging a Redundant Discrete Wavelet Transform (RDWT) driven deep neural framework for EEG feature extraction, together with Dynamic Time Warping (DTW) based latency metrics.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Method",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "Experimental Design",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "The study included two control participants who met the inclusion criteria of being between 18 and 65 years of age, with no known history of mild traumatic brain injury (mTBI), no confounding neurological conditions such as epilepsy, and no visual impairments. Demographic information for both participants is summarized in Table [ref:tab:Table1]. Data collection was conducted using the Axon-R device (Cognixion Inc., Santa Barbara, CA), a brain–computer interface platform that integrates augmented reality (AR) with six-channel EEG monitoring.",
+          "numbers": [
+            {
+              "value": "18",
+              "context": "The study included two control participants who met the inclusion criteria of being between 18 and 65 years of age, with no known history of mild traumatic brain injury (mTBI), no confounding neurological conditions such as epilepsy, and no visual impairments."
+            },
+            {
+              "value": "65",
+              "context": "The study included two control participants who met the inclusion criteria of being between 18 and 65 years of age, with no known history of mild traumatic brain injury (mTBI), no confounding neurological conditions such as epilepsy, and no visual impairments."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "Participants completed four Vestibular/Ocular Motor Screening (VOMS) tasks, described in subsequent subsections. Each task required the participant to visually track a target (circular white patch) presented within the AR display. EEG signals were simultaneously recorded from six electrode positions (O1, Oz, O2, PO3, POz, and PO4) as shown in Fig. [ref:fig2]. At the beginning of every session, electrode impedance was manually checked to ensure values remained below 20 k . To achieve electrode impedances below 20 k , electrode gel - Spectra 360 (Parker Laboratories Inc., Fairfield, NJ) and electrode solution, and Skin prep - Signa Spray (Parker Laboratories Inc., Fairfield, NJ) were applied to reduce contact impedance. \\\\ Each session consisted of five trials. Each trial lasted 60 seconds and included all four VOMS tasks. The initial 2 seconds were used to instruct the participant to relax and perform some jaw clenching, allowing visual validation of the quality of the EEG signals. The remaining 58 seconds were dedicated to the VOMS tasks. Data were collected across ten sessions per participant.",
+          "numbers": [
+            {
+              "value": "20",
+              "context": "At the beginning of every session, electrode impedance was manually checked to ensure values remained below 20 k ."
+            },
+            {
+              "value": "20",
+              "context": "To achieve electrode impedances below 20 k , electrode gel - Spectra 360 (Parker Laboratories Inc., Fairfield, NJ) and electrode solution, and Skin prep - Signa Spray (Parker Laboratories Inc., Fairfield, NJ) were applied to reduce contact impedance."
+            },
+            {
+              "value": "360",
+              "context": "To achieve electrode impedances below 20 k , electrode gel - Spectra 360 (Parker Laboratories Inc., Fairfield, NJ) and electrode solution, and Skin prep - Signa Spray (Parker Laboratories Inc., Fairfield, NJ) were applied to reduce contact impedance."
+            },
+            {
+              "value": "60 sec",
+              "context": "Each trial lasted 60 seconds and included all four VOMS tasks."
+            },
+            {
+              "value": "2 sec",
+              "context": "The initial 2 seconds were used to instruct the participant to relax and perform some jaw clenching, allowing visual validation of the quality of the EEG signals."
+            },
+            {
+              "value": "58 sec",
+              "context": "The remaining 58 seconds were dedicated to the VOMS tasks."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s003_t001",
+          "caption": "Participant demographics (gender and age).",
+          "label": "tab:Table1",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\renewcommand{\\arraystretch}{1.2} \n\\caption{Participant demographics (gender and age).}\n\\label{tab:Table1}\n\\begin{tabular}{ccc}\n\\hline\n\\noalign{\\vskip 0.5ex}\n\\textbf{Participant} & \\textbf{Gender} & \\textbf{Age (years)} \\\\\n\\noalign{\\vskip 0.5ex}\n\\hline\nS1 & M & 55 \\\\\nS2 & M & 23 \\\\\n\\hline\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Participant demographics (gender and age).\n0.5ex Participant | Gender | Age (years)\n0.5ex S1 | M | 55\nS2 | M | 23",
+          "rows": [
+            [
+              "0.5ex Participant",
+              "Gender",
+              "Age (years)"
+            ],
+            [
+              "0.5ex S1",
+              "M",
+              "55"
+            ],
+            [
+              "S2",
+              "M",
+              "23"
+            ]
+          ],
+          "numbers": [
+            "1.2",
+            "0.5",
+            "0.5",
+            "55",
+            "23"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsubsection",
+      "title": "Vestibular/Ocular Motor Screening (VOMS)",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "mTBI is often characterized by abnormal eye-movement behavior, and prior research has documented visual and oculomotor deficits in individuals with mTBI across pediatric and adult populations. In a prior study, Mucha et al. assessed 64 patients with concussion using Vestibular/Ocular Motor Screening (VOMS) assessment, encompassing five domains: smooth pursuit, horizontal and vertical saccades, near point of convergence, horizontal vestibulo-ocular reflex, and visual motion sensitivity . Motivated by this framework, we implemented the following four VOMS tasks within an augmented-reality (AR) environment in the present study: \\\\ Horizontal Saccade: Each horizontal saccade trial lasted 14 seconds. A white circular patch appeared on the AR display and alternated between the left and right extremes at 1‑second intervals, requiring participants to shift their gaze between the two positions rapidly. \\\\ Horizontal Pursuit: For the horizontal pursuit task, the white circular patch moved smoothly from the center to the right extreme, then returned to the center, and repeated the same motion toward the left extreme. A single excursion to one extreme and back required approximately 3.16 seconds, and each pursuit trial lasted a total of 15 seconds. \\\\ Vertical Saccade: Vertical saccade trials also lasted 14 seconds and followed the same structure as horizontal saccades. The white circular patch alternated between the top and bottom extremes at 1‑second intervals. \\\\ Vertical Pursuit: The vertical pursuit task followed an analogous pattern, with the target moving smoothly from the center to the top extreme and back, then to the bottom extreme and back. As with the horizontal pursuit, one full excursion required approximately 3.16 seconds and each trial lasted 15 seconds. \\\\ During the horizontal and vertical saccade tasks, participants were instructed to shift their gaze to follow the target's abrupt positional changes. During the horizontal and vertical pursuit tasks, participants were instructed to continuously follow the smoothly moving target within the AR environment. The AR system updated the VOMS stimuli at 60 Hz. For analysis, the target trajectory was represented as the L2 distance between the centers of the circular white patch and the AR window, computed from their `x' and `y' coordinates and resampled at 100 Hz, as illustrated in Fig. [ref:fig3].",
+          "numbers": [
+            {
+              "value": "64",
+              "context": "assessed 64 patients with concussion using Vestibular/Ocular Motor Screening (VOMS) assessment, encompassing five domains: smooth pursuit, horizontal and vertical saccades, near point of convergence, horizontal vestibulo-ocular reflex, and visual motion sensitivity ."
+            },
+            {
+              "value": "14 sec",
+              "context": "Motivated by this framework, we implemented the following four VOMS tasks within an augmented-reality (AR) environment in the present study: \\\\ Horizontal Saccade: Each horizontal saccade trial lasted 14 seconds."
+            },
+            {
+              "value": "1",
+              "context": "A white circular patch appeared on the AR display and alternated between the left and right extremes at 1‑second intervals, requiring participants to shift their gaze between the two positions rapidly."
+            },
+            {
+              "value": "3.16 sec",
+              "context": "A single excursion to one extreme and back required approximately 3.16 seconds, and each pursuit trial lasted a total of 15 seconds."
+            },
+            {
+              "value": "15 sec",
+              "context": "A single excursion to one extreme and back required approximately 3.16 seconds, and each pursuit trial lasted a total of 15 seconds."
+            },
+            {
+              "value": "14 sec",
+              "context": "\\\\ Vertical Saccade: Vertical saccade trials also lasted 14 seconds and followed the same structure as horizontal saccades."
+            },
+            {
+              "value": "1",
+              "context": "The white circular patch alternated between the top and bottom extremes at 1‑second intervals."
+            },
+            {
+              "value": "3.16 sec",
+              "context": "As with the horizontal pursuit, one full excursion required approximately 3.16 seconds and each trial lasted 15 seconds."
+            },
+            {
+              "value": "15 sec",
+              "context": "As with the horizontal pursuit, one full excursion required approximately 3.16 seconds and each trial lasted 15 seconds."
+            },
+            {
+              "value": "60",
+              "context": "The AR system updated the VOMS stimuli at 60 Hz."
+            },
+            {
+              "value": "100",
+              "context": "For analysis, the target trajectory was represented as the L2 distance between the centers of the circular white patch and the AR window, computed from their `x' and `y' coordinates and resampled at 100 Hz, as illustrated in Fig."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsubsection",
+      "title": "Electroencephalogram (EEG)",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "During each trial, EEG signals were recorded from six Ag/AgCl electrodes mounted on the Axon-R device. Three electrodes (O1, Oz, O2) were positioned over the occipital region, and three electrodes (PO3, POz, PO4) were positioned over the parieto-occipital region, as shown in Fig. [ref:fig2]. At the beginning of each session, electrode channel impedances were manually verified to be below 20 k . EEG data were acquired using the Axon-R device, which samples at 250 Hz (Axon-R sampling rate).",
+          "numbers": [
+            {
+              "value": "20",
+              "context": "At the beginning of each session, electrode channel impedances were manually verified to be below 20 k ."
+            },
+            {
+              "value": "250",
+              "context": "EEG data were acquired using the Axon-R device, which samples at 250 Hz (Axon-R sampling rate)."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "EEG Preprocessing",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "The EEG signals were down-sampled to 100 Hz, limiting the frequency component range within 50 Hz, and aligned with the target trajectory, represented by the L2 distance computed from the `x' and `y' coordinates of the center of the circular white patch. Additionally, to filter out high-frequency artifacts, we used a zero‑phase, 4th‑order Butterworth band‑pass filter (BPF) with cutoff frequencies of 0.5 Hz and 30 Hz, followed by average re‑referencing. We intended to exclude the band, as frequencies above 25 Hz are highly susceptible to motion-related artifacts . To verify the signal quality of preprocessed EEG data, the mean and standard deviation for each trial were plotted, as shown in Fig. [ref:fig4]. \\\\ A sliding window approach was applied using a 2.56 s window and a 200 ms stride, so we considered only the first 13.76 s of data across all VOMSs, yielding 57 sliding windows per VOMS per session. For S1, the EEG recording ended slightly early in Session\\#18, leaving only 13.69 sec of vertical pursuit data, while for S2, early termination in Session\\#5 resulted in just 9.87 s; as a result, the vertical pursuit data from S1 in Session\\#18 and S2 in Session\\#5 were omitted from the analysis. Consequently, for each subject across 50 sessions, we extracted 2,793 windows for the vertical pursuit task and 2,850 windows for each of the remaining VOMSs.",
+          "numbers": [
+            {
+              "value": "100",
+              "context": "The EEG signals were down-sampled to 100 Hz, limiting the frequency component range within 50 Hz, and aligned with the target trajectory, represented by the L2 distance computed from the `x' and `y' coordinates of the center of the circular white patch."
+            },
+            {
+              "value": "50",
+              "context": "The EEG signals were down-sampled to 100 Hz, limiting the frequency component range within 50 Hz, and aligned with the target trajectory, represented by the L2 distance computed from the `x' and `y' coordinates of the center of the circular white patch."
+            },
+            {
+              "value": "4",
+              "context": "Additionally, to filter out high-frequency artifacts, we used a zero‑phase, 4th‑order Butterworth band‑pass filter (BPF) with cutoff frequencies of 0.5 Hz and 30 Hz, followed by average re‑referencing."
+            },
+            {
+              "value": "0.5",
+              "context": "Additionally, to filter out high-frequency artifacts, we used a zero‑phase, 4th‑order Butterworth band‑pass filter (BPF) with cutoff frequencies of 0.5 Hz and 30 Hz, followed by average re‑referencing."
+            },
+            {
+              "value": "30",
+              "context": "Additionally, to filter out high-frequency artifacts, we used a zero‑phase, 4th‑order Butterworth band‑pass filter (BPF) with cutoff frequencies of 0.5 Hz and 30 Hz, followed by average re‑referencing."
+            },
+            {
+              "value": "25",
+              "context": "We intended to exclude the band, as frequencies above 25 Hz are highly susceptible to motion-related artifacts ."
+            },
+            {
+              "value": "2.56",
+              "context": "\\\\ A sliding window approach was applied using a 2.56 s window and a 200 ms stride, so we considered only the first 13.76 s of data across all VOMSs, yielding 57 sliding windows per VOMS per session."
+            },
+            {
+              "value": "200 ms",
+              "context": "\\\\ A sliding window approach was applied using a 2.56 s window and a 200 ms stride, so we considered only the first 13.76 s of data across all VOMSs, yielding 57 sliding windows per VOMS per session."
+            },
+            {
+              "value": "13.76",
+              "context": "\\\\ A sliding window approach was applied using a 2.56 s window and a 200 ms stride, so we considered only the first 13.76 s of data across all VOMSs, yielding 57 sliding windows per VOMS per session."
+            },
+            {
+              "value": "57",
+              "context": "\\\\ A sliding window approach was applied using a 2.56 s window and a 200 ms stride, so we considered only the first 13.76 s of data across all VOMSs, yielding 57 sliding windows per VOMS per session."
+            },
+            {
+              "value": "18",
+              "context": "For S1, the EEG recording ended slightly early in Session\\#18, leaving only 13.69 sec of vertical pursuit data, while for S2, early termination in Session\\#5 resulted in just 9.87 s; as a result, the vertical pursuit data from S1 in Session\\#18 and S2 in Session\\#5 were omitted from the analysis."
+            },
+            {
+              "value": "13.69 sec",
+              "context": "For S1, the EEG recording ended slightly early in Session\\#18, leaving only 13.69 sec of vertical pursuit data, while for S2, early termination in Session\\#5 resulted in just 9.87 s; as a result, the vertical pursuit data from S1 in Session\\#18 and S2 in Session\\#5 were omitted from the analysis."
+            },
+            {
+              "value": "5",
+              "context": "For S1, the EEG recording ended slightly early in Session\\#18, leaving only 13.69 sec of vertical pursuit data, while for S2, early termination in Session\\#5 resulted in just 9.87 s; as a result, the vertical pursuit data from S1 in Session\\#18 and S2 in Session\\#5 were omitted from the analysis."
+            },
+            {
+              "value": "9.87",
+              "context": "For S1, the EEG recording ended slightly early in Session\\#18, leaving only 13.69 sec of vertical pursuit data, while for S2, early termination in Session\\#5 resulted in just 9.87 s; as a result, the vertical pursuit data from S1 in Session\\#18 and S2 in Session\\#5 were omitted from the analysis."
+            },
+            {
+              "value": "18",
+              "context": "For S1, the EEG recording ended slightly early in Session\\#18, leaving only 13.69 sec of vertical pursuit data, while for S2, early termination in Session\\#5 resulted in just 9.87 s; as a result, the vertical pursuit data from S1 in Session\\#18 and S2 in Session\\#5 were omitted from the analysis."
+            },
+            {
+              "value": "5",
+              "context": "For S1, the EEG recording ended slightly early in Session\\#18, leaving only 13.69 sec of vertical pursuit data, while for S2, early termination in Session\\#5 resulted in just 9.87 s; as a result, the vertical pursuit data from S1 in Session\\#18 and S2 in Session\\#5 were omitted from the analysis."
+            },
+            {
+              "value": "50",
+              "context": "Consequently, for each subject across 50 sessions, we extracted 2,793 windows for the vertical pursuit task and 2,850 windows for each of the remaining VOMSs."
+            },
+            {
+              "value": "2,793",
+              "context": "Consequently, for each subject across 50 sessions, we extracted 2,793 windows for the vertical pursuit task and 2,850 windows for each of the remaining VOMSs."
+            },
+            {
+              "value": "2,850",
+              "context": "Consequently, for each subject across 50 sessions, we extracted 2,793 windows for the vertical pursuit task and 2,850 windows for each of the remaining VOMSs."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Analysis Methodology",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "The analysis employed a deep learning framework incorporating a Redundant Discrete Wavelet Transformation (RDWT)- inspired filtering stage using the Symlet-2 Mother Wavelet (MW). The choice of the Symlet-2 MW was motivated by our previous comparative analysis, which confirmed that Symlet-2 yields the highest correlation between reconstructed and original EEG signals across the ^* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), and ^* (12.5–25 Hz) bands, considering both magnitude and phase spectral characteristics . We introduced a custom layer for 0-phase-shift band-specific filtering of wavelet coefficients using two 1D Convolution layers, followed by an inverse-RDWT for reconstructing the denoised EEG channels. The reconstructed signals are then processed by two consecutive 2D convolution layers: the first performs channel-wise temporal filtering, while the second applies spatial filtering across channels, resulting in a compact 1D EEG feature representation. Down the line, the Model used stacked 1D convolutional neural network, stacked LSTM, and Dense layers to predict the target trajectory window. \\\\ We used 2.56 s sliding windows of EEG signals, along with the target trajectory represented by L2 distance, to train the deep learning model. Using the trained Model, we predicted the target trajectory window, and the windows showing a correlation coefficient greater than or equal to 0.5 were further considered for ocular response time analysis. The architecture of the deep learning framework incorporating wavelet-domain filtering is illustrated in Fig. [ref:fig5] and discussed in Section [ref:sec:rdwt_model] below, and Fig. [ref:fig6] presents the full analysis pipeline.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "The analysis employed a deep learning framework incorporating a Redundant Discrete Wavelet Transformation (RDWT)- inspired filtering stage using the Symlet-2 Mother Wavelet (MW)."
+            },
+            {
+              "value": "2",
+              "context": "The choice of the Symlet-2 MW was motivated by our previous comparative analysis, which confirmed that Symlet-2 yields the highest correlation between reconstructed and original EEG signals across the ^* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), and ^* (12.5–25 Hz) bands, considering both magnitude and phase spectral characteristics ."
+            },
+            {
+              "value": "2",
+              "context": "The choice of the Symlet-2 MW was motivated by our previous comparative analysis, which confirmed that Symlet-2 yields the highest correlation between reconstructed and original EEG signals across the ^* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), and ^* (12.5–25 Hz) bands, considering both magnitude and phase spectral characteristics ."
+            },
+            {
+              "value": "0",
+              "context": "The choice of the Symlet-2 MW was motivated by our previous comparative analysis, which confirmed that Symlet-2 yields the highest correlation between reconstructed and original EEG signals across the ^* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), and ^* (12.5–25 Hz) bands, considering both magnitude and phase spectral characteristics ."
+            },
+            {
+              "value": "3.125",
+              "context": "The choice of the Symlet-2 MW was motivated by our previous comparative analysis, which confirmed that Symlet-2 yields the highest correlation between reconstructed and original EEG signals across the ^* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), and ^* (12.5–25 Hz) bands, considering both magnitude and phase spectral characteristics ."
+            },
+            {
+              "value": "3.125",
+              "context": "The choice of the Symlet-2 MW was motivated by our previous comparative analysis, which confirmed that Symlet-2 yields the highest correlation between reconstructed and original EEG signals across the ^* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), and ^* (12.5–25 Hz) bands, considering both magnitude and phase spectral characteristics ."
+            },
+            {
+              "value": "6.25",
+              "context": "The choice of the Symlet-2 MW was motivated by our previous comparative analysis, which confirmed that Symlet-2 yields the highest correlation between reconstructed and original EEG signals across the ^* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), and ^* (12.5–25 Hz) bands, considering both magnitude and phase spectral characteristics ."
+            },
+            {
+              "value": "6.25",
+              "context": "The choice of the Symlet-2 MW was motivated by our previous comparative analysis, which confirmed that Symlet-2 yields the highest correlation between reconstructed and original EEG signals across the ^* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), and ^* (12.5–25 Hz) bands, considering both magnitude and phase spectral characteristics ."
+            },
+            {
+              "value": "12.5",
+              "context": "The choice of the Symlet-2 MW was motivated by our previous comparative analysis, which confirmed that Symlet-2 yields the highest correlation between reconstructed and original EEG signals across the ^* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), and ^* (12.5–25 Hz) bands, considering both magnitude and phase spectral characteristics ."
+            },
+            {
+              "value": "12.5",
+              "context": "The choice of the Symlet-2 MW was motivated by our previous comparative analysis, which confirmed that Symlet-2 yields the highest correlation between reconstructed and original EEG signals across the ^* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), and ^* (12.5–25 Hz) bands, considering both magnitude and phase spectral characteristics ."
+            },
+            {
+              "value": "25",
+              "context": "The choice of the Symlet-2 MW was motivated by our previous comparative analysis, which confirmed that Symlet-2 yields the highest correlation between reconstructed and original EEG signals across the ^* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), and ^* (12.5–25 Hz) bands, considering both magnitude and phase spectral characteristics ."
+            },
+            {
+              "value": "0",
+              "context": "We introduced a custom layer for 0-phase-shift band-specific filtering of wavelet coefficients using two 1D Convolution layers, followed by an inverse-RDWT for reconstructing the denoised EEG channels."
+            },
+            {
+              "value": "1",
+              "context": "We introduced a custom layer for 0-phase-shift band-specific filtering of wavelet coefficients using two 1D Convolution layers, followed by an inverse-RDWT for reconstructing the denoised EEG channels."
+            },
+            {
+              "value": "2",
+              "context": "The reconstructed signals are then processed by two consecutive 2D convolution layers: the first performs channel-wise temporal filtering, while the second applies spatial filtering across channels, resulting in a compact 1D EEG feature representation."
+            },
+            {
+              "value": "1",
+              "context": "The reconstructed signals are then processed by two consecutive 2D convolution layers: the first performs channel-wise temporal filtering, while the second applies spatial filtering across channels, resulting in a compact 1D EEG feature representation."
+            },
+            {
+              "value": "1",
+              "context": "Down the line, the Model used stacked 1D convolutional neural network, stacked LSTM, and Dense layers to predict the target trajectory window."
+            },
+            {
+              "value": "2.56",
+              "context": "\\\\ We used 2.56 s sliding windows of EEG signals, along with the target trajectory represented by L2 distance, to train the deep learning model."
+            },
+            {
+              "value": "0.5",
+              "context": "Using the trained Model, we predicted the target trajectory window, and the windows showing a correlation coefficient greater than or equal to 0.5 were further considered for ocular response time analysis."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsubsection",
+      "title": "RDWT Integrated Deep Learning Model",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "The Model's input layer is designed to accept 6-channels of 256 samples (2.56 s). The Model's inputs are processed via a channel‑wise normalization layer that enforced zero mean and bounded amplitude independently for each channel. For the EEG signals, as we are using sampling frequency of 100 Hz, wavelet coefficients corresponding to the ^/* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), ^* (12.5–25 Hz), and ^* (25–50 Hz) frequency bands were extracted using a custom layer implementing a 4-level RDWT with a Symlet-2 MW. To mitigate contamination from motion-related artifacts in frequency components above 25 Hz, sparsity was explicitly enforced by masking and setting the ^* -band coefficients to zero. \\\\ The proposed wavelet-domain filtering layer operates on RDWT coefficients X R^ (B C W (D+1)) , filtering each sub-band independently for each EEG channel using a dedicated convolution-based zero-phase filtering scheme. This scheme is implemented using two sequential 1D convolutional operations, initialized as identity filters and made trainable, with the second convolution applied to the time-reversed signal to eliminate phase distortion. The custom layer allows kernel sizes to be specified as configurable arguments. Kernel sizes were selected to provide nearly scale-matched temporal support, with effective frequency scales inversely proportional to kernel length ( f_ eff F_s/K ); Table [ref:tab:Table2] summarizes the rationale behind the kernel sizes used for each sub-band. The filtered coefficients are stacked across channels and sub-bands, producing an output tensor of the same shape as the input coefficients. Finally, the denoised EEG channel signals are reconstructed using a four-level inverse RDWT layer. \\\\ Additional channel-wise temporal filtering was performed using a 2D convolution layer with a single filter and a kernel size of (1, 63), followed by a ‘tanh’ activation. Spatial filtering was subsequently performed in a depth-wise convolution manner across EEG channels using a 2D convolution layer with a single filter and a kernel size of (6, 1), followed by a ‘tanh’ activation function, yielding a single-channel EEG feature representation. \\\\ Once the Model is trained, the output of the spatial filter (second 2D convolution layer) is used as the EEG feature for analysis. After the spatial filtering, a stack of causal 1D convolutional layers was applied—first with 64 filters of size 64, then 32 filters of size 32, followed by 16 filters of size 16, and finally an 8-filter layer with a kernel size of 3 and a dilation rate of 2, all using `ELU'. The filtered features were then processed by two recurrent layers: a bidirectional LSTM with 32 units and return\\_sequences=True, followed by a unidirectional LSTM with 16 units. Finally, a fully connected layer ('ReLU' activation) was imposed to generate the output sequence - 256 samples corresponding to the predicted ocular trajectory.",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "The Model's input layer is designed to accept 6-channels of 256 samples (2.56 s)."
+            },
+            {
+              "value": "256",
+              "context": "The Model's input layer is designed to accept 6-channels of 256 samples (2.56 s)."
+            },
+            {
+              "value": "2.56",
+              "context": "The Model's input layer is designed to accept 6-channels of 256 samples (2.56 s)."
+            },
+            {
+              "value": "100",
+              "context": "For the EEG signals, as we are using sampling frequency of 100 Hz, wavelet coefficients corresponding to the ^/* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), ^* (12.5–25 Hz), and ^* (25–50 Hz) frequency bands were extracted using a custom layer implementing a 4-level RDWT with a Symlet-2 MW."
+            },
+            {
+              "value": "0",
+              "context": "For the EEG signals, as we are using sampling frequency of 100 Hz, wavelet coefficients corresponding to the ^/* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), ^* (12.5–25 Hz), and ^* (25–50 Hz) frequency bands were extracted using a custom layer implementing a 4-level RDWT with a Symlet-2 MW."
+            },
+            {
+              "value": "3.125",
+              "context": "For the EEG signals, as we are using sampling frequency of 100 Hz, wavelet coefficients corresponding to the ^/* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), ^* (12.5–25 Hz), and ^* (25–50 Hz) frequency bands were extracted using a custom layer implementing a 4-level RDWT with a Symlet-2 MW."
+            },
+            {
+              "value": "3.125",
+              "context": "For the EEG signals, as we are using sampling frequency of 100 Hz, wavelet coefficients corresponding to the ^/* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), ^* (12.5–25 Hz), and ^* (25–50 Hz) frequency bands were extracted using a custom layer implementing a 4-level RDWT with a Symlet-2 MW."
+            },
+            {
+              "value": "6.25",
+              "context": "For the EEG signals, as we are using sampling frequency of 100 Hz, wavelet coefficients corresponding to the ^/* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), ^* (12.5–25 Hz), and ^* (25–50 Hz) frequency bands were extracted using a custom layer implementing a 4-level RDWT with a Symlet-2 MW."
+            },
+            {
+              "value": "6.25",
+              "context": "For the EEG signals, as we are using sampling frequency of 100 Hz, wavelet coefficients corresponding to the ^/* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), ^* (12.5–25 Hz), and ^* (25–50 Hz) frequency bands were extracted using a custom layer implementing a 4-level RDWT with a Symlet-2 MW."
+            },
+            {
+              "value": "12.5",
+              "context": "For the EEG signals, as we are using sampling frequency of 100 Hz, wavelet coefficients corresponding to the ^/* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), ^* (12.5–25 Hz), and ^* (25–50 Hz) frequency bands were extracted using a custom layer implementing a 4-level RDWT with a Symlet-2 MW."
+            },
+            {
+              "value": "12.5",
+              "context": "For the EEG signals, as we are using sampling frequency of 100 Hz, wavelet coefficients corresponding to the ^/* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), ^* (12.5–25 Hz), and ^* (25–50 Hz) frequency bands were extracted using a custom layer implementing a 4-level RDWT with a Symlet-2 MW."
+            },
+            {
+              "value": "25",
+              "context": "For the EEG signals, as we are using sampling frequency of 100 Hz, wavelet coefficients corresponding to the ^/* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), ^* (12.5–25 Hz), and ^* (25–50 Hz) frequency bands were extracted using a custom layer implementing a 4-level RDWT with a Symlet-2 MW."
+            },
+            {
+              "value": "25",
+              "context": "For the EEG signals, as we are using sampling frequency of 100 Hz, wavelet coefficients corresponding to the ^/* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), ^* (12.5–25 Hz), and ^* (25–50 Hz) frequency bands were extracted using a custom layer implementing a 4-level RDWT with a Symlet-2 MW."
+            },
+            {
+              "value": "50",
+              "context": "For the EEG signals, as we are using sampling frequency of 100 Hz, wavelet coefficients corresponding to the ^/* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), ^* (12.5–25 Hz), and ^* (25–50 Hz) frequency bands were extracted using a custom layer implementing a 4-level RDWT with a Symlet-2 MW."
+            },
+            {
+              "value": "4",
+              "context": "For the EEG signals, as we are using sampling frequency of 100 Hz, wavelet coefficients corresponding to the ^/* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), ^* (12.5–25 Hz), and ^* (25–50 Hz) frequency bands were extracted using a custom layer implementing a 4-level RDWT with a Symlet-2 MW."
+            },
+            {
+              "value": "2",
+              "context": "For the EEG signals, as we are using sampling frequency of 100 Hz, wavelet coefficients corresponding to the ^/* (0–3.125 Hz), ^* (3.125–6.25 Hz), ^* (6.25–12.5 Hz), ^* (12.5–25 Hz), and ^* (25–50 Hz) frequency bands were extracted using a custom layer implementing a 4-level RDWT with a Symlet-2 MW."
+            },
+            {
+              "value": "25",
+              "context": "To mitigate contamination from motion-related artifacts in frequency components above 25 Hz, sparsity was explicitly enforced by masking and setting the ^* -band coefficients to zero."
+            },
+            {
+              "value": "1",
+              "context": "\\\\ The proposed wavelet-domain filtering layer operates on RDWT coefficients X R^ (B C W (D+1)) , filtering each sub-band independently for each EEG channel using a dedicated convolution-based zero-phase filtering scheme."
+            },
+            {
+              "value": "1",
+              "context": "This scheme is implemented using two sequential 1D convolutional operations, initialized as identity filters and made trainable, with the second convolution applied to the time-reversed signal to eliminate phase distortion."
+            },
+            {
+              "value": "2",
+              "context": "\\\\ Additional channel-wise temporal filtering was performed using a 2D convolution layer with a single filter and a kernel size of (1, 63), followed by a ‘tanh’ activation."
+            },
+            {
+              "value": "1",
+              "context": "\\\\ Additional channel-wise temporal filtering was performed using a 2D convolution layer with a single filter and a kernel size of (1, 63), followed by a ‘tanh’ activation."
+            },
+            {
+              "value": "63",
+              "context": "\\\\ Additional channel-wise temporal filtering was performed using a 2D convolution layer with a single filter and a kernel size of (1, 63), followed by a ‘tanh’ activation."
+            },
+            {
+              "value": "2",
+              "context": "Spatial filtering was subsequently performed in a depth-wise convolution manner across EEG channels using a 2D convolution layer with a single filter and a kernel size of (6, 1), followed by a ‘tanh’ activation function, yielding a single-channel EEG feature representation."
+            },
+            {
+              "value": "6",
+              "context": "Spatial filtering was subsequently performed in a depth-wise convolution manner across EEG channels using a 2D convolution layer with a single filter and a kernel size of (6, 1), followed by a ‘tanh’ activation function, yielding a single-channel EEG feature representation."
+            },
+            {
+              "value": "1",
+              "context": "Spatial filtering was subsequently performed in a depth-wise convolution manner across EEG channels using a 2D convolution layer with a single filter and a kernel size of (6, 1), followed by a ‘tanh’ activation function, yielding a single-channel EEG feature representation."
+            },
+            {
+              "value": "2",
+              "context": "\\\\ Once the Model is trained, the output of the spatial filter (second 2D convolution layer) is used as the EEG feature for analysis."
+            },
+            {
+              "value": "1",
+              "context": "After the spatial filtering, a stack of causal 1D convolutional layers was applied—first with 64 filters of size 64, then 32 filters of size 32, followed by 16 filters of size 16, and finally an 8-filter layer with a kernel size of 3 and a dilation rate of 2, all using `ELU'."
+            },
+            {
+              "value": "64",
+              "context": "After the spatial filtering, a stack of causal 1D convolutional layers was applied—first with 64 filters of size 64, then 32 filters of size 32, followed by 16 filters of size 16, and finally an 8-filter layer with a kernel size of 3 and a dilation rate of 2, all using `ELU'."
+            },
+            {
+              "value": "64",
+              "context": "After the spatial filtering, a stack of causal 1D convolutional layers was applied—first with 64 filters of size 64, then 32 filters of size 32, followed by 16 filters of size 16, and finally an 8-filter layer with a kernel size of 3 and a dilation rate of 2, all using `ELU'."
+            },
+            {
+              "value": "32",
+              "context": "After the spatial filtering, a stack of causal 1D convolutional layers was applied—first with 64 filters of size 64, then 32 filters of size 32, followed by 16 filters of size 16, and finally an 8-filter layer with a kernel size of 3 and a dilation rate of 2, all using `ELU'."
+            },
+            {
+              "value": "32",
+              "context": "After the spatial filtering, a stack of causal 1D convolutional layers was applied—first with 64 filters of size 64, then 32 filters of size 32, followed by 16 filters of size 16, and finally an 8-filter layer with a kernel size of 3 and a dilation rate of 2, all using `ELU'."
+            },
+            {
+              "value": "16",
+              "context": "After the spatial filtering, a stack of causal 1D convolutional layers was applied—first with 64 filters of size 64, then 32 filters of size 32, followed by 16 filters of size 16, and finally an 8-filter layer with a kernel size of 3 and a dilation rate of 2, all using `ELU'."
+            },
+            {
+              "value": "16",
+              "context": "After the spatial filtering, a stack of causal 1D convolutional layers was applied—first with 64 filters of size 64, then 32 filters of size 32, followed by 16 filters of size 16, and finally an 8-filter layer with a kernel size of 3 and a dilation rate of 2, all using `ELU'."
+            },
+            {
+              "value": "8",
+              "context": "After the spatial filtering, a stack of causal 1D convolutional layers was applied—first with 64 filters of size 64, then 32 filters of size 32, followed by 16 filters of size 16, and finally an 8-filter layer with a kernel size of 3 and a dilation rate of 2, all using `ELU'."
+            },
+            {
+              "value": "3",
+              "context": "After the spatial filtering, a stack of causal 1D convolutional layers was applied—first with 64 filters of size 64, then 32 filters of size 32, followed by 16 filters of size 16, and finally an 8-filter layer with a kernel size of 3 and a dilation rate of 2, all using `ELU'."
+            },
+            {
+              "value": "2",
+              "context": "After the spatial filtering, a stack of causal 1D convolutional layers was applied—first with 64 filters of size 64, then 32 filters of size 32, followed by 16 filters of size 16, and finally an 8-filter layer with a kernel size of 3 and a dilation rate of 2, all using `ELU'."
+            },
+            {
+              "value": "32",
+              "context": "The filtered features were then processed by two recurrent layers: a bidirectional LSTM with 32 units and return\\_sequences=True, followed by a unidirectional LSTM with 16 units."
+            },
+            {
+              "value": "16",
+              "context": "The filtered features were then processed by two recurrent layers: a bidirectional LSTM with 32 units and return\\_sequences=True, followed by a unidirectional LSTM with 16 units."
+            },
+            {
+              "value": "256",
+              "context": "Finally, a fully connected layer ('ReLU' activation) was imposed to generate the output sequence - 256 samples corresponding to the predicted ocular trajectory."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s008_t001",
+          "caption": "Kernel sizes and corresponding effective frequency scales for wavelet-domain filtering.",
+          "label": "tab:Table2",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\caption{Kernel sizes and corresponding effective frequency scales for wavelet-domain filtering.}\n\\label{tab:Table2}\n\\renewcommand{\\arraystretch}{1.3} \n\\begin{tabular}{c c c}\n\\hline\n\\noalign{\\vskip 0.8ex}\n\\makecell{\\textbf{Sub-band} \\\\[0.4ex] \\textbf{(Freq. Range)}} &\n\\makecell{\\textbf{Kernel Size} \\\\[0.4ex] \\textbf{(K)}} &\n\\makecell{\\textbf{Effective Freq.} \\\\[0.4ex] \n\\small{$f_{\\mathrm{eff}} \\approx 100/K\\;\\text{Hz}$}} \\\\\n\\noalign{\\vskip 0.8ex}\n\\hline\n$\\delta^{*}$ (0--3.125 Hz)    & 63 & 1.6  \\\\\n$\\theta^{*}$ (3.125--6.25 Hz) & 15 & 6.7  \\\\\n$\\alpha^{*}$ (6.25--12.5 Hz)  & 7  & 14.3 \\\\\n$\\beta^{*}$ (12.5--25 Hz)     & 3  & 33.3 \\\\\n\\hline\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Kernel sizes and corresponding effective frequency scales for wavelet-domain filtering.\n0.8ex Sub-band\n(Freq. Range) | Kernel Size\n(K) | Effective Freq.\nf_ eff 100/K\\; Hz\n0.8ex ^ * (0--3.125 Hz) | 63 | 1.6\n^ * (3.125--6.25 Hz) | 15 | 6.7\n^ * (6.25--12.5 Hz) | 7 | 14.3\n^ * (12.5--25 Hz) | 3 | 33.3",
+          "rows": [
+            [
+              "0.8ex Sub-band"
+            ],
+            [
+              "(Freq. Range)",
+              "Kernel Size"
+            ],
+            [
+              "(K)",
+              "Effective Freq."
+            ],
+            [
+              "f_ eff 100/K\\; Hz"
+            ],
+            [
+              "0.8ex ^ * (0--3.125 Hz)",
+              "63",
+              "1.6"
+            ],
+            [
+              "^ * (3.125--6.25 Hz)",
+              "15",
+              "6.7"
+            ],
+            [
+              "^ * (6.25--12.5 Hz)",
+              "7",
+              "14.3"
+            ],
+            [
+              "^ * (12.5--25 Hz)",
+              "3",
+              "33.3"
+            ]
+          ],
+          "numbers": [
+            "1.3",
+            "0.8",
+            "0.4",
+            "0.4",
+            "0.4",
+            "100",
+            "0.8",
+            "0",
+            "-3.125",
+            "63",
+            "1.6",
+            "3.125",
+            "-6.25",
+            "15",
+            "6.7",
+            "6.25",
+            "-12.5",
+            "7",
+            "14.3",
+            "12.5",
+            "-25",
+            "3",
+            "33.3"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsubsection",
+      "title": "Model Training \\& Ablation Study",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "For each VOMS trial, a sliding-window approach was applied with a 2.56-sec window and a 200 ms stride. The EEG segment within each window served as the input feature, while the corresponding windowed target trajectory, represented via L2 distance, served as the target for model training. Data were partitioned such that the initial 80\\% of samples were used for training, and the final 20\\% were used for validation. The Model was trained for up to 300 epochs using early stopping (patience=50) and a batch size of 64. Model predictions were validated against the target trajectory by computing the Pearson correlation coefficient. Trial windows were deemed acceptable (valid) when the correlation between the predicted and target trajectories was at least 0.5. \\\\ To validate the RDWT inspired filtering stage using the Symlet-2 MW, we performed an ablation study, where we used 3 models: Model\\#0 (M0) – complete model architecture as shown in Fig. [ref:fig5], Model\\#1 (M1) – A model without a wavelet-domain filtering layer, in which wavelet coefficients are not filtered using zero-phase-shift trainable convolution (excluding the light-cyan wavelet-domain filter block shown in Fig. [ref:fig5]). Model\\#2 (M2) – A model without RDWT-related layers (excluding the light green RDWT, masking and inverse-RDWT blocks as well as the light-cyan wavelet-domain filter block shown in Fig. [ref:fig5]). \\\\ Ablation results, as illustrated in Fig. [ref:fig7], indicate that the complete model (M0) consistently achieves the highest proportion of acceptable trials across tasks and subjects, while removing wavelet-domain filtering (M1) or all RDWT-related components (M2) leads to a systematic reduction in performance. These findings highlight the importance of wavelet-domain processing; therefore, the complete model (M0) was used for all subsequent analyses. Fig. [ref:fig8] illustrates the percentage of acceptable (valid) and unacceptable (discarded) trial windows across VOMSs and subjects, using the full dataset evaluated with the M0 model.",
+          "numbers": [
+            {
+              "value": "2.56",
+              "context": "For each VOMS trial, a sliding-window approach was applied with a 2.56-sec window and a 200 ms stride."
+            },
+            {
+              "value": "200 ms",
+              "context": "For each VOMS trial, a sliding-window approach was applied with a 2.56-sec window and a 200 ms stride."
+            },
+            {
+              "value": "80",
+              "context": "Data were partitioned such that the initial 80\\% of samples were used for training, and the final 20\\% were used for validation."
+            },
+            {
+              "value": "20",
+              "context": "Data were partitioned such that the initial 80\\% of samples were used for training, and the final 20\\% were used for validation."
+            },
+            {
+              "value": "300",
+              "context": "The Model was trained for up to 300 epochs using early stopping (patience=50) and a batch size of 64."
+            },
+            {
+              "value": "50",
+              "context": "The Model was trained for up to 300 epochs using early stopping (patience=50) and a batch size of 64."
+            },
+            {
+              "value": "64",
+              "context": "The Model was trained for up to 300 epochs using early stopping (patience=50) and a batch size of 64."
+            },
+            {
+              "value": "0.5",
+              "context": "Trial windows were deemed acceptable (valid) when the correlation between the predicted and target trajectories was at least 0.5."
+            },
+            {
+              "value": "2",
+              "context": "\\\\ To validate the RDWT inspired filtering stage using the Symlet-2 MW, we performed an ablation study, where we used 3 models: Model\\#0 (M0) – complete model architecture as shown in Fig."
+            },
+            {
+              "value": "3",
+              "context": "\\\\ To validate the RDWT inspired filtering stage using the Symlet-2 MW, we performed an ablation study, where we used 3 models: Model\\#0 (M0) – complete model architecture as shown in Fig."
+            },
+            {
+              "value": "0",
+              "context": "\\\\ To validate the RDWT inspired filtering stage using the Symlet-2 MW, we performed an ablation study, where we used 3 models: Model\\#0 (M0) – complete model architecture as shown in Fig."
+            },
+            {
+              "value": "1",
+              "context": "[ref:fig5], Model\\#1 (M1) – A model without a wavelet-domain filtering layer, in which wavelet coefficients are not filtered using zero-phase-shift trainable convolution (excluding the light-cyan wavelet-domain filter block shown in Fig."
+            },
+            {
+              "value": "2",
+              "context": "Model\\#2 (M2) – A model without RDWT-related layers (excluding the light green RDWT, masking and inverse-RDWT blocks as well as the light-cyan wavelet-domain filter block shown in Fig."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsubsection",
+      "title": "Feature Extraction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "For all valid trial windows identified using the M0 (complete architecture) model, features were extracted from the network after spatial filtering across channels, specifically from the output of the second 2D convolution layer following the tanh activation. This corresponds to the dark gray–shaded block shown in Fig. [ref:fig5] and yields a single-channel temporal feature representation for each trial window. These features capture the dominant, spectrally and spatially informed temporal dynamics of EEG activity that are most relevant for downstream temporal modeling and prediction. \\\\ We evaluated the power spectral density (PSD) of the extracted EEG features for all valid windows, plotting the mean PSD together with a min–max envelope to illustrate inter-window dispersion across VOMSs and subjects, as shown in Fig. [ref:fig9].",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "For all valid trial windows identified using the M0 (complete architecture) model, features were extracted from the network after spatial filtering across channels, specifically from the output of the second 2D convolution layer following the tanh activation."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsubsection",
+      "title": "Ocular Response Time Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "The Dynamic Time Warping (DTW) distance is commonly used to analyze temporal delays and alignment differences between two time series, especially when they have similar shapes but are misaligned in time . To quantify ocular response time within the valid windows, the DTW distance was computed between the extracted EEG features from the trained M0 model (after depth-wise convolution) and the target trajectory, using a constrained alignment window of 50 samples ( 500 ms at 100 Hz) to limit excessive temporal warping. A DTW window of 50 samples was chosen to capture the typical neural responses associated with fixations and the preparation of subsequent eye movements, which predominantly occur within 300 ms . A Violin Plot (Fig. [ref:fig10]) was used to visualize the DTW distance across VOMSs and subjects, with horizontal lines indicating the median and interquartile range (IQR), clearly showing similar patterns across subjects for the respective VOMS, with shifted medians and IQRs. \\\\ Furthermore, we performed a nonparametric Mann-Whitney U Test to verify the Null hypothesis that the medians for S1 and S2 differ significantly at a significance level ( ) = 0.05. Additionally, for valid windows, we plotted the normalized cross-correlation dynamics across different VOMSs for both participants (Fig. [ref:fig11]), using DTW-aligned extracted features and target trajectories. Fig. [ref:fig11] reveals temporal alignment and response dynamics across subjects and VOMSs, while the envelopes help understand inter-window variability and provide insight into consistency.",
+          "numbers": [
+            {
+              "value": "50",
+              "context": "To quantify ocular response time within the valid windows, the DTW distance was computed between the extracted EEG features from the trained M0 model (after depth-wise convolution) and the target trajectory, using a constrained alignment window of 50 samples ( 500 ms at 100 Hz) to limit excessive temporal warping."
+            },
+            {
+              "value": "500 ms",
+              "context": "To quantify ocular response time within the valid windows, the DTW distance was computed between the extracted EEG features from the trained M0 model (after depth-wise convolution) and the target trajectory, using a constrained alignment window of 50 samples ( 500 ms at 100 Hz) to limit excessive temporal warping."
+            },
+            {
+              "value": "100",
+              "context": "To quantify ocular response time within the valid windows, the DTW distance was computed between the extracted EEG features from the trained M0 model (after depth-wise convolution) and the target trajectory, using a constrained alignment window of 50 samples ( 500 ms at 100 Hz) to limit excessive temporal warping."
+            },
+            {
+              "value": "50",
+              "context": "A DTW window of 50 samples was chosen to capture the typical neural responses associated with fixations and the preparation of subsequent eye movements, which predominantly occur within 300 ms ."
+            },
+            {
+              "value": "300 ms",
+              "context": "A DTW window of 50 samples was chosen to capture the typical neural responses associated with fixations and the preparation of subsequent eye movements, which predominantly occur within 300 ms ."
+            },
+            {
+              "value": "0",
+              "context": "[ref:fig10]) was used to visualize the DTW distance across VOMSs and subjects, with horizontal lines indicating the median and interquartile range (IQR), clearly showing similar patterns across subjects for the respective VOMS, with shifted medians and IQRs."
+            },
+            {
+              "value": "0.05",
+              "context": "\\\\ Furthermore, we performed a nonparametric Mann-Whitney U Test to verify the Null hypothesis that the medians for S1 and S2 differ significantly at a significance level ( ) = 0.05."
+            },
+            {
+              "value": "1",
+              "context": "[ref:fig11]), using DTW-aligned extracted features and target trajectories."
+            },
+            {
+              "value": "1",
+              "context": "[ref:fig11] reveals temporal alignment and response dynamics across subjects and VOMSs, while the envelopes help understand inter-window variability and provide insight into consistency."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "section",
+      "title": "Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "As illustrated in Fig. [ref:fig3], applying a 4th order Butterworth band pass filter (0.5-30 Hz) followed by average referencing effectively mitigated DC drift and outliers in the raw EEG. When aggregated across all VOMSs and subjects, the filtered data achieved an overall mean of -2.91 10^ -8 \\, mV with a standard deviation of 0.009\\, mV . \\\\ Fig. [ref:fig9] illustrates the results of the PSD analysis of valid EEG feature windows, highlighting distinct and task-specific spectral characteristics. The PSD for horizontal saccades is dominated by low-frequency components, with most power concentrated below 10 Hz. Vertical saccades also show strong low-frequency dominance, but with a more pronounced contribution in the beta band compared to horizontal saccades. The PSD during horizontal and vertical pursuit exhibits a broader spectral distribution, with elevated power extending from low frequencies into the band, and additional -band contributions observed particularly for participant S1. \\\\ Subject‑wise comparison of DTW distances across VOMSs (Fig. [ref:fig10]) shows clear inter-subject differences and a task‑dependent pattern, confirming that task‑specific ocular response time—quantified through DTW—can serve as a qualitative metric and will be useful for distinguishing subjects with mTBI. For both participants, Fig. [ref:fig10] reveals that saccadic tasks exhibit lower median DTW distances; however, the distributions span a broader range, reflecting trial-to-trial variability despite a consistent central tendency. In contrast, horizontal and vertical pursuit tasks demonstrate higher median DTW distances with comparatively narrower distributions, indicating more consistent but temporally delayed ocular response timing relative to saccadic tasks. \\\\ The Mann–Whitney U Test further confirmed that the medians for S1 and S2 differ significantly across VOMSs at a significance level of =0.05 (Table [ref:tab:Table3]), supporting the use of task specific ocular response time (quantified via DTW distance) as a qualitative metric for identifying mTBI, as mTBI subjects typically exhibit elevated response times and poorer timing consistency and greater variability in Pursuit tasks.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "[ref:fig3], applying a 4th order Butterworth band pass filter (0.5-30 Hz) followed by average referencing effectively mitigated DC drift and outliers in the raw EEG."
+            },
+            {
+              "value": "0.5",
+              "context": "[ref:fig3], applying a 4th order Butterworth band pass filter (0.5-30 Hz) followed by average referencing effectively mitigated DC drift and outliers in the raw EEG."
+            },
+            {
+              "value": "-30",
+              "context": "[ref:fig3], applying a 4th order Butterworth band pass filter (0.5-30 Hz) followed by average referencing effectively mitigated DC drift and outliers in the raw EEG."
+            },
+            {
+              "value": "-2.91",
+              "context": "When aggregated across all VOMSs and subjects, the filtered data achieved an overall mean of -2.91 10^ -8 \\, mV with a standard deviation of 0.009\\, mV ."
+            },
+            {
+              "value": "10",
+              "context": "When aggregated across all VOMSs and subjects, the filtered data achieved an overall mean of -2.91 10^ -8 \\, mV with a standard deviation of 0.009\\, mV ."
+            },
+            {
+              "value": "-8",
+              "context": "When aggregated across all VOMSs and subjects, the filtered data achieved an overall mean of -2.91 10^ -8 \\, mV with a standard deviation of 0.009\\, mV ."
+            },
+            {
+              "value": "0.009",
+              "context": "When aggregated across all VOMSs and subjects, the filtered data achieved an overall mean of -2.91 10^ -8 \\, mV with a standard deviation of 0.009\\, mV ."
+            },
+            {
+              "value": "10",
+              "context": "The PSD for horizontal saccades is dominated by low-frequency components, with most power concentrated below 10 Hz."
+            },
+            {
+              "value": "0",
+              "context": "[ref:fig10]) shows clear inter-subject differences and a task‑dependent pattern, confirming that task‑specific ocular response time—quantified through DTW—can serve as a qualitative metric and will be useful for distinguishing subjects with mTBI."
+            },
+            {
+              "value": "0",
+              "context": "[ref:fig10] reveals that saccadic tasks exhibit lower median DTW distances; however, the distributions span a broader range, reflecting trial-to-trial variability despite a consistent central tendency."
+            },
+            {
+              "value": "0.05",
+              "context": "\\\\ The Mann–Whitney U Test further confirmed that the medians for S1 and S2 differ significantly across VOMSs at a significance level of =0.05 (Table [ref:tab:Table3]), supporting the use of task specific ocular response time (quantified via DTW distance) as a qualitative metric for identifying mTBI, as mTBI subjects typically exhibit elevated response times and poorer timing consistency and greater variability in Pursuit tasks."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "\\\\ Fig [ref:fig11] shows the normalized cross correlation dynamics across VOMSs for both subjects, using the DTW aligned extracted feature and the target trajectory (L2 distance). The lag or lead at the point of maximum cross-correlation (uMax) provides a temporal error metric that indicates residual misalignment after DTW alignment. For the horizontal saccade task, S1 exhibits a pronounced lead exceeding 100 ms, whereas for the remaining VOMSs the lag/lead remains below 100ms. For pursuit tasks, the DTW-aligned feature consistently lags the target VOMS trajectory, reflecting reactive tracking of the AR patch; in contrast, for saccade tasks, it leads the target (except S1 vertical saccade), indicating anticipatory positioning. Additionally, pursuit tasks also yield the highest peak correlations (0.6–0.7), reflecting stronger temporal coupling between the aligned feature and the target trajectory. Taken together, these properties make horizontal and vertical pursuits the most suitable VOMSs.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "\\\\ Fig [ref:fig11] shows the normalized cross correlation dynamics across VOMSs for both subjects, using the DTW aligned extracted feature and the target trajectory (L2 distance)."
+            },
+            {
+              "value": "100 ms",
+              "context": "For the horizontal saccade task, S1 exhibits a pronounced lead exceeding 100 ms, whereas for the remaining VOMSs the lag/lead remains below 100ms."
+            },
+            {
+              "value": "100ms",
+              "context": "For the horizontal saccade task, S1 exhibits a pronounced lead exceeding 100 ms, whereas for the remaining VOMSs the lag/lead remains below 100ms."
+            },
+            {
+              "value": "0.6",
+              "context": "Additionally, pursuit tasks also yield the highest peak correlations (0.6–0.7), reflecting stronger temporal coupling between the aligned feature and the target trajectory."
+            },
+            {
+              "value": "0.7",
+              "context": "Additionally, pursuit tasks also yield the highest peak correlations (0.6–0.7), reflecting stronger temporal coupling between the aligned feature and the target trajectory."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s012_t001",
+          "caption": "Mann--Whitney U test results for subject-wise median DTW differences across VOMS tasks ( =0.05 ).",
+          "label": "tab:Table3",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\caption{Mann--Whitney U test results for subject-wise median DTW differences across VOMS tasks ($\\alpha=0.05$).}\n\\label{tab:Table3}\n\\renewcommand{\\arraystretch}{1.2}\n\\begin{tabular}{lcccc}\n\\hline\n\\textbf{VOMS} & \\textbf{P-value} & \\textbf{S1 Median} & \\textbf{S2 Median} & \\textbf{Direction} \\\\\n\\hline\nHorizontal Saccade & 0.0 & 8.454  & 8.104  & S1 $>$ S2 \\\\\nVertical Saccade   & 0.0 & 8.599  & 8.497  & S1 $>$ S2 \\\\\nHorizontal Pursuit & 0.0 & 12.175 & 13.174 & S1 $<$ S2 \\\\\nVertical Pursuit   & 0.0 & 9.663  & 9.371  & S1 $>$ S2 \\\\\n\\hline\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Mann--Whitney U test results for subject-wise median DTW differences across VOMS tasks ( =0.05 ).\nVOMS | P-value | S1 Median | S2 Median | Direction\nHorizontal Saccade | 0.0 | 8.454 | 8.104 | S1 > S2\nVertical Saccade | 0.0 | 8.599 | 8.497 | S1 > S2\nHorizontal Pursuit | 0.0 | 12.175 | 13.174 | S1 < S2\nVertical Pursuit | 0.0 | 9.663 | 9.371 | S1 > S2",
+          "rows": [
+            [
+              "VOMS",
+              "P-value",
+              "S1 Median",
+              "S2 Median",
+              "Direction"
+            ],
+            [
+              "Horizontal Saccade",
+              "0.0",
+              "8.454",
+              "8.104",
+              "S1 > S2"
+            ],
+            [
+              "Vertical Saccade",
+              "0.0",
+              "8.599",
+              "8.497",
+              "S1 > S2"
+            ],
+            [
+              "Horizontal Pursuit",
+              "0.0",
+              "12.175",
+              "13.174",
+              "S1 < S2"
+            ],
+            [
+              "Vertical Pursuit",
+              "0.0",
+              "9.663",
+              "9.371",
+              "S1 > S2"
+            ]
+          ],
+          "numbers": [
+            "0.05",
+            "1.2",
+            "0.0",
+            "8.454",
+            "8.104",
+            "0.0",
+            "8.599",
+            "8.497",
+            "0.0",
+            "12.175",
+            "13.174",
+            "0.0",
+            "9.663",
+            "9.371"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "This study demonstrates that EEG signals preprocessed using BPF and average referencing, followed by feature extraction via an RDWT-driven deep neural framework, can effectively support downstream analysis of subject- and VOMS-specific ocular response time using DTW. Spectral characterization via PSD analysis revealed task-specific and consistent spectral profiles, with dominant power concentrated in characteristic frequency ranges across trials. DTW derived ocular response time emerged as a robust qualitative metric, with significant intersubject differences confirmed by the Mann–Whitney U Test across all VOMS types. Cross correlation analysis further highlighted distinct temporal strategies, with pursuit tasks exhibiting reactive tracking (positive lag) and strong temporal coupling. Taken together, these findings show that RDWT-based EEG feature extraction combined with DTW-distance-based temporal alignment provides a reliable and informative framework for capturing temporal fidelity—especially within pursuit paradigms—distinguishing subject groups and supporting future mTBI-related assessments. \\\\ Future work will focus on integrating EOG tracking and real-time removal of ocular artifacts from EEG using adaptive filtering approaches such as H-infinity [27], alongside real-time eye tracking derived directly from EOG signals. We also plan to incorporate simultaneous EEG and real-time eye-tracking trajectories, together with the target stimulus trajectory, to enable a more comprehensive characterization of neuro-oculo-temporal dynamics. In addition, upcoming experiments will involve a larger and more diverse participant cohort, including individuals with mTBI, to strengthen inter subject comparisons and enhance the generalizability of our findings.",
+          "numbers": [
+            {
+              "value": "27",
+              "context": "\\\\ Future work will focus on integrating EOG tracking and real-time removal of ocular artifacts from EEG using adaptive filtering approaches such as H-infinity [27], alongside real-time eye tracking derived directly from EOG signals."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "section",
+      "title": "Acknowledgment",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "We gratefully acknowledge Dr.\\ Jerome Jeevarajan, MD (Department of Neurology, McGovern Medical School), for reviewing this work and providing clinically informed feedback that helped strengthen its clinical relevance. We also acknowledge NSF REU (2024) student Nathaniel Liu (University of Arkansas, Biomedical Engineering) for his contributions to data collection and analysis during the initial phase of the project. In addition, we thank undergraduate student Brandon Burlison (University of Houston, Industrial Design) for his assistance with data collection.",
+          "numbers": [
+            {
+              "value": "2024",
+              "context": "We also acknowledge NSF REU (2024) student Nathaniel Liu (University of Arkansas, Biomedical Engineering) for his contributions to data collection and analysis during the initial phase of the project."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s003",
+    "s004",
+    "s005",
+    "s009",
+    "s012"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 14,
+    "result_section_count": 5,
+    "paragraph_count": 16,
+    "table_count": 3,
+    "equation_count": 0,
+    "number_mention_count": 142
+  }
+}

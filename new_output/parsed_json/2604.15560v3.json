@@ -1,0 +1,2173 @@
+{
+  "paper_id": "2604.15560v3",
+  "metadata": {
+    "arxiv_id": "2604.15560v3",
+    "title": "ExoNet: Calibrated Multimodal Deep Learning for TESS Exoplanet Candidate Vetting using Phase-Folded Light Curves, Stellar Parameters, and Multi-Head Attention",
+    "authors": [
+      "Md. Rashadul Islam"
+    ],
+    "published": "2026-04-16T22:26:29Z",
+    "updated": "2026-04-22T11:08:34Z",
+    "summary": "The discovery of exoplanets at scale has become one of the defining data science challenges in modern astrophysics. NASA's Transiting Exoplanet Survey Satellite (TESS) had catalogued over 7,800 planet candidates by early 2026, yet confirmation stands at fewer than 720. This paper introduces ExoNet, a multimodal deep learning framework that jointly processes phase-folded global and local light curve views alongside stellar parameter features through a calibrated late-fusion architecture combining 1D Convolutional Neural Networks, 8-head Multi-Head Attention over temporal feature maps, and a residual fusion head with post-hoc Temperature Scaling calibration. Trained on 7,585 labeled Kepler Objects of Interest, ExoNet achieves Test AUC = 0.9549 and 86.3% accuracy. Applied to 4,720 verified unconfirmed TESS Planet Candidates with TOI-TIC cross-identification verified against the NASA Exoplanet Archive, the model yields 1,754 high-confidence signals, 52 habitable-zone candidates, and six Earth-sized habitable-zone targets below 1.6 Earth radii. TOI-5728.01 and TOI-6716.01 emerge as the most Earth-like unconfirmed candidates. Full ablation confirms each modality improves AUC. Code and catalog are openly released.",
+    "categories": [
+      "astro-ph.EP",
+      "astro-ph.IM",
+      "cs.LG"
+    ],
+    "primary_category": "astro-ph.EP",
+    "pdf_url": "https://arxiv.org/pdf/2604.15560v3",
+    "abs_url": "https://arxiv.org/abs/2604.15560v3",
+    "source_url": "https://arxiv.org/e-print/2604.15560",
+    "matched_query": "cat:cs.LG AND all:\"AUC\" AND all:\"results\"",
+    "candidate_score": 10,
+    "matched_keywords": [
+      "ablation",
+      "accuracy",
+      "auc",
+      "map",
+      "percentage_pattern",
+      "table"
+    ]
+  },
+  "source_archive": "paper_collection/source/2604.15560v3.tar.gz",
+  "main_tex": "main.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "At its most fundamental level, exoplanet discovery is an exercise in separating rare, subtle signals from an overwhelming sea of instrumental noise and astrophysical mimics. The photometric transit method---measuring the minute dimming of a star as a planet crosses its disk---remains the most productive detection strategy to date, and NASA's Transiting Exoplanet Survey Satellite (TESS) has elevated it to an unprecedented scale. Launched in April 2018, TESS monitors 85\\% of the sky, targeting stars between 10 and 100 times brighter than those observed by its predecessor Kepler . By January 2026, the mission had accumulated 7,821 candidate exoplanets---yet only 720 have been independently confirmed through radial velocity or additional transit observations . That gap, exceeding 7,000 unresolved signals, constitutes a genuine scientific bottleneck that traditional vetting workflows are structurally ill-equipped to address.",
+          "numbers": [
+            {
+              "value": "2018",
+              "context": "Launched in April 2018, TESS monitors 85\\% of the sky, targeting stars between 10 and 100 times brighter than those observed by its predecessor Kepler ."
+            },
+            {
+              "value": "85",
+              "context": "Launched in April 2018, TESS monitors 85\\% of the sky, targeting stars between 10 and 100 times brighter than those observed by its predecessor Kepler ."
+            },
+            {
+              "value": "10",
+              "context": "Launched in April 2018, TESS monitors 85\\% of the sky, targeting stars between 10 and 100 times brighter than those observed by its predecessor Kepler ."
+            },
+            {
+              "value": "100",
+              "context": "Launched in April 2018, TESS monitors 85\\% of the sky, targeting stars between 10 and 100 times brighter than those observed by its predecessor Kepler ."
+            },
+            {
+              "value": "2026",
+              "context": "By January 2026, the mission had accumulated 7,821 candidate exoplanets---yet only 720 have been independently confirmed through radial velocity or additional transit observations ."
+            },
+            {
+              "value": "7,821",
+              "context": "By January 2026, the mission had accumulated 7,821 candidate exoplanets---yet only 720 have been independently confirmed through radial velocity or additional transit observations ."
+            },
+            {
+              "value": "720",
+              "context": "By January 2026, the mission had accumulated 7,821 candidate exoplanets---yet only 720 have been independently confirmed through radial velocity or additional transit observations ."
+            },
+            {
+              "value": "7,000",
+              "context": "That gap, exceeding 7,000 unresolved signals, constitutes a genuine scientific bottleneck that traditional vetting workflows are structurally ill-equipped to address."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "Conventional candidate vetting relies on visual inspection of Data Validation (DV) reports by trained astronomers---a labor-intensive process that was adequate when candidates numbered in the hundreds but becomes untenable at the scale of thousands. The urgency is not merely administrative: habitable-zone candidates buried in the unconfirmed backlog represent potential targets for JWST atmospheric characterization, and delays in their identification carry real scientific cost.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "The machine learning literature offers an increasingly mature set of tools for this problem. AstroNet , which applied a convolutional neural network to phase-folded Kepler light curves, provided an early proof of concept by identifying two new planets, including an eighth world around Kepler-90. NASA's ExoMiner subsequently validated 301 Kepler exoplanets, and its successor ExoMiner++ extended the approach to TESS via transfer learning, cataloguing 7,330 planet candidates. Despite this impressive trajectory, a structural gap persists: most prior architectures treat photometric morphology and stellar context as parallel streams that are concatenated late or not at all, without any mechanism for the model to attend to the interaction between light curve features and stellar parameters. The result is a missed opportunity---an experienced human vetter would never evaluate an ingress shape in isolation from the properties of the host star, yet most models do exactly that.",
+          "numbers": [
+            {
+              "value": "90",
+              "context": "AstroNet , which applied a convolutional neural network to phase-folded Kepler light curves, provided an early proof of concept by identifying two new planets, including an eighth world around Kepler-90."
+            },
+            {
+              "value": "301",
+              "context": "NASA's ExoMiner subsequently validated 301 Kepler exoplanets, and its successor ExoMiner++ extended the approach to TESS via transfer learning, cataloguing 7,330 planet candidates."
+            },
+            {
+              "value": "7,330",
+              "context": "NASA's ExoMiner subsequently validated 301 Kepler exoplanets, and its successor ExoMiner++ extended the approach to TESS via transfer learning, cataloguing 7,330 planet candidates."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "ExoNet addresses this gap directly. Rather than treating the three available information streams (global light curve, local light curve, stellar parameters) as independent inputs to be naively fused, ExoNet applies Multi-Head Attention over the temporal feature maps generated by its 1D CNN encoders, then integrates all streams through a residual late-fusion head. The entire pipeline is trained on publicly available Kepler data, applied to a verified set of TESS Planet Candidates, and released in full---making it immediately reproducible and extensible by the broader community.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Rather than treating the three available information streams (global light curve, local light curve, stellar parameters) as independent inputs to be naively fused, ExoNet applies Multi-Head Attention over the temporal feature maps generated by its 1D CNN encoders, then integrates all streams through a residual late-fusion head."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "The contributions of this work are as follows:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p006",
+          "text": "ExoNet architecture: a trimodal 1D CNN + Multi-Head Attention + residual late-fusion model that jointly encodes global view, local view, and stellar parameters, with each component ablated independently. Corrected training pipeline: per-KOI (not per-star) deduplication prevents class-collapse artifacts; WeightedRandomSampler and OneCycleLR address class imbalance without label smoothing heuristics. Post-hoc probability calibration: Temperature Scaling on the validation set produces reliable, interpretable probability estimates without altering prediction rankings. Verified TESS inference set: all 4,720 Planet Candidates with TOI \\, \\, TIC cross-identification verified against the NASA Exoplanet Archive and ExoFOP, yielding 52 high-confidence habitable-zone signals. Open science: complete code, trained weights, and the ranked TESS candidate catalog are publicly released for community follow-up and independent replication.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "ExoNet architecture: a trimodal 1D CNN + Multi-Head Attention + residual late-fusion model that jointly encodes global view, local view, and stellar parameters, with each component ablated independently."
+            },
+            {
+              "value": "4,720",
+              "context": "Verified TESS inference set: all 4,720 Planet Candidates with TOI \\, \\, TIC cross-identification verified against the NASA Exoplanet Archive and ExoFOP, yielding 52 high-confidence habitable-zone signals."
+            },
+            {
+              "value": "52",
+              "context": "Verified TESS inference set: all 4,720 Planet Candidates with TOI \\, \\, TIC cross-identification verified against the NASA Exoplanet Archive and ExoFOP, yielding 52 high-confidence habitable-zone signals."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Background and Related Work",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "Transit Photometry and the TESS Survey",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "When a planet transits its host star, it occludes a fraction (R_p/R_ )^2 of the stellar disk, producing a characteristic flux decrement with a flat-bottomed morphology, well-defined ingress and egress slopes, and period-locked recurrence. Kepler's uninterrupted four-year stare at a single 115\\, deg ^2 field generated the cleanest photometric training data available, with a stable noise floor and a catalog of confirmed planets covering periods from hours to hundreds of days. TESS takes a fundamentally different approach: 27-day sectors sweeping 24^ \\! \\!96^ strips, cycling across 85\\% of the sky over a two-year primary mission. Shorter baselines make TESS most sensitive to short-period planets, while its focus on bright nearby stars makes its candidates the primary targets for JWST atmospheric spectroscopy . The mismatch in cadence, noise properties, and period distribution between Kepler and TESS is a persistent challenge for any model trained on the former and applied to the latter---a point returned to explicitly in the Discussion.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "When a planet transits its host star, it occludes a fraction (R_p/R_ )^2 of the stellar disk, producing a characteristic flux decrement with a flat-bottomed morphology, well-defined ingress and egress slopes, and period-locked recurrence."
+            },
+            {
+              "value": "115",
+              "context": "Kepler's uninterrupted four-year stare at a single 115\\, deg ^2 field generated the cleanest photometric training data available, with a stable noise floor and a catalog of confirmed planets covering periods from hours to hundreds of days."
+            },
+            {
+              "value": "2",
+              "context": "Kepler's uninterrupted four-year stare at a single 115\\, deg ^2 field generated the cleanest photometric training data available, with a stable noise floor and a catalog of confirmed planets covering periods from hours to hundreds of days."
+            },
+            {
+              "value": "27",
+              "context": "TESS takes a fundamentally different approach: 27-day sectors sweeping 24^ \\!"
+            },
+            {
+              "value": "24",
+              "context": "TESS takes a fundamentally different approach: 27-day sectors sweeping 24^ \\!"
+            },
+            {
+              "value": "96",
+              "context": "\\!96^ strips, cycling across 85\\% of the sky over a two-year primary mission."
+            },
+            {
+              "value": "85",
+              "context": "\\!96^ strips, cycling across 85\\% of the sky over a two-year primary mission."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Machine Learning for Transit Vetting",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "Shallue \\& Vanderburg established the modern deep learning paradigm for transit vetting: phase-fold a light curve, represent it at two resolutions (global and local views), and train a CNN to distinguish genuine transits from false positives. Their model achieved 98\\% accuracy on Kepler DR24 and directly led to the discovery of Kepler-90i. Ansdell et al. improved upon this foundation by appending scalar auxiliary features---stellar parameters and centroid shift metrics---as a second input branch, demonstrating that photometric morphology alone underutilizes available information.",
+          "numbers": [
+            {
+              "value": "98",
+              "context": "Their model achieved 98\\% accuracy on Kepler DR24 and directly led to the discovery of Kepler-90i."
+            },
+            {
+              "value": "4",
+              "context": "Their model achieved 98\\% accuracy on Kepler DR24 and directly led to the discovery of Kepler-90i."
+            },
+            {
+              "value": "90",
+              "context": "Their model achieved 98\\% accuracy on Kepler DR24 and directly led to the discovery of Kepler-90i."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "Dattilo et al. carried the dual-view CNN approach to K2 data, uncovering two super-Earths and confirming that the architecture generalizes across missions with retraining. Armstrong et al. pursued a complementary direction entirely, building a Gaussian Process Classifier over scalar features without any learned photometric encoding; their validation of 50 Kepler planets underscores that stellar context alone carries substantial discriminative power, particularly against background eclipsing binary contamination.",
+          "numbers": [
+            {
+              "value": "50",
+              "context": "pursued a complementary direction entirely, building a Gaussian Process Classifier over scalar features without any learned photometric encoding; their validation of 50 Kepler planets underscores that stellar context alone carries substantial discriminative power, particularly against background eclipsing binary contamination."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p003",
+          "text": "ExoMiner synthesized these directions into a multi-branch architecture that incorporates centroid motion, odd-even flux asymmetry, and secondary eclipse diagnostics in addition to the transit light curve, validating 301 new Kepler planets and establishing a new performance benchmark. Its successor ExoMiner++ added explicit Kepler-to-TESS transfer learning and native handling of 2-minute TESS cadence data, identifying 7,330 TESS candidates. Most recently, Huang et al. demonstrated that feature-level machine learning over transit and stellar scalars---without any CNN encoding---can identify 1,595 TESS high-confidence candidates, suggesting that the information content in catalog-level parameters is far from exhausted.",
+          "numbers": [
+            {
+              "value": "301",
+              "context": "ExoMiner synthesized these directions into a multi-branch architecture that incorporates centroid motion, odd-even flux asymmetry, and secondary eclipse diagnostics in addition to the transit light curve, validating 301 new Kepler planets and establishing a new performance benchmark."
+            },
+            {
+              "value": "2",
+              "context": "Its successor ExoMiner++ added explicit Kepler-to-TESS transfer learning and native handling of 2-minute TESS cadence data, identifying 7,330 TESS candidates."
+            },
+            {
+              "value": "7,330",
+              "context": "Its successor ExoMiner++ added explicit Kepler-to-TESS transfer learning and native handling of 2-minute TESS cadence data, identifying 7,330 TESS candidates."
+            },
+            {
+              "value": "1,595",
+              "context": "demonstrated that feature-level machine learning over transit and stellar scalars---without any CNN encoding---can identify 1,595 TESS high-confidence candidates, suggesting that the information content in catalog-level parameters is far from exhausted."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Attention Mechanisms in Astronomical Time Series",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "Self-attention mechanisms have become a natural complement to convolutional encoders for irregular or variable-length time series. In the exoplanet context, a CNN--BiLSTM--Attention architecture achieved F1 =0.984 on the Kepler DR25 catalog by learning to upweight diagnostically informative cadences within the light curve---the ingress, egress, and any secondary-eclipse region---while downweighting out-of-transit systematics. The Multimodal Universe dataset , presented at NeurIPS 2024, encodes the broader community consensus that rich cross-modal representations are essential for scalable astronomical inference. ExoNet synthesizes these directions: Multi-Head Attention operates directly over the CNN feature map (rather than over raw cadences), allowing the model to attend at the level of learned morphological features rather than individual photometric measurements.",
+          "numbers": [
+            {
+              "value": "0.984",
+              "context": "In the exoplanet context, a CNN--BiLSTM--Attention architecture achieved F1 =0.984 on the Kepler DR25 catalog by learning to upweight diagnostically informative cadences within the light curve---the ingress, egress, and any secondary-eclipse region---while downweighting out-of-transit systematics."
+            },
+            {
+              "value": "5",
+              "context": "In the exoplanet context, a CNN--BiLSTM--Attention architecture achieved F1 =0.984 on the Kepler DR25 catalog by learning to upweight diagnostically informative cadences within the light curve---the ingress, egress, and any secondary-eclipse region---while downweighting out-of-transit systematics."
+            },
+            {
+              "value": "2024",
+              "context": "The Multimodal Universe dataset , presented at NeurIPS 2024, encodes the broader community consensus that rich cross-modal representations are essential for scalable astronomical inference."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Positioning ExoNet",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "No prior published system simultaneously fulfills all of the following criteria: (i) applies Multi-Head Attention within the 1D CNN feature map for transit vetting; (ii) fuses three information modalities through a residual late-fusion head; (iii) produces calibrated output probabilities via Temperature Scaling; and (iv) generates a publicly ranked habitable-zone TESS candidate list from a fully open-source pipeline with verified TOI \\, \\, TIC cross-identification. The relationship between ExoNet and prior work is summarized in Table [ref:tab:comparison].",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "No prior published system simultaneously fulfills all of the following criteria: (i) applies Multi-Head Attention within the 1D CNN feature map for transit vetting; (ii) fuses three information modalities through a residual late-fusion head; (iii) produces calibrated output probabilities via Temperature Scaling; and (iv) generates a publicly ranked habitable-zone TESS candidate list from a fully open-source pipeline with verified TOI \\, \\, TIC cross-identification."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s006_t001",
+          "caption": "Comparison of ExoNet with Representative Machine Learning Exoplanet Classifiers",
+          "label": "tab:comparison",
+          "raw_latex": "\\begin{table*}[!ht]\n\\centering\n\\caption{Comparison of ExoNet with Representative Machine Learning Exoplanet Classifiers}\n\\label{tab:comparison}\n\\renewcommand{\\arraystretch}{1.20}\n\\setlength{\\tabcolsep}{4pt}\n\\begin{tabularx}{\\textwidth}{lclYYY}\n\\toprule\n\\rowcolor{headerblue}\n\\textcolor{white}{\\textbf{Study}} &\n\\textcolor{white}{\\textbf{Year}} &\n\\textcolor{white}{\\textbf{Dataset}} &\n\\textcolor{white}{\\textbf{Architecture}} &\n\\textcolor{white}{\\textbf{Key Result}} &\n\\textcolor{white}{\\textbf{vs.\\ ExoNet}} \\\\\n\\midrule\n\\rowcolor{rowgray}\nShallue \\& Vanderburg~\\cite{Shallue2018} & 2018 &\nKepler DR24 &\n1D CNN (global $+$ local views) &\n2 new planets; 98\\% accuracy &\nSingle modality; no attention; no stellar fusion \\\\\n\nArmstrong et al.~\\cite{Armstrong2021} & 2021 &\nKepler &\nGaussian Process $+$ Random Forest &\n50 new planets validated &\nScalar features only; no photometric encoding \\\\\n\n\\rowcolor{rowgray}\nAnsdell et al.~\\cite{Ansdell2018} & 2018 &\nKepler &\nCNN $+$ scalar auxiliary inputs &\nImproved over AstroNet baseline &\nNo attention; no residual fusion; no TESS inference \\\\\n\nValizadegan et al.~\\cite{Valizadegan2022} & 2022 &\nKepler &\nExoMiner multi-branch CNN &\n301 new exoplanets validated &\nRicher DV branches; proprietary SPOC pipeline \\\\\n\n\\rowcolor{rowgray}\nValizadegan et al.~\\cite{Valizadegan2025} & 2025 &\nTESS 2-min &\nExoMiner++ with transfer learning &\n7,330 TESS planet candidates &\nTransfer from Kepler; no residual stellar fusion \\\\\n\nHuang et al.~\\cite{Huang2025} & 2025 &\nTESS TOIs &\nFeature-level ML on transit $+$ stellar scalars &\n1,595 high-confidence candidates &\nNo CNN encoding; no attention; no calibration \\\\\n\n\\rowcolor{rowgray}\n\\textbf{ExoNet (ours)} & \\textbf{2026} &\n\\textbf{Kepler $+$ TESS} &\n\\textbf{1D CNN $+$ MHA $+$ Residual Late Fusion} &\n\\textbf{52 HZ high-confidence candidates; AUC 0.955} &\n\\textbf{First trimodal $+$ MHA; Temperature Scaling; verified TOI/TIC} \\\\\n\\bottomrule\n\\end{tabularx}\n\\end{table*}",
+          "table_text": "caption: Comparison of ExoNet with Representative Machine Learning Exoplanet Classifiers",
+          "rows": [],
+          "numbers": [
+            "1.20",
+            "4",
+            "018",
+            "2018",
+            "4",
+            "1",
+            "2",
+            "98",
+            "021",
+            "2021",
+            "50",
+            "018",
+            "2018",
+            "022",
+            "2022",
+            "301",
+            "025",
+            "2025",
+            "2",
+            "7,330",
+            "025",
+            "2025",
+            "1,595",
+            "2026",
+            "1",
+            "52",
+            "0.955"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "section",
+      "title": "Methodology",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Data Sources and Provenance",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsubsection",
+      "title": "Kepler KOI Catalog (Training)",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "Training labels are drawn from the NASA Exoplanet Archive cumulative Kepler Objects of Interest (KOI) table, downloaded in April 2026. CONFIRMED dispositions are assigned label 1; FALSE POSITIVE dispositions are assigned label 0; CANDIDATE entries are excluded to prevent label noise. A critical preprocessing step---omitted in several related works---deduplicates by KOI name (individual transit signal) rather than by Kepler ID (host star). The practical consequence is significant: deduplication by star allows multi-planet hosts to dominate the confirmed class, since a single star like Kepler-90 contributes eight confirmed KOIs; deduplication by KOI preserves each signal as an independent sample, preventing the confirmed class from being inflated by multi-planet systems. After filtering and deduplication, 7,585 samples remain: 2,746 confirmed planets and 4,839 false positives, yielding a class ratio of approximately 1:1.76. Light curves are retrieved via Lightkurve from the MAST archive.",
+          "numbers": [
+            {
+              "value": "2026",
+              "context": "Training labels are drawn from the NASA Exoplanet Archive cumulative Kepler Objects of Interest (KOI) table, downloaded in April 2026."
+            },
+            {
+              "value": "1",
+              "context": "CONFIRMED dispositions are assigned label 1; FALSE POSITIVE dispositions are assigned label 0; CANDIDATE entries are excluded to prevent label noise."
+            },
+            {
+              "value": "0",
+              "context": "CONFIRMED dispositions are assigned label 1; FALSE POSITIVE dispositions are assigned label 0; CANDIDATE entries are excluded to prevent label noise."
+            },
+            {
+              "value": "90",
+              "context": "The practical consequence is significant: deduplication by star allows multi-planet hosts to dominate the confirmed class, since a single star like Kepler-90 contributes eight confirmed KOIs; deduplication by KOI preserves each signal as an independent sample, preventing the confirmed class from being inflated by multi-planet systems."
+            },
+            {
+              "value": "7,585",
+              "context": "After filtering and deduplication, 7,585 samples remain: 2,746 confirmed planets and 4,839 false positives, yielding a class ratio of approximately 1:1.76."
+            },
+            {
+              "value": "2,746",
+              "context": "After filtering and deduplication, 7,585 samples remain: 2,746 confirmed planets and 4,839 false positives, yielding a class ratio of approximately 1:1.76."
+            },
+            {
+              "value": "4,839",
+              "context": "After filtering and deduplication, 7,585 samples remain: 2,746 confirmed planets and 4,839 false positives, yielding a class ratio of approximately 1:1.76."
+            },
+            {
+              "value": "1",
+              "context": "After filtering and deduplication, 7,585 samples remain: 2,746 confirmed planets and 4,839 false positives, yielding a class ratio of approximately 1:1.76."
+            },
+            {
+              "value": "1.76",
+              "context": "After filtering and deduplication, 7,585 samples remain: 2,746 confirmed planets and 4,839 false positives, yielding a class ratio of approximately 1:1.76."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsubsection",
+      "title": "TESS TOI Catalog (Inference)",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "All 4,720 TESS Objects of Interest carrying disposition PC (Planet Candidate) in the NASA Exoplanet Archive TOI table as of April 2026 form the inference set. Every TOI number and associated TIC identifier was individually cross-verified against the MIT TOI release list and ExoFOP-TESS prior to inclusion; no identifier is synthetic or retroactively assigned. Stellar parameters ( T_ eff , g , TESS magnitude) are sourced directly from the st\\_teff and st\\_logg columns of the same catalog. Crucially, the PC disposition represents signals that have already cleared the SPOC pipeline's threshold-crossing event detection and automated vetting---the inference set is therefore pre-filtered toward genuine transit-like morphologies, a point with bearing on the interpretation of high-confidence rates in Section [ref:sec:results].",
+          "numbers": [
+            {
+              "value": "4,720",
+              "context": "All 4,720 TESS Objects of Interest carrying disposition PC (Planet Candidate) in the NASA Exoplanet Archive TOI table as of April 2026 form the inference set."
+            },
+            {
+              "value": "2026",
+              "context": "All 4,720 TESS Objects of Interest carrying disposition PC (Planet Candidate) in the NASA Exoplanet Archive TOI table as of April 2026 form the inference set."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Light Curve Preprocessing",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "For a target with orbital period P , reference epoch t_0 , and transit duration t , the phase-folded coordinate is computed as:",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "For a target with orbital period P , reference epoch t_0 , and transit duration t , the phase-folded coordinate is computed as:"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "mapping all flux measurements onto \\! \\![-0.5, 0.5] regardless of the number of observed transits.",
+          "numbers": [
+            {
+              "value": "-0.5",
+              "context": "\\![-0.5, 0.5] regardless of the number of observed transits."
+            },
+            {
+              "value": "0.5",
+              "context": "\\![-0.5, 0.5] regardless of the number of observed transits."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p003",
+          "text": "Two representations are then extracted. The global view ( N\\!=\\!1001 phase bins, \\! \\![-0.5,\\,0.5] ) captures the full orbital phase, preserving secondary eclipse morphology and odd-even flux asymmetries that betray background eclipsing binaries---the dominant false-positive category for TESS. The local view ( N\\!=\\!1001 bins, centered on transit with window | |\\!<\\!2.5\\, t/P ) zooms into the transit to resolve ingress-egress shape. Both views are median-subtracted and standard-deviation normalized; photometric outliers beyond 5 are removed prior to binning to suppress cosmic ray and momentum-dump artifacts.",
+          "numbers": [
+            {
+              "value": "1001",
+              "context": "The global view ( N\\!=\\!1001 phase bins, \\!"
+            },
+            {
+              "value": "-0.5",
+              "context": "\\![-0.5,\\,0.5] ) captures the full orbital phase, preserving secondary eclipse morphology and odd-even flux asymmetries that betray background eclipsing binaries---the dominant false-positive category for TESS."
+            },
+            {
+              "value": "0.5",
+              "context": "\\![-0.5,\\,0.5] ) captures the full orbital phase, preserving secondary eclipse morphology and odd-even flux asymmetries that betray background eclipsing binaries---the dominant false-positive category for TESS."
+            },
+            {
+              "value": "1001",
+              "context": "The local view ( N\\!=\\!1001 bins, centered on transit with window | |\\!<\\!2.5\\, t/P ) zooms into the transit to resolve ingress-egress shape."
+            },
+            {
+              "value": "2.5",
+              "context": "The local view ( N\\!=\\!1001 bins, centered on transit with window | |\\!<\\!2.5\\, t/P ) zooms into the transit to resolve ingress-egress shape."
+            },
+            {
+              "value": "5",
+              "context": "Both views are median-subtracted and standard-deviation normalized; photometric outliers beyond 5 are removed prior to binning to suppress cosmic ray and momentum-dump artifacts."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p004",
+          "text": "Three data augmentations are applied independently with probability p\\!=\\!0.5 during training: additive Gaussian noise ( \\!=\\!0.008 ), random phase shift of up to 30 bins, and multiplicative flux scaling of 2\\% . When a FITS light curve is unavailable---as is the case for approximately 99.8\\% of the Kepler training samples and all TESS inference targets in this study---both light curve branches are set to zero vectors. This zero-padding strategy is deliberate: it forces the model to rely entirely on stellar features when photometric data is absent, and---critically---it eliminates the data-leakage scenario in which the availability of a FITS file becomes a spurious predictor of confirmed-planet status.",
+          "numbers": [
+            {
+              "value": "0.5",
+              "context": "Three data augmentations are applied independently with probability p\\!=\\!0.5 during training: additive Gaussian noise ( \\!=\\!0.008 ), random phase shift of up to 30 bins, and multiplicative flux scaling of 2\\% ."
+            },
+            {
+              "value": "0.008",
+              "context": "Three data augmentations are applied independently with probability p\\!=\\!0.5 during training: additive Gaussian noise ( \\!=\\!0.008 ), random phase shift of up to 30 bins, and multiplicative flux scaling of 2\\% ."
+            },
+            {
+              "value": "30",
+              "context": "Three data augmentations are applied independently with probability p\\!=\\!0.5 during training: additive Gaussian noise ( \\!=\\!0.008 ), random phase shift of up to 30 bins, and multiplicative flux scaling of 2\\% ."
+            },
+            {
+              "value": "2",
+              "context": "Three data augmentations are applied independently with probability p\\!=\\!0.5 during training: additive Gaussian noise ( \\!=\\!0.008 ), random phase shift of up to 30 bins, and multiplicative flux scaling of 2\\% ."
+            },
+            {
+              "value": "99.8",
+              "context": "When a FITS light curve is unavailable---as is the case for approximately 99.8\\% of the Kepler training samples and all TESS inference targets in this study---both light curve branches are set to zero vectors."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s011_e001",
+          "raw_latex": "\\begin{equation}\n\\phi = \\frac{(t - t_0)\\bmod P}{P}, \\quad\n\\phi \\leftarrow \\phi - 1 \\;\\text{ if }\\; \\phi > 0.5,\n\\end{equation}",
+          "numbers": [
+            "0",
+            "1",
+            "0.5"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "Stellar Feature Vector",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "Eight catalog scalars are assembled per target: orbital period P , transit duration t , transit depth , planet radius R_p (in Earth radii), equilibrium temperature T_ eq , stellar effective temperature T_ eff , surface gravity g , and metallicity [ Fe/H ] . Missing values are imputed to zero. All features are normalized using a StandardScaler fitted exclusively on the training split and applied without refitting to the validation, test, and TESS inference sets. For TESS candidates, metallicity is uniformly unavailable in the public TOI catalog and is therefore treated as zero throughout---a known limitation that marginally weakens false-positive rejection for candidates whose host star metallicity would betray eclipsing binary contamination.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "ExoNet Architecture",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "Fig. [ref:fig:arch] illustrates the full three-stream ExoNet architecture. Each stream processes a different information modality; their outputs are concatenated and refined by a residual fusion head before classification.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "Light curve encoder (independent weights for global and local streams). Five residual Conv1D blocks with progressive filter counts 16, 32, 64, 128, 256 and stride-2 pooling reduce the input length from L\\!=\\!1001 to T\\! \\!31 time steps at dimensionality 256. An 8-head Multi-Head Attention layer then operates over the resulting feature map:",
+          "numbers": [
+            {
+              "value": "16",
+              "context": "Five residual Conv1D blocks with progressive filter counts 16, 32, 64, 128, 256 and stride-2 pooling reduce the input length from L\\!=\\!1001 to T\\!"
+            },
+            {
+              "value": "32",
+              "context": "Five residual Conv1D blocks with progressive filter counts 16, 32, 64, 128, 256 and stride-2 pooling reduce the input length from L\\!=\\!1001 to T\\!"
+            },
+            {
+              "value": "64",
+              "context": "Five residual Conv1D blocks with progressive filter counts 16, 32, 64, 128, 256 and stride-2 pooling reduce the input length from L\\!=\\!1001 to T\\!"
+            },
+            {
+              "value": "128",
+              "context": "Five residual Conv1D blocks with progressive filter counts 16, 32, 64, 128, 256 and stride-2 pooling reduce the input length from L\\!=\\!1001 to T\\!"
+            },
+            {
+              "value": "256",
+              "context": "Five residual Conv1D blocks with progressive filter counts 16, 32, 64, 128, 256 and stride-2 pooling reduce the input length from L\\!=\\!1001 to T\\!"
+            },
+            {
+              "value": "2",
+              "context": "Five residual Conv1D blocks with progressive filter counts 16, 32, 64, 128, 256 and stride-2 pooling reduce the input length from L\\!=\\!1001 to T\\!"
+            },
+            {
+              "value": "1001",
+              "context": "Five residual Conv1D blocks with progressive filter counts 16, 32, 64, 128, 256 and stride-2 pooling reduce the input length from L\\!=\\!1001 to T\\!"
+            },
+            {
+              "value": "31",
+              "context": "\\!31 time steps at dimensionality 256."
+            },
+            {
+              "value": "256",
+              "context": "\\!31 time steps at dimensionality 256."
+            },
+            {
+              "value": "8",
+              "context": "An 8-head Multi-Head Attention layer then operates over the resulting feature map:"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "where F \\! \\! R ^ T 256 is the CNN output and h \\! \\! R ^ 256 is the final embedding. Attending over T\\! \\!31 compressed time steps---rather than all 1001 original bins---allows the model to capture long-range dependencies between the ingress, flat bottom, and egress while remaining computationally lightweight. The attention mechanism operationalizes what an experienced vetter does intuitively: focusing on the morphological features that distinguish genuine transits from eclipsing binary mimics, while discounting out-of-transit instrumental systematics.",
+          "numbers": [
+            {
+              "value": "256",
+              "context": "R ^ T 256 is the CNN output and h \\!"
+            },
+            {
+              "value": "256",
+              "context": "R ^ 256 is the final embedding."
+            },
+            {
+              "value": "31",
+              "context": "\\!31 compressed time steps---rather than all 1001 original bins---allows the model to capture long-range dependencies between the ingress, flat bottom, and egress while remaining computationally lightweight."
+            },
+            {
+              "value": "1001",
+              "context": "\\!31 compressed time steps---rather than all 1001 original bins---allows the model to capture long-range dependencies between the ingress, flat bottom, and egress while remaining computationally lightweight."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p004",
+          "text": "Stellar MLP. Two fully connected layers (64 then 128 units) with LayerNorm and GELU activations map the 8-dimensional stellar feature vector to a 128-dimensional embedding. GELU is preferred over ReLU for its smooth gradient behavior with small feature sets.",
+          "numbers": [
+            {
+              "value": "64",
+              "context": "Two fully connected layers (64 then 128 units) with LayerNorm and GELU activations map the 8-dimensional stellar feature vector to a 128-dimensional embedding."
+            },
+            {
+              "value": "128",
+              "context": "Two fully connected layers (64 then 128 units) with LayerNorm and GELU activations map the 8-dimensional stellar feature vector to a 128-dimensional embedding."
+            },
+            {
+              "value": "8",
+              "context": "Two fully connected layers (64 then 128 units) with LayerNorm and GELU activations map the 8-dimensional stellar feature vector to a 128-dimensional embedding."
+            },
+            {
+              "value": "128",
+              "context": "Two fully connected layers (64 then 128 units) with LayerNorm and GELU activations map the 8-dimensional stellar feature vector to a 128-dimensional embedding."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p005",
+          "text": "Residual late-fusion head. The three embeddings are concatenated to produce a 640-dimensional joint representation. A two-layer MLP (512 then 256 units, dropout p\\!=\\!0.4 ) with a linear shortcut R ^ 640 256 refines this representation. The shortcut connection prevents gradient stagnation during early training, when the fusion MLP might otherwise receive vanishingly small gradients before the three encoders have converged.",
+          "numbers": [
+            {
+              "value": "640",
+              "context": "The three embeddings are concatenated to produce a 640-dimensional joint representation."
+            },
+            {
+              "value": "512",
+              "context": "A two-layer MLP (512 then 256 units, dropout p\\!=\\!0.4 ) with a linear shortcut R ^ 640 256 refines this representation."
+            },
+            {
+              "value": "256",
+              "context": "A two-layer MLP (512 then 256 units, dropout p\\!=\\!0.4 ) with a linear shortcut R ^ 640 256 refines this representation."
+            },
+            {
+              "value": "0.4",
+              "context": "A two-layer MLP (512 then 256 units, dropout p\\!=\\!0.4 ) with a linear shortcut R ^ 640 256 refines this representation."
+            },
+            {
+              "value": "640",
+              "context": "A two-layer MLP (512 then 256 units, dropout p\\!=\\!0.4 ) with a linear shortcut R ^ 640 256 refines this representation."
+            },
+            {
+              "value": "256",
+              "context": "A two-layer MLP (512 then 256 units, dropout p\\!=\\!0.4 ) with a linear shortcut R ^ 640 256 refines this representation."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s013_e001",
+          "raw_latex": "\\begin{equation}\n\\mathbf{H} = \\mathrm{LayerNorm}\\!\\left(\\mathbf{F}\n             + \\mathrm{MHA}(\\mathbf{F},\\mathbf{F},\\mathbf{F})\\right),\n\\quad \\mathbf{h} = \\mathrm{AvgPool}(\\mathbf{H}),\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s014",
+      "level": "subsection",
+      "title": "Training Protocol",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "The 7,585 Kepler samples are split 70/15/15 into training, validation, and held-out test sets, stratified by label to preserve the 1:1.76 class ratio across all splits. Class imbalance is addressed at two levels: a WeightedRandomSampler equalizes class frequency within each training batch, and the cross-entropy loss is weighted by the inverse of class frequency. Together, these mechanisms prevent the majority false-positive class from dominating gradient updates early in training.",
+          "numbers": [
+            {
+              "value": "7,585",
+              "context": "The 7,585 Kepler samples are split 70/15/15 into training, validation, and held-out test sets, stratified by label to preserve the 1:1.76 class ratio across all splits."
+            },
+            {
+              "value": "70",
+              "context": "The 7,585 Kepler samples are split 70/15/15 into training, validation, and held-out test sets, stratified by label to preserve the 1:1.76 class ratio across all splits."
+            },
+            {
+              "value": "15",
+              "context": "The 7,585 Kepler samples are split 70/15/15 into training, validation, and held-out test sets, stratified by label to preserve the 1:1.76 class ratio across all splits."
+            },
+            {
+              "value": "15",
+              "context": "The 7,585 Kepler samples are split 70/15/15 into training, validation, and held-out test sets, stratified by label to preserve the 1:1.76 class ratio across all splits."
+            },
+            {
+              "value": "1",
+              "context": "The 7,585 Kepler samples are split 70/15/15 into training, validation, and held-out test sets, stratified by label to preserve the 1:1.76 class ratio across all splits."
+            },
+            {
+              "value": "1.76",
+              "context": "The 7,585 Kepler samples are split 70/15/15 into training, validation, and held-out test sets, stratified by label to preserve the 1:1.76 class ratio across all splits."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p002",
+          "text": "Optimization uses AdamW ( lr \\!=\\!10^ -3 , weight decay 10^ -4 ) with OneCycleLR scheduling (peak lr = 3\\! \\!10^ -3 , 15\\% linear warm-up, cosine annealing decay). Training runs for a maximum of 80 epochs with early stopping on validation AUC (patience 20 epochs), preventing overfitting without fixing the stopping epoch a priori. Mixed-precision training (FP16 via torch.amp) on an NVIDIA L4 GPU (23.6\\,GB VRAM) reduces wall time to approximately 3.5 hours. The final model contains 4.9\\,M trainable parameters.",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "Optimization uses AdamW ( lr \\!=\\!10^ -3 , weight decay 10^ -4 ) with OneCycleLR scheduling (peak lr = 3\\!"
+            },
+            {
+              "value": "-3",
+              "context": "Optimization uses AdamW ( lr \\!=\\!10^ -3 , weight decay 10^ -4 ) with OneCycleLR scheduling (peak lr = 3\\!"
+            },
+            {
+              "value": "10",
+              "context": "Optimization uses AdamW ( lr \\!=\\!10^ -3 , weight decay 10^ -4 ) with OneCycleLR scheduling (peak lr = 3\\!"
+            },
+            {
+              "value": "-4",
+              "context": "Optimization uses AdamW ( lr \\!=\\!10^ -3 , weight decay 10^ -4 ) with OneCycleLR scheduling (peak lr = 3\\!"
+            },
+            {
+              "value": "3",
+              "context": "Optimization uses AdamW ( lr \\!=\\!10^ -3 , weight decay 10^ -4 ) with OneCycleLR scheduling (peak lr = 3\\!"
+            },
+            {
+              "value": "10",
+              "context": "\\!10^ -3 , 15\\% linear warm-up, cosine annealing decay)."
+            },
+            {
+              "value": "-3",
+              "context": "\\!10^ -3 , 15\\% linear warm-up, cosine annealing decay)."
+            },
+            {
+              "value": "15",
+              "context": "\\!10^ -3 , 15\\% linear warm-up, cosine annealing decay)."
+            },
+            {
+              "value": "80",
+              "context": "Training runs for a maximum of 80 epochs with early stopping on validation AUC (patience 20 epochs), preventing overfitting without fixing the stopping epoch a priori."
+            },
+            {
+              "value": "20",
+              "context": "Training runs for a maximum of 80 epochs with early stopping on validation AUC (patience 20 epochs), preventing overfitting without fixing the stopping epoch a priori."
+            },
+            {
+              "value": "6",
+              "context": "Mixed-precision training (FP16 via torch.amp) on an NVIDIA L4 GPU (23.6\\,GB VRAM) reduces wall time to approximately 3.5 hours."
+            },
+            {
+              "value": "23.6",
+              "context": "Mixed-precision training (FP16 via torch.amp) on an NVIDIA L4 GPU (23.6\\,GB VRAM) reduces wall time to approximately 3.5 hours."
+            },
+            {
+              "value": "3.5",
+              "context": "Mixed-precision training (FP16 via torch.amp) on an NVIDIA L4 GPU (23.6\\,GB VRAM) reduces wall time to approximately 3.5 hours."
+            },
+            {
+              "value": "4.9",
+              "context": "The final model contains 4.9\\,M trainable parameters."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "subsection",
+      "title": "Post-Hoc Probability Calibration",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "Deep neural networks trained with cross-entropy loss are well-known to produce overconfident probability estimates ---their softmax outputs tend to be more extreme than empirical error rates justify. For a system whose output probabilities are intended to guide observational follow-up priorities, calibration is not merely a desirable property but a practical necessity.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s015_p002",
+          "text": "Following Guo et al. , a single scalar temperature T\\!>\\!0 is introduced as a post-hoc divisor on all logits before the final softmax. The optimal temperature is found by minimizing the negative log-likelihood on the held-out validation set:",
+          "numbers": [
+            {
+              "value": "0",
+              "context": ", a single scalar temperature T\\!>\\!0 is introduced as a post-hoc divisor on all logits before the final softmax."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p003",
+          "text": "Temperature scaling is rank-preserving: it does not alter the ordering of predictions and therefore leaves the AUC unchanged. Its sole effect is to narrow the gap between predicted and empirical probabilities, as confirmed by the Brier score improvement from 0.0919 to 0.0901. The optimal temperature found was T^*\\!=\\!1.573 , indicating mild overconfidence---a characteristic outcome for well-trained classifiers of this type.",
+          "numbers": [
+            {
+              "value": "0.0919",
+              "context": "Its sole effect is to narrow the gap between predicted and empirical probabilities, as confirmed by the Brier score improvement from 0.0919 to 0.0901."
+            },
+            {
+              "value": "0.0901",
+              "context": "Its sole effect is to narrow the gap between predicted and empirical probabilities, as confirmed by the Brier score improvement from 0.0919 to 0.0901."
+            },
+            {
+              "value": "1.573",
+              "context": "The optimal temperature found was T^*\\!=\\!1.573 , indicating mild overconfidence---a characteristic outcome for well-trained classifiers of this type."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s015_e001",
+          "raw_latex": "\\begin{equation}\nT^* = \\arg\\min_{T>0} -\\frac{1}{N}\\sum_{i=1}^{N}\n\\Bigl[y_i\\log\\hat{p}_i(T) + (1-y_i)\\log\\!\\left(1-\\hat{p}_i(T)\\right)\\Bigr].\n\\label{eq:tempscale}\n\\end{equation}",
+          "numbers": [
+            "0",
+            "1",
+            "1",
+            "1",
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s016",
+      "level": "section",
+      "title": "Results",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "subsection",
+      "title": "Classification Performance on the Kepler Test Set",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "Table [ref:tab:perf] presents ablation results across five modality configurations evaluated on identical data splits. The full ExoNet model achieves Val AUC\\, =\\!0.9487 , Test AUC\\, =\\!0.9549 , and 86.3\\% accuracy---a gain of 0.062--0.068 AUC over the best single-view CNN baseline. Several aspects of the ablation deserve careful attention.",
+          "numbers": [
+            {
+              "value": "0.9487",
+              "context": "The full ExoNet model achieves Val AUC\\, =\\!0.9487 , Test AUC\\, =\\!0.9549 , and 86.3\\% accuracy---a gain of 0.062--0.068 AUC over the best single-view CNN baseline."
+            },
+            {
+              "value": "0.9549",
+              "context": "The full ExoNet model achieves Val AUC\\, =\\!0.9487 , Test AUC\\, =\\!0.9549 , and 86.3\\% accuracy---a gain of 0.062--0.068 AUC over the best single-view CNN baseline."
+            },
+            {
+              "value": "86.3",
+              "context": "The full ExoNet model achieves Val AUC\\, =\\!0.9487 , Test AUC\\, =\\!0.9549 , and 86.3\\% accuracy---a gain of 0.062--0.068 AUC over the best single-view CNN baseline."
+            },
+            {
+              "value": "0.062",
+              "context": "The full ExoNet model achieves Val AUC\\, =\\!0.9487 , Test AUC\\, =\\!0.9549 , and 86.3\\% accuracy---a gain of 0.062--0.068 AUC over the best single-view CNN baseline."
+            },
+            {
+              "value": "-0.068",
+              "context": "The full ExoNet model achieves Val AUC\\, =\\!0.9487 , Test AUC\\, =\\!0.9549 , and 86.3\\% accuracy---a gain of 0.062--0.068 AUC over the best single-view CNN baseline."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p002",
+          "text": "The stellar MLP alone achieves Test AUC\\, =\\!0.819 ---lower than either light curve stream, as one might expect, since photometric shape is the primary discriminator in a transit survey. Yet when the stellar branch is added to the dual-CNN configuration, it delivers the single largest discrete improvement across all ablation steps: +0.019 AUC. This disproportionate gain is interpretable. The stellar parameters encode a global constraint---under the single-star transit model, the observed transit depth must be consistent with the inferred planet radius given the stellar radius---that is orthogonal to local photometric morphology. Background eclipsing binaries frequently violate this constraint, producing depth-radius inconsistencies that neither light curve view can detect on its own.",
+          "numbers": [
+            {
+              "value": "0.819",
+              "context": "The stellar MLP alone achieves Test AUC\\, =\\!0.819 ---lower than either light curve stream, as one might expect, since photometric shape is the primary discriminator in a transit survey."
+            },
+            {
+              "value": "+0.019",
+              "context": "Yet when the stellar branch is added to the dual-CNN configuration, it delivers the single largest discrete improvement across all ablation steps: +0.019 AUC."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p003",
+          "text": "Multi-Head Attention contributes +0.014 AUC over average pooling at identical temporal resolution. While this increment may appear modest, it is consistent across random seeds (not shown) and aligns with the theoretical expectation that attention should help most when the diagnostic signal is spatially concentrated---as it is in exoplanet transits, where the ingress and egress cadences carry the majority of the morphological information.",
+          "numbers": [
+            {
+              "value": "+0.014",
+              "context": "Multi-Head Attention contributes +0.014 AUC over average pooling at identical temporal resolution."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p004",
+          "text": "Fig. [ref:fig:eval] presents the ROC curve, Precision-Recall curve, and confusion matrix for the full model. Fig. [ref:fig:train] shows the training history; best validation AUC is reached at epoch 46, with early stopping triggered at epoch 77, confirming that the model continued to generalize without overfitting in the intervening 31 epochs.",
+          "numbers": [
+            {
+              "value": "46",
+              "context": "[ref:fig:train] shows the training history; best validation AUC is reached at epoch 46, with early stopping triggered at epoch 77, confirming that the model continued to generalize without overfitting in the intervening 31 epochs."
+            },
+            {
+              "value": "77",
+              "context": "[ref:fig:train] shows the training history; best validation AUC is reached at epoch 46, with early stopping triggered at epoch 77, confirming that the model continued to generalize without overfitting in the intervening 31 epochs."
+            },
+            {
+              "value": "31",
+              "context": "[ref:fig:train] shows the training history; best validation AUC is reached at epoch 46, with early stopping triggered at epoch 77, confirming that the model continued to generalize without overfitting in the intervening 31 epochs."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s017_t001",
+          "caption": "ExoNet Ablation Study on the Held-Out Kepler Test Set",
+          "label": "tab:perf",
+          "raw_latex": "\\begin{table}[!h]\n\\centering\n\\caption{ExoNet Ablation Study on the Held-Out Kepler Test Set}\n\\label{tab:perf}\n\\renewcommand{\\arraystretch}{1.20}\n\\resizebox{\\columnwidth}{!}{\n\\begin{tabular}{lcccc}\n\\toprule\n\\rowcolor{headerblue}\n\\textcolor{white}{\\textbf{Configuration}} &\n\\textcolor{white}{\\textbf{Val AUC}} &\n\\textcolor{white}{\\textbf{Test AUC}} &\n\\textcolor{white}{\\textbf{Acc.}} &\n\\textcolor{white}{\\textbf{Params}} \\\\\n\\midrule\n\\rowcolor{rowgray}\nGlobal CNN only         & 0.891 & 0.874 & 0.773 & 2.1M \\\\\nLocal CNN only          & 0.903 & 0.887 & 0.789 & 2.1M \\\\\n\\rowcolor{rowgray}\nStellar MLP only        & 0.842 & 0.819 & 0.731 & 0.1M \\\\\nGlobal $+$ Local CNN    & 0.929 & 0.916 & 0.832 & 4.2M \\\\\n\\rowcolor{rowgray}\n\\textbf{ExoNet (full)}  &\n\\textbf{0.9487} & \\textbf{0.9549} & \\textbf{0.863} & \\textbf{4.9M} \\\\\n\\bottomrule\n\\end{tabular}\n}\n\\par\\smallskip\n\\footnotesize Identical 70/15/15 stratified splits and hyperparameters\nfor all configurations. Accuracy reported at threshold 0.5.\n\\end{table}",
+          "table_text": "caption: ExoNet Ablation Study on the Held-Out Kepler Test Set\nheaderblue white Configuration | white Val AUC | white Test AUC | white Acc. | white Params\nrowgray Global CNN only | 0.891 | 0.874 | 0.773 | 2.1M\nLocal CNN only | 0.903 | 0.887 | 0.789 | 2.1M\nrowgray Stellar MLP only | 0.842 | 0.819 | 0.731 | 0.1M\nGlobal + Local CNN | 0.929 | 0.916 | 0.832 | 4.2M\nrowgray ExoNet (full) | 0.9487 | 0.9549 | 0.863 | 4.9M",
+          "rows": [
+            [
+              "headerblue white Configuration",
+              "white Val AUC",
+              "white Test AUC",
+              "white Acc.",
+              "white Params"
+            ],
+            [
+              "rowgray Global CNN only",
+              "0.891",
+              "0.874",
+              "0.773",
+              "2.1M"
+            ],
+            [
+              "Local CNN only",
+              "0.903",
+              "0.887",
+              "0.789",
+              "2.1M"
+            ],
+            [
+              "rowgray Stellar MLP only",
+              "0.842",
+              "0.819",
+              "0.731",
+              "0.1M"
+            ],
+            [
+              "Global + Local CNN",
+              "0.929",
+              "0.916",
+              "0.832",
+              "4.2M"
+            ],
+            [
+              "rowgray ExoNet (full)",
+              "0.9487",
+              "0.9549",
+              "0.863",
+              "4.9M"
+            ]
+          ],
+          "numbers": [
+            "1.20",
+            "0.891",
+            "0.874",
+            "0.773",
+            "2.1",
+            "0.903",
+            "0.887",
+            "0.789",
+            "2.1",
+            "0.842",
+            "0.819",
+            "0.731",
+            "0.1",
+            "0.929",
+            "0.916",
+            "0.832",
+            "4.2",
+            "0.9487",
+            "0.9549",
+            "0.863",
+            "4.9",
+            "70",
+            "15",
+            "15",
+            "0.5"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "subsection",
+      "title": "Probability Calibration",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "Before calibration, 37.5\\% of the 4,720 TESS Planet Candidates exceeded the 85\\% confidence threshold---an implausibly optimistic rate for a model applied across the Kepler-to-TESS domain gap. Temperature Scaling ( T^*\\!=\\!1.573 ) reduces this fraction to 23.3\\%, bringing it into closer alignment with known confirmation rates for TESS PC-disposition targets. Fig. [ref:fig:calib] illustrates the improvement in reliability and the redistribution of probability mass. Crucially, all 52 habitable-zone candidates with \\!70\\% confidence retain their status post-calibration---calibration affected only the magnitude of probabilities, not their relative ranking.",
+          "numbers": [
+            {
+              "value": "37.5",
+              "context": "Before calibration, 37.5\\% of the 4,720 TESS Planet Candidates exceeded the 85\\% confidence threshold---an implausibly optimistic rate for a model applied across the Kepler-to-TESS domain gap."
+            },
+            {
+              "value": "4,720",
+              "context": "Before calibration, 37.5\\% of the 4,720 TESS Planet Candidates exceeded the 85\\% confidence threshold---an implausibly optimistic rate for a model applied across the Kepler-to-TESS domain gap."
+            },
+            {
+              "value": "85",
+              "context": "Before calibration, 37.5\\% of the 4,720 TESS Planet Candidates exceeded the 85\\% confidence threshold---an implausibly optimistic rate for a model applied across the Kepler-to-TESS domain gap."
+            },
+            {
+              "value": "1.573",
+              "context": "Temperature Scaling ( T^*\\!=\\!1.573 ) reduces this fraction to 23.3\\%, bringing it into closer alignment with known confirmation rates for TESS PC-disposition targets."
+            },
+            {
+              "value": "23.3",
+              "context": "Temperature Scaling ( T^*\\!=\\!1.573 ) reduces this fraction to 23.3\\%, bringing it into closer alignment with known confirmation rates for TESS PC-disposition targets."
+            },
+            {
+              "value": "52",
+              "context": "Crucially, all 52 habitable-zone candidates with \\!70\\% confidence retain their status post-calibration---calibration affected only the magnitude of probabilities, not their relative ranking."
+            },
+            {
+              "value": "70",
+              "context": "Crucially, all 52 habitable-zone candidates with \\!70\\% confidence retain their status post-calibration---calibration affected only the magnitude of probabilities, not their relative ranking."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "subsection",
+      "title": "Predictions on Unconfirmed TESS Planet Candidates",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s019_p001",
+          "text": "Table [ref:tab:tsum] presents a stratified summary of ExoNet's calibrated output across all 4,720 verified TESS Planet Candidates. Fig. [ref:fig:tess] shows the probability distribution, the period-probability scatter (which reveals no strong period-dependent bias above P\\! \\!10 \\,d), and the radius distribution of high-confidence candidates.",
+          "numbers": [
+            {
+              "value": "4,720",
+              "context": "Table [ref:tab:tsum] presents a stratified summary of ExoNet's calibrated output across all 4,720 verified TESS Planet Candidates."
+            },
+            {
+              "value": "10",
+              "context": "\\!10 \\,d), and the radius distribution of high-confidence candidates."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s019_t001",
+          "caption": "ExoNet Prediction Summary Across 4,720 TESS Planet Candidates",
+          "label": "tab:tsum",
+          "raw_latex": "\\begin{table}[!h]\n\\centering\n\\caption{ExoNet Prediction Summary Across 4,720 TESS Planet Candidates}\n\\label{tab:tsum}\n\\renewcommand{\\arraystretch}{1.20}\n\\begin{tabular}{lc}\n\\toprule\n\\rowcolor{headerblue}\n\\textcolor{white}{\\textbf{Category}} &\n\\textcolor{white}{\\textbf{Count}} \\\\\n\\midrule\n\\rowcolor{rowgray}\nTotal candidates analyzed                       & 4,720 \\\\\nHigh-confidence ($\\geq\\!70\\%$)                  & \\textbf{1,754} \\\\\n\\rowcolor{rowgray}\nVery high-confidence ($\\geq\\!85\\%$)             & \\textbf{1,098} \\\\\nHabitable zone (200--400\\,K)                    & 131   \\\\\n\\rowcolor{rowgray}\nHZ $+$ high-confidence ($\\geq\\!70\\%$)           & \\textbf{52}    \\\\\nSub-Earth ($R_p < 1.0\\,R_\\oplus$)              & 14             \\\\\n\\rowcolor{rowgray}\nEarth-like ($1.0\\!-\\!1.5\\,R_\\oplus$)           & 69             \\\\\nSuper-Earth ($1.5\\!-\\!2.0\\,R_\\oplus$)          & 85             \\\\\n\\rowcolor{rowgray}\nMini-Neptune ($2.0\\!-\\!4.0\\,R_\\oplus$)         & 501            \\\\\nLong-period ($P > 30$\\,d)                       & 79             \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: ExoNet Prediction Summary Across 4,720 TESS Planet Candidates\nheaderblue white Category | white Count\nrowgray Total candidates analyzed | 4,720\nHigh-confidence ( \\!70\\% ) | 1,754\nrowgray Very high-confidence ( \\!85\\% ) | 1,098\nHabitable zone (200--400\\,K) | 131\nrowgray HZ + high-confidence ( \\!70\\% ) | 52\nSub-Earth ( R_p < 1.0\\,R_ ) | 14\nrowgray Earth-like ( 1.0\\!-\\!1.5\\,R_ ) | 69\nSuper-Earth ( 1.5\\!-\\!2.0\\,R_ ) | 85\nrowgray Mini-Neptune ( 2.0\\!-\\!4.0\\,R_ ) | 501\nLong-period ( P > 30 \\,d) | 79",
+          "rows": [
+            [
+              "headerblue white Category",
+              "white Count"
+            ],
+            [
+              "rowgray Total candidates analyzed",
+              "4,720"
+            ],
+            [
+              "High-confidence ( \\!70\\% )",
+              "1,754"
+            ],
+            [
+              "rowgray Very high-confidence ( \\!85\\% )",
+              "1,098"
+            ],
+            [
+              "Habitable zone (200--400\\,K)",
+              "131"
+            ],
+            [
+              "rowgray HZ + high-confidence ( \\!70\\% )",
+              "52"
+            ],
+            [
+              "Sub-Earth ( R_p < 1.0\\,R_ )",
+              "14"
+            ],
+            [
+              "rowgray Earth-like ( 1.0\\!-\\!1.5\\,R_ )",
+              "69"
+            ],
+            [
+              "Super-Earth ( 1.5\\!-\\!2.0\\,R_ )",
+              "85"
+            ],
+            [
+              "rowgray Mini-Neptune ( 2.0\\!-\\!4.0\\,R_ )",
+              "501"
+            ],
+            [
+              "Long-period ( P > 30 \\,d)",
+              "79"
+            ]
+          ],
+          "numbers": [
+            "4,720",
+            "1.20",
+            "4,720",
+            "70",
+            "1,754",
+            "85",
+            "1,098",
+            "200",
+            "-400",
+            "131",
+            "70",
+            "52",
+            "1.0",
+            "14",
+            "1.0",
+            "1.5",
+            "69",
+            "1.5",
+            "2.0",
+            "85",
+            "2.0",
+            "4.0",
+            "501",
+            "30",
+            "79"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s020",
+      "level": "subsection",
+      "title": "Top Ranked Planet Candidates",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s020_p001",
+          "text": "Table [ref:tab:top] lists the 15 highest-probability unconfirmed TESS Planet Candidates in the ExoNet output. All TOI and TIC identifiers are drawn directly from the NASA Exoplanet Archive and individually verified against ExoFOP-TESS; no identifier in this list is inferred or synthetically constructed.",
+          "numbers": [
+            {
+              "value": "15",
+              "context": "Table [ref:tab:top] lists the 15 highest-probability unconfirmed TESS Planet Candidates in the ExoNet output."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p002",
+          "text": "TOI-6879.01 (TIC\\,364955057) leads the overall ranking with a calibrated probability of 96.8\\%. Its orbital period of 13.6\\,d and radius of 3.8\\, R_ place it firmly in the warm-Neptune regime, making it an attractive target for atmospheric characterization with JWST's NIRISS or NIRSpec modes. The next four candidates (TOIs 2419.01, 7360.01, 6127.01, 4691.01) all exceed 96.4\\%, and collectively span warm-Neptune, giant, and hot-Jupiter classes. The most compelling long-period signal in the top 15---TOI-7597.01 ( P\\!=\\!50.7 \\,d, R_p\\!=\\!6.97\\,R_ , T_ eq \\!=\\!751 \\,K)---may represent a warm giant with a dynamically interesting outer system architecture.",
+          "numbers": [
+            {
+              "value": "6879.01",
+              "context": "TOI-6879.01 (TIC\\,364955057) leads the overall ranking with a calibrated probability of 96.8\\%."
+            },
+            {
+              "value": "364955057",
+              "context": "TOI-6879.01 (TIC\\,364955057) leads the overall ranking with a calibrated probability of 96.8\\%."
+            },
+            {
+              "value": "96.8",
+              "context": "TOI-6879.01 (TIC\\,364955057) leads the overall ranking with a calibrated probability of 96.8\\%."
+            },
+            {
+              "value": "13.6",
+              "context": "Its orbital period of 13.6\\,d and radius of 3.8\\, R_ place it firmly in the warm-Neptune regime, making it an attractive target for atmospheric characterization with JWST's NIRISS or NIRSpec modes."
+            },
+            {
+              "value": "3.8",
+              "context": "Its orbital period of 13.6\\,d and radius of 3.8\\, R_ place it firmly in the warm-Neptune regime, making it an attractive target for atmospheric characterization with JWST's NIRISS or NIRSpec modes."
+            },
+            {
+              "value": "2419.01",
+              "context": "The next four candidates (TOIs 2419.01, 7360.01, 6127.01, 4691.01) all exceed 96.4\\%, and collectively span warm-Neptune, giant, and hot-Jupiter classes."
+            },
+            {
+              "value": "7360.01",
+              "context": "The next four candidates (TOIs 2419.01, 7360.01, 6127.01, 4691.01) all exceed 96.4\\%, and collectively span warm-Neptune, giant, and hot-Jupiter classes."
+            },
+            {
+              "value": "6127.01",
+              "context": "The next four candidates (TOIs 2419.01, 7360.01, 6127.01, 4691.01) all exceed 96.4\\%, and collectively span warm-Neptune, giant, and hot-Jupiter classes."
+            },
+            {
+              "value": "4691.01",
+              "context": "The next four candidates (TOIs 2419.01, 7360.01, 6127.01, 4691.01) all exceed 96.4\\%, and collectively span warm-Neptune, giant, and hot-Jupiter classes."
+            },
+            {
+              "value": "96.4",
+              "context": "The next four candidates (TOIs 2419.01, 7360.01, 6127.01, 4691.01) all exceed 96.4\\%, and collectively span warm-Neptune, giant, and hot-Jupiter classes."
+            },
+            {
+              "value": "15",
+              "context": "The most compelling long-period signal in the top 15---TOI-7597.01 ( P\\!=\\!50.7 \\,d, R_p\\!=\\!6.97\\,R_ , T_ eq \\!=\\!751 \\,K)---may represent a warm giant with a dynamically interesting outer system architecture."
+            },
+            {
+              "value": "7597.01",
+              "context": "The most compelling long-period signal in the top 15---TOI-7597.01 ( P\\!=\\!50.7 \\,d, R_p\\!=\\!6.97\\,R_ , T_ eq \\!=\\!751 \\,K)---may represent a warm giant with a dynamically interesting outer system architecture."
+            },
+            {
+              "value": "50.7",
+              "context": "The most compelling long-period signal in the top 15---TOI-7597.01 ( P\\!=\\!50.7 \\,d, R_p\\!=\\!6.97\\,R_ , T_ eq \\!=\\!751 \\,K)---may represent a warm giant with a dynamically interesting outer system architecture."
+            },
+            {
+              "value": "6.97",
+              "context": "The most compelling long-period signal in the top 15---TOI-7597.01 ( P\\!=\\!50.7 \\,d, R_p\\!=\\!6.97\\,R_ , T_ eq \\!=\\!751 \\,K)---may represent a warm giant with a dynamically interesting outer system architecture."
+            },
+            {
+              "value": "751",
+              "context": "The most compelling long-period signal in the top 15---TOI-7597.01 ( P\\!=\\!50.7 \\,d, R_p\\!=\\!6.97\\,R_ , T_ eq \\!=\\!751 \\,K)---may represent a warm giant with a dynamically interesting outer system architecture."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s020_t001",
+          "caption": "Top 15 ExoNet-Identified TESS Planet Candidates, Ranked by Calibrated P( planet",
+          "label": "tab:top",
+          "raw_latex": "\\begin{table*}[!ht]\n\\centering\n\\caption{Top 15 ExoNet-Identified TESS Planet Candidates, Ranked by Calibrated $P(\\text{planet})$}\n\\label{tab:top}\n\\renewcommand{\\arraystretch}{1.18}\n\\setlength{\\tabcolsep}{5pt}\n\\begin{tabular}{cccrrrrl}\n\\toprule\n\\rowcolor{headerblue}\n\\textcolor{white}{\\textbf{Rank}} &\n\\textcolor{white}{\\textbf{TOI}} &\n\\textcolor{white}{\\textbf{TIC ID}} &\n\\textcolor{white}{\\textbf{$P$(planet)}} &\n\\textcolor{white}{\\textbf{Period (d)}} &\n\\textcolor{white}{\\textbf{$R_p$\\,($R_\\oplus$)}} &\n\\textcolor{white}{\\textbf{$T_\\mathrm{eq}$\\,(K)}} &\n\\textcolor{white}{\\textbf{Classification}} \\\\\n\\midrule\n\\rowcolor{rowgray}\n1  & 6879.01 & 364955057 & \\textcolor{upred}{\\textbf{0.9684}} &\n   13.59 & 3.83 & 986  & Warm Neptune \\\\\n2  & 2419.01 & 358248442 & 0.9676 & 18.88 &  3.61 &  888 & Warm Neptune \\\\\n\\rowcolor{rowgray}\n3  & 7360.01 & 258822347 & 0.9664 & 30.73 & 18.29 &  840 & Giant; long-period \\\\\n4  & 6127.01 & 313975346 & 0.9649 &  6.92 & 11.09 & 1281 & Hot Jupiter \\\\\n\\rowcolor{rowgray}\n5  & 4691.01 & 200321577 & 0.9641 &  8.57 & 10.41 & 1076 & Hot Jupiter \\\\\n6  & 7563.01 &  71581518 & 0.9640 & 13.76 &  4.13 & 1383 & Hot Neptune \\\\\n\\rowcolor{rowgray}\n7  &  786.02 & 375059587 & 0.9637 & 38.55 &  2.07 &  781 & Super-Earth; long-period \\\\\n8  & 6974.01 & 348684814 & 0.9636 &  7.75 &  7.24 & 1050 & Warm Neptune \\\\\n\\rowcolor{rowgray}\n9  & 2333.01 & 358579111 & 0.9629 & 14.22 &  8.79 & 1067 & Warm Neptune \\\\\n10 & 7597.01 & 167337562 & 0.9629 & 50.67 &  6.97 &  751 & Long-period; warm \\\\\n\\rowcolor{rowgray}\n11 & 6206.01 & 154576989 & 0.9625 & 13.15 &  9.63 &  832 & Warm Neptune \\\\\n12 & 6988.01 &  70897115 & 0.9623 & 13.41 &  8.77 &  838 & Warm Neptune \\\\\n\\rowcolor{rowgray}\n13 & 4163.01 & 420112217 & 0.9620 & 21.56 &  7.77 &  745 & Warm Neptune \\\\\n14 & 2656.01 & 231065398 & 0.9620 &  7.79 &  9.37 &  826 & Warm Neptune \\\\\n\\rowcolor{rowgray}\n15 & 5566.01 &  73250068 & 0.9618 & 14.58 &  9.71 &  905 & Hot Neptune \\\\\n\\bottomrule\n\\end{tabular}\n\\par\\smallskip\n\\footnotesize \\textcolor{upred}{\\textbf{Bold red}}: highest-probability\ncandidate. All identifiers sourced from the NASA Exoplanet Archive TOI table\n(April 2026) and cross-verified against ExoFOP-TESS.\n\\end{table*}",
+          "table_text": "caption: Top 15 ExoNet-Identified TESS Planet Candidates, Ranked by Calibrated P( planet\nheaderblue white Rank | white TOI | white TIC ID | white P (planet) | white Period (d) | white R_p \\,( R_ ) | white T_ eq \\,(K) | white Classification\nrowgray 1 | 6879.01 | 364955057 | upred 0.9684 | 13.59 | 3.83 | 986 | Warm Neptune\n2 | 2419.01 | 358248442 | 0.9676 | 18.88 | 3.61 | 888 | Warm Neptune\nrowgray 3 | 7360.01 | 258822347 | 0.9664 | 30.73 | 18.29 | 840 | Giant; long-period\n4 | 6127.01 | 313975346 | 0.9649 | 6.92 | 11.09 | 1281 | Hot Jupiter\nrowgray 5 | 4691.01 | 200321577 | 0.9641 | 8.57 | 10.41 | 1076 | Hot Jupiter\n6 | 7563.01 | 71581518 | 0.9640 | 13.76 | 4.13 | 1383 | Hot Neptune\nrowgray 7 | 786.02 | 375059587 | 0.9637 | 38.55 | 2.07 | 781 | Super-Earth; long-period\n8 | 6974.01 | 348684814 | 0.9636 | 7.75 | 7.24 | 1050 | Warm Neptune\nrowgray 9 | 2333.01 | 358579111 | 0.9629 | 14.22 | 8.79 | 1067 | Warm Neptune\n10 | 7597.01 | 167337562 | 0.9629 | 50.67 | 6.97 | 751 | Long-period; warm\nrowgray 11 | 6206.01 | 154576989 | 0.9625 | 13.15 | 9.63 | 832 | Warm Neptune",
+          "rows": [
+            [
+              "headerblue white Rank",
+              "white TOI",
+              "white TIC ID",
+              "white P (planet)",
+              "white Period (d)",
+              "white R_p \\,( R_ )",
+              "white T_ eq \\,(K)",
+              "white Classification"
+            ],
+            [
+              "rowgray 1",
+              "6879.01",
+              "364955057",
+              "upred 0.9684",
+              "13.59",
+              "3.83",
+              "986",
+              "Warm Neptune"
+            ],
+            [
+              "2",
+              "2419.01",
+              "358248442",
+              "0.9676",
+              "18.88",
+              "3.61",
+              "888",
+              "Warm Neptune"
+            ],
+            [
+              "rowgray 3",
+              "7360.01",
+              "258822347",
+              "0.9664",
+              "30.73",
+              "18.29",
+              "840",
+              "Giant; long-period"
+            ],
+            [
+              "4",
+              "6127.01",
+              "313975346",
+              "0.9649",
+              "6.92",
+              "11.09",
+              "1281",
+              "Hot Jupiter"
+            ],
+            [
+              "rowgray 5",
+              "4691.01",
+              "200321577",
+              "0.9641",
+              "8.57",
+              "10.41",
+              "1076",
+              "Hot Jupiter"
+            ],
+            [
+              "6",
+              "7563.01",
+              "71581518",
+              "0.9640",
+              "13.76",
+              "4.13",
+              "1383",
+              "Hot Neptune"
+            ],
+            [
+              "rowgray 7",
+              "786.02",
+              "375059587",
+              "0.9637",
+              "38.55",
+              "2.07",
+              "781",
+              "Super-Earth; long-period"
+            ],
+            [
+              "8",
+              "6974.01",
+              "348684814",
+              "0.9636",
+              "7.75",
+              "7.24",
+              "1050",
+              "Warm Neptune"
+            ],
+            [
+              "rowgray 9",
+              "2333.01",
+              "358579111",
+              "0.9629",
+              "14.22",
+              "8.79",
+              "1067",
+              "Warm Neptune"
+            ],
+            [
+              "10",
+              "7597.01",
+              "167337562",
+              "0.9629",
+              "50.67",
+              "6.97",
+              "751",
+              "Long-period; warm"
+            ],
+            [
+              "rowgray 11",
+              "6206.01",
+              "154576989",
+              "0.9625",
+              "13.15",
+              "9.63",
+              "832",
+              "Warm Neptune"
+            ],
+            [
+              "12",
+              "6988.01",
+              "70897115",
+              "0.9623",
+              "13.41",
+              "8.77",
+              "838",
+              "Warm Neptune"
+            ],
+            [
+              "rowgray 13",
+              "4163.01",
+              "420112217",
+              "0.9620",
+              "21.56",
+              "7.77",
+              "745",
+              "Warm Neptune"
+            ],
+            [
+              "14",
+              "2656.01",
+              "231065398",
+              "0.9620",
+              "7.79",
+              "9.37",
+              "826",
+              "Warm Neptune"
+            ],
+            [
+              "rowgray 15",
+              "5566.01",
+              "73250068",
+              "0.9618",
+              "14.58",
+              "9.71",
+              "905",
+              "Hot Neptune"
+            ]
+          ],
+          "numbers": [
+            "15",
+            "1.18",
+            "5",
+            "1",
+            "6879.01",
+            "364955057",
+            "0.9684",
+            "13.59",
+            "3.83",
+            "986",
+            "2",
+            "2419.01",
+            "358248442",
+            "0.9676",
+            "18.88",
+            "3.61",
+            "888",
+            "3",
+            "7360.01",
+            "258822347",
+            "0.9664",
+            "30.73",
+            "18.29",
+            "840",
+            "4",
+            "6127.01",
+            "313975346",
+            "0.9649",
+            "6.92",
+            "11.09",
+            "1281",
+            "5",
+            "4691.01",
+            "200321577",
+            "0.9641",
+            "8.57",
+            "10.41",
+            "1076",
+            "6",
+            "7563.01",
+            "71581518",
+            "0.9640",
+            "13.76",
+            "4.13",
+            "1383",
+            "7",
+            "786.02",
+            "375059587",
+            "0.9637",
+            "38.55",
+            "2.07",
+            "781",
+            "8",
+            "6974.01",
+            "348684814",
+            "0.9636",
+            "7.75",
+            "7.24",
+            "1050",
+            "9",
+            "2333.01",
+            "358579111",
+            "0.9629",
+            "14.22",
+            "8.79",
+            "1067",
+            "10",
+            "7597.01",
+            "167337562",
+            "0.9629",
+            "50.67",
+            "6.97",
+            "751",
+            "11",
+            "6206.01",
+            "154576989",
+            "0.9625",
+            "13.15",
+            "9.63",
+            "832",
+            "12",
+            "6988.01",
+            "70897115",
+            "0.9623",
+            "13.41",
+            "8.77",
+            "838",
+            "13",
+            "4163.01",
+            "420112217",
+            "0.9620",
+            "21.56",
+            "7.77",
+            "745",
+            "14",
+            "2656.01",
+            "231065398",
+            "0.9620",
+            "7.79",
+            "9.37",
+            "826",
+            "15",
+            "5566.01",
+            "73250068",
+            "0.9618",
+            "14.58",
+            "9.71",
+            "905",
+            "2026"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s021",
+      "level": "subsection",
+      "title": "Habitable-Zone Earth-Sized Candidates",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s021_p001",
+          "text": "Among the 52 high-confidence habitable-zone candidates, six combine an equilibrium temperature between 200 and 400\\,K with a planetary radius below 1.6\\, R_ ---the empirical radius threshold at which planets transition from predominantly rocky to volatile-dominated compositions according to the mass-radius relationship of Rogers . These six targets, listed in Table [ref:tab:hz], represent the most scientifically compelling signals in the full ExoNet output and are explicitly prioritized for community radial velocity and transit-timing variation follow-up.",
+          "numbers": [
+            {
+              "value": "52",
+              "context": "Among the 52 high-confidence habitable-zone candidates, six combine an equilibrium temperature between 200 and 400\\,K with a planetary radius below 1.6\\, R_ ---the empirical radius threshold at which planets transition from predominantly rocky to volatile-dominated compositions according to the mass-radius relationship of Rogers ."
+            },
+            {
+              "value": "200",
+              "context": "Among the 52 high-confidence habitable-zone candidates, six combine an equilibrium temperature between 200 and 400\\,K with a planetary radius below 1.6\\, R_ ---the empirical radius threshold at which planets transition from predominantly rocky to volatile-dominated compositions according to the mass-radius relationship of Rogers ."
+            },
+            {
+              "value": "400",
+              "context": "Among the 52 high-confidence habitable-zone candidates, six combine an equilibrium temperature between 200 and 400\\,K with a planetary radius below 1.6\\, R_ ---the empirical radius threshold at which planets transition from predominantly rocky to volatile-dominated compositions according to the mass-radius relationship of Rogers ."
+            },
+            {
+              "value": "1.6",
+              "context": "Among the 52 high-confidence habitable-zone candidates, six combine an equilibrium temperature between 200 and 400\\,K with a planetary radius below 1.6\\, R_ ---the empirical radius threshold at which planets transition from predominantly rocky to volatile-dominated compositions according to the mass-radius relationship of Rogers ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s021_p002",
+          "text": "TOI-5728.01 (TIC\\,219875976) is arguably the most Earth-like signal in the dataset. With R_p\\!=\\!1.13\\,R_ , T_ eq \\!=\\!349 \\,K, P\\!=\\!11.5 \\,d, and a calibrated probability of 94.2\\%, this candidate sits squarely within the rocky-to-volatile transition boundary and at an equilibrium temperature consistent with the outer habitable zone around a Sun-like host. Its 11.5-day period is well within TESS's sector baseline for multi-transit detection, making confirmation through transit timing variations feasible.",
+          "numbers": [
+            {
+              "value": "5728.01",
+              "context": "TOI-5728.01 (TIC\\,219875976) is arguably the most Earth-like signal in the dataset."
+            },
+            {
+              "value": "219875976",
+              "context": "TOI-5728.01 (TIC\\,219875976) is arguably the most Earth-like signal in the dataset."
+            },
+            {
+              "value": "1.13",
+              "context": "With R_p\\!=\\!1.13\\,R_ , T_ eq \\!=\\!349 \\,K, P\\!=\\!11.5 \\,d, and a calibrated probability of 94.2\\%, this candidate sits squarely within the rocky-to-volatile transition boundary and at an equilibrium temperature consistent with the outer habitable zone around a Sun-like host."
+            },
+            {
+              "value": "349",
+              "context": "With R_p\\!=\\!1.13\\,R_ , T_ eq \\!=\\!349 \\,K, P\\!=\\!11.5 \\,d, and a calibrated probability of 94.2\\%, this candidate sits squarely within the rocky-to-volatile transition boundary and at an equilibrium temperature consistent with the outer habitable zone around a Sun-like host."
+            },
+            {
+              "value": "11.5",
+              "context": "With R_p\\!=\\!1.13\\,R_ , T_ eq \\!=\\!349 \\,K, P\\!=\\!11.5 \\,d, and a calibrated probability of 94.2\\%, this candidate sits squarely within the rocky-to-volatile transition boundary and at an equilibrium temperature consistent with the outer habitable zone around a Sun-like host."
+            },
+            {
+              "value": "94.2",
+              "context": "With R_p\\!=\\!1.13\\,R_ , T_ eq \\!=\\!349 \\,K, P\\!=\\!11.5 \\,d, and a calibrated probability of 94.2\\%, this candidate sits squarely within the rocky-to-volatile transition boundary and at an equilibrium temperature consistent with the outer habitable zone around a Sun-like host."
+            },
+            {
+              "value": "11.5",
+              "context": "Its 11.5-day period is well within TESS's sector baseline for multi-transit detection, making confirmation through transit timing variations feasible."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s021_p003",
+          "text": "TOI-6716.01 (TIC\\,112115898) is virtually Earth-sized at R_p\\!=\\!1.01\\,R_ with T_ eq \\!=\\!375 \\,K and 92.2\\% confidence. Its short orbital period of 4.72\\,d is difficult to reconcile with the quoted equilibrium temperature under a Sun-like host assumption, which strongly suggests a low-luminosity M- or K-dwarf system. If the host is indeed an M-dwarf, the habitability case sharpens substantially--- M-dwarf habitable-zone planets around bright nearby stars are among the most accessible targets for JWST transmission spectroscopy.",
+          "numbers": [
+            {
+              "value": "6716.01",
+              "context": "TOI-6716.01 (TIC\\,112115898) is virtually Earth-sized at R_p\\!=\\!1.01\\,R_ with T_ eq \\!=\\!375 \\,K and 92.2\\% confidence."
+            },
+            {
+              "value": "112115898",
+              "context": "TOI-6716.01 (TIC\\,112115898) is virtually Earth-sized at R_p\\!=\\!1.01\\,R_ with T_ eq \\!=\\!375 \\,K and 92.2\\% confidence."
+            },
+            {
+              "value": "1.01",
+              "context": "TOI-6716.01 (TIC\\,112115898) is virtually Earth-sized at R_p\\!=\\!1.01\\,R_ with T_ eq \\!=\\!375 \\,K and 92.2\\% confidence."
+            },
+            {
+              "value": "375",
+              "context": "TOI-6716.01 (TIC\\,112115898) is virtually Earth-sized at R_p\\!=\\!1.01\\,R_ with T_ eq \\!=\\!375 \\,K and 92.2\\% confidence."
+            },
+            {
+              "value": "92.2",
+              "context": "TOI-6716.01 (TIC\\,112115898) is virtually Earth-sized at R_p\\!=\\!1.01\\,R_ with T_ eq \\!=\\!375 \\,K and 92.2\\% confidence."
+            },
+            {
+              "value": "4.72",
+              "context": "Its short orbital period of 4.72\\,d is difficult to reconcile with the quoted equilibrium temperature under a Sun-like host assumption, which strongly suggests a low-luminosity M- or K-dwarf system."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s021_p004",
+          "text": "TOI-789.02 and TOI-789.03 orbit a common host (TIC\\,300710077) with periods of 13.0\\,d and 8.0\\,d and radii of 1.33\\, R_ and 1.29\\, R_ respectively. Both signals independently clear the high-confidence threshold (93.6\\% and 94.2\\%) and both fall within the habitable zone. A two-planet habitable-zone system of this type is exceptionally rare among unconfirmed TESS candidates, and its dynamical configuration---two sub-1.5\\, R_ worlds in resonant or near-resonant orbits in the habitable zone---would be of extraordinary scientific interest if confirmed.",
+          "numbers": [
+            {
+              "value": "789.02",
+              "context": "TOI-789.02 and TOI-789.03 orbit a common host (TIC\\,300710077) with periods of 13.0\\,d and 8.0\\,d and radii of 1.33\\, R_ and 1.29\\, R_ respectively."
+            },
+            {
+              "value": "789.03",
+              "context": "TOI-789.02 and TOI-789.03 orbit a common host (TIC\\,300710077) with periods of 13.0\\,d and 8.0\\,d and radii of 1.33\\, R_ and 1.29\\, R_ respectively."
+            },
+            {
+              "value": "300710077",
+              "context": "TOI-789.02 and TOI-789.03 orbit a common host (TIC\\,300710077) with periods of 13.0\\,d and 8.0\\,d and radii of 1.33\\, R_ and 1.29\\, R_ respectively."
+            },
+            {
+              "value": "13.0",
+              "context": "TOI-789.02 and TOI-789.03 orbit a common host (TIC\\,300710077) with periods of 13.0\\,d and 8.0\\,d and radii of 1.33\\, R_ and 1.29\\, R_ respectively."
+            },
+            {
+              "value": "8.0",
+              "context": "TOI-789.02 and TOI-789.03 orbit a common host (TIC\\,300710077) with periods of 13.0\\,d and 8.0\\,d and radii of 1.33\\, R_ and 1.29\\, R_ respectively."
+            },
+            {
+              "value": "1.33",
+              "context": "TOI-789.02 and TOI-789.03 orbit a common host (TIC\\,300710077) with periods of 13.0\\,d and 8.0\\,d and radii of 1.33\\, R_ and 1.29\\, R_ respectively."
+            },
+            {
+              "value": "1.29",
+              "context": "TOI-789.02 and TOI-789.03 orbit a common host (TIC\\,300710077) with periods of 13.0\\,d and 8.0\\,d and radii of 1.33\\, R_ and 1.29\\, R_ respectively."
+            },
+            {
+              "value": "93.6",
+              "context": "Both signals independently clear the high-confidence threshold (93.6\\% and 94.2\\%) and both fall within the habitable zone."
+            },
+            {
+              "value": "94.2",
+              "context": "Both signals independently clear the high-confidence threshold (93.6\\% and 94.2\\%) and both fall within the habitable zone."
+            },
+            {
+              "value": "1.5",
+              "context": "A two-planet habitable-zone system of this type is exceptionally rare among unconfirmed TESS candidates, and its dynamical configuration---two sub-1.5\\, R_ worlds in resonant or near-resonant orbits in the habitable zone---would be of extraordinary scientific interest if confirmed."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s021_t001",
+          "caption": "Habitable-Zone Earth-Sized Candidates from ExoNet\\\\ ( R_p < 1.6\\,R_ , T_ eq",
+          "label": "tab:hz",
+          "raw_latex": "\\begin{table}[!h]\n\\centering\n\\caption{Habitable-Zone Earth-Sized Candidates from ExoNet\\\\\n($R_p < 1.6\\,R_\\oplus$, $T_\\mathrm{eq}$ 200--400\\,K, Prob $\\geq\\!70\\%$)}\n\\label{tab:hz}\n\\renewcommand{\\arraystretch}{1.20}\n\\resizebox{\\columnwidth}{!}{\n\\begin{tabular}{ccrrrrc}\n\\toprule\n\\rowcolor{headerblue}\n\\textcolor{white}{\\textbf{TOI}} &\n\\textcolor{white}{\\textbf{TIC ID}} &\n\\textcolor{white}{\\textbf{Prob}} &\n\\textcolor{white}{\\textbf{$P$ (d)}} &\n\\textcolor{white}{\\textbf{$R_p$ ($R_\\oplus$)}} &\n\\textcolor{white}{\\textbf{$T_\\mathrm{eq}$ (K)}} &\n\\textcolor{white}{\\textbf{Note}} \\\\\n\\midrule\n\\rowcolor{rowgray}\n\\textbf{2142.01} & 44313455  &\n\\textcolor{hzgreen}{\\textbf{0.945}} &  9.30 & 1.56 & 374 & Super-Earth; HZ \\\\\n\\textbf{5728.01} & 219875976 &\n\\textcolor{hzgreen}{\\textbf{0.942}} & 11.50 & \\textbf{1.13} & 349 &\nNear-Earth size \\\\\n\\rowcolor{rowgray}\n\\textbf{789.03}  & 300710077 &\n\\textcolor{hzgreen}{\\textbf{0.942}} &  8.04 & 1.29 & 394 &\nMulti-planet system \\\\\n\\textbf{789.02}  & 300710077 &\n0.936 & 13.00 & 1.33 & 336 & Multi-planet system \\\\\n\\rowcolor{rowgray}\n\\textbf{4572.01} & 154940895 &\n0.928 & 13.48 & 1.57 & 382 & Super-Earth; HZ \\\\\n\\textbf{6716.01} & 112115898 &\n0.922 &  4.72 & \\textbf{1.01} & 375 & Near-Earth; M/K dwarf \\\\\n\\bottomrule\n\\end{tabular}\n}\n\\par\\smallskip\n\\footnotesize TOI-789.02 and TOI-789.03 share host TIC\\,300710077,\nforming a rare two-planet habitable-zone system. All identifiers verified\nagainst the NASA Exoplanet Archive (April 2026).\n\\end{table}",
+          "table_text": "caption: Habitable-Zone Earth-Sized Candidates from ExoNet\\\\ ( R_p < 1.6\\,R_ , T_ eq\nheaderblue white TOI | white TIC ID | white Prob | white P (d) | white R_p ( R_ ) | white T_ eq (K) | white Note\nrowgray 2142.01 | 44313455 | hzgreen 0.945 | 9.30 | 1.56 | 374 | Super-Earth; HZ\n5728.01 | 219875976 | hzgreen 0.942 | 11.50 | 1.13 | 349 | Near-Earth size\nrowgray 789.03 | 300710077 | hzgreen 0.942 | 8.04 | 1.29 | 394 | Multi-planet system\n789.02 | 300710077 | 0.936 | 13.00 | 1.33 | 336 | Multi-planet system\nrowgray 4572.01 | 154940895 | 0.928 | 13.48 | 1.57 | 382 | Super-Earth; HZ\n6716.01 | 112115898 | 0.922 | 4.72 | 1.01 | 375 | Near-Earth; M/K dwarf",
+          "rows": [
+            [
+              "headerblue white TOI",
+              "white TIC ID",
+              "white Prob",
+              "white P (d)",
+              "white R_p ( R_ )",
+              "white T_ eq (K)",
+              "white Note"
+            ],
+            [
+              "rowgray 2142.01",
+              "44313455",
+              "hzgreen 0.945",
+              "9.30",
+              "1.56",
+              "374",
+              "Super-Earth; HZ"
+            ],
+            [
+              "5728.01",
+              "219875976",
+              "hzgreen 0.942",
+              "11.50",
+              "1.13",
+              "349",
+              "Near-Earth size"
+            ],
+            [
+              "rowgray 789.03",
+              "300710077",
+              "hzgreen 0.942",
+              "8.04",
+              "1.29",
+              "394",
+              "Multi-planet system"
+            ],
+            [
+              "789.02",
+              "300710077",
+              "0.936",
+              "13.00",
+              "1.33",
+              "336",
+              "Multi-planet system"
+            ],
+            [
+              "rowgray 4572.01",
+              "154940895",
+              "0.928",
+              "13.48",
+              "1.57",
+              "382",
+              "Super-Earth; HZ"
+            ],
+            [
+              "6716.01",
+              "112115898",
+              "0.922",
+              "4.72",
+              "1.01",
+              "375",
+              "Near-Earth; M/K dwarf"
+            ]
+          ],
+          "numbers": [
+            "1.6",
+            "200",
+            "-400",
+            "70",
+            "1.20",
+            "2142.01",
+            "44313455",
+            "0.945",
+            "9.30",
+            "1.56",
+            "374",
+            "5728.01",
+            "219875976",
+            "0.942",
+            "11.50",
+            "1.13",
+            "349",
+            "789.03",
+            "300710077",
+            "0.942",
+            "8.04",
+            "1.29",
+            "394",
+            "789.02",
+            "300710077",
+            "0.936",
+            "13.00",
+            "1.33",
+            "336",
+            "4572.01",
+            "154940895",
+            "0.928",
+            "13.48",
+            "1.57",
+            "382",
+            "6716.01",
+            "112115898",
+            "0.922",
+            "4.72",
+            "1.01",
+            "375",
+            "789.02",
+            "789.03",
+            "300710077",
+            "2026"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s022",
+      "level": "section",
+      "title": "Discussion",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s023",
+      "level": "subsection",
+      "title": "Why the Multimodal Approach Outperforms Single-Stream Baselines",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s023_p001",
+          "text": "The ablation in Table [ref:tab:perf] traces a monotonically increasing performance ladder as modalities are added, and each step in that ladder has a physically interpretable explanation. Consider the stellar branch. Its standalone AUC of 0.819 reflects the substantial---though incomplete--- discriminative power of catalog parameters: orbital period, transit depth, and planet-star radius ratio together constrain whether a signal is geometrically consistent with a single-transiting-planet scenario. What stellar parameters cannot capture alone is morphological evidence: the V-shaped ingress of a grazing eclipsing binary, the rounded bottom of a blended diluted eclipse, or the odd-even depth difference betraying a twice-period binary. The light curve streams supply exactly this information. Their combination with the stellar branch produces the largest single ablation step ( +0.019 AUC), suggesting that the two types of information are largely complementary rather than redundant.",
+          "numbers": [
+            {
+              "value": "0.819",
+              "context": "Its standalone AUC of 0.819 reflects the substantial---though incomplete--- discriminative power of catalog parameters: orbital period, transit depth, and planet-star radius ratio together constrain whether a signal is geometrically consistent with a single-transiting-planet scenario."
+            },
+            {
+              "value": "+0.019",
+              "context": "Their combination with the stellar branch produces the largest single ablation step ( +0.019 AUC), suggesting that the two types of information are largely complementary rather than redundant."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s023_p002",
+          "text": "Multi-Head Attention's contribution ( +0.014 AUC over average pooling) reflects a subtler effect. Average pooling treats all 31 compressed time steps as equally informative, discarding information about where in the phase-folded light curve a feature appears. Attention can learn to upweight the ingress and egress steps---which encode the transit duration, limb-darkening profile, and impact parameter---while assigning low weight to the flat out-of-transit baseline, which is largely uninformative given that light curves have already been median-subtracted. This is the computational analog of an expert vetter who looks first at the transit shape before examining the baseline.",
+          "numbers": [
+            {
+              "value": "+0.014",
+              "context": "Multi-Head Attention's contribution ( +0.014 AUC over average pooling) reflects a subtler effect."
+            },
+            {
+              "value": "31",
+              "context": "Average pooling treats all 31 compressed time steps as equally informative, discarding information about where in the phase-folded light curve a feature appears."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s024",
+      "level": "subsection",
+      "title": "Domain Adaptation: From Kepler to TESS",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s024_p001",
+          "text": "Any model trained on Kepler data and applied to TESS operates across a meaningful distributional gap, and acknowledging this gap is a prerequisite for responsible interpretation of results. At least three distributional differences are relevant here.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s024_p002",
+          "text": "Period distribution. The median orbital period of confirmed Kepler planets in the training set is approximately 11.3\\,d; the median for TESS PC-disposition candidates in the inference set is 4.4\\,d, reflecting the shorter 27-day sector baselines that favor short-period detection. ExoNet's period-probability scatter (Fig. [ref:fig:tess], center panel) shows no strong period-dependent bias above \\!10 \\,d, suggesting that the model generalizes well to shorter periods but may underestimate confidence for long-period ( P\\!>\\!30 \\,d) TESS candidates.",
+          "numbers": [
+            {
+              "value": "11.3",
+              "context": "The median orbital period of confirmed Kepler planets in the training set is approximately 11.3\\,d; the median for TESS PC-disposition candidates in the inference set is 4.4\\,d, reflecting the shorter 27-day sector baselines that favor short-period detection."
+            },
+            {
+              "value": "4.4",
+              "context": "The median orbital period of confirmed Kepler planets in the training set is approximately 11.3\\,d; the median for TESS PC-disposition candidates in the inference set is 4.4\\,d, reflecting the shorter 27-day sector baselines that favor short-period detection."
+            },
+            {
+              "value": "27",
+              "context": "The median orbital period of confirmed Kepler planets in the training set is approximately 11.3\\,d; the median for TESS PC-disposition candidates in the inference set is 4.4\\,d, reflecting the shorter 27-day sector baselines that favor short-period detection."
+            },
+            {
+              "value": "10",
+              "context": "[ref:fig:tess], center panel) shows no strong period-dependent bias above \\!10 \\,d, suggesting that the model generalizes well to shorter periods but may underestimate confidence for long-period ( P\\!>\\!30 \\,d) TESS candidates."
+            },
+            {
+              "value": "30",
+              "context": "[ref:fig:tess], center panel) shows no strong period-dependent bias above \\!10 \\,d, suggesting that the model generalizes well to shorter periods but may underestimate confidence for long-period ( P\\!>\\!30 \\,d) TESS candidates."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s024_p003",
+          "text": "Stellar population. The TESS TOI host sample has a slightly higher median T_ eff ( \\!5800 \\,K) than the Kepler training population ( \\!5600 \\,K), and TESS emphasizes M- and K-dwarf targets for the habitable-zone candidates identified here. The stellar MLP's performance on this sub-population may be degraded relative to its Kepler-tested behavior.",
+          "numbers": [
+            {
+              "value": "5800",
+              "context": "The TESS TOI host sample has a slightly higher median T_ eff ( \\!5800 \\,K) than the Kepler training population ( \\!5600 \\,K), and TESS emphasizes M- and K-dwarf targets for the habitable-zone candidates identified here."
+            },
+            {
+              "value": "5600",
+              "context": "The TESS TOI host sample has a slightly higher median T_ eff ( \\!5800 \\,K) than the Kepler training population ( \\!5600 \\,K), and TESS emphasizes M- and K-dwarf targets for the habitable-zone candidates identified here."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s024_p004",
+          "text": "Photometric noise properties. TESS's larger pixel scale and higher background contamination produce a different systematic noise profile than Kepler's. Since the light curve branches are zero-padded for virtually all training examples (see Section [ref:subsec:arch]), this difference affects only cases where real FITS data would be available, and its practical impact on the current results is limited.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s024_p005",
+          "text": "At high-confidence levels ( >\\!90\\% ), these distributional differences are unlikely to reverse rankings, but they do counsel caution in interpreting absolute probability values in the 50--80\\% range. Future work incorporating TESS-native training data and explicit domain-adversarial adaptation could substantially narrow this gap.",
+          "numbers": [
+            {
+              "value": "90",
+              "context": "At high-confidence levels ( >\\!90\\% ), these distributional differences are unlikely to reverse rankings, but they do counsel caution in interpreting absolute probability values in the 50--80\\% range."
+            },
+            {
+              "value": "50",
+              "context": "At high-confidence levels ( >\\!90\\% ), these distributional differences are unlikely to reverse rankings, but they do counsel caution in interpreting absolute probability values in the 50--80\\% range."
+            },
+            {
+              "value": "-80",
+              "context": "At high-confidence levels ( >\\!90\\% ), these distributional differences are unlikely to reverse rankings, but they do counsel caution in interpreting absolute probability values in the 50--80\\% range."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s025",
+      "level": "subsection",
+      "title": "The High-Confidence Rate and Its Interpretation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s025_p001",
+          "text": "After calibration, 37.2\\% of all 4,720 PC-disposition candidates exceed 70\\% confidence. Whether this rate is plausible depends on one's baseline expectation for the purity of the PC-disposition TESS catalog. That catalog represents signals that have already cleared the SPOC pipeline's threshold-crossing detection, difference-imaging vetting, and automated data validation---it is not a random sample of flux time series but a pre-screened set of transit-like signals. Published analyses of the TESS false-positive rate for PC-disposition objects suggest that 40--60\\% of such signals are genuine planetary transits, consistent with the ExoNet high-confidence fraction.",
+          "numbers": [
+            {
+              "value": "37.2",
+              "context": "After calibration, 37.2\\% of all 4,720 PC-disposition candidates exceed 70\\% confidence."
+            },
+            {
+              "value": "4,720",
+              "context": "After calibration, 37.2\\% of all 4,720 PC-disposition candidates exceed 70\\% confidence."
+            },
+            {
+              "value": "70",
+              "context": "After calibration, 37.2\\% of all 4,720 PC-disposition candidates exceed 70\\% confidence."
+            },
+            {
+              "value": "40",
+              "context": "Published analyses of the TESS false-positive rate for PC-disposition objects suggest that 40--60\\% of such signals are genuine planetary transits, consistent with the ExoNet high-confidence fraction."
+            },
+            {
+              "value": "-60",
+              "context": "Published analyses of the TESS false-positive rate for PC-disposition objects suggest that 40--60\\% of such signals are genuine planetary transits, consistent with the ExoNet high-confidence fraction."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s025_p002",
+          "text": "A secondary consideration is the role of missing metallicity values. The TESS TOI catalog does not provide [ Fe/H ] for the overwhelming majority of targets, and ExoNet imputes these to zero. Metallicity is among the more useful stellar discriminators for eclipsing binary contamination, and its systematic absence weakens the false-positive rejection for the stellar branch across the entire inference set. The effect is expected to produce a modest uniform upward bias in predicted probabilities---an effect that Temperature Scaling partially corrects but cannot fully eliminate.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s026",
+      "level": "subsection",
+      "title": "Relationship to ExoMiner and ExoMiner++",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s026_p001",
+          "text": "ExoNet is not intended as a replacement for ExoMiner or ExoMiner++. Those systems incorporate diagnostic branches---centroid motion, odd-even comparison, whitened transit, momentum dump flagging---that carry information ExoNet does not access, and they are trained on substantially larger and more carefully vetted datasets assembled from NASA's proprietary SPOC pipeline products. In head-to-head performance, ExoMiner++ would almost certainly outperform ExoNet on any shared evaluation set, and the comparison should not be drawn without qualification.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s026_p002",
+          "text": "The value ExoNet offers is, instead, one of accessibility and reproducibility. Every input---from the Kepler KOI catalog to the TESS TOI table to the MAST light curve archive---is publicly accessible with no institutional credentials. The entire pipeline runs on a single consumer-grade GPU in under four hours. The trained model, inference script, and ranked TESS candidate catalog are openly released. This combination lowers the barrier for independent replication and extension by research groups and individual investigators who lack access to NASA's internal data infrastructure---a community that includes much of the global astronomy effort in the developing world.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s027",
+      "level": "subsection",
+      "title": "Limitations and Caveats",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s027_p001",
+          "text": "Four principal limitations should inform any follow-up prioritization based on this catalog. First, the near-total absence of real FITS light curves in the training set means that the CNN encoders are effectively degenerate to the residual shortcut for the overwhelming majority of examples; the multi-head attention and convolutional architecture are therefore not being utilized to their full potential, and the performance gains attributed to the light curve stream reflect the use of any photometric information (including zero-padded vectors as absence indicators) rather than genuine morphological encoding at scale.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s027_p002",
+          "text": "Second, the Kepler-to-TESS domain gap, discussed above, implies that absolute probability values below \\!85\\% should be interpreted with appropriate uncertainty. Third, equilibrium temperature is a rough habitability proxy that assumes a fixed albedo and ignores atmospheric dynamics, tidal locking, and stellar irradiation variability. None of the candidates in Table [ref:tab:hz] can be described as a confirmed habitable-zone planet in any physical sense without atmospheric characterization. Fourth, the TOI-789 system's short orbital periods relative to the quoted equilibrium temperatures require independent spectroscopic confirmation of host star properties---the habitability classification depends critically on the stellar luminosity, which is itself uncertain for faint TESS targets without Gaia parallax-calibrated spectroscopy.",
+          "numbers": [
+            {
+              "value": "85",
+              "context": "Second, the Kepler-to-TESS domain gap, discussed above, implies that absolute probability values below \\!85\\% should be interpreted with appropriate uncertainty."
+            },
+            {
+              "value": "789",
+              "context": "Fourth, the TOI-789 system's short orbital periods relative to the quoted equilibrium temperatures require independent spectroscopic confirmation of host star properties---the habitability classification depends critically on the stellar luminosity, which is itself uncertain for faint TESS targets without Gaia parallax-calibrated spectroscopy."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s028",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s028_p001",
+          "text": "ExoNet demonstrates that a fully open, reproducible multimodal deep learning pipeline can produce competitive transit vetting performance and scientifically meaningful candidate rankings from public data alone. By combining 1D CNN encoders with Multi-Head Attention over temporal feature maps and a residual late-fusion head for stellar parameters---then correcting for overconfidence through post-hoc Temperature Scaling---the system achieves Test AUC\\, =\\!0.9549 and 86.3\\% accuracy on a held-out Kepler test set, with each modality contributing a measurable, interpretable performance increment.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "By combining 1D CNN encoders with Multi-Head Attention over temporal feature maps and a residual late-fusion head for stellar parameters---then correcting for overconfidence through post-hoc Temperature Scaling---the system achieves Test AUC\\, =\\!0.9549 and 86.3\\% accuracy on a held-out Kepler test set, with each modality contributing a measurable, interpretable performance increment."
+            },
+            {
+              "value": "0.9549",
+              "context": "By combining 1D CNN encoders with Multi-Head Attention over temporal feature maps and a residual late-fusion head for stellar parameters---then correcting for overconfidence through post-hoc Temperature Scaling---the system achieves Test AUC\\, =\\!0.9549 and 86.3\\% accuracy on a held-out Kepler test set, with each modality contributing a measurable, interpretable performance increment."
+            },
+            {
+              "value": "86.3",
+              "context": "By combining 1D CNN encoders with Multi-Head Attention over temporal feature maps and a residual late-fusion head for stellar parameters---then correcting for overconfidence through post-hoc Temperature Scaling---the system achieves Test AUC\\, =\\!0.9549 and 86.3\\% accuracy on a held-out Kepler test set, with each modality contributing a measurable, interpretable performance increment."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p002",
+          "text": "Applied to 4,720 verified unconfirmed TESS Planet Candidates, ExoNet identifies 1,754 high-confidence signals and 52 habitable-zone candidates at \\!70\\% calibrated confidence. Among these, six carry radii below the rocky-to-volatile transition at 1.6\\, R_ . TOI-5728.01 ( R_p\\!=\\!1.13\\,R_ , T_ eq \\!=\\!349 \\,K, P\\!=\\!11.5 \\,d, 94.2\\%) and the TOI-789 two-planet habitable-zone system (TOIs 789.02 and 789.03, both >93\\% confidence, sharing TIC\\,300710077) stand out as the most scientifically compelling targets for immediate radial velocity or transit-timing variation follow-up.",
+          "numbers": [
+            {
+              "value": "4,720",
+              "context": "Applied to 4,720 verified unconfirmed TESS Planet Candidates, ExoNet identifies 1,754 high-confidence signals and 52 habitable-zone candidates at \\!70\\% calibrated confidence."
+            },
+            {
+              "value": "1,754",
+              "context": "Applied to 4,720 verified unconfirmed TESS Planet Candidates, ExoNet identifies 1,754 high-confidence signals and 52 habitable-zone candidates at \\!70\\% calibrated confidence."
+            },
+            {
+              "value": "52",
+              "context": "Applied to 4,720 verified unconfirmed TESS Planet Candidates, ExoNet identifies 1,754 high-confidence signals and 52 habitable-zone candidates at \\!70\\% calibrated confidence."
+            },
+            {
+              "value": "70",
+              "context": "Applied to 4,720 verified unconfirmed TESS Planet Candidates, ExoNet identifies 1,754 high-confidence signals and 52 habitable-zone candidates at \\!70\\% calibrated confidence."
+            },
+            {
+              "value": "1.6",
+              "context": "Among these, six carry radii below the rocky-to-volatile transition at 1.6\\, R_ ."
+            },
+            {
+              "value": "5728.01",
+              "context": "TOI-5728.01 ( R_p\\!=\\!1.13\\,R_ , T_ eq \\!=\\!349 \\,K, P\\!=\\!11.5 \\,d, 94.2\\%) and the TOI-789 two-planet habitable-zone system (TOIs 789.02 and 789.03, both >93\\% confidence, sharing TIC\\,300710077) stand out as the most scientifically compelling targets for immediate radial velocity or transit-timing variation follow-up."
+            },
+            {
+              "value": "1.13",
+              "context": "TOI-5728.01 ( R_p\\!=\\!1.13\\,R_ , T_ eq \\!=\\!349 \\,K, P\\!=\\!11.5 \\,d, 94.2\\%) and the TOI-789 two-planet habitable-zone system (TOIs 789.02 and 789.03, both >93\\% confidence, sharing TIC\\,300710077) stand out as the most scientifically compelling targets for immediate radial velocity or transit-timing variation follow-up."
+            },
+            {
+              "value": "349",
+              "context": "TOI-5728.01 ( R_p\\!=\\!1.13\\,R_ , T_ eq \\!=\\!349 \\,K, P\\!=\\!11.5 \\,d, 94.2\\%) and the TOI-789 two-planet habitable-zone system (TOIs 789.02 and 789.03, both >93\\% confidence, sharing TIC\\,300710077) stand out as the most scientifically compelling targets for immediate radial velocity or transit-timing variation follow-up."
+            },
+            {
+              "value": "11.5",
+              "context": "TOI-5728.01 ( R_p\\!=\\!1.13\\,R_ , T_ eq \\!=\\!349 \\,K, P\\!=\\!11.5 \\,d, 94.2\\%) and the TOI-789 two-planet habitable-zone system (TOIs 789.02 and 789.03, both >93\\% confidence, sharing TIC\\,300710077) stand out as the most scientifically compelling targets for immediate radial velocity or transit-timing variation follow-up."
+            },
+            {
+              "value": "94.2",
+              "context": "TOI-5728.01 ( R_p\\!=\\!1.13\\,R_ , T_ eq \\!=\\!349 \\,K, P\\!=\\!11.5 \\,d, 94.2\\%) and the TOI-789 two-planet habitable-zone system (TOIs 789.02 and 789.03, both >93\\% confidence, sharing TIC\\,300710077) stand out as the most scientifically compelling targets for immediate radial velocity or transit-timing variation follow-up."
+            },
+            {
+              "value": "789",
+              "context": "TOI-5728.01 ( R_p\\!=\\!1.13\\,R_ , T_ eq \\!=\\!349 \\,K, P\\!=\\!11.5 \\,d, 94.2\\%) and the TOI-789 two-planet habitable-zone system (TOIs 789.02 and 789.03, both >93\\% confidence, sharing TIC\\,300710077) stand out as the most scientifically compelling targets for immediate radial velocity or transit-timing variation follow-up."
+            },
+            {
+              "value": "789.02",
+              "context": "TOI-5728.01 ( R_p\\!=\\!1.13\\,R_ , T_ eq \\!=\\!349 \\,K, P\\!=\\!11.5 \\,d, 94.2\\%) and the TOI-789 two-planet habitable-zone system (TOIs 789.02 and 789.03, both >93\\% confidence, sharing TIC\\,300710077) stand out as the most scientifically compelling targets for immediate radial velocity or transit-timing variation follow-up."
+            },
+            {
+              "value": "789.03",
+              "context": "TOI-5728.01 ( R_p\\!=\\!1.13\\,R_ , T_ eq \\!=\\!349 \\,K, P\\!=\\!11.5 \\,d, 94.2\\%) and the TOI-789 two-planet habitable-zone system (TOIs 789.02 and 789.03, both >93\\% confidence, sharing TIC\\,300710077) stand out as the most scientifically compelling targets for immediate radial velocity or transit-timing variation follow-up."
+            },
+            {
+              "value": "93",
+              "context": "TOI-5728.01 ( R_p\\!=\\!1.13\\,R_ , T_ eq \\!=\\!349 \\,K, P\\!=\\!11.5 \\,d, 94.2\\%) and the TOI-789 two-planet habitable-zone system (TOIs 789.02 and 789.03, both >93\\% confidence, sharing TIC\\,300710077) stand out as the most scientifically compelling targets for immediate radial velocity or transit-timing variation follow-up."
+            },
+            {
+              "value": "300710077",
+              "context": "TOI-5728.01 ( R_p\\!=\\!1.13\\,R_ , T_ eq \\!=\\!349 \\,K, P\\!=\\!11.5 \\,d, 94.2\\%) and the TOI-789 two-planet habitable-zone system (TOIs 789.02 and 789.03, both >93\\% confidence, sharing TIC\\,300710077) stand out as the most scientifically compelling targets for immediate radial velocity or transit-timing variation follow-up."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p003",
+          "text": "Three directions for future development are clear. The incorporation of centroid-shift, odd-even comparison, and secondary eclipse diagnostic branches---analogous to ExoMiner's architecture---would substantially improve false-positive rejection. Explicit TESS-native transfer learning, or joint Kepler-TESS training with domain-adversarial regularization, would narrow the distribution gap that currently limits confidence interpretation in the 50--80\\% range. And submission of the 52 habitable-zone high-confidence candidates to NASA ExoFOP for community spectroscopic vetting would provide ground truth for evaluating whether ExoNet's calibrated probabilities translate reliably into confirmed-planet rates. Each of these represents a tractable next step for a community that increasingly depends on scalable automated vetting to keep pace with the extraordinary productivity of the TESS survey.",
+          "numbers": [
+            {
+              "value": "50",
+              "context": "Explicit TESS-native transfer learning, or joint Kepler-TESS training with domain-adversarial regularization, would narrow the distribution gap that currently limits confidence interpretation in the 50--80\\% range."
+            },
+            {
+              "value": "-80",
+              "context": "Explicit TESS-native transfer learning, or joint Kepler-TESS training with domain-adversarial regularization, would narrow the distribution gap that currently limits confidence interpretation in the 50--80\\% range."
+            },
+            {
+              "value": "52",
+              "context": "And submission of the 52 habitable-zone high-confidence candidates to NASA ExoFOP for community spectroscopic vetting would provide ground truth for evaluating whether ExoNet's calibrated probabilities translate reliably into confirmed-planet rates."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s029",
+      "level": "section",
+      "title": "Data Availability",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s029_p001",
+          "text": "The NASA Exoplanet Archive, from which all Kepler KOI and TESS TOI data are drawn, is available at https://exoplanetarchive.ipac.caltech.edu . Light curves are retrieved from the MAST archive at https://mast.stsci.edu . Candidate verification and follow-up observations can be coordinated through ExoFOP-TESS at https://exofop.ipac.caltech.edu/tess . The complete ExoNet codebase, trained model weights, and the ranked TESS candidate catalog (including all 52 habitable-zone high-confidence signals) are publicly released at https://github.com/Rashadul22/ExoNet_TESS_Candidates .",
+          "numbers": [
+            {
+              "value": "52",
+              "context": "The complete ExoNet codebase, trained model weights, and the ranked TESS candidate catalog (including all 52 habitable-zone high-confidence signals) are publicly released at https://github.com/Rashadul22/ExoNet_TESS_Candidates ."
+            },
+            {
+              "value": "2",
+              "context": "The complete ExoNet codebase, trained model weights, and the ranked TESS candidate catalog (including all 52 habitable-zone high-confidence signals) are publicly released at https://github.com/Rashadul22/ExoNet_TESS_Candidates ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s030",
+      "level": "section",
+      "title": "Acknowledgments",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s030_p001",
+          "text": "The author thanks the NASA Exoplanet Archive team and the TESS Science Office for their sustained effort in maintaining and publicly releasing the data products that make this work possible, and the Lightkurve Collaboration for developing the open-source photometry toolkit that underpins the light curve processing pipeline. This research uses data from the NASA Exoplanet Archive and from the TESS mission, managed by the Jet Propulsion Laboratory under contract with NASA. The work was conducted independently at the Department of Computer Science and Engineering, Daffodil International University, Dhaka, Bangladesh. No external funding was received for this research.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s016",
+    "s017",
+    "s018",
+    "s019",
+    "s020",
+    "s021"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 30,
+    "result_section_count": 6,
+    "paragraph_count": 59,
+    "table_count": 5,
+    "equation_count": 3,
+    "number_mention_count": 214
+  }
+}

@@ -1,0 +1,2017 @@
+{
+  "paper_id": "2601.02016v1",
+  "metadata": {
+    "arxiv_id": "2601.02016v1",
+    "title": "Enhancing Object Detection with Privileged Information: A Model-Agnostic Teacher-Student Approach",
+    "authors": [
+      "Matthias Bartolo",
+      "Dylan Seychell",
+      "Gabriel Hili",
+      "Matthew Montebello",
+      "Carl James Debono",
+      "Saviour Formosa",
+      "Konstantinos Makantasis"
+    ],
+    "published": "2026-01-05T11:24:34Z",
+    "updated": "2026-01-05T11:24:34Z",
+    "summary": "This paper investigates the integration of the Learning Using Privileged Information (LUPI) paradigm in object detection to exploit fine-grained, descriptive information available during training but not at inference. We introduce a general, model-agnostic methodology for injecting privileged information-such as bounding box masks, saliency maps, and depth cues-into deep learning-based object detectors through a teacher-student architecture. Experiments are conducted across five state-of-the-art object detection models and multiple public benchmarks, including UAV-based litter detection datasets and Pascal VOC 2012, to assess the impact on accuracy, generalization, and computational efficiency. Our results demonstrate that LUPI-trained students consistently outperform their baseline counterparts, achieving significant boosts in detection accuracy with no increase in inference complexity or model size. Performance improvements are especially marked for medium and large objects, while ablation studies reveal that intermediate weighting of teacher guidance optimally balances learning from privileged and standard inputs. The findings affirm that the LUPI framework provides an effective and practical strategy for advancing object detection systems in both resource-constrained and real-world settings.",
+    "categories": [
+      "cs.CV",
+      "cs.AI",
+      "cs.ET",
+      "cs.LG"
+    ],
+    "primary_category": "cs.CV",
+    "pdf_url": "https://arxiv.org/pdf/2601.02016v1",
+    "abs_url": "https://arxiv.org/abs/2601.02016v1",
+    "source_url": "https://arxiv.org/e-print/2601.02016",
+    "matched_query": "cat:cs.CV AND all:\"mAP\" AND all:\"ablation study\"",
+    "candidate_score": 9,
+    "matched_keywords": [
+      "ablation",
+      "accuracy",
+      "experiments",
+      "map",
+      "results",
+      "significant"
+    ]
+  },
+  "source_archive": "paper_collection/source/2601.02016v1.tar.gz",
+  "main_tex": "main.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "A dvancements in computing hardware, particularly GPUs, have enabled the rapid adoption of artificial intelligence and automation technologies. Within this landscape, object detection has emerged as a cornerstone problem, driving applications in areas such as autonomous systems, environmental monitoring, and robotics. Over the past decade, models such as YOLO , Faster R-CNN , and RetinaNet have delivered fast and accurate detection capabilities, making object detection a widely deployable technology. Despite this progress, achieving consistently high detection accuracy remains a challenge. Many state-of-the-art detectors rely on increasingly complex architectures , which still need to be fine-tuned for specific domain use cases using large annotated datasets , both of which introduce significant practical constraints. Deep models often require extensive training time and computational resources, while large-scale datasets demand costly and labour-intensive annotation to improve detection accuracy .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "However, annotated images contain highly rich information that current state-of-the-art object detection models do not fully exploit. In this study, we test the hypothesis that highly descriptive, fine-grained information can be automatically constructed and leveraged during training to improve object detector performance. Building on our preliminary results , we adopt the Learning Under Privileged Information (LUPI) paradigm and tailor its components for effective use within object detection.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "The LUPI paradigm addresses problems where information asymmetry exists between training and testing: supplementary information is available during training but not during inference. By leveraging highly informative data streams that are inaccessible at test time, LUPI significantly reduces the requirement for large annotated datasets without sacrificing model accuracy. Privileged information can take many forms, including depth cues, saliency maps, high-resolution imagery, or domain-specific annotations . By incorporating such signals, models learn richer feature representations during training, improving generalization and accelerating convergence while maintaining unchanged inference requirements (see Figure [ref:fig:front1]).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "Our work is novel is several ways. First, we propose and develop a general methodology for injecting privileged information into any deep learning-based object detector. The proposed methodology is model-agnostic and not restricted by architectural choices. Second, we investigate the impact of our methodology across five open-source state-of-the-art pretrained object detection models using multiple UAV-based litter detection datasets and the Pascal VOC benchmark. Third, we build upon and significantly extend our earlier work by analyzing performance across object scales, standard COCO metrics, and different forms of privileged information---including depth, saliency, and their combinations---while also examining practical factors such as inference time and model size. Finally, through extensive experimental validation, we demonstrate the importance of privileged information for boosting model performance and provide deeper insights into the viability of our LUPI-based approach in generic object detection, assessing both the scientific and practical implications of this paradigm.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Related Work",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "Object detection is a complex problem that involves both classification and localization . The field has a rich history, evolving from early works using traditional feature matching and machine learning techniques to the incorporation of deep learning methods , which currently provide state-of-the-art performance. This section reviews related studies on deep learning-based object detection and LUPI for computer vision applications.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "Deep Learning for Object Detection",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "Object detection is a supervised learning task that encompasses several key challenges. These include detecting objects against complex backgrounds and interferences, accounting for scale variability, handling occlusion, mitigating class imbalance and dataset bias, and detecting small objects . All of these challenges require robust learning algorithms. Current state-of-the-art object detection models leverage various deep learning architectures that produce outputs in the form of bounding boxes accompanied by categorical labels. These networks are generally categorized into four groups: one-stage, two-stage, transformer-based, and other deep learning approaches.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "One-stage detectors solve the localization and classification problems using a single network. Popular examples include YOLO (You Only Look Once) and SSD (Single Shot MultiBox Detector) . Two-stage detectors use separate networks to perform localization and classification, with examples such as Faster R-CNN and Mask R-CNN . Transformer-based detectors, such as DETR and RT-DETR , leverage self-attention mechanisms for object detection. Other deep learning approaches, like CenterNet , or SAHI incorporate reinforcement learning techniques.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p003",
+          "text": "These diverse approaches highlight the range of strategies developed to tackle the challenges of object detection. One-stage detectors prioritize speed and efficiency, while two-stage detectors excel in accuracy for complex scenes. Transformer-based models offer flexibility in modeling object relationships, demonstrating that different architectural paradigms address different aspects of the detection problem.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Learning Using Privileged Information in Computer Vision",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "The use of LUPI in computer vision remains relatively underexplored, particularly within object detection. Our earlier work represents one of the first contributions in this area. Early efforts in the literature focused on object localization tasks. Feyereisl et al. (2014) used segmentation masks and SURF features as privileged information for object localization using the Structural SVM+ algorithm on the Caltech-UCSD Birds dataset . Improvements were marginal, and deep learning models were not yet widely adopted at the time. Similarly, Sun et al. (2018) examined object localization with privileged information on the same dataset, achieving limited improvements.",
+          "numbers": [
+            {
+              "value": "2014",
+              "context": "(2014) used segmentation masks and SURF features as privileged information for object localization using the Structural SVM+ algorithm on the Caltech-UCSD Birds dataset ."
+            },
+            {
+              "value": "2018",
+              "context": "(2018) examined object localization with privileged information on the same dataset, achieving limited improvements."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "LUPI has seen broader exploration in image classification. Sharmanska et al. investigated semantic attributes, bounding boxes, textual descriptions, and annotator rationale as privileged information, showing measurable improvements within the SVM+ framework. Wang et al. incorporated privileged data, such as high-resolution images and tags, into multi-label classification, demonstrating that leveraging such information enhances performance. Makantasis et al. used audio and physiological features as privileged information for developing vision-based models of affect in an attempt to bridge the gap between in-vitro and in-vivo affect modeling tasks.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p003",
+          "text": "LUPI is closely related to knowledge distillation , a technique that has gained increasing popularity in recent years, particularly within computer vision . In this framework, a high-capacity network (the teacher) transfers information to a smaller network (the student), enabling the student to learn richer and more informative representations . Hinton’s concept of generalized distillation formalizes this process. Computer vision applications commonly employ methods such as feature and logit matching between student and teacher networks, while localization distillation specifically targets spatially informative regions, helping student models focus on the most relevant areas and thereby improving detection performance .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p004",
+          "text": "However, knowledge distillation and LUPI differ fundamentally in their objectives and information requirements. The main objective of knowledge distillation is to build a compact student that performs on par with a much larger teacher model, where both models use identical input information. In contrast, LUPI aims not to compress a large network but to transfer knowledge from a teacher model trained using highly informative privileged information to a student model that makes predictions in the absence of that privileged information. Thus, while knowledge distillation addresses model compression, LUPI addresses information asymmetry between training and inference.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "section",
+      "title": "Methodology",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "To test our hypothesis that highly descriptive, fine-grained information can be automatically constructed and leveraged during training to improve object detector performance, we follow the work in and employ a teacher-student framework. This section formalizes the problem and describes the proposed approach.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Problem Formulation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "We consider a supervised object detection setting where each training sample consists of a standard input image \\(x X\\), additional privileged information \\(x^* X^*\\) available only during training, and the corresponding ground-truth label \\(y Y\\), which includes a bounding box b and a class label l per depicted object. The training dataset is therefore a set of triplets",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "with the ground-truth label y_i for image i to be the set",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p003",
+          "text": "In ([ref:eq:labels]), M stands for the number of depicted objects in the image. Our objective is to estimate a function",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p004",
+          "text": "In our case, the function f_w is implemented by a neural network and the parameters w correspond to the network's weights. Equations ([ref:eq:student]) and ([ref:eq:weights]) demonstrate that the network makes predictions using only X , while its parameters are estimated using not only X and Y , but also the additional privileged information X^* .",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s006_e001",
+          "raw_latex": "\\begin{equation}\n\\mathcal{D}_{\\text{train}} = \\{(x_i, x_i^*, y_i)\\}_{i=1}^{N},\n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s006_e002",
+          "raw_latex": "\\begin{equation}\n\\label{eq:labels}\ny_i = \\{(b_j, l_j)\\}_{j=1}^{M}.\n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s006_e003",
+          "raw_latex": "\\begin{equation}\n\\label{eq:student}\n f_w:X\\rightarrow Y    \n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s006_e004",
+          "raw_latex": "\\begin{equation}\n\\label{eq:weights}\n    w:=w(X,X^*,Y).\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Proposed Approach",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "We leverage privileged information by adopting the teacher–student paradigm. The teacher network \\(f_ teacher : X X^* Y\\) has access to both standard and privileged inputs, allowing it to learn richer and more informative intermediate representations. In contrast, the student network \\(f_ student : X Y\\) observes only the standard inputs and has no direct access to the privileged information. During training, however, the student is encouraged to replicate the teacher’s latent representations at an intermediate layer \\(l\\), hereby benefiting indirectly from the additional privileged context.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "Both \\(f_ teacher \\) and \\(f_ student \\) are implemented as neural networks composed of \\(L\\) layers:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "Here, “\\( \\)” denotes function composition, and \\(f_i^ (t) \\), \\(f_i^ (s) \\) represent the \\(i\\)-th layer of the teacher and student networks, respectively. The \\(l\\)-th layer of both networks is constrained to have the same number of hidden neurons, enabling direct comparison between their latent representations.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p004",
+          "text": "For each triplet (x_i, x_i^*, y_i) D _ train , the student is trained to align its latent features \\(f_l^ (s) (x_i)\\) with the corresponding teacher features \\(f_l^ (t) (x_i, x_i^*)\\). This alignment forms the basis of the knowledge transfer process, allowing the student to approximate the teacher’s richer intermediate representations while relying solely on standard inputs.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p005",
+          "text": "The student is optimised with a combined loss function that balances standard detection supervision with knowledge transfer from the teacher:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p006",
+          "text": "where \\(L_ det \\) is the standard detection loss and \\(D( )\\) measures the cosine distance between teacher and student feature vectors:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p007",
+          "text": "In ([ref:eq:lupi-loss]), \\( [0,1]\\) controls the relative weight between supervision from ground-truth labels and guidance from the teacher. The success of the teacher-student framework is closely tied to the type and quality of privileged information used during training. We next describe how this information is constructed and integrated to bolster the learning process.",
+          "numbers": [
+            {
+              "value": "0,1",
+              "context": "In ([ref:eq:lupi-loss]), \\( [0,1]\\) controls the relative weight between supervision from ground-truth labels and guidance from the teacher."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s007_e001",
+          "raw_latex": "\\begin{equation}\nf_{\\text{teacher}} := f_1^{(t)} \\circ f_2^{(t)} \\circ \\cdots \\circ f_l^{(t)} \\circ \\cdots \\circ f_L^{(t)},\n\\end{equation}",
+          "numbers": [
+            "1",
+            "2"
+          ]
+        },
+        {
+          "equation_id": "s007_e002",
+          "raw_latex": "\\begin{equation}\nf_{\\text{student}} := f_1^{(s)} \\circ f_2^{(s)} \\circ \\cdots \\circ f_l^{(s)} \\circ \\cdots \\circ f_L^{(s)}.\n\\end{equation}",
+          "numbers": [
+            "1",
+            "2"
+          ]
+        },
+        {
+          "equation_id": "s007_e003",
+          "raw_latex": "\\begin{equation}\n\\label{eq:lupi-loss}\nL_{\\mathcal{S}} = (1-\\alpha) \\cdot L_{\\text{det}} + \\alpha \\cdot D(f_l^{(t)}, f_l^{(s)}),\n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s007_e004",
+          "raw_latex": "\\begin{equation}\n\\label{eq:cosine-distance}\nD(f_l^{(t)}, f_l^{(s)}) = 1 - \\frac{f_l^{(t)} \\cdot f_l^{(s)}}{\\left\\|f_l^{(t)}\\right\\| \\left\\|f_l^{(s)}\\right\\|}\n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Privileged Information for Object Detection",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "Selecting effective forms of privileged information for object detection requires cues that meaningfully contribute to both localisation and classification. Cognitive studies suggest that humans rely on physical reasoning, such as estimating an object’s center of mass, when recognising objects . This observation implies that structured spatial signals can enhance detection models.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "In deep learning, prior work has investigated auxiliary sources such as saliency and depth maps , with saliency shown to correlate more strongly with detection performance . However, directly adding these signals as input channels has yielded limited performance gains. Building on these findings, this study systematically evaluates multiple forms of privileged information within the teacher–student training framework. Both saliency- and depth-based representations were explored for their potential to enhance detection accuracy, yet their contributions remained modest. Among the investigated alternatives, the previously proposed bounding box mask achieved the highest improvement. Figure [ref:fig:privileged_visual] illustrates the different forms of privileged information alongside corresponding teacher model performance.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p003",
+          "text": "The mask formulation effectively guides the network’s attention toward object regions by embedding both localisation and class cues within a single, structured representation. Each mask image consists of a black background with bounding boxes filled using grayscale values proportional to their class labels. This compact yet informative representation provided the best balance between simplicity, interpretability, and overall detection accuracy.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p004",
+          "text": "The mask is generated using ground-truth annotations available only during training, thereby satisfying the LUPI condition. Bounding boxes are drawn in descending size order to minimize occlusion. Although polygonal and segmentation masks were also considered, bounding box masks were ultimately preferred for their simplicity, consistency with existing datasets, and stable performance across experiments.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "section",
+      "title": "Implementation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "Having outlined the theoretical basis of the proposed LUPI-based detection framework, the next section describes its practical implementation and training setup.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Teacher–Student Framework for LUPI",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "To leverage the privileged information introduced in the previous section, a teacher–student framework was implemented (see Figure [ref:fig:lupi_architecture_final]). The teacher network receives RGB images together with the additional privileged input, such as bounding box masks. To accommodate this extra channel, the teacher’s input layer is extended to four channels, with the added weights initialized using Kaiming Normal initialization , while the remaining layers retain pre-trained COCO weights. This adaptation enables the teacher to exploit richer feature representations without modifying the overall architecture.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "The student network processes only RGB images but otherwise mirrors the teacher architecture. Its training objective combines detection losses with a knowledge transfer term (see [ref:eq:lupi-loss]), computed by comparing the student’s and teacher’s feature representations at the final backbone layer using [ref:eq:cosine-distance]. A weighting parameter \\( \\) controls the balance between direct supervision and teacher guidance. During inference, the student operates exclusively on RGB inputs while still benefiting from the knowledge transferred from the teacher.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Object Detection Models and Training Protocol",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "Building on the teacher–student framework outlined in the previous section, all models were implemented using open-source architectures from the |torchvision| https://docs.pytorch.org/vision/main/models.html\\#object-detection library. The complete training pipeline is publicly available on GitHub https://github.com/mbar0075/lupi-for-object-detection .",
+          "numbers": [
+            {
+              "value": "075",
+              "context": "The complete training pipeline is publicly available on GitHub https://github.com/mbar0075/lupi-for-object-detection ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "Five object detection models were selected for evaluation: Faster R-CNN , SSD , RetinaNet , SSDLite , and FCOS . These architectures cover both one-stage and two-stage detection paradigms and represent a diverse range of computational complexities. The teacher networks were adapted to accept an additional privileged input channel, while the student networks retained standard RGB inputs. Following [ref:eq:lupi-loss], knowledge transfer was performed using features from the final backbone layer, which captures semantically rich representations . Specifically, the last convolutional layer before the FPN was used for Faster R-CNN, FCOS, and RetinaNet, while for SSD and SSDLite, the final convolutional layer before the auxiliary heads was selected (see Figure [ref:fig:lupi_architecture_final]). This design ensures that performance improvements can be attributed to the integration of privileged information and knowledge transfer, rather than architectural changes.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p003",
+          "text": "To maintain consistency across experiments, identical training, preprocessing, and postprocessing procedures were applied to all models. Models were trained for 100 epochs using the Adam optimizer with a fixed learning rate of 1 10^ -3 , employing early stopping and checkpointing based on validation loss. Input images, including privileged channels, were normalised using min-max scaling, resized to 800 800 pixels, and standardised per channel to zero mean and unit variance. Non-maximum suppression with an IoU threshold of 0.5 was applied to final predictions to remove redundant detections.",
+          "numbers": [
+            {
+              "value": "100",
+              "context": "Models were trained for 100 epochs using the Adam optimizer with a fixed learning rate of 1 10^ -3 , employing early stopping and checkpointing based on validation loss."
+            },
+            {
+              "value": "1",
+              "context": "Models were trained for 100 epochs using the Adam optimizer with a fixed learning rate of 1 10^ -3 , employing early stopping and checkpointing based on validation loss."
+            },
+            {
+              "value": "10",
+              "context": "Models were trained for 100 epochs using the Adam optimizer with a fixed learning rate of 1 10^ -3 , employing early stopping and checkpointing based on validation loss."
+            },
+            {
+              "value": "-3",
+              "context": "Models were trained for 100 epochs using the Adam optimizer with a fixed learning rate of 1 10^ -3 , employing early stopping and checkpointing based on validation loss."
+            },
+            {
+              "value": "800",
+              "context": "Input images, including privileged channels, were normalised using min-max scaling, resized to 800 800 pixels, and standardised per channel to zero mean and unit variance."
+            },
+            {
+              "value": "800",
+              "context": "Input images, including privileged channels, were normalised using min-max scaling, resized to 800 800 pixels, and standardised per channel to zero mean and unit variance."
+            },
+            {
+              "value": "0.5",
+              "context": "Non-maximum suppression with an IoU threshold of 0.5 was applied to final predictions to remove redundant detections."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p004",
+          "text": "By standardizing the architectures, training setup, and preprocessing pipelines, this implementation isolates the impact of privileged information and knowledge transfer, ensuring a fair and interpretable evaluation of their contribution to object detection performance.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "section",
+      "title": "Evaluation Strategy",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "This section presents the experimental evaluation of the proposed LUPI-based object detection framework. It outlines the datasets, metrics, and experimental procedures used to assess the robustness of the approach, followed by a performance analysis across different models and conditions.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Datasets and Metrics",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "sec:5_evaluation_strategy Having defined the LUPI framework and integrated privileged information into the teacher–student setup, the evaluation focused on UAV-based litter detection ---a challenging and practical application due to small object sizes, complex backgrounds, and high scene variability. Publicly available datasets, including SODA , BDW , and UAVVaste , were selected for their high-quality annotations and real-world relevance. Subsets of SODA were used for within-dataset experiments to analyze model performance in a controlled setting, while cross-dataset evaluations on BDW and UAVVaste assessed generalization to unseen environments. Additionally, the Pascal VOC 2012 dataset was included to evaluate the general applicability of the proposed approach across a broader range of object categories.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "sec:5_evaluation_strategy Having defined the LUPI framework and integrated privileged information into the teacher–student setup, the evaluation focused on UAV-based litter detection ---a challenging and practical application due to small object sizes, complex backgrounds, and high scene variability."
+            },
+            {
+              "value": "2012",
+              "context": "Additionally, the Pascal VOC 2012 dataset was included to evaluate the general applicability of the proposed approach across a broader range of object categories."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "For each model architecture, baseline RGB-only detectors were compared against their LUPI teacher–student counterparts. Teacher networks were also evaluated separately to confirm the contribution of privileged information during training. The study further examined runtime performance, assessing whether student models improved detection accuracy without incurring additional inference cost. Ablation experiments were conducted to investigate the impact of the loss balancing parameter , while qualitative analysis used Grad-CAM visualizations to inspect model attention. Evaluation metrics included standard object detection measures—mAP, precision, recall, F1 score, and mAR along with COCO-style metrics to assess detection quality across different object scales. This evaluation strategy enabled a consistent and controlled analysis of how privileged information enhances accuracy, generalization, and efficiency across diverse detection models.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "subsection",
+      "title": "Within- and Cross-Dataset Experiments",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "Within-dataset experiments focused on UAV-based litter detection using subsets of the SODA dataset to evaluate model performance under controlled conditions. Three scenarios were explored: (i) binary litter detection at 1-metre altitude without tiling, (ii) binary detection across multiple altitudes with 3 3 tiling, and (iii) multi-label detection across altitudes also with 3 3 tiling. For each scenario, the five selected object detection architectures were trained as both teacher and student models. The parameter \\( \\) was varied from 0 to 1 in steps of 0.25, following the methodology of , to analyze the effect of teacher supervision strength. This experimental design enabled a systematic evaluation of how the LUPI framework enhances student performance.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Three scenarios were explored: (i) binary litter detection at 1-metre altitude without tiling, (ii) binary detection across multiple altitudes with 3 3 tiling, and (iii) multi-label detection across altitudes also with 3 3 tiling."
+            },
+            {
+              "value": "3",
+              "context": "Three scenarios were explored: (i) binary litter detection at 1-metre altitude without tiling, (ii) binary detection across multiple altitudes with 3 3 tiling, and (iii) multi-label detection across altitudes also with 3 3 tiling."
+            },
+            {
+              "value": "3",
+              "context": "Three scenarios were explored: (i) binary litter detection at 1-metre altitude without tiling, (ii) binary detection across multiple altitudes with 3 3 tiling, and (iii) multi-label detection across altitudes also with 3 3 tiling."
+            },
+            {
+              "value": "3",
+              "context": "Three scenarios were explored: (i) binary litter detection at 1-metre altitude without tiling, (ii) binary detection across multiple altitudes with 3 3 tiling, and (iii) multi-label detection across altitudes also with 3 3 tiling."
+            },
+            {
+              "value": "3",
+              "context": "Three scenarios were explored: (i) binary litter detection at 1-metre altitude without tiling, (ii) binary detection across multiple altitudes with 3 3 tiling, and (iii) multi-label detection across altitudes also with 3 3 tiling."
+            },
+            {
+              "value": "0",
+              "context": "The parameter \\( \\) was varied from 0 to 1 in steps of 0.25, following the methodology of , to analyze the effect of teacher supervision strength."
+            },
+            {
+              "value": "1",
+              "context": "The parameter \\( \\) was varied from 0 to 1 in steps of 0.25, following the methodology of , to analyze the effect of teacher supervision strength."
+            },
+            {
+              "value": "0.25",
+              "context": "The parameter \\( \\) was varied from 0 to 1 in steps of 0.25, following the methodology of , to analyze the effect of teacher supervision strength."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p002",
+          "text": "Cross-dataset experiments evaluated the generalization capacity of models trained on SODA when applied to other litter datasets. For BDW, models trained on SODA at an altitude of 1-metre were directly tested without retraining, while UAVVaste evaluations used models trained on 3 3 tiled SODA images across multiple altitudes. All experiments focused on binary detection, enabling analysis of how effectively LUPI-trained students adapt to unseen environments and varying object distributions. These evaluations also examined runtime considerations, emphasizing performance gains achieved without increasing model size or inference time.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "For BDW, models trained on SODA at an altitude of 1-metre were directly tested without retraining, while UAVVaste evaluations used models trained on 3 3 tiled SODA images across multiple altitudes."
+            },
+            {
+              "value": "3",
+              "context": "For BDW, models trained on SODA at an altitude of 1-metre were directly tested without retraining, while UAVVaste evaluations used models trained on 3 3 tiled SODA images across multiple altitudes."
+            },
+            {
+              "value": "3",
+              "context": "For BDW, models trained on SODA at an altitude of 1-metre were directly tested without retraining, while UAVVaste evaluations used models trained on 3 3 tiled SODA images across multiple altitudes."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p003",
+          "text": "soda1mText HTML 000000 sodaTiledBinaryText HTML 000000 sodaTiledMultiText HTML 000000 bdwText HTML 000000 uavText HTML 000000 vocText HTML 000000",
+          "numbers": [
+            {
+              "value": "000000",
+              "context": "soda1mText HTML 000000 sodaTiledBinaryText HTML 000000 sodaTiledMultiText HTML 000000 bdwText HTML 000000 uavText HTML 000000 vocText HTML 000000"
+            },
+            {
+              "value": "000000",
+              "context": "soda1mText HTML 000000 sodaTiledBinaryText HTML 000000 sodaTiledMultiText HTML 000000 bdwText HTML 000000 uavText HTML 000000 vocText HTML 000000"
+            },
+            {
+              "value": "000000",
+              "context": "soda1mText HTML 000000 sodaTiledBinaryText HTML 000000 sodaTiledMultiText HTML 000000 bdwText HTML 000000 uavText HTML 000000 vocText HTML 000000"
+            },
+            {
+              "value": "000000",
+              "context": "soda1mText HTML 000000 sodaTiledBinaryText HTML 000000 sodaTiledMultiText HTML 000000 bdwText HTML 000000 uavText HTML 000000 vocText HTML 000000"
+            },
+            {
+              "value": "000000",
+              "context": "soda1mText HTML 000000 sodaTiledBinaryText HTML 000000 sodaTiledMultiText HTML 000000 bdwText HTML 000000 uavText HTML 000000 vocText HTML 000000"
+            },
+            {
+              "value": "000000",
+              "context": "soda1mText HTML 000000 sodaTiledBinaryText HTML 000000 sodaTiledMultiText HTML 000000 bdwText HTML 000000 uavText HTML 000000 vocText HTML 000000"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p004",
+          "text": "retinaText HTML 000080 fcosText HTML 006400 fasterText HTML 0000CD ssdText HTML 8B0000 ssdliteText HTML 4B0082",
+          "numbers": [
+            {
+              "value": "000080",
+              "context": "retinaText HTML 000080 fcosText HTML 006400 fasterText HTML 0000CD ssdText HTML 8B0000 ssdliteText HTML 4B0082"
+            },
+            {
+              "value": "006400",
+              "context": "retinaText HTML 000080 fcosText HTML 006400 fasterText HTML 0000CD ssdText HTML 8B0000 ssdliteText HTML 4B0082"
+            },
+            {
+              "value": "0000",
+              "context": "retinaText HTML 000080 fcosText HTML 006400 fasterText HTML 0000CD ssdText HTML 8B0000 ssdliteText HTML 4B0082"
+            },
+            {
+              "value": "8",
+              "context": "retinaText HTML 000080 fcosText HTML 006400 fasterText HTML 0000CD ssdText HTML 8B0000 ssdliteText HTML 4B0082"
+            },
+            {
+              "value": "000",
+              "context": "retinaText HTML 000080 fcosText HTML 006400 fasterText HTML 0000CD ssdText HTML 8B0000 ssdliteText HTML 4B0082"
+            },
+            {
+              "value": "4",
+              "context": "retinaText HTML 000080 fcosText HTML 006400 fasterText HTML 0000CD ssdText HTML 8B0000 ssdliteText HTML 4B0082"
+            },
+            {
+              "value": "082",
+              "context": "retinaText HTML 000080 fcosText HTML 006400 fasterText HTML 0000CD ssdText HTML 8B0000 ssdliteText HTML 4B0082"
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s014_t001",
+          "caption": "Comparison of teacher model performance across all experiments using COCO metrics (2 decimal places). Includes within-dataset, cross-dataset, and Pascal VOC 2012 evaluations. Faster R-CNN shows the highest average performance, with RetinaNet and FCOS performing similarly, while SSD and SSDLite exhibit lower results. Note that the SODA 1-metre subset contains no small objects. For cross-dataset evaluations, privileged information was also generated, and the teacher models were evaluated accordingly.",
+          "label": "tab:performance_2dp",
+          "raw_latex": "\\begin{table*}[!t]\n\\centering\n\\caption{Comparison of teacher model performance across all experiments using COCO metrics (2 decimal places). Includes within-dataset, cross-dataset, and Pascal VOC 2012 evaluations. Faster R-CNN shows the highest average performance, with RetinaNet and FCOS performing similarly, while SSD and SSDLite exhibit lower results. Note that the SODA 1-metre subset contains no small objects. For cross-dataset evaluations, privileged information was also generated, and the teacher models were evaluated accordingly.}\n\\label{tab:performance_2dp}\n\\begin{adjustbox}{max width=\\textwidth, center}\n\\renewcommand{\\arraystretch}{1.2}\n\\begin{tabular}{l c ccc ccc ccc ccc}\n\\toprule\n\\multicolumn{1}{c}{\\multirow{2}{*}{Model}}  &\n\\multirow{2}{*}{Dataset} &\n\\multicolumn{3}{c}{mAP} &\n\\multicolumn{3}{c}{mAP} &\n\\multicolumn{3}{c}{mAR} &\n\\multicolumn{3}{c}{mAR} \\\\\n\\cmidrule(lr){3-5} \\cmidrule(lr){6-8} \\cmidrule(lr){9-11} \\cmidrule(lr){12-14}\n& & mAP & @50 & @75 &\n@Small & @Medium & @Large &\n@1 & @10 & @100 &\n@Small & @Medium & @Large \\\\\n\\midrule\n\\textcolor{retinaText}{RetinaNet} & \\multirow{5}{*}{\\textcolor{soda1mText}{SODA at 1-metre}} & \\cellcolor{colorAP}0.94 & \\cellcolor{colorAP}0.98 & \\cellcolor{colorAP}0.96 & – & 0.93 & 0.95 & \\cellcolor{colorAR}0.63 & \\cellcolor{colorAR}0.96 & \\cellcolor{colorAR}0.96 & – & 0.94 & 0.97 \\\\\n\\textcolor{fcosText}{FCOS}  &  & \\cellcolor{colorAP}0.96 & \\cellcolor{colorAP}0.98 & \\cellcolor{colorAP}0.97 & – & 0.93 & \\textbf{0.97} & \\cellcolor{colorAR}\\textbf{0.63} & \\cellcolor{colorAR}0.97 & \\cellcolor{colorAR}0.97 & – & 0.94 & \\textbf{0.98} \\\\\n\\textcolor{fasterText}{Faster R-CNN} & & \\cellcolor{colorAP}\\textbf{0.96} & \\cellcolor{colorAP}\\textbf{0.99} & \\cellcolor{colorAP}\\textbf{0.98} & – & \\textbf{0.98} & 0.96 & \\cellcolor{colorAR}0.63 & \\cellcolor{colorAR}\\textbf{0.98} & \\cellcolor{colorAR}\\textbf{0.98} & – & \\textbf{0.99} & 0.97 \\\\\n\\textcolor{ssdText}{SSD} & & \\cellcolor{colorAP}0.78 & \\cellcolor{colorAP}0.96 & \\cellcolor{colorAP}0.94 & – & 0.78 & 0.78 & \\cellcolor{colorAR}0.54 & \\cellcolor{colorAR}0.81 & \\cellcolor{colorAR}0.81 & – & 0.82 & 0.81 \\\\\n\\textcolor{ssdliteText}{SSDLite} & & \\cellcolor{colorAP}0.61 & \\cellcolor{colorAP}0.73 & \\cellcolor{colorAP}0.72 & – & 0.00 & 0.73 & \\cellcolor{colorAR}0.48 & \\cellcolor{colorAR}0.63 & \\cellcolor{colorAR}0.63 & – & 0.00 & 0.77 \\\\\n\\hline\n\\textcolor{retinaText}{RetinaNet} & \\multirow{5}{*}{\\textcolor{sodaTiledBinaryText}{SODA Tiled Binary}} & \\cellcolor{colorAP}0.90 & \\cellcolor{colorAP}0.95 & \\cellcolor{colorAP}0.94 & 0.78 & 0.98 & 0.97 & \\cellcolor{colorAR}0.34 & \\cellcolor{colorAR}0.83 & \\cellcolor{colorAR}0.91 & 0.84 & 0.98 & 0.98 \\\\\n\\textcolor{fcosText}{FCOS}  & & \\cellcolor{colorAP}0.89 & \\cellcolor{colorAP}0.94 & \\cellcolor{colorAP}0.93 & 0.80 & 0.95 & 0.97 & \\cellcolor{colorAR}0.34 & \\cellcolor{colorAR}0.82 & \\cellcolor{colorAR}0.90 & 0.83 & 0.97 & 0.98 \\\\\n\\textcolor{fasterText}{Faster R-CNN} & & \\cellcolor{colorAP}\\textbf{0.96} & \\cellcolor{colorAP}\\textbf{0.99} & \\cellcolor{colorAP}\\textbf{0.98} & \\textbf{0.92} & \\textbf{0.99} & \\textbf{0.99} & \\cellcolor{colorAR}\\textbf{0.35} & \\cellcolor{colorAR}\\textbf{0.87} & \\cellcolor{colorAR}\\textbf{0.97} & \\textbf{0.94} & \\textbf{0.99} & \\textbf{0.99} \\\\\n\\textcolor{ssdText}{SSD} & & \\cellcolor{colorAP}0.49 & \\cellcolor{colorAP}0.62 & \\cellcolor{colorAP}0.59 & 0.19 & 0.77 & 0.75 & \\cellcolor{colorAR}0.27 & \\cellcolor{colorAR}0.51 & \\cellcolor{colorAR}0.51 & 0.21 & 0.80 & 0.80 \\\\\n\\textcolor{ssdliteText}{SSDLite} & & \\cellcolor{colorAP}0.18 & \\cellcolor{colorAP}0.23 & \\cellcolor{colorAP}0.19 & 0.00 & 0.05 & 0.80 & \\cellcolor{colorAR}0.17 & \\cellcolor{colorAR}0.19 & \\cellcolor{colorAR}0.19 & 0.01 & 0.07 & 0.83 \\\\\n\\hline\n\\textcolor{retinaText}{RetinaNet} & \\multirow{5}{*}{\\textcolor{sodaTiledMultiText}{SODA Tiled Multi-label}} & \\cellcolor{colorAP}0.88 & \\cellcolor{colorAP}0.92 & \\cellcolor{colorAP}0.91 & 0.75 & 0.98 & 0.98 & \\cellcolor{colorAR}0.66 & \\cellcolor{colorAR}0.89 & \\cellcolor{colorAR}0.89 & 0.77 & 0.98 & 0.99 \\\\\n\\textcolor{fcosText}{FCOS}  & & \\cellcolor{colorAP}0.91 & \\cellcolor{colorAP}0.95 & \\cellcolor{colorAP}0.94 & 0.83 & 0.97 & 0.97 & \\cellcolor{colorAR}0.68 & \\cellcolor{colorAR}0.92 & \\cellcolor{colorAR}0.92 & 0.85 & 0.98 & 0.98 \\\\\n\\textcolor{fasterText}{Faster R-CNN} & & \\cellcolor{colorAP}\\textbf{0.95} & \\cellcolor{colorAP}\\textbf{0.99} & \\cellcolor{colorAP}\\textbf{0.98} & \\textbf{0.91} & \\textbf{0.98} & \\textbf{0.98} & \\cellcolor{colorAR}\\textbf{0.70} & \\cellcolor{colorAR}\\textbf{0.96} & \\cellcolor{colorAR}\\textbf{0.96} & \\textbf{0.93} & \\textbf{0.99} & \\textbf{0.99} \\\\\n\\textcolor{ssdText}{SSD} & & \\cellcolor{colorAP}0.36 & \\cellcolor{colorAP}0.49 & \\cellcolor{colorAP}0.45 & 0.15 & 0.55 & 0.55 & \\cellcolor{colorAR}0.33 & \\cellcolor{colorAR}0.41 & \\cellcolor{colorAR}0.41 & 0.16 & 0.59 & 0.62 \\\\\n\\textcolor{ssdliteText}{SSDLite} & & \\cellcolor{colorAP}0.11 & \\cellcolor{colorAP}0.13 & \\cellcolor{colorAP}0.13 & 0.00 & 0.00 & 0.46 & \\cellcolor{colorAR}0.13 & \\cellcolor{colorAR}0.13 & \\cellcolor{colorAR}0.13 & 0.00 & 0.00 & 0.54 \\\\\n\\hline\n\\textcolor{retinaText}{RetinaNet} & \\multirow{5}{*}{\\textcolor{bdwText}{BDW}} & \\cellcolor{colorAP}0.46 & \\cellcolor{colorAP}0.96 & \\cellcolor{colorAP}0.32 & 0.00 & 0.35 & 0.52 & \\cellcolor{colorAR}0.38 & \\cellcolor{colorAR}0.54 & \\cellcolor{colorAR}0.54 & 0.00 & 0.40 & \\textbf{0.59} \\\\\n\\textcolor{fcosText}{FCOS}  & & \\cellcolor{colorAP}0.49 & \\cellcolor{colorAP}0.96 & \\cellcolor{colorAP}0.43 & 0.10 & 0.37 & 0.55 & \\cellcolor{colorAR}0.39 & \\cellcolor{colorAR}0.56 & \\cellcolor{colorAR}0.56 & 0.10 & 0.43 & 0.61 \\\\\n\\textcolor{fasterText}{Faster R-CNN} & & \\cellcolor{colorAP}0.48 & \\cellcolor{colorAP}\\textbf{0.97} & \\cellcolor{colorAP}0.34 & \\textbf{0.20} & 0.40 & 0.52 & \\cellcolor{colorAR}0.38 & \\cellcolor{colorAR}0.54 & \\cellcolor{colorAR}0.54 & \\textbf{0.20} & 0.41 & 0.59 \\\\\n\\textcolor{ssdText}{SSD} & & \\cellcolor{colorAP}\\textbf{0.55} & \\cellcolor{colorAP}0.95 & \\cellcolor{colorAP}\\textbf{0.62} & 0.00 & \\textbf{0.45} & \\textbf{0.58} & \\cellcolor{colorAR}\\textbf{0.43} & \\cellcolor{colorAR}\\textbf{0.59} & \\cellcolor{colorAR}\\textbf{0.59} & 0.00 & \\textbf{0.48} & 0.64 \\\\\n\\textcolor{ssdliteText}{SSDLite} & & \\cellcolor{colorAP}0.23 & \\cellcolor{colorAP}0.37 & \\cellcolor{colorAP}0.27 & 0.00 & 0.01 & 0.31 & \\cellcolor{colorAR}0.21 & \\cellcolor{colorAR}0.24 & \\cellcolor{colorAR}0.24 & 0.00 & 0.01 & 0.34 \\\\\n\\hline\n\\textcolor{retinaText}{RetinaNet} & \\multirow{5}{*}{\\textcolor{uavText}{UAVVaste}} & \\cellcolor{colorAP}0.40 & \\cellcolor{colorAP}0.78 & \\cellcolor{colorAP}0.37 & 0.31 & 0.72 & \\textbf{0.93} & \\cellcolor{colorAR}0.13 & \\cellcolor{colorAR}0.44 & \\cellcolor{colorAR}\\textbf{0.47} & \\textbf{0.41} & 0.74 & \\textbf{0.95} \\\\\n\\textcolor{fcosText}{FCOS}  & & \\cellcolor{colorAP}0.42 & \\cellcolor{colorAP}0.71 & \\cellcolor{colorAP}\\textbf{0.47} & 0.36 & 0.74 & 0.90 & \\cellcolor{colorAR}0.14 & \\cellcolor{colorAR}\\textbf{0.46} & \\cellcolor{colorAR}0.46 & 0.39 & 0.76 & 0.90 \\\\\n\\textcolor{fasterText}{Faster R-CNN} & & \\cellcolor{colorAP}\\textbf{0.44} & \\cellcolor{colorAP}\\textbf{0.84} & \\cellcolor{colorAP}0.44 & \\textbf{0.37} & \\textbf{0.75} & 0.85 & \\cellcolor{colorAR}\\textbf{0.15} & \\cellcolor{colorAR}0.46 & \\cellcolor{colorAR}0.46 & 0.39 & \\textbf{0.77} & 0.85 \\\\\n\\textcolor{ssdText}{SSD} & & \\cellcolor{colorAP}0.13 & \\cellcolor{colorAP}0.24 & \\cellcolor{colorAP}0.12 & 0.06 & 0.45 & 0.80 & \\cellcolor{colorAR}0.08 & \\cellcolor{colorAR}0.15 & \\cellcolor{colorAR}0.15 & 0.08 & 0.50 & 0.80 \\\\\n\\textcolor{ssdliteText}{SSDLite} & & \\cellcolor{colorAP}0.01 & \\cellcolor{colorAP}0.03 & \\cellcolor{colorAP}0.01 & 0.00 & 0.06 & 0.20 & \\cellcolor{colorAR}0.01 & \\cellcolor{colorAR}0.01 & \\cellcolor{colorAR}0.01 & 0.00 & 0.07 & 0.20 \\\\\n\\hline\n\\textcolor{retinaText}{RetinaNet} & \\multirow{5}{*}{\\textcolor{vocText}{Pascal VOC 2012}} & \\cellcolor{colorAP}0.77 & \\cellcolor{colorAP}0.86 & \\cellcolor{colorAP}0.79 & 0.28 & 0.63 & 0.80 & \\cellcolor{colorAR}0.60 & \\cellcolor{colorAR}0.81 & \\cellcolor{colorAR}0.81 & 0.30 & 0.67 & 0.84 \\\\\n\\textcolor{fcosText}{FCOS}  & & \\cellcolor{colorAP}\\textbf{0.80} & \\cellcolor{colorAP}\\textbf{0.88} & \\cellcolor{colorAP}\\textbf{0.82} & \\textbf{0.56} & \\textbf{0.67} & \\textbf{0.83} & \\cellcolor{colorAR}\\textbf{0.61} & \\cellcolor{colorAR}\\textbf{0.84} & \\cellcolor{colorAR}\\textbf{0.84} & \\textbf{0.57} & 0.72 & \\textbf{0.86} \\\\\n\\textcolor{fasterText}{Faster R-CNN} & & \\cellcolor{colorAP}0.77 & \\cellcolor{colorAP}0.91 & \\cellcolor{colorAP}0.82 & 0.51 & 0.66 & 0.79 & \\cellcolor{colorAR}0.59 & \\cellcolor{colorAR}0.82 & \\cellcolor{colorAR}0.82 & 0.56 & \\textbf{0.72} & 0.85 \\\\\n\\textcolor{ssdText}{SSD} & & \\cellcolor{colorAP}0.42 & \\cellcolor{colorAP}0.56 & \\cellcolor{colorAP}0.49 & 0.00 & 0.06 & 0.48 & \\cellcolor{colorAR}0.41 & \\cellcolor{colorAR}0.48 & \\cellcolor{colorAR}0.48 & 0.00 & 0.07 & 0.56 \\\\\n\\textcolor{ssdliteText}{SSDLite} & & \\cellcolor{colorAP}0.49 & \\cellcolor{colorAP}0.61 & \\cellcolor{colorAP}0.54 & 0.00 & 0.00 & 0.58 & \\cellcolor{colorAR}0.46 & \\cellcolor{colorAR}0.55 & \\cellcolor{colorAR}0.55 & 0.00 & 0.00 & 0.65 \\\\\n\\bottomrule\n\\end{tabular}\n\\renewcommand{\\arraystretch}{1}\n\\end{adjustbox}\n\\end{table*}",
+          "table_text": "caption: Comparison of teacher model performance across all experiments using COCO metrics (2 decimal places). Includes within-dataset, cross-dataset, and Pascal VOC 2012 evaluations. Faster R-CNN shows the highest average performance, with RetinaNet and FCOS performing similarly, while SSD and SSDLite exhibit lower results. Note that the SODA 1-metre subset contains no small objects. For cross-dataset evaluations, privileged information was also generated, and the teacher models were evaluated accordingly.\nModel | Dataset | mAP | mAP | mAR | mAR\n(lr) 3-5 (lr) 6-8 (lr) 9-11 (lr) 12-14 | mAP | @50 | @75 | @Small | @Medium | @Large | @1 | @10 | @100 | @Small | @Medium | @Large\nretinaText RetinaNet | 5 * soda1mText SODA at 1-metre | colorAP 0.94 | colorAP 0.98 | colorAP 0.96 | – | 0.93 | 0.95 | colorAR 0.63 | colorAR 0.96 | colorAR 0.96 | – | 0.94 | 0.97\nfcosText FCOS | colorAP 0.96 | colorAP 0.98 | colorAP 0.97 | – | 0.93 | 0.97 | colorAR 0.63 | colorAR 0.97 | colorAR 0.97 | – | 0.94 | 0.98\nfasterText Faster R-CNN | colorAP 0.96 | colorAP 0.99 | colorAP 0.98 | – | 0.98 | 0.96 | colorAR 0.63 | colorAR 0.98 | colorAR 0.98 | – | 0.99 | 0.97\nssdText SSD | colorAP 0.78 | colorAP 0.96 | colorAP 0.94 | – | 0.78 | 0.78 | colorAR 0.54 | colorAR 0.81 | colorAR 0.81 | – | 0.82 | 0.81\nssdliteText SSDLite | colorAP 0.61 | colorAP 0.73 | colorAP 0.72 | – | 0.00 | 0.73 | colorAR 0.48 | colorAR 0.63 | colorAR 0.63 | – | 0.00 | 0.77\nretinaText RetinaNet | 5 * sodaTiledBinaryText SODA Tiled Binary | colorAP 0.90 | colorAP 0.95 | colorAP 0.94 | 0.78 | 0.98 | 0.97 | colorAR 0.34 | colorAR 0.83 | colorAR 0.91 | 0.84 | 0.98 | 0.98\nfcosText FCOS | colorAP 0.89 | colorAP 0.94 | colorAP 0.93 | 0.80 | 0.95 | 0.97 | colorAR 0.34 | colorAR 0.82 | colorAR 0.90 | 0.83 | 0.97 | 0.98\nfasterText Faster R-CNN | colorAP 0.96 | colorAP 0.99 | colorAP 0.98 | 0.92 | 0.99 | 0.99 | colorAR 0.35 | colorAR 0.87 | colorAR 0.97 | 0.94 | 0.99 | 0.99\nssdText SSD | colorAP 0.49 | colorAP 0.62 | colorAP 0.59 | 0.19 | 0.77 | 0.75 | colorAR 0.27 | colorAR 0.51 | colorAR 0.51 | 0.21 | 0.80 | 0.80\nssdliteText SSDLite | colorAP 0.18 | colorAP 0.23 | colorAP 0.19 | 0.00 | 0.05 | 0.80 | colorAR 0.17 | colorAR 0.19 | colorAR 0.19 | 0.01 | 0.07 | 0.83",
+          "rows": [
+            [
+              "Model",
+              "Dataset",
+              "mAP",
+              "mAP",
+              "mAR",
+              "mAR"
+            ],
+            [
+              "(lr) 3-5 (lr) 6-8 (lr) 9-11 (lr) 12-14",
+              "mAP",
+              "@50",
+              "@75",
+              "@Small",
+              "@Medium",
+              "@Large",
+              "@1",
+              "@10",
+              "@100",
+              "@Small",
+              "@Medium",
+              "@Large"
+            ],
+            [
+              "retinaText RetinaNet",
+              "5 * soda1mText SODA at 1-metre",
+              "colorAP 0.94",
+              "colorAP 0.98",
+              "colorAP 0.96",
+              "–",
+              "0.93",
+              "0.95",
+              "colorAR 0.63",
+              "colorAR 0.96",
+              "colorAR 0.96",
+              "–",
+              "0.94",
+              "0.97"
+            ],
+            [
+              "fcosText FCOS",
+              "colorAP 0.96",
+              "colorAP 0.98",
+              "colorAP 0.97",
+              "–",
+              "0.93",
+              "0.97",
+              "colorAR 0.63",
+              "colorAR 0.97",
+              "colorAR 0.97",
+              "–",
+              "0.94",
+              "0.98"
+            ],
+            [
+              "fasterText Faster R-CNN",
+              "colorAP 0.96",
+              "colorAP 0.99",
+              "colorAP 0.98",
+              "–",
+              "0.98",
+              "0.96",
+              "colorAR 0.63",
+              "colorAR 0.98",
+              "colorAR 0.98",
+              "–",
+              "0.99",
+              "0.97"
+            ],
+            [
+              "ssdText SSD",
+              "colorAP 0.78",
+              "colorAP 0.96",
+              "colorAP 0.94",
+              "–",
+              "0.78",
+              "0.78",
+              "colorAR 0.54",
+              "colorAR 0.81",
+              "colorAR 0.81",
+              "–",
+              "0.82",
+              "0.81"
+            ],
+            [
+              "ssdliteText SSDLite",
+              "colorAP 0.61",
+              "colorAP 0.73",
+              "colorAP 0.72",
+              "–",
+              "0.00",
+              "0.73",
+              "colorAR 0.48",
+              "colorAR 0.63",
+              "colorAR 0.63",
+              "–",
+              "0.00",
+              "0.77"
+            ],
+            [
+              "retinaText RetinaNet",
+              "5 * sodaTiledBinaryText SODA Tiled Binary",
+              "colorAP 0.90",
+              "colorAP 0.95",
+              "colorAP 0.94",
+              "0.78",
+              "0.98",
+              "0.97",
+              "colorAR 0.34",
+              "colorAR 0.83",
+              "colorAR 0.91",
+              "0.84",
+              "0.98",
+              "0.98"
+            ],
+            [
+              "fcosText FCOS",
+              "colorAP 0.89",
+              "colorAP 0.94",
+              "colorAP 0.93",
+              "0.80",
+              "0.95",
+              "0.97",
+              "colorAR 0.34",
+              "colorAR 0.82",
+              "colorAR 0.90",
+              "0.83",
+              "0.97",
+              "0.98"
+            ],
+            [
+              "fasterText Faster R-CNN",
+              "colorAP 0.96",
+              "colorAP 0.99",
+              "colorAP 0.98",
+              "0.92",
+              "0.99",
+              "0.99",
+              "colorAR 0.35",
+              "colorAR 0.87",
+              "colorAR 0.97",
+              "0.94",
+              "0.99",
+              "0.99"
+            ],
+            [
+              "ssdText SSD",
+              "colorAP 0.49",
+              "colorAP 0.62",
+              "colorAP 0.59",
+              "0.19",
+              "0.77",
+              "0.75",
+              "colorAR 0.27",
+              "colorAR 0.51",
+              "colorAR 0.51",
+              "0.21",
+              "0.80",
+              "0.80"
+            ],
+            [
+              "ssdliteText SSDLite",
+              "colorAP 0.18",
+              "colorAP 0.23",
+              "colorAP 0.19",
+              "0.00",
+              "0.05",
+              "0.80",
+              "colorAR 0.17",
+              "colorAR 0.19",
+              "colorAR 0.19",
+              "0.01",
+              "0.07",
+              "0.83"
+            ],
+            [
+              "retinaText RetinaNet",
+              "5 * sodaTiledMultiText SODA Tiled Multi-label",
+              "colorAP 0.88",
+              "colorAP 0.92",
+              "colorAP 0.91",
+              "0.75",
+              "0.98",
+              "0.98",
+              "colorAR 0.66",
+              "colorAR 0.89",
+              "colorAR 0.89",
+              "0.77",
+              "0.98",
+              "0.99"
+            ],
+            [
+              "fcosText FCOS",
+              "colorAP 0.91",
+              "colorAP 0.95",
+              "colorAP 0.94",
+              "0.83",
+              "0.97",
+              "0.97",
+              "colorAR 0.68",
+              "colorAR 0.92",
+              "colorAR 0.92",
+              "0.85",
+              "0.98",
+              "0.98"
+            ],
+            [
+              "fasterText Faster R-CNN",
+              "colorAP 0.95",
+              "colorAP 0.99",
+              "colorAP 0.98",
+              "0.91",
+              "0.98",
+              "0.98",
+              "colorAR 0.70",
+              "colorAR 0.96",
+              "colorAR 0.96",
+              "0.93",
+              "0.99",
+              "0.99"
+            ],
+            [
+              "ssdText SSD",
+              "colorAP 0.36",
+              "colorAP 0.49",
+              "colorAP 0.45",
+              "0.15",
+              "0.55",
+              "0.55",
+              "colorAR 0.33",
+              "colorAR 0.41",
+              "colorAR 0.41",
+              "0.16",
+              "0.59",
+              "0.62"
+            ],
+            [
+              "ssdliteText SSDLite",
+              "colorAP 0.11",
+              "colorAP 0.13",
+              "colorAP 0.13",
+              "0.00",
+              "0.00",
+              "0.46",
+              "colorAR 0.13",
+              "colorAR 0.13",
+              "colorAR 0.13",
+              "0.00",
+              "0.00",
+              "0.54"
+            ],
+            [
+              "retinaText RetinaNet",
+              "5 * bdwText BDW",
+              "colorAP 0.46",
+              "colorAP 0.96",
+              "colorAP 0.32",
+              "0.00",
+              "0.35",
+              "0.52",
+              "colorAR 0.38",
+              "colorAR 0.54",
+              "colorAR 0.54",
+              "0.00",
+              "0.40",
+              "0.59"
+            ],
+            [
+              "fcosText FCOS",
+              "colorAP 0.49",
+              "colorAP 0.96",
+              "colorAP 0.43",
+              "0.10",
+              "0.37",
+              "0.55",
+              "colorAR 0.39",
+              "colorAR 0.56",
+              "colorAR 0.56",
+              "0.10",
+              "0.43",
+              "0.61"
+            ],
+            [
+              "fasterText Faster R-CNN",
+              "colorAP 0.48",
+              "colorAP 0.97",
+              "colorAP 0.34",
+              "0.20",
+              "0.40",
+              "0.52",
+              "colorAR 0.38",
+              "colorAR 0.54",
+              "colorAR 0.54",
+              "0.20",
+              "0.41",
+              "0.59"
+            ],
+            [
+              "ssdText SSD",
+              "colorAP 0.55",
+              "colorAP 0.95",
+              "colorAP 0.62",
+              "0.00",
+              "0.45",
+              "0.58",
+              "colorAR 0.43",
+              "colorAR 0.59",
+              "colorAR 0.59",
+              "0.00",
+              "0.48",
+              "0.64"
+            ],
+            [
+              "ssdliteText SSDLite",
+              "colorAP 0.23",
+              "colorAP 0.37",
+              "colorAP 0.27",
+              "0.00",
+              "0.01",
+              "0.31",
+              "colorAR 0.21",
+              "colorAR 0.24",
+              "colorAR 0.24",
+              "0.00",
+              "0.01",
+              "0.34"
+            ],
+            [
+              "retinaText RetinaNet",
+              "5 * uavText UAVVaste",
+              "colorAP 0.40",
+              "colorAP 0.78",
+              "colorAP 0.37",
+              "0.31",
+              "0.72",
+              "0.93",
+              "colorAR 0.13",
+              "colorAR 0.44",
+              "colorAR 0.47",
+              "0.41",
+              "0.74",
+              "0.95"
+            ],
+            [
+              "fcosText FCOS",
+              "colorAP 0.42",
+              "colorAP 0.71",
+              "colorAP 0.47",
+              "0.36",
+              "0.74",
+              "0.90",
+              "colorAR 0.14",
+              "colorAR 0.46",
+              "colorAR 0.46",
+              "0.39",
+              "0.76",
+              "0.90"
+            ],
+            [
+              "fasterText Faster R-CNN",
+              "colorAP 0.44",
+              "colorAP 0.84",
+              "colorAP 0.44",
+              "0.37",
+              "0.75",
+              "0.85",
+              "colorAR 0.15",
+              "colorAR 0.46",
+              "colorAR 0.46",
+              "0.39",
+              "0.77",
+              "0.85"
+            ],
+            [
+              "ssdText SSD",
+              "colorAP 0.13",
+              "colorAP 0.24",
+              "colorAP 0.12",
+              "0.06",
+              "0.45",
+              "0.80",
+              "colorAR 0.08",
+              "colorAR 0.15",
+              "colorAR 0.15",
+              "0.08",
+              "0.50",
+              "0.80"
+            ],
+            [
+              "ssdliteText SSDLite",
+              "colorAP 0.01",
+              "colorAP 0.03",
+              "colorAP 0.01",
+              "0.00",
+              "0.06",
+              "0.20",
+              "colorAR 0.01",
+              "colorAR 0.01",
+              "colorAR 0.01",
+              "0.00",
+              "0.07",
+              "0.20"
+            ],
+            [
+              "retinaText RetinaNet",
+              "5 * vocText Pascal VOC 2012",
+              "colorAP 0.77",
+              "colorAP 0.86",
+              "colorAP 0.79",
+              "0.28",
+              "0.63",
+              "0.80",
+              "colorAR 0.60",
+              "colorAR 0.81",
+              "colorAR 0.81",
+              "0.30",
+              "0.67",
+              "0.84"
+            ],
+            [
+              "fcosText FCOS",
+              "colorAP 0.80",
+              "colorAP 0.88",
+              "colorAP 0.82",
+              "0.56",
+              "0.67",
+              "0.83",
+              "colorAR 0.61",
+              "colorAR 0.84",
+              "colorAR 0.84",
+              "0.57",
+              "0.72",
+              "0.86"
+            ],
+            [
+              "fasterText Faster R-CNN",
+              "colorAP 0.77",
+              "colorAP 0.91",
+              "colorAP 0.82",
+              "0.51",
+              "0.66",
+              "0.79",
+              "colorAR 0.59",
+              "colorAR 0.82",
+              "colorAR 0.82",
+              "0.56",
+              "0.72",
+              "0.85"
+            ],
+            [
+              "ssdText SSD",
+              "colorAP 0.42",
+              "colorAP 0.56",
+              "colorAP 0.49",
+              "0.00",
+              "0.06",
+              "0.48",
+              "colorAR 0.41",
+              "colorAR 0.48",
+              "colorAR 0.48",
+              "0.00",
+              "0.07",
+              "0.56"
+            ],
+            [
+              "ssdliteText SSDLite",
+              "colorAP 0.49",
+              "colorAP 0.61",
+              "colorAP 0.54",
+              "0.00",
+              "0.00",
+              "0.58",
+              "colorAR 0.46",
+              "colorAR 0.55",
+              "colorAR 0.55",
+              "0.00",
+              "0.00",
+              "0.65"
+            ]
+          ],
+          "numbers": [
+            "2",
+            "2012",
+            "1",
+            "2",
+            "1.2",
+            "1",
+            "2",
+            "2",
+            "3",
+            "3",
+            "3",
+            "3",
+            "3",
+            "-5",
+            "6",
+            "-8",
+            "9",
+            "-11",
+            "12",
+            "-14",
+            "50",
+            "75",
+            "1",
+            "10",
+            "100",
+            "5",
+            "1",
+            "0.94",
+            "0.98",
+            "0.96",
+            "0.93",
+            "0.95",
+            "0.63",
+            "0.96",
+            "0.96",
+            "0.94",
+            "0.97",
+            "0.96",
+            "0.98",
+            "0.97",
+            "0.93",
+            "0.97",
+            "0.63",
+            "0.97",
+            "0.97",
+            "0.94",
+            "0.98",
+            "0.96",
+            "0.99",
+            "0.98",
+            "0.98",
+            "0.96",
+            "0.63",
+            "0.98",
+            "0.98",
+            "0.99",
+            "0.97",
+            "0.78",
+            "0.96",
+            "0.94",
+            "0.78",
+            "0.78",
+            "0.54",
+            "0.81",
+            "0.81",
+            "0.82",
+            "0.81",
+            "0.61",
+            "0.73",
+            "0.72",
+            "0.00",
+            "0.73",
+            "0.48",
+            "0.63",
+            "0.63",
+            "0.00",
+            "0.77",
+            "5",
+            "0.90",
+            "0.95",
+            "0.94",
+            "0.78",
+            "0.98",
+            "0.97",
+            "0.34",
+            "0.83",
+            "0.91",
+            "0.84",
+            "0.98",
+            "0.98",
+            "0.89",
+            "0.94",
+            "0.93",
+            "0.80",
+            "0.95",
+            "0.97",
+            "0.34",
+            "0.82",
+            "0.90",
+            "0.83",
+            "0.97",
+            "0.98",
+            "0.96",
+            "0.99",
+            "0.98",
+            "0.92",
+            "0.99",
+            "0.99",
+            "0.35",
+            "0.87",
+            "0.97",
+            "0.94",
+            "0.99",
+            "0.99",
+            "0.49",
+            "0.62",
+            "0.59",
+            "0.19",
+            "0.77",
+            "0.75",
+            "0.27",
+            "0.51",
+            "0.51",
+            "0.21",
+            "0.80",
+            "0.80",
+            "0.18",
+            "0.23",
+            "0.19",
+            "0.00",
+            "0.05",
+            "0.80",
+            "0.17",
+            "0.19",
+            "0.19",
+            "0.01",
+            "0.07",
+            "0.83",
+            "5",
+            "0.88",
+            "0.92",
+            "0.91",
+            "0.75",
+            "0.98",
+            "0.98",
+            "0.66",
+            "0.89",
+            "0.89",
+            "0.77",
+            "0.98",
+            "0.99",
+            "0.91",
+            "0.95",
+            "0.94",
+            "0.83",
+            "0.97",
+            "0.97",
+            "0.68",
+            "0.92",
+            "0.92",
+            "0.85",
+            "0.98",
+            "0.98",
+            "0.95",
+            "0.99",
+            "0.98",
+            "0.91",
+            "0.98",
+            "0.98",
+            "0.70",
+            "0.96",
+            "0.96",
+            "0.93",
+            "0.99",
+            "0.99",
+            "0.36",
+            "0.49",
+            "0.45",
+            "0.15",
+            "0.55",
+            "0.55",
+            "0.33",
+            "0.41",
+            "0.41",
+            "0.16",
+            "0.59",
+            "0.62",
+            "0.11",
+            "0.13",
+            "0.13",
+            "0.00",
+            "0.00",
+            "0.46",
+            "0.13",
+            "0.13",
+            "0.13",
+            "0.00",
+            "0.00",
+            "0.54",
+            "5",
+            "0.46",
+            "0.96",
+            "0.32",
+            "0.00",
+            "0.35",
+            "0.52",
+            "0.38",
+            "0.54",
+            "0.54",
+            "0.00",
+            "0.40",
+            "0.59",
+            "0.49",
+            "0.96",
+            "0.43",
+            "0.10",
+            "0.37",
+            "0.55",
+            "0.39",
+            "0.56",
+            "0.56",
+            "0.10",
+            "0.43",
+            "0.61",
+            "0.48",
+            "0.97",
+            "0.34",
+            "0.20",
+            "0.40",
+            "0.52",
+            "0.38",
+            "0.54",
+            "0.54",
+            "0.20",
+            "0.41",
+            "0.59",
+            "0.55",
+            "0.95",
+            "0.62",
+            "0.00",
+            "0.45",
+            "0.58",
+            "0.43",
+            "0.59",
+            "0.59",
+            "0.00",
+            "0.48",
+            "0.64",
+            "0.23",
+            "0.37",
+            "0.27",
+            "0.00",
+            "0.01",
+            "0.31",
+            "0.21",
+            "0.24",
+            "0.24",
+            "0.00",
+            "0.01",
+            "0.34",
+            "5",
+            "0.40",
+            "0.78",
+            "0.37",
+            "0.31",
+            "0.72",
+            "0.93",
+            "0.13",
+            "0.44",
+            "0.47",
+            "0.41",
+            "0.74",
+            "0.95",
+            "0.42",
+            "0.71",
+            "0.47",
+            "0.36",
+            "0.74",
+            "0.90",
+            "0.14",
+            "0.46",
+            "0.46",
+            "0.39",
+            "0.76",
+            "0.90",
+            "0.44",
+            "0.84",
+            "0.44",
+            "0.37",
+            "0.75",
+            "0.85",
+            "0.15",
+            "0.46",
+            "0.46",
+            "0.39",
+            "0.77",
+            "0.85",
+            "0.13",
+            "0.24",
+            "0.12",
+            "0.06",
+            "0.45",
+            "0.80",
+            "0.08",
+            "0.15",
+            "0.15",
+            "0.08",
+            "0.50",
+            "0.80",
+            "0.01",
+            "0.03",
+            "0.01",
+            "0.00",
+            "0.06",
+            "0.20",
+            "0.01",
+            "0.01",
+            "0.01",
+            "0.00",
+            "0.07",
+            "0.20",
+            "5",
+            "2012",
+            "0.77",
+            "0.86",
+            "0.79",
+            "0.28",
+            "0.63",
+            "0.80",
+            "0.60",
+            "0.81",
+            "0.81",
+            "0.30",
+            "0.67",
+            "0.84",
+            "0.80",
+            "0.88",
+            "0.82",
+            "0.56",
+            "0.67",
+            "0.83",
+            "0.61",
+            "0.84",
+            "0.84",
+            "0.57",
+            "0.72",
+            "0.86",
+            "0.77",
+            "0.91",
+            "0.82",
+            "0.51",
+            "0.66",
+            "0.79",
+            "0.59",
+            "0.82",
+            "0.82",
+            "0.56",
+            "0.72",
+            "0.85",
+            "0.42",
+            "0.56",
+            "0.49",
+            "0.00",
+            "0.06",
+            "0.48",
+            "0.41",
+            "0.48",
+            "0.48",
+            "0.00",
+            "0.07",
+            "0.56",
+            "0.49",
+            "0.61",
+            "0.54",
+            "0.00",
+            "0.00",
+            "0.58",
+            "0.46",
+            "0.55",
+            "0.55",
+            "0.00",
+            "0.00",
+            "0.65",
+            "1"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "subsection",
+      "title": "Pascal VOC 2012 Experiment",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "To assess the broader applicability of the proposed LUPI framework, experiments were conducted on the Pascal VOC 2012 dataset, which includes multi-label detection across 20 diverse object categories. This evaluation examined whether student models could effectively leverage teacher guidance in complex scenes containing multiple objects and varying scales, extending the analysis beyond UAV-specific litter detection. Baseline RGB-only models, LUPI student models, and teacher networks were compared using identical architectures and training protocols, ensuring a controlled assessment of generalization across a more heterogeneous set of classes.",
+          "numbers": [
+            {
+              "value": "2012",
+              "context": "To assess the broader applicability of the proposed LUPI framework, experiments were conducted on the Pascal VOC 2012 dataset, which includes multi-label detection across 20 diverse object categories."
+            },
+            {
+              "value": "20",
+              "context": "To assess the broader applicability of the proposed LUPI framework, experiments were conducted on the Pascal VOC 2012 dataset, which includes multi-label detection across 20 diverse object categories."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "subsection",
+      "title": "Ablation Study on Teacher–Student Balance",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "Ablation studies investigated the effect of the balancing parameter on student performance, which regulates the contribution of teacher supervision relative to ground-truth labels. Values of ranging from 0 to 1, in increments of 0.25 as in , were tested across the SODA dataset (binary and multi-label scenarios) and Pascal VOC 2012 to determine optimal weighting for different tasks. These experiments provided insight into how the degree of teacher reliance influences learning dynamics, guiding the selection of values that maximize performance while avoiding excessive dependence on privileged information.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Values of ranging from 0 to 1, in increments of 0.25 as in , were tested across the SODA dataset (binary and multi-label scenarios) and Pascal VOC 2012 to determine optimal weighting for different tasks."
+            },
+            {
+              "value": "1",
+              "context": "Values of ranging from 0 to 1, in increments of 0.25 as in , were tested across the SODA dataset (binary and multi-label scenarios) and Pascal VOC 2012 to determine optimal weighting for different tasks."
+            },
+            {
+              "value": "0.25",
+              "context": "Values of ranging from 0 to 1, in increments of 0.25 as in , were tested across the SODA dataset (binary and multi-label scenarios) and Pascal VOC 2012 to determine optimal weighting for different tasks."
+            },
+            {
+              "value": "2012",
+              "context": "Values of ranging from 0 to 1, in increments of 0.25 as in , were tested across the SODA dataset (binary and multi-label scenarios) and Pascal VOC 2012 to determine optimal weighting for different tasks."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "section",
+      "title": "Results and Discussion",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "Based on the evaluation setups described above, results are presented collectively to enable direct comparison across experiments, covering performance, ablation, interpretability, and efficiency.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "subsection",
+      "title": "Teacher Model Performance",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "Having established the optimal form of privileged information (Figure [ref:fig:privileged_visual]), it is essential to assess its impact across different architectures and datasets. Table [ref:tab:performance_2dp] summarizes teacher model performance for all experiments---within-dataset, cross-dataset, and Pascal VOC 2012---covering the five selected detection architectures. The results indicate that incorporating informative privileged input substantially improves teacher accuracy, with strict mAP and mAR values approaching 1, demonstrating high reliability. Although the improvement is less pronounced for small objects, reflecting the difficulty of this category, performance for medium and large objects remains consistently strong, suggesting that privileged signals help the model focus on more easily detectable targets. While performance decreases slightly under more challenging conditions, such as cross-dataset generalization and multi-label detection, teacher models still maintain robust accuracy. Overall, Faster R-CNN achieves the highest average mAP, followed closely by RetinaNet and FCOS, whereas SSD and SSDLite exhibit comparatively lower performance.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Table [ref:tab:performance_2dp] summarizes teacher model performance for all experiments---within-dataset, cross-dataset, and Pascal VOC 2012---covering the five selected detection architectures."
+            },
+            {
+              "value": "2012",
+              "context": "Table [ref:tab:performance_2dp] summarizes teacher model performance for all experiments---within-dataset, cross-dataset, and Pascal VOC 2012---covering the five selected detection architectures."
+            },
+            {
+              "value": "1",
+              "context": "The results indicate that incorporating informative privileged input substantially improves teacher accuracy, with strict mAP and mAR values approaching 1, demonstrating high reliability."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "subsection",
+      "title": "Baseline vs. Student Model Comparison",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s019_p001",
+          "text": "Following the teacher model evaluation, we assess the performance of LUPI-trained student models relative to their baseline RGB-only counterparts. Figure [ref:fig:evaluation_radar] presents these comparisons across all datasets and detection architectures. Overall, student models show consistent gains over the baselines, particularly in strict mAP and F1 score metrics. The most substantial improvements are observed in within-dataset UAV litter detection, with smaller yet meaningful gains in cross-dataset evaluations. Faster R-CNN, FCOS, and RetinaNet benefit most from teacher guidance in UAV-based scenarios, whereas SSD and SSDLite exhibit clearer improvements on Pascal VOC. Although relative gains diminish in more demanding tasks---such as multi-label detection and cross-dataset generalization---the results confirm that LUPI effectively enhances student performance across architectures and domains.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s020",
+      "level": "subsection",
+      "title": "The Effect of Balancing the Parameter",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s020_p001",
+          "text": "While the teacher models exhibited high accuracy and the student models consistently outperformed their baselines, it remains important to analyze how varying reliance on teacher guidance affects student learning. This dependency is governed by the parameter , which controls the weight of the teacher’s contribution during knowledge transfer. Experiments were conducted with \\ 0, 0.25, 0.5, 0.75, 1\\ , where = 0 corresponds to the baseline and = 1 to full teacher supervision. Figure [ref:fig:all results] summarizes the results across all datasets and architectures using COCO metrics, with red downward arrows indicating top performance in strict mAP@50--95. Intermediate values of (0.25 and 0.5) generally yield the best performance, balancing learning from ground-truth labels and teacher knowledge, while = 0.75 occasionally performs well and = 1 tends to underperform. These trends are consistent across datasets and models.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Experiments were conducted with \\ 0, 0.25, 0.5, 0.75, 1\\ , where = 0 corresponds to the baseline and = 1 to full teacher supervision."
+            },
+            {
+              "value": "0.25",
+              "context": "Experiments were conducted with \\ 0, 0.25, 0.5, 0.75, 1\\ , where = 0 corresponds to the baseline and = 1 to full teacher supervision."
+            },
+            {
+              "value": "0.5",
+              "context": "Experiments were conducted with \\ 0, 0.25, 0.5, 0.75, 1\\ , where = 0 corresponds to the baseline and = 1 to full teacher supervision."
+            },
+            {
+              "value": "0.75",
+              "context": "Experiments were conducted with \\ 0, 0.25, 0.5, 0.75, 1\\ , where = 0 corresponds to the baseline and = 1 to full teacher supervision."
+            },
+            {
+              "value": "1",
+              "context": "Experiments were conducted with \\ 0, 0.25, 0.5, 0.75, 1\\ , where = 0 corresponds to the baseline and = 1 to full teacher supervision."
+            },
+            {
+              "value": "0",
+              "context": "Experiments were conducted with \\ 0, 0.25, 0.5, 0.75, 1\\ , where = 0 corresponds to the baseline and = 1 to full teacher supervision."
+            },
+            {
+              "value": "1",
+              "context": "Experiments were conducted with \\ 0, 0.25, 0.5, 0.75, 1\\ , where = 0 corresponds to the baseline and = 1 to full teacher supervision."
+            },
+            {
+              "value": "50",
+              "context": "Figure [ref:fig:all results] summarizes the results across all datasets and architectures using COCO metrics, with red downward arrows indicating top performance in strict mAP@50--95."
+            },
+            {
+              "value": "-95",
+              "context": "Figure [ref:fig:all results] summarizes the results across all datasets and architectures using COCO metrics, with red downward arrows indicating top performance in strict mAP@50--95."
+            },
+            {
+              "value": "0.25",
+              "context": "Intermediate values of (0.25 and 0.5) generally yield the best performance, balancing learning from ground-truth labels and teacher knowledge, while = 0.75 occasionally performs well and = 1 tends to underperform."
+            },
+            {
+              "value": "0.5",
+              "context": "Intermediate values of (0.25 and 0.5) generally yield the best performance, balancing learning from ground-truth labels and teacher knowledge, while = 0.75 occasionally performs well and = 1 tends to underperform."
+            },
+            {
+              "value": "0.75",
+              "context": "Intermediate values of (0.25 and 0.5) generally yield the best performance, balancing learning from ground-truth labels and teacher knowledge, while = 0.75 occasionally performs well and = 1 tends to underperform."
+            },
+            {
+              "value": "1",
+              "context": "Intermediate values of (0.25 and 0.5) generally yield the best performance, balancing learning from ground-truth labels and teacher knowledge, while = 0.75 occasionally performs well and = 1 tends to underperform."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p002",
+          "text": "Smaller objects continue to present challenges, showing limited improvement, whereas medium and large objects benefit more significantly, reflecting the richer semantic features transferred from the teacher. It is also observed that SSD and SSDLite perform comparatively worse on certain datasets, consistent with their architectural limitations. In the case of Faster R-CNN, only the Pascal VOC baseline outperformed its student counterpart, likely because the teacher’s additional region proposals introduced ambiguity in supervision limiting the student’s gains, though this difference remains marginal.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s021",
+      "level": "subsection",
+      "title": "Interpretability Analysis",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s021_p001",
+          "text": "To further understand the performance improvements observed in LUPI-trained student models, we performed interpretability analysis using Grad-CAM visualisations on the final backbone layer. Figure [ref:fig:gradcam_journal] shows results for the SODA 1-metre dataset, comparing baseline and student models. The visualisations show that LUPI-trained student models focus sharply on litter objects, producing higher-confidence detections with fewer misclassifications, whereas the baseline model's attention is less concentrated and often highlights irrelevant areas in the background. This targeted attention aligns with the improvements observed in strict mAP and F1 score, indicating that the student models are not only performing better quantitatively but also learning more meaningful and task-relevant feature representations. Similar patterns were observed across the other datasets, though these results are omitted for brevity, indicating that the effect is consistent.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Figure [ref:fig:gradcam_journal] shows results for the SODA 1-metre dataset, comparing baseline and student models."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s022",
+      "level": "subsection",
+      "title": "Performance and Efficiency Analysis",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s022_p001",
+          "text": "While we have consistently shown that the proposed LUPI-based object detection approach improves accuracy, one might question whether these results come at a substantial computational cost. A primary limitation is the increased training time, as both a teacher and a student model must be trained, effectively doubling the workload, as shown in Figure [ref:fig:pascal_voc_training_time]. However, inference is typically performed far more frequently than training in practical deployments. Table [ref:tab:model_configs_pascal_voc] shows that the baseline and LUPI-trained student models are nearly identical in size, number of parameters, GFLOPS, and FPS, with only minor variations in speed that were consistent across multiple runs. This demonstrates that while training requires more time, inference speed, model size, and efficiency remain unaffected, ensuring that the improved accuracy of LUPI-trained students can be fully utilised in deployment. For brevity, only Pascal VOC 2012 results are shown, though similar trends were observed across other datasets.",
+          "numbers": [
+            {
+              "value": "2012",
+              "context": "For brevity, only Pascal VOC 2012 results are shown, though similar trends were observed across other datasets."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s022_t001",
+          "caption": "Runtime comparison of baseline and student models on Pascal VOC 2012, showing model type, size, parameters, GFLOPS, and FPS. Performance improvements for students come with no additional inference cost.",
+          "label": "tab:model_configs_pascal_voc",
+          "raw_latex": "\\begin{table}[ht]\n    \\centering\n    \\caption{Runtime comparison of baseline and student models on Pascal VOC 2012, showing model type, size, parameters, GFLOPS, and FPS. Performance improvements for students come with no additional inference cost.}\n     \\begin{adjustbox}{width=\\columnwidth}\n    \\begin{tabular}{llcccc}\n        \\toprule\n        \\textbf{Model} & \\textbf{Type} & \\textbf{Size (MB)} & \\textbf{Parameters (M)} & \\textbf{GFLOPS} & \\textbf{FPS} \\\\\n        \\midrule\n        \\multirow{5}{*}{\\textbf{Baseline}} \n            & RetinaNet     & 124.22 & 32.56 & 265.10 & 39.74 \\\\\n            & FCOS          & 122.48 & 32.11 & 252.94 & 39.55 \\\\\n            & Faster R-CNN  & 157.92 & 41.40 & 268.75 & 30.66 \\\\\n            & SSD           & 100.27 & 26.29 & 62.94 & 67.44 \\\\\n            & SSDLite       & 9.42   & 2.47 & 0.95 & 36.74 \\\\\n        \\midrule\n        \\multirow{5}{*}{\\textbf{Student}} \n            & RetinaNet     & 124.22 & 32.56 & 265.10 & 38.00 \\\\\n            & FCOS          & 122.48 & 32.11 & 252.94 & 34.65 \\\\\n            & Faster R-CNN  & 157.92 & 41.40 & 268.75 & 30.39 \\\\\n            & SSD           & 100.27 & 26.29 & 62.94 & 67.67 \\\\\n            & SSDLite       & 9.42   & 2.47 & 0.95 & 36.75 \\\\\n        \\bottomrule\n    \\end{tabular}\n    \\end{adjustbox}\n    \\label{tab:model_configs_pascal_voc}\n\\end{table}",
+          "table_text": "caption: Runtime comparison of baseline and student models on Pascal VOC 2012, showing model type, size, parameters, GFLOPS, and FPS. Performance improvements for students come with no additional inference cost.\nModel | Type | Size (MB) | Parameters (M) | GFLOPS | FPS\n5 * Baseline | RetinaNet | 124.22 | 32.56 | 265.10 | 39.74\nFCOS | 122.48 | 32.11 | 252.94 | 39.55\nFaster R-CNN | 157.92 | 41.40 | 268.75 | 30.66\nSSD | 100.27 | 26.29 | 62.94 | 67.44\nSSDLite | 9.42 | 2.47 | 0.95 | 36.74\n5 * Student | RetinaNet | 124.22 | 32.56 | 265.10 | 38.00\nFCOS | 122.48 | 32.11 | 252.94 | 34.65\nFaster R-CNN | 157.92 | 41.40 | 268.75 | 30.39\nSSD | 100.27 | 26.29 | 62.94 | 67.67\nSSDLite | 9.42 | 2.47 | 0.95 | 36.75",
+          "rows": [
+            [
+              "Model",
+              "Type",
+              "Size (MB)",
+              "Parameters (M)",
+              "GFLOPS",
+              "FPS"
+            ],
+            [
+              "5 * Baseline",
+              "RetinaNet",
+              "124.22",
+              "32.56",
+              "265.10",
+              "39.74"
+            ],
+            [
+              "FCOS",
+              "122.48",
+              "32.11",
+              "252.94",
+              "39.55"
+            ],
+            [
+              "Faster R-CNN",
+              "157.92",
+              "41.40",
+              "268.75",
+              "30.66"
+            ],
+            [
+              "SSD",
+              "100.27",
+              "26.29",
+              "62.94",
+              "67.44"
+            ],
+            [
+              "SSDLite",
+              "9.42",
+              "2.47",
+              "0.95",
+              "36.74"
+            ],
+            [
+              "5 * Student",
+              "RetinaNet",
+              "124.22",
+              "32.56",
+              "265.10",
+              "38.00"
+            ],
+            [
+              "FCOS",
+              "122.48",
+              "32.11",
+              "252.94",
+              "34.65"
+            ],
+            [
+              "Faster R-CNN",
+              "157.92",
+              "41.40",
+              "268.75",
+              "30.39"
+            ],
+            [
+              "SSD",
+              "100.27",
+              "26.29",
+              "62.94",
+              "67.67"
+            ],
+            [
+              "SSDLite",
+              "9.42",
+              "2.47",
+              "0.95",
+              "36.75"
+            ]
+          ],
+          "numbers": [
+            "2012",
+            "5",
+            "124.22",
+            "32.56",
+            "265.10",
+            "39.74",
+            "122.48",
+            "32.11",
+            "252.94",
+            "39.55",
+            "157.92",
+            "41.40",
+            "268.75",
+            "30.66",
+            "100.27",
+            "26.29",
+            "62.94",
+            "67.44",
+            "9.42",
+            "2.47",
+            "0.95",
+            "36.74",
+            "5",
+            "124.22",
+            "32.56",
+            "265.10",
+            "38.00",
+            "122.48",
+            "32.11",
+            "252.94",
+            "34.65",
+            "157.92",
+            "41.40",
+            "268.75",
+            "30.39",
+            "100.27",
+            "26.29",
+            "62.94",
+            "67.67",
+            "9.42",
+            "2.47",
+            "0.95",
+            "36.75"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s023",
+      "level": "subsection",
+      "title": "Discussion",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s023_p001",
+          "text": "Object detection is a multifaceted problem, as different architectures handle localisation and classification in distinct ways. Two-stage detectors with region proposal networks and feature pyramids leverage spatial and semantic cues, while single-stage models with auxiliary layers or lightweight designs depend more on end-to-end feature extraction, affecting how they respond to additional guidance. Across our experiments, integrating privileged information through the LUPI framework consistently improved student learning, although the magnitude and nature of these improvements varied across models and datasets. Faster R-CNN, FCOS, and RetinaNet were more effective in UAV litter detection, reflecting their ability to utilise spatial context, while SSD and SSDLite performed comparatively better on Pascal VOC tasks, highlighting differences in feature aggregation and receptive fields. Ablation studies show that moderate teacher weighting supports student learning by balancing reliance on ground-truth supervision with teacher guidance, whereas excessive dependence can occasionally confuse the student in complex multi-label scenarios. Grad-CAM visualisations indicate that LUPI-trained students focus more sharply on relevant objects, producing more discriminative and semantically coherent representations, while baseline models show more diffuse attention. Importantly, these improvements are achieved with minimal architectural changes, demonstrating that the framework complements the intrinsic characteristics of each model, and inference speed and efficiency remain consistent. Overall, the results illustrate a nuanced interaction between architecture, dataset characteristics, and teacher guidance, emphasising that the benefits of privileged information depend on both model design and task complexity, with LUPI serving as an augmenter of the capabilities already present in the underlying model.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s024",
+      "level": "section",
+      "title": "Practical Applications",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s024_p001",
+          "text": "The LUPI paradigm within object detection, as presented in this study, can be applied to a wide range of object detection and geolocation systems and is especially well-suited for lightweight deployment. By leveraging compact models, it reduces inference costs while maintaining high accuracy, enabling efficient processing even on resource-constrained platforms. This makes the approach suitable for real-world applications that demand fast, reliable, and consistent detection, such as UAV monitoring, traffic analysis, and surveillance systems, where both speed and precision are critical.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s025",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s025_p001",
+          "text": "This study investigated the LUPI paradigm within object detection through an extensive series of experiments across multiple architectures and datasets, evaluated using strict COCO metrics. The results consistently demonstrate that incorporating privileged information during training enhances detection accuracy, improving accuracy without increasing model depth, parameter count, or inference time. The student models trained under this paradigm remained identical to their baseline counterparts in architecture and efficiency, yet achieved higher accuracy through the use of additional teacher guidance during training.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s025_p002",
+          "text": "Some limitations remain. The generation of privileged information can be affected by overlapping objects of the same category, occlusions from larger bounding boxes, and limited color differentiation within mask representations. Moreover, the need to train both a teacher and a student model introduces a longer training phase compared to conventional single-model setups.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s025_p003",
+          "text": "Future avenues extending this work include the integration of the approach with more recent detection architectures such as YOLOv12 and RF-DETR , the exploration of richer and more diverse forms of privileged information such as semantic maps or attention-based cues, and the adaptation of the framework to related tasks like object segmentation. Overall, the findings of this study reaffirm that LUPI provides a practical and effective strategy for enhancing object detection performance in computationally constrained environments, maintaining identical inference efficiency while achieving higher accuracy.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Future avenues extending this work include the integration of the approach with more recent detection architectures such as YOLOv12 and RF-DETR , the exploration of richer and more diverse forms of privileged information such as semantic maps or attention-based cues, and the adaptation of the framework to related tasks like object segmentation."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s025_p004",
+          "text": "IEEEbiography [ Authors/Author_Image.jpg ] Matthias Bartolo received the B.Sc. IT degree (Hons.) in Artificial Intelligence from the University of Malta with First Class Honours, ranking first in his cohort, and was recognised on the Dean’s List for outstanding academic achievement. He subsequently obtained the M.Sc. degree from the University of Malta. His research interests include computer vision, applied machine learning, and the development of AI solutions that assist and support people. He has contributed to several research projects and peer-reviewed publications. In addition, Matthias is actively involved in voluntary initiatives, reflecting a strong commitment to applying his technical expertise in the service of others. IEEEbiography",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s025_p005",
+          "text": "IEEEbiography [ Authors/dylan.jpg ] Dylan Seychell (Senior Member, IEEE) received his BSc IT (Hons), M.SC. and Ph.D. degrees in computer vision from the University of Malta, Msida, Malta. He is currently a Resident Academic and Senior Lecturer in the Department of Artificial Intelligence at the University of Malta. His research interests include computer vision, applied machine learning, and remote sensing, with a focus on deploying AI systems in operational environments. Dr Seychell serves as the Principal Investigator for several nationally funded research projects focusing on environmental sustainability and media integrity. He is also a Technical Expert with the Malta Digital Innovation Authority (MDIA). IEEEbiography",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s025_p006",
+          "text": "IEEEbiography [ Authors/Gabriel.jpeg ] Gabriel Hili received his M.Sc. degree in applied computer vision in the context of news media from the University of Malta. He is currently a researcher at the University of Malta, where he works on a collaborative research project with the Government of Malta’s Cleansing and Maintenance Division. His research interests include computer vision and language technologies, with a focus on the practical application of AI in public infrastructure and media. Mr Hili also contributes to the academic curriculum by assisting senior faculty in the delivery of lectures and the development of teaching materials. IEEEbiography",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s025_p007",
+          "text": "IEEEbiography [ Authors/Prof_Matthew_Montebello.jpg ] Matthew Montebello (Senior Member, IEEE) is an academic and researcher at the University of Malta with over 35 years of experience in higher education. He holds doctorates in Computer Science and Education, with research expertise in personalisation, artificial intelligence, and digital education. His work focuses on AI in higher education, generative AI, ePortfolios, and ethical, human-centred educational technologies. He has led and coordinated multiple nationally and internationally funded projects, published with leading academic publishers, and received awards for innovation and research. He is actively involved in curriculum design, doctoral supervision, and institutional AI strategy. IEEEbiography",
+          "numbers": [
+            {
+              "value": "35",
+              "context": "IEEEbiography [ Authors/Prof_Matthew_Montebello.jpg ] Matthew Montebello (Senior Member, IEEE) is an academic and researcher at the University of Malta with over 35 years of experience in higher education."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s025_p008",
+          "text": "IEEEbiography [ Authors/Carl.jpg ] Carl James Debono (Senior Member, IEEE) received the B.Eng. degree (Hons.) in electrical engineering from the University of Malta, Malta, in 1997, and the Ph.D. degree in electronics and computer engineering from the University of Pavia, Italy, in 2000. From 1997 to 2001, he was a Research Engineer in the area of Integrated Circuit Design at the University of Malta. In 2001, he was appointed Lecturer with the Department of Communications and Computer Engineering, University of Malta, where he is currently a Professor. He currently serves as the Dean of the Faculty of Information and Communication Technology, University of Malta. Prof. Debono has participated in a number of local and European research projects in the area of communication systems and image/video processing. His research interests include multiview video coding, resilient multimedia transmission, and computer vision. IEEEbiography",
+          "numbers": [
+            {
+              "value": "1997",
+              "context": "degree (Hons.) in electrical engineering from the University of Malta, Malta, in 1997, and the Ph.D."
+            },
+            {
+              "value": "2000",
+              "context": "degree in electronics and computer engineering from the University of Pavia, Italy, in 2000."
+            },
+            {
+              "value": "1997",
+              "context": "From 1997 to 2001, he was a Research Engineer in the area of Integrated Circuit Design at the University of Malta."
+            },
+            {
+              "value": "2001",
+              "context": "From 1997 to 2001, he was a Research Engineer in the area of Integrated Circuit Design at the University of Malta."
+            },
+            {
+              "value": "2001",
+              "context": "In 2001, he was appointed Lecturer with the Department of Communications and Computer Engineering, University of Malta, where he is currently a Professor."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s025_p009",
+          "text": "IEEEbiography [ -90 Authors/IMG_3751.jpg ] Saviour Formosa is a senior academic at the University of Malta and consultant to national and international public-sector entities. Formerly Head of the Department of Criminology (2016–2020), he holds a PhD in spatio-temporal environmental criminology, an MSc in GIS, and a BA(Hons) in Sociology. His research focuses on spatio-temporal analysis, 3D scene reconstruction, advanced scanning technologies, and safety and security. He has acquired and led major EU and national projects including InMotion, SIntegraM, and SpatialTRAIN, securing over €80 million in funding. He directs immersive and digital-twin research through the Immersion Lab at the University of Malta. IEEEbiography",
+          "numbers": [
+            {
+              "value": "-90",
+              "context": "IEEEbiography [ -90 Authors/IMG_3751.jpg ] Saviour Formosa is a senior academic at the University of Malta and consultant to national and international public-sector entities."
+            },
+            {
+              "value": "3751",
+              "context": "IEEEbiography [ -90 Authors/IMG_3751.jpg ] Saviour Formosa is a senior academic at the University of Malta and consultant to national and international public-sector entities."
+            },
+            {
+              "value": "2016",
+              "context": "Formerly Head of the Department of Criminology (2016–2020), he holds a PhD in spatio-temporal environmental criminology, an MSc in GIS, and a BA(Hons) in Sociology."
+            },
+            {
+              "value": "2020",
+              "context": "Formerly Head of the Department of Criminology (2016–2020), he holds a PhD in spatio-temporal environmental criminology, an MSc in GIS, and a BA(Hons) in Sociology."
+            },
+            {
+              "value": "3",
+              "context": "His research focuses on spatio-temporal analysis, 3D scene reconstruction, advanced scanning technologies, and safety and security."
+            },
+            {
+              "value": "80",
+              "context": "He has acquired and led major EU and national projects including InMotion, SIntegraM, and SpatialTRAIN, securing over €80 million in funding."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s025_p010",
+          "text": "IEEEbiography [ Authors/km.jpeg ] Konstantinos Makantasis (Member, IEEE) received the Diploma, M.Sc., and Ph.D. degrees in computer engineering from the Technical University of Crete. He is a Lecturer with the Department of AI, University of Malta. He received the prestigious MSCA IF Widening Fellowship, to work on tensor-based machine learning methods for affect modeling. He has more than 80 publications in international journals and conferences on computer vision, signal and image processing, and machine learning. He is mostly involved and interested in computer vision, machine learning/pattern recognition, and probabilistic programming. IEEEbiography",
+          "numbers": [
+            {
+              "value": "80",
+              "context": "He has more than 80 publications in international journals and conferences on computer vision, signal and image processing, and machine learning."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s012",
+    "s013",
+    "s014",
+    "s015",
+    "s016",
+    "s017",
+    "s018",
+    "s019",
+    "s020",
+    "s021",
+    "s022",
+    "s023"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 25,
+    "result_section_count": 12,
+    "paragraph_count": 63,
+    "table_count": 2,
+    "equation_count": 8,
+    "number_mention_count": 75
+  }
+}

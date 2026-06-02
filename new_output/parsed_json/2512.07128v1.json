@@ -1,0 +1,3219 @@
+{
+  "paper_id": "2512.07128v1",
+  "metadata": {
+    "arxiv_id": "2512.07128v1",
+    "title": "MulCLIP: A Multi-level Alignment Framework for Enhancing Fine-grained Long-context CLIP",
+    "authors": [
+      "Chau Truong",
+      "Hieu Ta Quang",
+      "Dung D. Le"
+    ],
+    "published": "2025-12-08T03:23:41Z",
+    "updated": "2025-12-08T03:23:41Z",
+    "summary": "Vision-language models like CLIP show impressive ability to align images and text, but their training on short, concise captions makes them struggle with lengthy, detailed descriptions. Recent advances mitigate this challenge by leveraging region-proposal information to map visual regions with corresponding sentences from lengthy captions, yet incurring notable deployment costs. We introduce MulCLIP, a novel end-to-end multi-level alignment framework that bridges natural long-text structures with image components. MulCLIP first preserves global contrastive alignment between images and both summary and long captions, while extending positional embeddings for longer text sequences. To further enhance fine-grained understanding, we propose two novel strategies: (1) a token reconstruction alignment over locally calibrated features to strengthen semantic connections between words and image patches, and (2) a subcaption-aggregated patch alignment that automatically extracts and aggregates context-rich patches for each subcaption. Experimental results across diverse benchmarks demonstrate our method consistently improves downstream performance, while ablation studies confirm its multi-scale alignment is the key factor driving better fine-grained capability than region-proposal-assisted approaches, making it particularly suitable for diverse real-world applications.",
+    "categories": [
+      "cs.CV"
+    ],
+    "primary_category": "cs.CV",
+    "pdf_url": "https://arxiv.org/pdf/2512.07128v1",
+    "abs_url": "https://arxiv.org/abs/2512.07128v1",
+    "source_url": "https://arxiv.org/e-print/2512.07128",
+    "matched_query": "cat:cs.CV AND all:\"mAP\" AND all:\"ablation study\"",
+    "candidate_score": 7,
+    "matched_keywords": [
+      "ablation",
+      "map",
+      "results",
+      "table"
+    ]
+  },
+  "source_archive": "paper_collection/source/2512.07128v1.tar.gz",
+  "main_tex": "main.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Efforts to bridge the alignment gap between visual and linguistic modalities have prominently highlighted the CLIP model , a multimodal embedding framework trained via contrastive learning on more than 400 million image–text pairs. CLIP effectively maps visual and textual inputs into a shared representation space, showcasing impressive zero-shot generalization across a wide range of downstream tasks including image retrieval, visual question answering, and image captioning. Despite CLIP’s strong generalization ability, it remains limited in fine-grained understanding, particularly in recognizing object attributes and their relationships . This stems from two key factors: (i) although CLIP’s text encoder can process up to 77 tokens, the model is predominantly trained on short, generic captions that emphasize high-level semantics and lack detailed descriptions; and (ii) it performs global alignment between full images and texts, making it difficult to associate localized visual regions with specific textual components. These constraints hinder the model’s ability to handle complex scenes and long-form descriptions, where nuanced alignment is essential.",
+          "numbers": [
+            {
+              "value": "400",
+              "context": "Efforts to bridge the alignment gap between visual and linguistic modalities have prominently highlighted the CLIP model , a multimodal embedding framework trained via contrastive learning on more than 400 million image–text pairs."
+            },
+            {
+              "value": "77",
+              "context": "This stems from two key factors: (i) although CLIP’s text encoder can process up to 77 tokens, the model is predominantly trained on short, generic captions that emphasize high-level semantics and lack detailed descriptions; and (ii) it performs global alignment between full images and texts, making it difficult to associate localized visual regions with specific textual components."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "To address this issue, LongCLIP extends CLIP’s capacity for long‑text modeling by modifying its positional encodings, enabling the model to process longer sequences without disrupting the alignment learned from pre-trained CLIP weights. While effective, it still operates at a global representation level and fail to capture the fine-grained correspondences that naturally arise in detailed descriptions. FineLIP narrows this gap by introducing specialized token‑alignment mechanisms between image embeddings and long text embeddings. However, it focuses solely on long captions, overlooking the semantically rich short phrases describing specific image regions . In addition, training with only long caption leads to degradation in understanding short text, as demonstrated in prior findings of .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "GOAL tackles both long and short captions with a global–local alignment framework. While it achieves strong fine-grained results and maintains solid zero-shot performance, it relies heavily on external segmentation tools (e.g., SAM ) and post-hoc filtering, adding computation and limiting deployment flexibility. Likewise, FG-CLIP focuses on fine-grained pre-training on large-scale data, leveraging YOLO-World region proposals and hard-negative mining. As summarized in Table [ref:tab:model_features], these approaches differ in the textual granularities they align with image features and in their reliance on region-based modules to locate fine-grained visual components.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "In this paper, we introduce MulCLIP, a simple yet effective adaptation framework for multi-level image–long text alignment. Unlike existing approaches that focus at most two granularities or region proposals and filtering, MulCLIP employ token reconstruction and sub-aggregated patch mechanism on top of semantic features to further refine them while jointly modeling (i) global-to-global relationships between full images and corresponding long and summary short captions, (ii) local-to-local correspondences between image patches and word embeddings, and (iii) sub-caption-to-image-patches alignments, enabling richer and more precise cross-modal understanding. Our main contributions are summarized as follows:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "We propose a unified multi-level alignment framework that bridges the gap between long-form descriptions and complex visual content at different scales. We conduct comprehensive experiments on cross-modal retrieval and fine-grained understanding benchmarks with varying text lengths, showing that MulCLIP consistently outperforms leading adaptation methods across these settings. We provide extensive ablations and fine-grained analysis to elucidate the impact of each component in our framework, highlighting the advantages of our approach for fine-grained multimodal understanding.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s001_t001",
+          "caption": "Comparison of components aligned with image features across methods.",
+          "label": "tab:model_features",
+          "raw_latex": "\\begin{table}[t]\n\t\t\\centering\n\t\t\\vspace{-10pt}\n\t\t\\resizebox{0.8\\linewidth}{!}{\n\t\t\t\\begin{tabular}{ c|c|c|c|c }\n\t\t\t\t\\toprule\n\t\t\t\t\\textbf{Long-text Tuning Methods}  &  \\textbf{Long Caption}  &  \\textbf{Short Caption} & \\textbf{Word} & \\textbf{Region-Proposal-Assisted} \\\\\n\t\t\t\t\\midrule\n\t\t\t\tLongCLIP\\cite{refLongCLIP} &\\cmark  &  \\cmark & \\xmark & \\xmark \\\\\n\t\t\t\tFineLIP \\cite{refFineLIP} &\\cmark  &  \\xmark & \\cmark & \\xmark \\\\\n\t\t\t\tGOAL \\cite{refGOAL} &  \\cmark & \\cmark & \\xmark & \\cmark \\\\\n\t\t\t\tFG-CLIP\\citep{refFG_CLIP} & \\cmark  & \\cmark & \\xmark & \\cmark \\\\\n\t\t\t\t\\midrule\n\t\t\t\t\\textbf{MulCLIP (ours)}    & \\cmark  & \\cmark & \\cmark & \\xmark \\\\\n\t\t\t\t\\bottomrule\n\t\t\\end{tabular}}\n\t\t\\caption{\\textbf{Comparison of components aligned with image features across methods.}}\n\t\t\\label{tab:model_features}\n\t\t\\vspace{-10pt}\n\t\\end{table}",
+          "table_text": "caption: Comparison of components aligned with image features across methods.\nLong-text Tuning Methods | Long Caption | Short Caption | Word | Region-Proposal-Assisted\nLongCLIP\nFineLIP\nGOAL\nFG-CLIP\nMulCLIP (ours)",
+          "rows": [
+            [
+              "Long-text Tuning Methods",
+              "Long Caption",
+              "Short Caption",
+              "Word",
+              "Region-Proposal-Assisted"
+            ],
+            [
+              "LongCLIP"
+            ],
+            [
+              "FineLIP"
+            ],
+            [
+              "GOAL"
+            ],
+            [
+              "FG-CLIP"
+            ],
+            [
+              "MulCLIP (ours)"
+            ]
+          ],
+          "numbers": [
+            "-10",
+            "0.8",
+            "-10"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Related Work",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "Vision-Language Models (VLMs). Contrastive learning has established itself as a leading paradigm for multimodal pre-training, significantly advancing the field of image-text alignment. The pioneering work of CLIP , employing a dual-encoder architecture trained contrastively on approximately 400 million image–caption pairs, demonstrates robust zero-shot transfer capabilities across various downstream tasks such as open-vocabulary recognition, object detection, and semantic segmentation. Moreover, CLIP has become an essential component in numerous generative vision–language systems, including multimodal language models like LLaVA and diffusion models . Following CLIP success, the next VLM foundation models train on hundred million to billions image-text pairs dataset and this trend also propagates into domain-specific VLMs, such as medical imaging application . However, these models typically rely on short, broad image descriptions as captions, causing them to miss crucial local-level detailed information.",
+          "numbers": [
+            {
+              "value": "400",
+              "context": "The pioneering work of CLIP , employing a dual-encoder architecture trained contrastively on approximately 400 million image–caption pairs, demonstrates robust zero-shot transfer capabilities across various downstream tasks such as open-vocabulary recognition, object detection, and semantic segmentation."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p002",
+          "text": "Fine-grained understanding in VLMs. To address these limitations, recent work has shifted towards fine-grained attributes in long text. Some approaches integrate the inherent short descriptions from synthetic long text to vision-language models and retrained it from scratch , but this forfeits the rich knowledge of pre-trained models like CLIP, demands large-scale data and computation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p003",
+          "text": "An alternative, more efficient approach involves fine-tuning existing pre-trained CLIP model. Early works , highlight token-level alignment between image patches and text word embeddings, pushing the boundaries of fine-grained image–text understanding. In an emerged direction, LongCLIP or TULIP extends the token capacity of CLIP's text encoder, enabling it to process and represent longer, more descriptive captions. In addition, several dense, detailed image-caption datasets such as DCI and DOCCI have been introduced, leveraging large vision–language models (LVLMs) to generate fine-grained sub-captions that describe local visual details. As shown in Fig. [ref:fig:MulCLIP], these benchmarks form a natural hierarchy of textual granularity that our framework is designed to exploit.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p004",
+          "text": "Recent methods, including GOAL and FG-CLIP , exploit these annotations by employing external segmentation tools for explicit region-level alignment. Specifically, GOAL uses SAM to segment images and matches sub-captions with relevant regions via CLIP-based filtering. It then jointly aligns both the full and segmented images with long and sub-captions via unified learning objectives. FG-CLIP adopts a two-stage training strategy: in the first stage, it finetuned on billions pairs to adapt a dual-head CLIP on long and short captions; in the second, it continues training on millions of hard negative caption–image pairs and incorporates grounding information from YOLO to achieve finer-grained understanding. FineLIP adopt refinement modules for both CLIP branches followed by cross-modal late interaction to achieve better alignment between image and long text tokens. However, all of these approaches are either non-unified or address at most two granularities, leaving the gap of unified and effective alignment strategy for fine-grained long-context learning.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "section",
+      "title": "Method",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Global-level Alignment.",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "MulCLIP aligns images with both summary short and long captions at global level by leveraging the global token embeddings produced by respective visual and textual encoders. To handle text sequences longer than CLIP’s standard 77 token limit, we adopt LongCLIP’s positional embedding interpolation strategy in our text encoder. This adjustment allows longer text inputs while minimizing disruptions to the strong crossmodal alignment achieved in the pretrained CLIP.",
+          "numbers": [
+            {
+              "value": "77",
+              "context": "To handle text sequences longer than CLIP’s standard 77 token limit, we adopt LongCLIP’s positional embedding interpolation strategy in our text encoder."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "Formally, consider a CLIP-style vision–language model \\( f = (f_v, f^h_v, f_t, f^h_t) \\), where \\(f_v\\) and \\(f_t\\) denote image and text backbone modules respectively, and \\(f^h_v\\) and \\(f^h_t\\) represent corresponding projection heads mapping embeddings to a shared \\(d\\)-dimensional space. Given an image \\(I\\) and its associated long-form caption \\(T_ long \\), we first segment \\(T_ long \\) into \\(M\\) sentence-level subcaptions \\(\\ T_ sub ^ i \\ _ i=1 ^ M \\). We then extract the image’s global and local features using \\(f_v\\) and project them using \\(f^h_v\\):",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Given an image \\(I\\) and its associated long-form caption \\(T_ long \\), we first segment \\(T_ long \\) into \\(M\\) sentence-level subcaptions \\(\\ T_ sub ^ i \\ _ i=1 ^ M \\)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p003",
+          "text": "where \\(v_ cls R ^ d \\) denoted the global [CLS] embedding of an image and \\(v_ loc R ^ P d \\) are \\(P\\) patch local embeddings.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p004",
+          "text": "Similarly, text embeddings are obtained from the text encoder:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p005",
+          "text": "where \\(t^ long _ eot R ^ d \\) and \\(t^ long _ loc R ^ K d \\) denoted the global [EOT] and K local embeddings of long text, while \\( t^ sub _ eot = \\ t_ eot, i ^ sub \\ _ i=1 ^ M R ^ M d \\) denoted the global embeddings of \\(M\\) subcaptions.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "where \\(t^ long _ eot R ^ d \\) and \\(t^ long _ loc R ^ K d \\) denoted the global [EOT] and K local embeddings of long text, while \\( t^ sub _ eot = \\ t_ eot, i ^ sub \\ _ i=1 ^ M R ^ M d \\) denoted the global embeddings of \\(M\\) subcaptions."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p006",
+          "text": "During training, every image is paired with a short summary caption and a longer detailed caption. Modern long-text augmentation pipelines commonly expand raw summary captions or generate full descriptions with LVLMs. Typically, the first sentence t^ sub _ eot, 1 (or t^ short _ eot ) of such a generated caption serves as the summary. To exploit this hierarchical structure,we define the global objective as:",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Typically, the first sentence t^ sub _ eot, 1 (or t^ short _ eot ) of such a generated caption serves as the summary."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p007",
+          "text": "where \\( L ^ batch _ contrast \\) is a batch-level contrastive loss.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s004_e001",
+          "raw_latex": "\\begin{equation}\n\t\t\\left[v_{cls},\\;v_{loc} \\right] = f^h_v(f_v(I)) \\in \\mathbb{R}^{(P+1) \\times d},\n\t\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s004_e002",
+          "raw_latex": "\\begin{align}\n\t\t\\left[ t^{long}_{eot},\\; t^{long}_{loc} \\right]\n\t\t&= f^h_t\\!\\left(f_t(T_{long})\\right)\n\t\t\\in \\mathbb{R}^{(N+1) \\times d}, &\\quad\n\t\t\\left[ \\{t_{eot, \\text{i}}^{\\text{sub}}\\}_{i=1}^{M},\\; \\_ \\right]\n\t\t&= f^h_t\\!\\left(f_t\\!\\left( \\{T_{\\text{sub}}^{i}\\}_{i=1}^{M} \\right)\\right)\n\t\t\\in \\mathbb{R}^{M \\times d}.\n\t\t\\label{eq:sub_embedding}\n\t\\end{align}",
+          "numbers": [
+            "1",
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s004_e003",
+          "raw_latex": "\\begin{equation}\n\t\t\\mathcal{L}_{\\text{global}} \n\t\t= \\mathcal{L}^{\\text{batch}}_{\\text{contrast}}(v_{cls},\\; t^{long}_{eot}) \n\t\t+ \\tfrac{1}{2}\\,\\mathcal{L}^{\\text{batch}}_{\\text{contrast}}(v_{cls},\\; t^{short}_{eot})\n\t\\end{equation}",
+          "numbers": [
+            "1",
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Fine-grained Cross-modal Alignment",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "Local Token Calibration. In dense and highly-aligned image-text pairs, redundancy and ambiguity frequently occur in both local image patches and local text tokens. On the image side, as shown in previous works , a large number of local patches generated by vision transformers are either redundant or ambiguous, often corresponding to non-salient backgrounds, repeated structures or regions lacking clear semantic content. Similarly, token embeddings from lengthy captions can be repetitive or weakly informative, which dilutes the effectiveness of cross-modal alignment. To mitigate these issues, we adopt aggregation network , as adaptive calibration mechanism for both visual and textual local embeddings. Specifically, given an input sequence of \\(N\\) tokens, each with dimension \\(d\\), we denote the input as \\(X R ^ N d \\). The aggregated output \\(X' R ^ N' d \\) is computed as:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "where \\(W_k R ^ d d_k \\) and \\(W_q R ^ N' d_k \\) are learnable projection matrices (\\( d_k< d\\)), which \\(N'/N=0.5\\) by default, \\( ( )\\) is a non-linear activation GELU , and \\( \\) is a learnable temperature parameter. We apply calibration modules independently to visual patches \\(v_ loc R ^ P d \\) and local long caption tokens \\(t^ long _ loc R ^ K d \\), yielding refined patches \\(v'=\\ v _i\\ ^ rP _ i=1 \\! \\! R ^ rP d \\) and refined words \\(t'=\\ t _i\\ ^ rK _ i=1 \\! \\! R ^ rK d \\).",
+          "numbers": [
+            {
+              "value": "0.5",
+              "context": "where \\(W_k R ^ d d_k \\) and \\(W_q R ^ N' d_k \\) are learnable projection matrices (\\( d_k< d\\)), which \\(N'/N=0.5\\) by default, \\( ( )\\) is a non-linear activation GELU , and \\( \\) is a learnable temperature parameter."
+            },
+            {
+              "value": "1",
+              "context": "We apply calibration modules independently to visual patches \\(v_ loc R ^ P d \\) and local long caption tokens \\(t^ long _ loc R ^ K d \\), yielding refined patches \\(v'=\\ v _i\\ ^ rP _ i=1 \\!"
+            },
+            {
+              "value": "1",
+              "context": "R ^ rP d \\) and refined words \\(t'=\\ t _i\\ ^ rK _ i=1 \\!"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p003",
+          "text": "To further leverage these semantic tokens for fine‑grained matching, we propose two complementary alignment strategies: token reconstruction alignment and subcaption–aggregated patch alignment that operate on top of them.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p004",
+          "text": "Token Reconstruction Alignment. To align semantic words with their corresponding visual patches, we use the reduced sequences \\(v^ \\) and \\(t^ \\) as queries in a bidirectional dot-product attention:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p005",
+          "text": "These matrices select, for every image patch, the most relevant text token and vice‑versa, yielding cross‑modal reconstructions \\(V^ R ^ (rP) d \\) and \\(T^ R ^ (rK) d \\) :",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p006",
+          "text": "We introduce a self-sample alignment objective that applies two contrastive terms, one for images and one for text, to make every refined token consistent with its cross-modal reconstruction. Specifically, we impose contrastive losses for each token within the same sample; therefore, no cross-sample negatives are needed. This considerably reduced computation and memory costs over aligning patch-words pairs across a batch:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p007",
+          "text": "The final Word-Patch Reconstruction (WPR) objective is simply the sum:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p008",
+          "text": "which enforces mutual, token-wise agreement across modalities.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p009",
+          "text": "Subcaption- Aggregated Patch Alignment. Descriptive captions from curated long-text image datasets typically consist of multiple sentence-level subcaptions, each can describe local image regions. To explicitly align these subcaptions with corresponding visual content, we obtain each subcaption embedding \\(t_ eot, i ^ sub R ^ 1 d \\) from Eq.[ref:eq:sub_embedding] and associate them with the aggregated visual representation from the refined local embeddings \\(v' \\! R ^ rP d \\). Specifically, we use attention weights derived from dot-product similarity between each subcaption embedding and the visual patches:",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "To explicitly align these subcaptions with corresponding visual content, we obtain each subcaption embedding \\(t_ eot, i ^ sub R ^ 1 d \\) from Eq.[ref:eq:sub_embedding] and associate them with the aggregated visual representation from the refined local embeddings \\(v' \\!"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p010",
+          "text": "We then impose a Subcaption-Aggregated Patch (SAP) objective that applies a contrastive loss between each subcaption embedding and its aggregated visual representation:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p011",
+          "text": "Overall Alignment Objective. To enable robust and comprehensive vision–language alignment, we jointly optimize three complementary objectives:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p012",
+          "text": "where _W and _S are hyperparameters set to 1, so that each loss term operates on a similar scale. We employ a sigmoid-based constrastive loss as the main objective for all L ^ batch _ contrast terms.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "where _W and _S are hyperparameters set to 1, so that each loss term operates on a similar scale."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s005_e001",
+          "raw_latex": "\\begin{align}\n\t\tX'=\\mathrm{SoftMax}\\!\\Bigl(\\frac{W_q\\,\\sigma(XW_k)^\\top}{\\tau}\\Bigr)X,\n\t\\end{align}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s005_e002",
+          "raw_latex": "\\begin{align}\n\t\tA_{v \\to t} &= \\mathrm{SoftMax}\\!\\Bigl(\\frac{v^{\\prime}\\,(t^{\\prime})^\\top}{\\sqrt{d}}\\Bigr), \n\t\t&\\quad \n\t\tA_{t \\to v} &= \\mathrm{SoftMax}\\!\\Bigl(\\frac{t^{\\prime}\\,(v^{\\prime})^\\top}{\\sqrt{d}}\\Bigr)\n\t\\end{align}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s005_e003",
+          "raw_latex": "\\begin{align}\n\t\tV^{\\prime}&= \\{\\tilde{V}_i\\}_{i=1}^{rP} = ( A_{v \\to t}\\,t^{\\prime}) , &\\quad\n\t\tT^{\\prime}&= \\{\\tilde{T}_i\\}_{i=1}^{rK}= (A_{t \\to v}\\,v^{\\prime}).\n\t\\end{align}",
+          "numbers": [
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s005_e004",
+          "raw_latex": "\\begin{align}\n\t\t\\mathcal{L}_{\\text{recon}}^{\\text{image}}(v', V')&= \\frac{1}{rP}\\sum_{i=1}^{rP} {\\mathcal{L}^{\\text{sample}}_{\\text{contrast}}(\\tilde{v}_i,\\; \\tilde{V}_i)}, &\\quad\n\t\t\\mathcal{L}_{\\text{recon}}^{\\text{text}}(t', T')&=\\frac{1}{rK}\\sum_{i=1}^{rK}{\\mathcal{L}^{\\text{sample}}_{\\text{contrast}}(\\tilde{t}_i,\\; \\tilde{T}_i)}.\n\t\\end{align}",
+          "numbers": [
+            "1",
+            "1",
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s005_e005",
+          "raw_latex": "\\begin{align}\n\t\t\\mathcal{L}_{\\text{Word}}(v', t')\n\t\t= \\mathcal{L}_{\\text{recon}}^{\\text{image}}(v', V')\n\t\t+ \\mathcal{L}_{\\text{recon}}^{\\text{text}}(t', T')\n\t\\end{align}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s005_e006",
+          "raw_latex": "\\begin{align}\n\t\t\\alpha^i &= \\mathrm{SoftMax}\\left(\\frac{t_{eot, \\text{i}}^{\\text{sub}}(v^{\\prime})^\\top}{\\sqrt{d}}\\right) \\in \\mathbb{R}^{1\\times rP}, &\\quad\n\t\t\\bar{v}^i = \\alpha^i v^{\\prime} \\in \\mathbb{R}^{d}\n\t\\end{align}",
+          "numbers": [
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s005_e007",
+          "raw_latex": "\\begin{align}\n\t\t\\mathcal{L}_{\\text{Sub}}(v', t^{sub}_{eot}) = \\frac{1}{M}\\sum_{i=1}^{M}\\mathcal{L}^{\\text{batch}}_{\\text{contrast}}(\\bar{v}^{i}, t^{sub}_{eot,i}),\n\t\\end{align}",
+          "numbers": [
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s005_e008",
+          "raw_latex": "\\begin{equation}\n\t\t\\mathcal{L}_{total} = \\mathcal{L}_{\\mathrm{global}} + \\lambda_W \\mathcal{L}_{\\mathrm{Word}}(v',t') +  \\lambda_S \\mathcal{L}_{\\mathrm{Sub}}(v', t^{sub}_{eot}),\n\t\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s006",
+      "level": "section",
+      "title": "Experiments",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Experimental Setup",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "Datasets. We fine-tune MulCLIP on the training splits of both DOCCI and DCI and evaluate on the 3 test sets of DOCCI, DCI and Urban1K to measure both in-domain and out-of-domain fine-grained long-text retrieval performance comprehensively on Table [ref:tab:cross_dci_docci]. The DOCCI dataset comprises 9,647 training examples and a test split totaling 5,100 samples (5,000 from the official test set plus 100 from the qualification set). To match this scale for DCI, whose original test partition contains only 100 examples, we follow to randomly sampled 2,000 instances from its 7,805‐sample training pool, yielding a comparable train–test ratio. To compare the short-text performance, we evaluate our model on the validation set of COCO2017 and Flickr30k . Additional experiments on fine-grained understanding benchmarks are presented in Section [ref:sec:fgovd].",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "We fine-tune MulCLIP on the training splits of both DOCCI and DCI and evaluate on the 3 test sets of DOCCI, DCI and Urban1K to measure both in-domain and out-of-domain fine-grained long-text retrieval performance comprehensively on Table [ref:tab:cross_dci_docci]."
+            },
+            {
+              "value": "9,647",
+              "context": "The DOCCI dataset comprises 9,647 training examples and a test split totaling 5,100 samples (5,000 from the official test set plus 100 from the qualification set)."
+            },
+            {
+              "value": "5,100",
+              "context": "The DOCCI dataset comprises 9,647 training examples and a test split totaling 5,100 samples (5,000 from the official test set plus 100 from the qualification set)."
+            },
+            {
+              "value": "5,000",
+              "context": "The DOCCI dataset comprises 9,647 training examples and a test split totaling 5,100 samples (5,000 from the official test set plus 100 from the qualification set)."
+            },
+            {
+              "value": "100",
+              "context": "The DOCCI dataset comprises 9,647 training examples and a test split totaling 5,100 samples (5,000 from the official test set plus 100 from the qualification set)."
+            },
+            {
+              "value": "100",
+              "context": "To match this scale for DCI, whose original test partition contains only 100 examples, we follow to randomly sampled 2,000 instances from its 7,805‐sample training pool, yielding a comparable train–test ratio."
+            },
+            {
+              "value": "2,000",
+              "context": "To match this scale for DCI, whose original test partition contains only 100 examples, we follow to randomly sampled 2,000 instances from its 7,805‐sample training pool, yielding a comparable train–test ratio."
+            },
+            {
+              "value": "7,805",
+              "context": "To match this scale for DCI, whose original test partition contains only 100 examples, we follow to randomly sampled 2,000 instances from its 7,805‐sample training pool, yielding a comparable train–test ratio."
+            },
+            {
+              "value": "017",
+              "context": "To compare the short-text performance, we evaluate our model on the validation set of COCO2017 and Flickr30k ."
+            },
+            {
+              "value": "0",
+              "context": "To compare the short-text performance, we evaluate our model on the validation set of COCO2017 and Flickr30k ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "Training setting. To validate our approach, we fine-tune two CLIP variants, ViT-B/16 and ViT-L/14, for 8 epochs, using a batch size of 16 for ViT-B/16 and 8 for ViT-L/14. Due to computational constraints, we use a smaller batch size for ViT-L/14 compared to the baseline (GOAL), which employs a batch size of 16.",
+          "numbers": [
+            {
+              "value": "16",
+              "context": "To validate our approach, we fine-tune two CLIP variants, ViT-B/16 and ViT-L/14, for 8 epochs, using a batch size of 16 for ViT-B/16 and 8 for ViT-L/14."
+            },
+            {
+              "value": "14",
+              "context": "To validate our approach, we fine-tune two CLIP variants, ViT-B/16 and ViT-L/14, for 8 epochs, using a batch size of 16 for ViT-B/16 and 8 for ViT-L/14."
+            },
+            {
+              "value": "8",
+              "context": "To validate our approach, we fine-tune two CLIP variants, ViT-B/16 and ViT-L/14, for 8 epochs, using a batch size of 16 for ViT-B/16 and 8 for ViT-L/14."
+            },
+            {
+              "value": "16",
+              "context": "To validate our approach, we fine-tune two CLIP variants, ViT-B/16 and ViT-L/14, for 8 epochs, using a batch size of 16 for ViT-B/16 and 8 for ViT-L/14."
+            },
+            {
+              "value": "16",
+              "context": "To validate our approach, we fine-tune two CLIP variants, ViT-B/16 and ViT-L/14, for 8 epochs, using a batch size of 16 for ViT-B/16 and 8 for ViT-L/14."
+            },
+            {
+              "value": "8",
+              "context": "To validate our approach, we fine-tune two CLIP variants, ViT-B/16 and ViT-L/14, for 8 epochs, using a batch size of 16 for ViT-B/16 and 8 for ViT-L/14."
+            },
+            {
+              "value": "14",
+              "context": "To validate our approach, we fine-tune two CLIP variants, ViT-B/16 and ViT-L/14, for 8 epochs, using a batch size of 16 for ViT-B/16 and 8 for ViT-L/14."
+            },
+            {
+              "value": "14",
+              "context": "Due to computational constraints, we use a smaller batch size for ViT-L/14 compared to the baseline (GOAL), which employs a batch size of 16."
+            },
+            {
+              "value": "16",
+              "context": "Due to computational constraints, we use a smaller batch size for ViT-L/14 compared to the baseline (GOAL), which employs a batch size of 16."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "Training is performed on single NVIDIA A5000 GPU. We set the base backbone learning rate to \\(1 10^ -5 \\) and the refinement-module learning rate to \\(2 10^ -4 \\), so as to retain the pre-trained CLIP representations while encouraging the refinement layers to adapt to our long-caption datasets. A weight decay of 0.05 is applied to reduce overfitting, and we employ a linear warm-up over the first 200 iterations to stabilize the initial training phase. Test settings and state-of-the-art comparisons We measure Text-to-Image (T2I) and Image-to-Text (I2T) retrieval performance using Recall@k. We compare MulCLIP against leading methods tailored for fine-grained, long-caption datasets, such as FineLIP and GOAL.",
+          "numbers": [
+            {
+              "value": "000",
+              "context": "Training is performed on single NVIDIA A5000 GPU."
+            },
+            {
+              "value": "1",
+              "context": "We set the base backbone learning rate to \\(1 10^ -5 \\) and the refinement-module learning rate to \\(2 10^ -4 \\), so as to retain the pre-trained CLIP representations while encouraging the refinement layers to adapt to our long-caption datasets."
+            },
+            {
+              "value": "10",
+              "context": "We set the base backbone learning rate to \\(1 10^ -5 \\) and the refinement-module learning rate to \\(2 10^ -4 \\), so as to retain the pre-trained CLIP representations while encouraging the refinement layers to adapt to our long-caption datasets."
+            },
+            {
+              "value": "-5",
+              "context": "We set the base backbone learning rate to \\(1 10^ -5 \\) and the refinement-module learning rate to \\(2 10^ -4 \\), so as to retain the pre-trained CLIP representations while encouraging the refinement layers to adapt to our long-caption datasets."
+            },
+            {
+              "value": "2",
+              "context": "We set the base backbone learning rate to \\(1 10^ -5 \\) and the refinement-module learning rate to \\(2 10^ -4 \\), so as to retain the pre-trained CLIP representations while encouraging the refinement layers to adapt to our long-caption datasets."
+            },
+            {
+              "value": "10",
+              "context": "We set the base backbone learning rate to \\(1 10^ -5 \\) and the refinement-module learning rate to \\(2 10^ -4 \\), so as to retain the pre-trained CLIP representations while encouraging the refinement layers to adapt to our long-caption datasets."
+            },
+            {
+              "value": "-4",
+              "context": "We set the base backbone learning rate to \\(1 10^ -5 \\) and the refinement-module learning rate to \\(2 10^ -4 \\), so as to retain the pre-trained CLIP representations while encouraging the refinement layers to adapt to our long-caption datasets."
+            },
+            {
+              "value": "0.05",
+              "context": "A weight decay of 0.05 is applied to reduce overfitting, and we employ a linear warm-up over the first 200 iterations to stabilize the initial training phase."
+            },
+            {
+              "value": "200",
+              "context": "A weight decay of 0.05 is applied to reduce overfitting, and we employ a linear warm-up over the first 200 iterations to stabilize the initial training phase."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "In-domain Long Caption Retrieval. On Tab. [ref:tab:cross_dci_docci], MulCLIP establishes clear in-domain advantages on both DOCCI and DCI. On DOCCI, MulCLIP achieves the highest scores across all metrics and backbones, improving average R@1 over GOAL by nearly 2.5\\% and exceeding FineLIP by at least 10\\% in both T2I and I2T. On DCI, where description quality control is weaker than in DOCCI , although GOAL benefits from its segment-filtering procedure, MulCLIP is able to achieve competitive performance with GOAL and continues to surpass FineLIP by a large margin.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "On DOCCI, MulCLIP achieves the highest scores across all metrics and backbones, improving average R@1 over GOAL by nearly 2.5\\% and exceeding FineLIP by at least 10\\% in both T2I and I2T."
+            },
+            {
+              "value": "2.5",
+              "context": "On DOCCI, MulCLIP achieves the highest scores across all metrics and backbones, improving average R@1 over GOAL by nearly 2.5\\% and exceeding FineLIP by at least 10\\% in both T2I and I2T."
+            },
+            {
+              "value": "10",
+              "context": "On DOCCI, MulCLIP achieves the highest scores across all metrics and backbones, improving average R@1 over GOAL by nearly 2.5\\% and exceeding FineLIP by at least 10\\% in both T2I and I2T."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "Zero-shot Long-Caption Cross-Modal Retrieval. MulCLIP generalizes robustly across fine-grained long-text retrieval domains as show in Tab. [ref:tab:cross_dci_docci]. When fine-tuned on DOCCI and tested on DCI, it surpasses GOAL on T2I R@1 by about 5\\% with ViT-B/16 (69.1\\% vs.\\ 64.1\\%) and about 4\\% with ViT-L/14 (72.9\\% vs.\\ 68.9\\%). The trend persist in I2T where our model achieves an improvement of 3.1\\% with ViT-B/16 (84.0\\% vs.\\ 81.9\\%) and about 2\\% with ViT-L/14 (88.3\\% vs.\\ 86.3\\%). In the reverse setting (fine-tuned on DCI, evaluated on DOCCI), MulCLIP remains competitive with GOAL. A consistent performance gain is observed on Urban1k, where MulCLIP achieves the highest recalls at nearly all thresholds, exceeding GOAL by approximately 2\\% on both backbones. Zero-shot Short Caption Retrieval. After fine-tuning on long-caption data, MulCLIP still performs strongly on short-caption benchmarks. In many cases it improves over the pretrained CLIP baseline and tends to be stronger on T2I while staying competitive on I2T. For example, on Flickr30k, with ViT-L/14 trained on DCI, MulCLIP reaches I2T R@1 of 89.6\\% (vs.\\ GOAL 88.1\\%, CLIP 86.7\\%); with ViT-B/16 trained on DOCCI, it attains T2I R@1 of 67.44\\% (vs.\\ 66.92\\%, 63.20\\%). On COCO, it continues to lead T2I R@1 when trained on DCI for both backbones, and otherwise stays within roughly 1–2\\% of GOAL. For I2T, results are comparable, occasionally trailing GOAL by about 1–2\\%. Overall, MulCLIP preserves CLIP’s short-caption strength while also delivering consistent improvements through long-caption fine-tuning.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "When fine-tuned on DOCCI and tested on DCI, it surpasses GOAL on T2I R@1 by about 5\\% with ViT-B/16 (69.1\\% vs.\\ 64.1\\%) and about 4\\% with ViT-L/14 (72.9\\% vs.\\ 68.9\\%)."
+            },
+            {
+              "value": "5",
+              "context": "When fine-tuned on DOCCI and tested on DCI, it surpasses GOAL on T2I R@1 by about 5\\% with ViT-B/16 (69.1\\% vs.\\ 64.1\\%) and about 4\\% with ViT-L/14 (72.9\\% vs.\\ 68.9\\%)."
+            },
+            {
+              "value": "16",
+              "context": "When fine-tuned on DOCCI and tested on DCI, it surpasses GOAL on T2I R@1 by about 5\\% with ViT-B/16 (69.1\\% vs.\\ 64.1\\%) and about 4\\% with ViT-L/14 (72.9\\% vs.\\ 68.9\\%)."
+            },
+            {
+              "value": "69.1",
+              "context": "When fine-tuned on DOCCI and tested on DCI, it surpasses GOAL on T2I R@1 by about 5\\% with ViT-B/16 (69.1\\% vs.\\ 64.1\\%) and about 4\\% with ViT-L/14 (72.9\\% vs.\\ 68.9\\%)."
+            },
+            {
+              "value": "64.1",
+              "context": "When fine-tuned on DOCCI and tested on DCI, it surpasses GOAL on T2I R@1 by about 5\\% with ViT-B/16 (69.1\\% vs.\\ 64.1\\%) and about 4\\% with ViT-L/14 (72.9\\% vs.\\ 68.9\\%)."
+            },
+            {
+              "value": "4",
+              "context": "When fine-tuned on DOCCI and tested on DCI, it surpasses GOAL on T2I R@1 by about 5\\% with ViT-B/16 (69.1\\% vs.\\ 64.1\\%) and about 4\\% with ViT-L/14 (72.9\\% vs.\\ 68.9\\%)."
+            },
+            {
+              "value": "14",
+              "context": "When fine-tuned on DOCCI and tested on DCI, it surpasses GOAL on T2I R@1 by about 5\\% with ViT-B/16 (69.1\\% vs.\\ 64.1\\%) and about 4\\% with ViT-L/14 (72.9\\% vs.\\ 68.9\\%)."
+            },
+            {
+              "value": "72.9",
+              "context": "When fine-tuned on DOCCI and tested on DCI, it surpasses GOAL on T2I R@1 by about 5\\% with ViT-B/16 (69.1\\% vs.\\ 64.1\\%) and about 4\\% with ViT-L/14 (72.9\\% vs.\\ 68.9\\%)."
+            },
+            {
+              "value": "68.9",
+              "context": "When fine-tuned on DOCCI and tested on DCI, it surpasses GOAL on T2I R@1 by about 5\\% with ViT-B/16 (69.1\\% vs.\\ 64.1\\%) and about 4\\% with ViT-L/14 (72.9\\% vs.\\ 68.9\\%)."
+            },
+            {
+              "value": "3.1",
+              "context": "The trend persist in I2T where our model achieves an improvement of 3.1\\% with ViT-B/16 (84.0\\% vs.\\ 81.9\\%) and about 2\\% with ViT-L/14 (88.3\\% vs.\\ 86.3\\%)."
+            },
+            {
+              "value": "16",
+              "context": "The trend persist in I2T where our model achieves an improvement of 3.1\\% with ViT-B/16 (84.0\\% vs.\\ 81.9\\%) and about 2\\% with ViT-L/14 (88.3\\% vs.\\ 86.3\\%)."
+            },
+            {
+              "value": "84.0",
+              "context": "The trend persist in I2T where our model achieves an improvement of 3.1\\% with ViT-B/16 (84.0\\% vs.\\ 81.9\\%) and about 2\\% with ViT-L/14 (88.3\\% vs.\\ 86.3\\%)."
+            },
+            {
+              "value": "81.9",
+              "context": "The trend persist in I2T where our model achieves an improvement of 3.1\\% with ViT-B/16 (84.0\\% vs.\\ 81.9\\%) and about 2\\% with ViT-L/14 (88.3\\% vs.\\ 86.3\\%)."
+            },
+            {
+              "value": "2",
+              "context": "The trend persist in I2T where our model achieves an improvement of 3.1\\% with ViT-B/16 (84.0\\% vs.\\ 81.9\\%) and about 2\\% with ViT-L/14 (88.3\\% vs.\\ 86.3\\%)."
+            },
+            {
+              "value": "14",
+              "context": "The trend persist in I2T where our model achieves an improvement of 3.1\\% with ViT-B/16 (84.0\\% vs.\\ 81.9\\%) and about 2\\% with ViT-L/14 (88.3\\% vs.\\ 86.3\\%)."
+            },
+            {
+              "value": "88.3",
+              "context": "The trend persist in I2T where our model achieves an improvement of 3.1\\% with ViT-B/16 (84.0\\% vs.\\ 81.9\\%) and about 2\\% with ViT-L/14 (88.3\\% vs.\\ 86.3\\%)."
+            },
+            {
+              "value": "86.3",
+              "context": "The trend persist in I2T where our model achieves an improvement of 3.1\\% with ViT-B/16 (84.0\\% vs.\\ 81.9\\%) and about 2\\% with ViT-L/14 (88.3\\% vs.\\ 86.3\\%)."
+            },
+            {
+              "value": "2",
+              "context": "A consistent performance gain is observed on Urban1k, where MulCLIP achieves the highest recalls at nearly all thresholds, exceeding GOAL by approximately 2\\% on both backbones."
+            },
+            {
+              "value": "0",
+              "context": "For example, on Flickr30k, with ViT-L/14 trained on DCI, MulCLIP reaches I2T R@1 of 89.6\\% (vs.\\ GOAL 88.1\\%, CLIP 86.7\\%); with ViT-B/16 trained on DOCCI, it attains T2I R@1 of 67.44\\% (vs.\\ 66.92\\%, 63.20\\%)."
+            },
+            {
+              "value": "14",
+              "context": "For example, on Flickr30k, with ViT-L/14 trained on DCI, MulCLIP reaches I2T R@1 of 89.6\\% (vs.\\ GOAL 88.1\\%, CLIP 86.7\\%); with ViT-B/16 trained on DOCCI, it attains T2I R@1 of 67.44\\% (vs.\\ 66.92\\%, 63.20\\%)."
+            },
+            {
+              "value": "1",
+              "context": "For example, on Flickr30k, with ViT-L/14 trained on DCI, MulCLIP reaches I2T R@1 of 89.6\\% (vs.\\ GOAL 88.1\\%, CLIP 86.7\\%); with ViT-B/16 trained on DOCCI, it attains T2I R@1 of 67.44\\% (vs.\\ 66.92\\%, 63.20\\%)."
+            },
+            {
+              "value": "89.6",
+              "context": "For example, on Flickr30k, with ViT-L/14 trained on DCI, MulCLIP reaches I2T R@1 of 89.6\\% (vs.\\ GOAL 88.1\\%, CLIP 86.7\\%); with ViT-B/16 trained on DOCCI, it attains T2I R@1 of 67.44\\% (vs.\\ 66.92\\%, 63.20\\%)."
+            },
+            {
+              "value": "88.1",
+              "context": "For example, on Flickr30k, with ViT-L/14 trained on DCI, MulCLIP reaches I2T R@1 of 89.6\\% (vs.\\ GOAL 88.1\\%, CLIP 86.7\\%); with ViT-B/16 trained on DOCCI, it attains T2I R@1 of 67.44\\% (vs.\\ 66.92\\%, 63.20\\%)."
+            },
+            {
+              "value": "86.7",
+              "context": "For example, on Flickr30k, with ViT-L/14 trained on DCI, MulCLIP reaches I2T R@1 of 89.6\\% (vs.\\ GOAL 88.1\\%, CLIP 86.7\\%); with ViT-B/16 trained on DOCCI, it attains T2I R@1 of 67.44\\% (vs.\\ 66.92\\%, 63.20\\%)."
+            },
+            {
+              "value": "16",
+              "context": "For example, on Flickr30k, with ViT-L/14 trained on DCI, MulCLIP reaches I2T R@1 of 89.6\\% (vs.\\ GOAL 88.1\\%, CLIP 86.7\\%); with ViT-B/16 trained on DOCCI, it attains T2I R@1 of 67.44\\% (vs.\\ 66.92\\%, 63.20\\%)."
+            },
+            {
+              "value": "1",
+              "context": "For example, on Flickr30k, with ViT-L/14 trained on DCI, MulCLIP reaches I2T R@1 of 89.6\\% (vs.\\ GOAL 88.1\\%, CLIP 86.7\\%); with ViT-B/16 trained on DOCCI, it attains T2I R@1 of 67.44\\% (vs.\\ 66.92\\%, 63.20\\%)."
+            },
+            {
+              "value": "67.44",
+              "context": "For example, on Flickr30k, with ViT-L/14 trained on DCI, MulCLIP reaches I2T R@1 of 89.6\\% (vs.\\ GOAL 88.1\\%, CLIP 86.7\\%); with ViT-B/16 trained on DOCCI, it attains T2I R@1 of 67.44\\% (vs.\\ 66.92\\%, 63.20\\%)."
+            },
+            {
+              "value": "66.92",
+              "context": "For example, on Flickr30k, with ViT-L/14 trained on DCI, MulCLIP reaches I2T R@1 of 89.6\\% (vs.\\ GOAL 88.1\\%, CLIP 86.7\\%); with ViT-B/16 trained on DOCCI, it attains T2I R@1 of 67.44\\% (vs.\\ 66.92\\%, 63.20\\%)."
+            },
+            {
+              "value": "63.20",
+              "context": "For example, on Flickr30k, with ViT-L/14 trained on DCI, MulCLIP reaches I2T R@1 of 89.6\\% (vs.\\ GOAL 88.1\\%, CLIP 86.7\\%); with ViT-B/16 trained on DOCCI, it attains T2I R@1 of 67.44\\% (vs.\\ 66.92\\%, 63.20\\%)."
+            },
+            {
+              "value": "1",
+              "context": "On COCO, it continues to lead T2I R@1 when trained on DCI for both backbones, and otherwise stays within roughly 1–2\\% of GOAL."
+            },
+            {
+              "value": "1",
+              "context": "On COCO, it continues to lead T2I R@1 when trained on DCI for both backbones, and otherwise stays within roughly 1–2\\% of GOAL."
+            },
+            {
+              "value": "2",
+              "context": "On COCO, it continues to lead T2I R@1 when trained on DCI for both backbones, and otherwise stays within roughly 1–2\\% of GOAL."
+            },
+            {
+              "value": "1",
+              "context": "For I2T, results are comparable, occasionally trailing GOAL by about 1–2\\%."
+            },
+            {
+              "value": "2",
+              "context": "For I2T, results are comparable, occasionally trailing GOAL by about 1–2\\%."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s008_t001",
+          "caption": "Long-text retrieval performance on DOCCI, DCI and Urban1k",
+          "label": "tab:cross_dci_docci",
+          "raw_latex": "\\begin{table*}[t]\n\t\t\\centering\n\t\t\\adjustbox{width=\\textwidth,center}{\n\t\t\t\\begin{tabular}{@{} l l l\n\t\t\t\t\tc c c c\n\t\t\t\t\tc c c c\n\t\t\t\t\tc c c c\n\t\t\t\t\tc @{}}\n\t\t\t\t\\toprule\n\t\t\t\t&  & \\textbf{Method}\n\t\t\t\t& \\multicolumn{4}{c}{\\textbf{DOCCI}}\n\t\t\t\t& \\multicolumn{4}{c}{\\textbf{DCI}}\n\t\t\t\t& \\multicolumn{4}{c}{\\textbf{Urban1k}} \\\\\n\t\t\t\t\\cmidrule(lr){4-7}\\cmidrule(lr){8-11}\\cmidrule(lr){12-15}\n\t\t\t\t&  &\n\t\t\t\t& \\multicolumn{2}{c}{\\textbf{Text-to-Image}}\n\t\t\t\t& \\multicolumn{2}{c}{\\textbf{Image-to-Text}}\n\t\t\t\t& \\multicolumn{2}{c}{\\textbf{Text-to-Image}}\n\t\t\t\t& \\multicolumn{2}{c}{\\textbf{Image-to-Text}}\n\t\t\t\t& \\multicolumn{2}{c}{\\textbf{Text-to-Image}}\n\t\t\t\t& \\multicolumn{2}{c}{\\textbf{Image-to-Text}}\n\t\t\t\t& \\textbf{Avg}\\\\\n\t\t\t\t\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}\n\t\t\t\t\\cmidrule(lr){8-9}\\cmidrule(lr){10-11}\n\t\t\t\t\\cmidrule(lr){12-13}\\cmidrule(lr){14-15}\n\t\t\t\t&  &\n\t\t\t\t& R@1 & R@5 & R@1 & R@5\n\t\t\t\t& R@1 & R@5 & R@1 & R@5\n\t\t\t\t& R@1 & R@5 & R@1 & R@5 & \\\\\n\t\t\t\t\\midrule\n\t\t\t\t\n\t\t\t\t\\multirow{6}{*}{\\rotatebox{90}{\\scriptsize DOCCI FT}}\n\t\t\t\t& \\multirow{3}{*}{\\rotatebox{90}{\\scriptsize ViT-B/16}}\n\t\t\t\t& FineLip\n\t\t\t\t& \\cellcolor{gray!15}70.94 & \\cellcolor{gray!15}92.98\n\t\t\t\t& \\cellcolor{gray!15}71.50 & \\cellcolor{gray!15}93.24\n\t\t\t\t& 58.58 & 78.64 & 59.88 & 80.39\n\t\t\t\t& 67.50 & 88.00 & 77.40 & 93.90\n\t\t\t\t& 77.75 \\\\\n\t\t\t\t&   & GOAL\n\t\t\t\t& \\cellcolor{gray!15}\\underline{79.47} & \\cellcolor{gray!15}\\underline{96.65}\n\t\t\t\t& \\cellcolor{gray!15}\\underline{79.43} & \\cellcolor{gray!15}\\underline{96.14}\n\t\t\t\t& \\underline{64.13} & \\underline{82.69} & \\underline{65.88} & \\underline{83.44}\n\t\t\t\t& \\underline{73.20} & \\cellcolor{blue!15}92.70\n\t\t\t\t& \\underline{81.90} & \\underline{95.80}\n\t\t\t\t& \\underline{82.62} \\\\\n\t\t\t\t&   & \\textbf{MulCLIP}\n\t\t\t\t& \\cellcolor{blue!15}82.2  & \\cellcolor{blue!15}97.12\n\t\t\t\t& \\cellcolor{blue!15}80.26 & \\cellcolor{blue!15}96.88\n\t\t\t\t& \\cellcolor{blue!15}69.08 & \\cellcolor{blue!15}85.99\n\t\t\t\t& \\cellcolor{blue!15}67.13 & \\cellcolor{blue!15}84.24\n\t\t\t\t& \\cellcolor{blue!15}77.30 & \\underline{92.60}\n\t\t\t\t& \\cellcolor{blue!15}84.00 & \\cellcolor{blue!15}96.10\n\t\t\t\t& \\cellcolor{blue!15}84.41 \\\\\n\t\t\t\t\\cmidrule(lr){2-16}\n\t\t\t\t& \\multirow{3}{*}{\\rotatebox{90}{\\scriptsize ViT-L/14}}\n\t\t\t\t& FineLip\n\t\t\t\t& \\cellcolor{gray!15}74.70 & \\cellcolor{gray!15}94.24\n\t\t\t\t& \\cellcolor{gray!15}75.44 & \\cellcolor{gray!15}94.60\n\t\t\t\t& 62.88 & 81.69 & 63.68 & 83.44\n\t\t\t\t& 67.40 & 87.60 & 78.70 & 94.20\n\t\t\t\t& 79.88 \\\\\n\t\t\t\t&   & GOAL\n\t\t\t\t& \\cellcolor{gray!15}\\underline{84.37} & \\cellcolor{blue!15}99.55\n\t\t\t\t& \\cellcolor{gray!15}\\underline{82.57} & \\cellcolor{gray!15}\\underline{97.37}\n\t\t\t\t& \\underline{68.93} & \\underline{85.74}\n\t\t\t\t& \\underline{68.43} & \\underline{85.99}\n\t\t\t\t& \\underline{83.00} & \\underline{95.40}\n\t\t\t\t& \\underline{86.30} & \\underline{96.50}\n\t\t\t\t& \\underline{86.18} \\\\\n\t\t\t\t&   & \\textbf{MulCLIP}\n\t\t\t\t& \\cellcolor{blue!15}86.73 & \\cellcolor{gray!15}\\underline{98.10}\n\t\t\t\t& \\cellcolor{blue!15}84.80 & \\cellcolor{blue!15}97.88\n\t\t\t\t& \\cellcolor{blue!15}72.93 & \\cellcolor{blue!15}88.00\n\t\t\t\t& \\cellcolor{blue!15}72.03 & \\cellcolor{blue!15}86.64\n\t\t\t\t& \\cellcolor{blue!15}85.80 & \\cellcolor{blue!15}97.10\n\t\t\t\t& \\cellcolor{blue!15}88.30 & \\cellcolor{blue!15}97.30\n\t\t\t\t& \\cellcolor{blue!15}87.97 \\\\\n\t\t\t\t\\midrule\n\t\t\t\t\n\t\t\t\t\\multirow{6}{*}{\\rotatebox{90}{\\scriptsize DCI FT}}\n\t\t\t\t& \\multirow{3}{*}{\\rotatebox{90}{\\scriptsize ViT-B/16}}\n\t\t\t\t& Finelip\n\t\t\t\t& 65.50 & 89.30 & 66.32 & 90.72\n\t\t\t\t& \\cellcolor{gray!15}60.38 & \\cellcolor{gray!15}80.39\n\t\t\t\t& \\cellcolor{gray!15}63.58 & \\cellcolor{gray!15}82.94\n\t\t\t\t& 64.00 & 84.60 & 78.60 & 94.90\n\t\t\t\t& 76.77 \\\\\n\t\t\t\t&   & GOAL\n\t\t\t\t& \\underline{71.22} & \\underline{92.39}\n\t\t\t\t& \\underline{71.18} & \\underline{92.88}\n\t\t\t\t& \\cellcolor{gray!15}\\underline{72.64} & \\cellcolor{blue!15}89.89\n\t\t\t\t& \\cellcolor{blue!15}72.84 & \\cellcolor{blue!15}90.50\n\t\t\t\t& \\underline{77.20} & \\underline{93.70}\n\t\t\t\t& \\underline{82.90} & \\underline{96.80}\n\t\t\t\t& \\underline{83.68} \\\\\n\t\t\t\t&   & \\textbf{MulCLIP}\n\t\t\t\t& \\cellcolor{blue!15}73.78 & \\cellcolor{blue!15}93.86\n\t\t\t\t& \\cellcolor{blue!15}71.75 & \\cellcolor{blue!15}92.96\n\t\t\t\t& \\cellcolor{blue!15}75.13 & \\cellcolor{gray!15}\\underline{89.44}\n\t\t\t\t& \\cellcolor{gray!15}\\underline{72.00} & \\cellcolor{gray!15}\\underline{89.24}\n\t\t\t\t& \\cellcolor{blue!15}80.90 & \\cellcolor{blue!15}93.90\n\t\t\t\t& \\cellcolor{blue!15}85.20 & \\cellcolor{blue!15}97.00\n\t\t\t\t& \\cellcolor{blue!15}84.60 \\\\\n\t\t\t\t\\cmidrule(lr){2-16}\n\t\t\t\t& \\multirow{3}{*}{\\rotatebox{90}{\\scriptsize ViT-L/14}}\n\t\t\t\t& FineLip\n\t\t\t\t& 68.84 & 90.92 & 71.54 & 92.56\n\t\t\t\t& \\cellcolor{gray!15}66.03 & \\cellcolor{gray!15}84.49\n\t\t\t\t& \\cellcolor{gray!15}65.58 & \\cellcolor{gray!15}85.19\n\t\t\t\t& 68.50 & 86.10 & 79.50 & 94.80\n\t\t\t\t& 79.50 \\\\\n\t\t\t\t&   & GOAL\n\t\t\t\t& \\underline{79.04} & \\underline{95.78}\n\t\t\t\t& \\cellcolor{blue!15}79.16 & \\cellcolor{blue!15}95.96\n\t\t\t\t& \\cellcolor{gray!15}\\underline{76.89} & \\cellcolor{gray!15}\\underline{91.05}\n\t\t\t\t& \\cellcolor{gray!15}\\underline{76.59} & \\cellcolor{gray!15}\\underline{91.20}\n\t\t\t\t& \\underline{84.50} & \\underline{96.40}\n\t\t\t\t& \\cellcolor{blue!15}89.80 & \\underline{97.80}\n\t\t\t\t& \\underline{87.85} \\\\\n\t\t\t\t&   & \\textbf{MulCLIP}\n\t\t\t\t& \\cellcolor{blue!15}81.04 & \\cellcolor{blue!15}96.33\n\t\t\t\t& \\underline{78.35} & \\underline{95.31}\n\t\t\t\t& \\cellcolor{blue!15}78.83 & \\cellcolor{blue!15}91.39\n\t\t\t\t& \\cellcolor{blue!15}76.83 & \\cellcolor{blue!15}92.09\n\t\t\t\t& \\cellcolor{blue!15}88.10 & \\cellcolor{blue!15}97.00\n\t\t\t\t& \\underline{89.70} & \\cellcolor{blue!15}97.90\n\t\t\t\t& \\cellcolor{blue!15}88.57 \\\\\n\t\t\t\t\\bottomrule\n\t\t\t\\end{tabular}\n\t\t}\n\t\t\\caption{\\textbf{Long-text retrieval performance on DOCCI, DCI and Urban1k}. Rows (DOCCI FT, DCI FT) indicate the dataset that methods was trained on, while columns (DOCCI, DCI, Urban1k) report evaluation performance. We highlight the models with \\sethlcolor{blue!15}\\hl {best performance} and \\underline{second-best} within each backbone, and \\sethlcolor{gray!15}\\hl{gray shading} indicates in-domain retrieval (diagonal blocks). MulCLIP improves the overall in-domain and out-of-domain performance on all datasets.}\n\t\t\\label{tab:cross_dci_docci}\n\t\\end{table*}",
+          "table_text": "caption: Long-text retrieval performance on DOCCI, DCI and Urban1k",
+          "rows": [],
+          "numbers": [
+            "4",
+            "4",
+            "4",
+            "4",
+            "-7",
+            "8",
+            "-11",
+            "12",
+            "-15",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "4",
+            "-5",
+            "6",
+            "-7",
+            "8",
+            "-9",
+            "10",
+            "-11",
+            "12",
+            "-13",
+            "14",
+            "-15",
+            "1",
+            "5",
+            "1",
+            "5",
+            "1",
+            "5",
+            "1",
+            "5",
+            "1",
+            "5",
+            "1",
+            "5",
+            "6",
+            "90",
+            "3",
+            "90",
+            "16",
+            "15",
+            "70.94",
+            "15",
+            "92.98",
+            "15",
+            "71.50",
+            "15",
+            "93.24",
+            "58.58",
+            "78.64",
+            "59.88",
+            "80.39",
+            "67.50",
+            "88.00",
+            "77.40",
+            "93.90",
+            "77.75",
+            "15",
+            "79.47",
+            "15",
+            "96.65",
+            "15",
+            "79.43",
+            "15",
+            "96.14",
+            "64.13",
+            "82.69",
+            "65.88",
+            "83.44",
+            "73.20",
+            "15",
+            "92.70",
+            "81.90",
+            "95.80",
+            "82.62",
+            "15",
+            "82.2",
+            "15",
+            "97.12",
+            "15",
+            "80.26",
+            "15",
+            "96.88",
+            "15",
+            "69.08",
+            "15",
+            "85.99",
+            "15",
+            "67.13",
+            "15",
+            "84.24",
+            "15",
+            "77.30",
+            "92.60",
+            "15",
+            "84.00",
+            "15",
+            "96.10",
+            "15",
+            "84.41",
+            "2",
+            "-16",
+            "3",
+            "90",
+            "14",
+            "15",
+            "74.70",
+            "15",
+            "94.24",
+            "15",
+            "75.44",
+            "15",
+            "94.60",
+            "62.88",
+            "81.69",
+            "63.68",
+            "83.44",
+            "67.40",
+            "87.60",
+            "78.70",
+            "94.20",
+            "79.88",
+            "15",
+            "84.37",
+            "15",
+            "99.55",
+            "15",
+            "82.57",
+            "15",
+            "97.37",
+            "68.93",
+            "85.74",
+            "68.43",
+            "85.99",
+            "83.00",
+            "95.40",
+            "86.30",
+            "96.50",
+            "86.18",
+            "15",
+            "86.73",
+            "15",
+            "98.10",
+            "15",
+            "84.80",
+            "15",
+            "97.88",
+            "15",
+            "72.93",
+            "15",
+            "88.00",
+            "15",
+            "72.03",
+            "15",
+            "86.64",
+            "15",
+            "85.80",
+            "15",
+            "97.10",
+            "15",
+            "88.30",
+            "15",
+            "97.30",
+            "15",
+            "87.97",
+            "6",
+            "90",
+            "3",
+            "90",
+            "16",
+            "65.50",
+            "89.30",
+            "66.32",
+            "90.72",
+            "15",
+            "60.38",
+            "15",
+            "80.39",
+            "15",
+            "63.58",
+            "15",
+            "82.94",
+            "64.00",
+            "84.60",
+            "78.60",
+            "94.90",
+            "76.77",
+            "71.22",
+            "92.39",
+            "71.18",
+            "92.88",
+            "15",
+            "72.64",
+            "15",
+            "89.89",
+            "15",
+            "72.84",
+            "15",
+            "90.50",
+            "77.20",
+            "93.70",
+            "82.90",
+            "96.80",
+            "83.68",
+            "15",
+            "73.78",
+            "15",
+            "93.86",
+            "15",
+            "71.75",
+            "15",
+            "92.96",
+            "15",
+            "75.13",
+            "15",
+            "89.44",
+            "15",
+            "72.00",
+            "15",
+            "89.24",
+            "15",
+            "80.90",
+            "15",
+            "93.90",
+            "15",
+            "85.20",
+            "15",
+            "97.00",
+            "15",
+            "84.60",
+            "2",
+            "-16",
+            "3",
+            "90",
+            "14",
+            "68.84",
+            "90.92",
+            "71.54",
+            "92.56",
+            "15",
+            "66.03",
+            "15",
+            "84.49",
+            "15",
+            "65.58",
+            "15",
+            "85.19",
+            "68.50",
+            "86.10",
+            "79.50",
+            "94.80",
+            "79.50",
+            "79.04",
+            "95.78",
+            "15",
+            "79.16",
+            "15",
+            "95.96",
+            "15",
+            "76.89",
+            "15",
+            "91.05",
+            "15",
+            "76.59",
+            "15",
+            "91.20",
+            "84.50",
+            "96.40",
+            "15",
+            "89.80",
+            "97.80",
+            "87.85",
+            "15",
+            "81.04",
+            "15",
+            "96.33",
+            "78.35",
+            "95.31",
+            "15",
+            "78.83",
+            "15",
+            "91.39",
+            "15",
+            "76.83",
+            "15",
+            "92.09",
+            "15",
+            "88.10",
+            "15",
+            "97.00",
+            "89.70",
+            "15",
+            "97.90",
+            "15",
+            "88.57",
+            "15",
+            "15"
+          ]
+        },
+        {
+          "table_id": "s008_t002",
+          "caption": "Zero-shot short caption retrieval on COCO and Flickr30k",
+          "label": "tab:short_text_retrieval",
+          "raw_latex": "\\begin{table*}[ht!]\n\t\t\\centering\n\t\t\\resizebox{0.82\\linewidth}{!}{\n\t\t\t\\begin{tabular}{@{} l l l\n\t\t\t\t\tc c c c\n\t\t\t\t\tc c c c\n\t\t\t\t\tc @{}} \n\t\t\t\t\\toprule\n\t\t\t\t&  & \\multirow{2}{*}{\\textbf{Method}}\n\t\t\t\t& \\multicolumn{4}{c}{\\textbf{COCO}} \n\t\t\t\t& \\multicolumn{4}{c}{\\textbf{Flickr30k}} \\\\\n\t\t\t\t\\cmidrule(lr){4-7}\\cmidrule(lr){8-11}\n\t\t\t\t&  & \n\t\t\t\t& \\multicolumn{2}{c}{\\textbf{Text-to-Image}} & \\multicolumn{2}{c}{\\textbf{Image-to-Text}}\n\t\t\t\t& \\multicolumn{2}{c}{\\textbf{Text-to-Image}} & \\multicolumn{2}{c}{\\textbf{Image-to-Text}} \n\t\t\t\t& \\textbf{Avg}  \\\\ \n\t\t\t\t\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}\\cmidrule(lr){8-9}\\cmidrule(lr){10-11}\n\t\t\t\t&  & \n\t\t\t\t& R@1 & R@5 & R@1 & R@5 & R@1 & R@5 & R@1 & R@5 &  \\\\\n\t\t\t\t\\midrule\n\t\t\t\t\n\t\t\t\t& \\multirow{8}{*}{\\rotatebox{90}{\\scriptsize ViT-B/16}}\n\t\t\t\t& CLIP\n\t\t\t\t& 33.95 & 59.46 & 54.14 & 77.74\n\t\t\t\t& 63.20 & 86.30 & \\underline{82.90} & \\cellcolor{blue!15}97.20 & 69.36 \\\\\n\t\t\t\t&  & FineLIP DOCCI FT\n\t\t\t\t& 36.30 & 61.77 & \\underline{56.68} & \\underline{80.14}\n\t\t\t\t& 29.93 & 53.63 & 49.11 & 72.71 & 55.03 \\\\\n\t\t\t\t&  & GOAL DOCCI FT\n\t\t\t\t& \\underline{37.28} & \\underline{62.96} & \\cellcolor{blue!15}56.84 & \\cellcolor{blue!15}80.20\n\t\t\t\t& \\underline{66.92} & \\underline{88.56} & \\cellcolor{blue!15}83.20 & \\underline{96.70} & \\cellcolor{blue!15}71.58 \\\\\n\t\t\t\t&  & \\textbf{MulCLIP DOCCI FT}\n\t\t\t\t& \\cellcolor{blue!15}{37.68} & \\cellcolor{blue!15}63.26 & 54.76 & 78.64\n\t\t\t\t& \\cellcolor{blue!15}67.44 & \\cellcolor{blue!15}88.98 & 81.90 & 96.30 & \\underline{71.12} \\\\\n\t\t\t\t\\addlinespace[3pt]\\cmidrule(lr){3-12}\n\t\t\t\t&  & FineLIP DCI FT\n\t\t\t\t& 35.44 & 61.18 & \\underline{55.48} & \\cellcolor{blue!15}79.38\n\t\t\t\t& 29.07 & 53.24 & 48.43 & 72.64 & 54.36 \\\\\n\t\t\t\t&  & GOAL DCI FT\n\t\t\t\t& \\underline{37.20} & \\underline{63.17} & \\cellcolor{blue!15} 55.82 & \\underline{79.10}\n\t\t\t\t& \\underline{66.12} & \\underline{88.42} & \\underline{82.70} & \\cellcolor{blue!15}{96.60} & \\cellcolor{blue!15}71.14 \\\\\n\t\t\t\t&  & \\textbf{MulCLIP DCI FT}\n\t\t\t\t& \\cellcolor{blue!15}37.69 & \\cellcolor{blue!15}63.34 & 53.84 & 78.00\n\t\t\t\t& \\cellcolor{blue!15}{67.34} & \\cellcolor{blue!15}88.98 & \\cellcolor{blue!15}{83.00} & \\underline{96.50} & \\underline{71.09} \\\\\n\t\t\t\t\\midrule\n\t\t\t\t\n\t\t\t\t& \\multirow{8}{*}{\\rotatebox{90}{\\scriptsize ViT-L/14}}\n\t\t\t\t& CLIP\n\t\t\t\t& 37.29 & 61.82 & 57.68 & 80.20\n\t\t\t\t& 65.38 & 87.36 & 86.70 & 94.50 & 71.37 \\\\\n\t\t\t\t&  & FineLIP DOCCI FT\n\t\t\t\t& 41.18 & 65.96 & 59.14 & 82.00\n\t\t\t\t& 36.66 & 60.33 & 53.49 & 77.59 & 59.54 \\\\\n\t\t\t\t&  & GOAL DOCCI FT\n\t\t\t\t& \\cellcolor{blue!15}44.22 & \\underline{69.19} & \\cellcolor{blue!15}62.82 & \\cellcolor{blue!15}84.04\n\t\t\t\t& \\underline{73.88} & \\underline{92.22} & \\cellcolor{blue!15}89.80 & \\cellcolor{blue!15}98.60 & \\cellcolor{blue!15}76.85 \\\\\n\t\t\t\t&  & \\textbf{MulCLIP DOCCI FT}\n\t\t\t\t& \\underline{43.69} & \\cellcolor{blue!15}69.73 & \\underline{60.76} & \\underline{83.00}\n\t\t\t\t& \\cellcolor{blue!15}74.68 & \\cellcolor{blue!15}92.86 & \\underline{88.40} & \\underline{98.30} & \\underline{76.43} \\\\\n\t\t\t\t\\addlinespace[3pt]\\cmidrule(lr){3-12}\n\t\t\t\t&  & FineLIP DCI FT\n\t\t\t\t& 40.95 & 65.70 & 58.80 & 81.94\n\t\t\t\t& 36.30 & 60.22 & 52.36 & 76.56 & 59.10 \\\\\n\t\t\t\t&  & GOAL DCI FT\n\t\t\t\t& \\underline{43.90} & \\underline{68.60} & \\underline{61.12} & \\underline{83.30}\n\t\t\t\t& \\underline{72.88} & \\underline{91.68} & \\underline{88.10} & \\underline{98.10} & \\underline{75.96} \\\\\n\t\t\t\t&  & \\textbf{MulCLIP DCI FT}\n\t\t\t\t& \\cellcolor{blue!15}{44.25} & \\cellcolor{blue!15}{69.20} & \\cellcolor{blue!15}{62.86} & \\cellcolor{blue!15}{83.44}\n\t\t\t\t& \\cellcolor{blue!15}{74.04} & \\cellcolor{blue!15}{92.44} & \\cellcolor{blue!15}{89.60} & \\cellcolor{blue!15}{98.50} & \\cellcolor{blue!15}76.79 \\\\\n\t\t\t\t\\bottomrule\n\t\t\t\\end{tabular}\n\t\t}\n\t\t\\caption{\\textbf{Zero-shot short caption retrieval on COCO and Flickr30k}. MulCLIP shows competitive performance, often matching or exceeding GOAL across different metrics and model backbones.}\n\t\t\\label{tab:short_text_retrieval}\n\t\t\\vspace{-1.0em}\n\t\\end{table*}",
+          "table_text": "caption: Zero-shot short caption retrieval on COCO and Flickr30k",
+          "rows": [],
+          "numbers": [
+            "0.82",
+            "2",
+            "4",
+            "4",
+            "0",
+            "4",
+            "-7",
+            "8",
+            "-11",
+            "2",
+            "2",
+            "2",
+            "2",
+            "4",
+            "-5",
+            "6",
+            "-7",
+            "8",
+            "-9",
+            "10",
+            "-11",
+            "1",
+            "5",
+            "1",
+            "5",
+            "1",
+            "5",
+            "1",
+            "5",
+            "8",
+            "90",
+            "16",
+            "33.95",
+            "59.46",
+            "54.14",
+            "77.74",
+            "63.20",
+            "86.30",
+            "82.90",
+            "15",
+            "97.20",
+            "69.36",
+            "36.30",
+            "61.77",
+            "56.68",
+            "80.14",
+            "29.93",
+            "53.63",
+            "49.11",
+            "72.71",
+            "55.03",
+            "37.28",
+            "62.96",
+            "15",
+            "56.84",
+            "15",
+            "80.20",
+            "66.92",
+            "88.56",
+            "15",
+            "83.20",
+            "96.70",
+            "15",
+            "71.58",
+            "15",
+            "37.68",
+            "15",
+            "63.26",
+            "54.76",
+            "78.64",
+            "15",
+            "67.44",
+            "15",
+            "88.98",
+            "81.90",
+            "96.30",
+            "71.12",
+            "3",
+            "3",
+            "-12",
+            "35.44",
+            "61.18",
+            "55.48",
+            "15",
+            "79.38",
+            "29.07",
+            "53.24",
+            "48.43",
+            "72.64",
+            "54.36",
+            "37.20",
+            "63.17",
+            "15",
+            "55.82",
+            "79.10",
+            "66.12",
+            "88.42",
+            "82.70",
+            "15",
+            "96.60",
+            "15",
+            "71.14",
+            "15",
+            "37.69",
+            "15",
+            "63.34",
+            "53.84",
+            "78.00",
+            "15",
+            "67.34",
+            "15",
+            "88.98",
+            "15",
+            "83.00",
+            "96.50",
+            "71.09",
+            "8",
+            "90",
+            "14",
+            "37.29",
+            "61.82",
+            "57.68",
+            "80.20",
+            "65.38",
+            "87.36",
+            "86.70",
+            "94.50",
+            "71.37",
+            "41.18",
+            "65.96",
+            "59.14",
+            "82.00",
+            "36.66",
+            "60.33",
+            "53.49",
+            "77.59",
+            "59.54",
+            "15",
+            "44.22",
+            "69.19",
+            "15",
+            "62.82",
+            "15",
+            "84.04",
+            "73.88",
+            "92.22",
+            "15",
+            "89.80",
+            "15",
+            "98.60",
+            "15",
+            "76.85",
+            "43.69",
+            "15",
+            "69.73",
+            "60.76",
+            "83.00",
+            "15",
+            "74.68",
+            "15",
+            "92.86",
+            "88.40",
+            "98.30",
+            "76.43",
+            "3",
+            "3",
+            "-12",
+            "40.95",
+            "65.70",
+            "58.80",
+            "81.94",
+            "36.30",
+            "60.22",
+            "52.36",
+            "76.56",
+            "59.10",
+            "43.90",
+            "68.60",
+            "61.12",
+            "83.30",
+            "72.88",
+            "91.68",
+            "88.10",
+            "98.10",
+            "75.96",
+            "15",
+            "44.25",
+            "15",
+            "69.20",
+            "15",
+            "62.86",
+            "15",
+            "83.44",
+            "15",
+            "74.04",
+            "15",
+            "92.44",
+            "15",
+            "89.60",
+            "15",
+            "98.50",
+            "15",
+            "76.79",
+            "0",
+            "-1.0"
+          ]
+        },
+        {
+          "table_id": "s008_t003",
+          "caption": "Fine-tuning objectives for MulCLIP variants",
+          "label": "tab:mulclip_objectives",
+          "raw_latex": "\\begin{table}[t]\n\t\t\\centering\n\t\t\\resizebox{0.95\\linewidth}{!}{\n\t\t\t\\begin{tabular}{l|c c c c|p{0.55\\linewidth}}\n\t\t\t\t\\toprule\n\t\t\t\t\\textbf{Variant} & \\textbf{Global} & \\textbf{LC} & \\textbf{WPR} & \\textbf{SAP} & \\textbf{Fine-tuning objective} \\\\\n\t\t\t\t\\midrule\n\t\t\t\tGlobal only\n\t\t\t\t& \\cmark &  &  & \n\t\t\t\t& $\\mathcal{L}_{\\mathrm{total}}\n\t\t\t\t= \\mathcal{L}_{\\mathrm{global}}$ \\\\[2pt]\n\t\t\t\t\n\t\t\t\tW/o LC \\& w/o SAP\n\t\t\t\t& \\cmark &  & \\cmark & \n\t\t\t\t& $\\mathcal{L}_{\\mathrm{total}}\n\t\t\t\t= \\mathcal{L}_{\\mathrm{global}}\n\t\t\t\t+ \\mathcal{L}_{\\mathrm{word}}(v,t)$ \\\\[2pt]\n\t\t\t\t\n\t\t\t\tW/o SAP\n\t\t\t\t& \\cmark & \\cmark & \\cmark & \n\t\t\t\t& $\\mathcal{L}_{\\mathrm{total}}\n\t\t\t\t= \\mathcal{L}_{\\mathrm{global}}\n\t\t\t\t+ \\mathcal{L}_{\\mathrm{word}}(v',t')$ \\\\[2pt]\n\t\t\t\t\n\t\t\t\tW/o WPR\n\t\t\t\t& \\cmark & \\cmark &  & \\cmark\n\t\t\t\t& $\\mathcal{L}_{\\mathrm{total}}\n\t\t\t\t= \\mathcal{L}_{\\mathrm{global}}\n\t\t\t\t+\\mathcal{L}_{\\mathrm{Sub}}(v', t^{sub}_{eot})$ \\\\ [2pt]\n\t\t\t\t\\textbf{MulCLIP (ours)}\n\t\t\t\t& \\cmark & \\cmark & \\cmark & \\cmark\n\t\t\t\t& $\\mathcal{L}_{\\mathrm{total}}\n\t\t\t\t= \\mathcal{L}_{\\mathrm{global}}\n\t\t\t\t+ \\,\\mathcal{L}_{\\mathrm{word}}(v',t')\n\t\t\t\t+   \\,\\mathcal{L}_{\\mathrm{Sub}}(v', t^{sub}_{eot})$ \\\\ [2pt]\n\t\t\t\t\\bottomrule\n\t\t\\end{tabular}}\n\t\t\\caption{\\textbf{Fine-tuning objectives for MulCLIP variants}. 'LC' refers to \\textbf{L}ocal \\textbf{C}alibration modules for both branches. 'WPR' refers to \\textbf{W}ord-\\textbf{P}atch \\textbf{R}econstruction loss. 'SAP' refers to \\textbf{S}ubcaption-\\textbf{A}ggregated \\textbf{P}atch loss.}\n\t\\label{tab:mulclip_objectives}\n\\end{table}",
+          "table_text": "caption: Fine-tuning objectives for MulCLIP variants",
+          "rows": [],
+          "numbers": [
+            "0.95",
+            "0.55",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2"
+          ]
+        },
+        {
+          "table_id": "s008_t004",
+          "caption": "Module ablations on long-text retrieval",
+          "label": "tab:ablation_long_text_understanding",
+          "raw_latex": "\\begin{table*}[ht!]\n\t\\centering\n\t\\resizebox{0.96\\columnwidth}{!}{\n\t\t\\begin{tabular}{@{} l l l\n\t\t\t\tc c c c\n\t\t\t\tc c c c\n\t\t\t\tc c c c\n\t\t\t\tc @{}} \n\t\t\t\\toprule\n\t\t\t&  & \\multirow{3}{*}{\\textbf{Method}}\n\t\t\t& \\multicolumn{4}{c}{\\textbf{Urban-1k}}\n\t\t\t& \\multicolumn{4}{c}{\\textbf{DCI}}\n\t\t\t& \\multicolumn{4}{c}{\\textbf{DOCCI}}\n\t\t\t& \\multirow{3}{*}{\\textbf{Avg}}\\\\\n\t\t\t\\cmidrule(lr){4-7}\\cmidrule(lr){8-11}\\cmidrule(lr){12-15}\n\t\t\t&  &  &\n\t\t\t\\multicolumn{2}{c}{\\textbf{T$\\Rightarrow$I}}\n\t\t\t& \\multicolumn{2}{c}{\\textbf{I$\\Rightarrow$T}}\n\t\t\t& \\multicolumn{2}{c}{\\textbf{T$\\Rightarrow$I}}\n\t\t\t& \\multicolumn{2}{c}{\\textbf{I$\\Rightarrow$T}}\n\t\t\t& \\multicolumn{2}{c}{\\textbf{T$\\Rightarrow$I}}\n\t\t\t& \\multicolumn{2}{c}{\\textbf{I$\\Rightarrow$T}}\n\t\t\t& \\\\\n\t\t\t\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}\n\t\t\t\\cmidrule(lr){8-9}\\cmidrule(lr){10-11}\n\t\t\t\\cmidrule(lr){12-13}\\cmidrule(lr){14-15}\n\t\t\t& &  &\n\t\t\tR@1 & R@5 & R@1 & R@5\n\t\t\t& R@1 & R@5 & R@1 & R@5\n\t\t\t& R@1 & R@5 & R@1 & R@5\n\t\t\t& \\\\\n\t\t\t\\midrule\n\t\t\t\n\t\t\t& &  &\n\t\t\tR@1 & R@5 & R@1 & R@5\n\t\t\t& R@1 & R@5 & R@1 & R@5\n\t\t\t& R@1 & R@5 & R@1 & R@5\n\t\t\t& \\\\\n\t\t\t\\midrule\n\t\t\t\n\t\t\t& \\multirow{6}{*}{\\rotatebox{90}{\\scriptsize ViT-B/16}}\n\t\t\t& Global only\n\t\t\t& 71.2 & 90.7 & \\underline{80.9} & \\underline{95.7}\n\t\t\t& 65.0 & 83.0 & 63.9 & 82.8\n\t\t\t& 81.1 & 97.1 & 79.9 & 96.3\n\t\t\t& 82.30 \\\\\n\t\t\t& & W/o LC \\& w/o SAP \n\t\t\t& 71.5 & \\underline{91.9} & 79.6 & 95.2\n\t\t\t& 65.9 & 82.5 & 63.2 & 83.0\n\t\t\t& 80.6 & 96.8 & 79.3 & 96.2\n\t\t\t& 82.14 \\\\\n\t\t\t& & W/o SAP\n\t\t\t& \\underline{74.4} & 91.6 & 80.1 & 95.2\n\t\t\t& 65.4 & 84.0 & 64.1 & 83.2\n\t\t\t& 80.6 & 96.9 & 78.9 & 96.5\n\t\t\t& 82.58 \\\\\n\t\t\t& & W/o WPR\n\t\t\t& 73.1 & 91.7 & 80.0 & 95.5\n\t\t\t& \\underline{66.4} & \\underline{84.7} & \\underline{65.6} & \\cellcolor{blue!15}85.1\n\t\t\t& \\cellcolor{blue!15}82.9 & \\cellcolor{blue!15}97.3 & \\cellcolor{blue!15}81.6 & \\underline{96.7}\n\t\t\t& \\underline{83.38} \\\\\n\t\t\t& & \\textbf{MulCLIP (ours)}  \n\t\t\t& \\cellcolor{blue!15}77.3 & \\cellcolor{blue!15}92.6 & \\cellcolor{blue!15}84.0 & \\cellcolor{blue!15}96.1\n\t\t\t& \\cellcolor{blue!15}69.1 & \\cellcolor{blue!15}86.0 & \\cellcolor{blue!15}67.1 & \\underline{84.2}\n\t\t\t& \\underline{82.2} & \\underline{97.1} & \\underline{80.3} & \\cellcolor{blue!15}96.9\n\t\t\t& \\cellcolor{blue!15}84.41 \\\\\n\t\t\t\\addlinespace[1pt] \\cmidrule(lr){3-16}\n\t\t\t& & MulCLIP w CLIM\n\t\t\t& 68.3 & 87.8 & 78.8 & 93.4\n\t\t\t& 64.0 & 82.2 & 62.8 & 81.7\n\t\t\t& 78.5 & 95.8 & 77.2 & 95.2\n\t\t\t& 80.48 \\\\\n\t\t\t\\midrule[1.1pt]\n\t\t\t\n\t\t\t& \\multirow{6}{*}{\\rotatebox{90}{\\scriptsize ViT-L/14}}\n\t\t\t& Global only\n\t\t\t& 81.7 & 95.0 & 83.5 & 95.9\n\t\t\t& 70.2 & 85.7 & 68.0 & 85.0\n\t\t\t& 83.9 & 97.4 & 81.2 & 96.9\n\t\t\t& 85.37 \\\\\n\t\t\t& & W/o LC \\& w/o SAP \n\t\t\t& \\underline{85.8} & 96.1 & 85.2 & 96.5\n\t\t\t& 71.4 & 86.3 & 67.7 & 84.8\n\t\t\t& 84.1 & 97.6 & 81.2 & 96.8\n\t\t\t& 86.12 \\\\\n\t\t\t& & W/o SAP \n\t\t\t& 85.0 & \\underline{96.8} & \\underline{87.3} & 96.5\n\t\t\t& 71.9 & \\underline{87.6} & 68.5 & 86.4\n\t\t\t& 85.8 & 97.6 & 83.6 & 97.4\n\t\t\t& 87.03 \\\\\n\t\t\t& & W/o WPR\n\t\t\t& 80.6 & 95.5 & 85.6 & \\underline{97.1}\n\t\t\t& \\underline{72.2} & 87.4 & \\cellcolor{blue!15}71.8 & \\cellcolor{blue!15}87.4\n\t\t\t& \\underline{86.0} & \\cellcolor{blue!15}98.3 & \\underline{84.3} & \\underline{97.9}\n\t\t\t& \\underline{87.01} \\\\\n\t\t\t& & \\textbf{MulCLIP (ours)}\n\t\t\t& \\cellcolor{blue!15}85.8 & \\cellcolor{blue!15}97.1 & \\cellcolor{blue!15}88.3 & \\cellcolor{blue!15}97.3\n\t\t\t& \\cellcolor{blue!15}73.7 & \\cellcolor{blue!15}88.2 & \\underline{70.8} & 86.9\n\t\t\t& \\cellcolor{blue!15}86.7 & \\underline{98.1} & \\cellcolor{blue!15}84.8 & \\cellcolor{blue!15}97.9\n\t\t\t& \\cellcolor{blue!15}87.97 \\\\\n\t\t\t\\addlinespace[1pt] \\cmidrule(lr){3-16} \n\t\t\t& & MulCLIP w CLIM\n\t\t\t& 82.7 & 95.5 & 84.7 & 95.3\n\t\t\t& 71.6 & 87.2 & 70.4 & \\underline{87.0}\n\t\t\t& 84.5 & 97.8 & 83.4 & 97.4\n\t\t\t& 86.46 \\\\\n\t\t\t\\bottomrule\n\t\t\\end{tabular}\n\t}\n\t\\caption{\\textbf{Module ablations on long-text retrieval} over Urban-1k, DCI, and DOCCI. Using all three modules (LC, WPR, SAP) in MulCLIP yields the strongest performance among its variants.}\n\t\\label{tab:ablation_long_text_understanding}\n\t\\vspace{-0.9em}\n\\end{table*}",
+          "table_text": "caption: Module ablations on long-text retrieval",
+          "rows": [],
+          "numbers": [
+            "0.96",
+            "3",
+            "4",
+            "1",
+            "4",
+            "4",
+            "3",
+            "4",
+            "-7",
+            "8",
+            "-11",
+            "12",
+            "-15",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "4",
+            "-5",
+            "6",
+            "-7",
+            "8",
+            "-9",
+            "10",
+            "-11",
+            "12",
+            "-13",
+            "14",
+            "-15",
+            "1",
+            "5",
+            "1",
+            "5",
+            "1",
+            "5",
+            "1",
+            "5",
+            "1",
+            "5",
+            "1",
+            "5",
+            "1",
+            "5",
+            "1",
+            "5",
+            "1",
+            "5",
+            "1",
+            "5",
+            "1",
+            "5",
+            "1",
+            "5",
+            "6",
+            "90",
+            "16",
+            "71.2",
+            "90.7",
+            "80.9",
+            "95.7",
+            "65.0",
+            "83.0",
+            "63.9",
+            "82.8",
+            "81.1",
+            "97.1",
+            "79.9",
+            "96.3",
+            "82.30",
+            "71.5",
+            "91.9",
+            "79.6",
+            "95.2",
+            "65.9",
+            "82.5",
+            "63.2",
+            "83.0",
+            "80.6",
+            "96.8",
+            "79.3",
+            "96.2",
+            "82.14",
+            "74.4",
+            "91.6",
+            "80.1",
+            "95.2",
+            "65.4",
+            "84.0",
+            "64.1",
+            "83.2",
+            "80.6",
+            "96.9",
+            "78.9",
+            "96.5",
+            "82.58",
+            "73.1",
+            "91.7",
+            "80.0",
+            "95.5",
+            "66.4",
+            "84.7",
+            "65.6",
+            "15",
+            "85.1",
+            "15",
+            "82.9",
+            "15",
+            "97.3",
+            "15",
+            "81.6",
+            "96.7",
+            "83.38",
+            "15",
+            "77.3",
+            "15",
+            "92.6",
+            "15",
+            "84.0",
+            "15",
+            "96.1",
+            "15",
+            "69.1",
+            "15",
+            "86.0",
+            "15",
+            "67.1",
+            "84.2",
+            "82.2",
+            "97.1",
+            "80.3",
+            "15",
+            "96.9",
+            "15",
+            "84.41",
+            "1",
+            "3",
+            "-16",
+            "68.3",
+            "87.8",
+            "78.8",
+            "93.4",
+            "64.0",
+            "82.2",
+            "62.8",
+            "81.7",
+            "78.5",
+            "95.8",
+            "77.2",
+            "95.2",
+            "80.48",
+            "1.1",
+            "6",
+            "90",
+            "14",
+            "81.7",
+            "95.0",
+            "83.5",
+            "95.9",
+            "70.2",
+            "85.7",
+            "68.0",
+            "85.0",
+            "83.9",
+            "97.4",
+            "81.2",
+            "96.9",
+            "85.37",
+            "85.8",
+            "96.1",
+            "85.2",
+            "96.5",
+            "71.4",
+            "86.3",
+            "67.7",
+            "84.8",
+            "84.1",
+            "97.6",
+            "81.2",
+            "96.8",
+            "86.12",
+            "85.0",
+            "96.8",
+            "87.3",
+            "96.5",
+            "71.9",
+            "87.6",
+            "68.5",
+            "86.4",
+            "85.8",
+            "97.6",
+            "83.6",
+            "97.4",
+            "87.03",
+            "80.6",
+            "95.5",
+            "85.6",
+            "97.1",
+            "72.2",
+            "87.4",
+            "15",
+            "71.8",
+            "15",
+            "87.4",
+            "86.0",
+            "15",
+            "98.3",
+            "84.3",
+            "97.9",
+            "87.01",
+            "15",
+            "85.8",
+            "15",
+            "97.1",
+            "15",
+            "88.3",
+            "15",
+            "97.3",
+            "15",
+            "73.7",
+            "15",
+            "88.2",
+            "70.8",
+            "86.9",
+            "15",
+            "86.7",
+            "98.1",
+            "15",
+            "84.8",
+            "15",
+            "97.9",
+            "15",
+            "87.97",
+            "1",
+            "3",
+            "-16",
+            "82.7",
+            "95.5",
+            "84.7",
+            "95.3",
+            "71.6",
+            "87.2",
+            "70.4",
+            "87.0",
+            "84.5",
+            "97.8",
+            "83.4",
+            "97.4",
+            "86.46",
+            "1",
+            "-0.9"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "section",
+      "title": "Ablation Study \\& Analysis",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "subsec:abla We conduct extensive ablation studies to evaluate the contribution of each component in MulCLIP, using checkpoints fine-tuned on DOCCI and tested on long/short image–text retrieval. We further report the degradation in zero-shot classification performance on CIFAR and ImageNet variants.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Core Component Contribution.",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "To highlight the role of each component in MulCLIP, we consider the variants summarized in Tab. [ref:tab:mulclip_objectives]. To compare against an alternative late-interaction design, we also evaluate a ``MulCLIP w CLIM'', which keeps the full MulCLIP objective but replaces the word-patch reconstruction with the Cross-modal Late Interaction Module (CLIM) operating over the refined local textual and visual tokens. Additional ablations with alternative design choices are reported in the supplementary material.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "Impact on Long-text Understanding As shown in Tab. [ref:tab:ablation_long_text_understanding], the “W/o LC \\& w/o SAP” configuration-which combines the WPR objective with global alignment—already yields substantial gains on Urban1k and DCI, most notably on the ViT-L/14 backbone, without degrading the in-domain performance of the “global only” setting. This demonstrates that token-level word embeddings improve robustness and transferability in long-text retrieval. Building on this, when we integrate local calibration, the semantic word–patch objective works in concert with global alignment (\"W/o SAP\" row), further boosting performance for both backbones. This suggests that redundancy in image patches and long-text tokens can hinder alignment, consistent with observation from prior study . Finally, when we add the SAP alignment, we provide an additional layer of fine-grained grounding, allowing completed MulCLIP to achieve the best overall results across all metrics. Replacing MulCLIP’s WPR with the CLIM design leads to clear underperformance relative to our proposed approach. We design a simple yet effective strategy to use the completed natural structures of long text in CLIP model fine-tuning.",
+          "numbers": [
+            {
+              "value": "14",
+              "context": "[ref:tab:ablation_long_text_understanding], the “W/o LC \\& w/o SAP” configuration-which combines the WPR objective with global alignment—already yields substantial gains on Urban1k and DCI, most notably on the ViT-L/14 backbone, without degrading the in-domain performance of the “global only” setting."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p003",
+          "text": "Impact on short-text understanding. As shown in Tab. [ref:tab:ablation_short_text_understanding], the ``W/o SAP'' configuration, which includes global, local calibration and word--patch reconstruction, achieves the strongest short-text retrieval performance on COCO and Flickr for both backbones. Howevers, the full MulCLIP and the ``W/o WPR'' variant, while improving ImageNet classification, slightly reduce retrieval performance on short-caption datasets. This trade-off may stem from SAP: introducing coherent subcaptions aligned with local visual regions helps longer descriptions but can act as noisy supervision once taken out of their full context. Overall, the complete MulCLIP improves the performance of pretrained CLIP on standard retrieval benchmarks, while show less degradation on zeroshot classification.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s010_t001",
+          "caption": "Module ablations on short-text understanding",
+          "label": "tab:ablation_short_text_understanding",
+          "raw_latex": "\\begin{table*}[ht!]\n\t\\centering\n\t\\resizebox{\\linewidth}{!}{\n\t\t\\begin{tabular}{@{} l l l\n\t\t\t\tc c\n\t\t\t\tc c\n\t\t\t\tc c c c\n\t\t\t\tc c c c\n\t\t\t\tc\n\t\t\t\t@{}} \n\t\t\t\\toprule\n\t\t\t&  & \\multirow{3}{*}{\\textbf{Method}}\n\t\t\t& \\multicolumn{2}{c}{\\textbf{Cifar}}\n\t\t\t& \\multicolumn{2}{c}{\\textbf{ImageNet}}\n\t\t\t& \\multicolumn{4}{c}{\\textbf{COCO}}\n\t\t\t& \\multicolumn{4}{c}{\\textbf{Flickr}}\n\t\t\t& \\multirow{3}{*}{\\textbf{Avg}} \\\\\n\t\t\t\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}\\cmidrule(lr){8-11}\\cmidrule(lr){12-15}\n\t\t\t&  &  &\n\t\t\t\\textbf{10} & \\textbf{100}\n\t\t\t& \\textbf{v2} & \\textbf{O}\n\t\t\t& \\multicolumn{2}{c}{\\textbf{T$\\Rightarrow$I}}\n\t\t\t& \\multicolumn{2}{c}{\\textbf{I$\\Rightarrow$T}}\n\t\t\t& \\multicolumn{2}{c}{\\textbf{T$\\Rightarrow$I}}\n\t\t\t& \\multicolumn{2}{c}{\\textbf{I$\\Rightarrow$T}}\n\t\t\t& \\\\\n\t\t\t\\cmidrule(lr){8-9}\\cmidrule(lr){10-11}\n\t\t\t\\cmidrule(lr){12-13}\\cmidrule(lr){14-15}\n\t\t\t& &  &\n\t\t\t&  &  &\n\t\t\t& R@1 & R@5 & R@1 & R@5\n\t\t\t& R@1 & R@5 & R@1 & R@5\n\t\t\t& \\\\\n\t\t\t\\midrule\n\t\t\t\n\t\t\t\n\t\t\t& \\multirow{7}{*}{\\rotatebox{90}{\\scriptsize ViT-B/16}}\n\t\t\t& Zeroshot CLIP \n\t\t\t& 90.80 & 67.30\n\t\t\t& 61.90 & 42.20\n\t\t\t& 37.29 & 61.82 & 57.68 & 80.20\n\t\t\t& 63.20 & 86.30 & 82.90 & 97.20\n\t\t\t& 69.07 \\\\\n\t\t\t\\addlinespace[1pt] \\cmidrule(lr){3-16} \n\t\t\t& & Global only\n\t\t\t& \\cellcolor{blue!15}86.33 & 55.19\n\t\t\t& 50.62 & 42.85\n\t\t\t& \\cellcolor{blue!15}38.03 & 63.58 & 54.98 & 78.72\n\t\t\t& 66.80 & 88.82 & \\underline{84.00} & 95.40\n\t\t\t& 67.11 \\\\\n\t\t\t& & W/o LC \\& w/o SAP \n\t\t\t& \\underline{85.48} & \\underline{58.39}\n\t\t\t& 51.49 & 42.60\n\t\t\t& \\underline{38.02} & \\cellcolor{blue!15}64.09 & \\underline{55.40} & \\cellcolor{blue!15}79.36\n\t\t\t& \\cellcolor{blue!15}67.92 & 88.94 & \\cellcolor{blue!15}84.80 & \\underline{96.30}\n\t\t\t& \\cellcolor{blue!15}67.73 \\\\\n\t\t\t& & W/o SAP \n\t\t\t& 81.36 & 52.89\n\t\t\t& 50.94 & \\underline{43.00}\n\t\t\t& \\underline{38.02} & \\underline{63.95} & \\cellcolor{blue!15}55.74 & \\underline{79.14}\n\t\t\t& \\underline{67.68} & \\cellcolor{blue!15}89.00 & 83.90 & 95.90\n\t\t\t& 66.79 \\\\\n\t\t\t& & W/o WPR\n\t\t\t& 84.98 & 55.07\n\t\t\t& \\underline{51.82} & 41.65\n\t\t\t& 37.12 &  62.71 & 54.88 & 78.00 \n\t\t\t& 65.74 & 88.30 & 83.00 & \\cellcolor{blue!15}{96.50}\n\t\t\t& 66.65 \\\\\n\t\t\t& & \\textbf{MulCLIP (ours)}\n\t\t\t& \\cellcolor{blue!15}86.33 & \\cellcolor{blue!15}60.34\n\t\t\t& \\cellcolor{blue!15}52.13 & \\cellcolor{blue!15}43.80\n\t\t\t& 37.68 & 63.26 & 54.76 & 78.64\n\t\t\t& 67.44 & \\underline{88.98} & 81.90 & \\underline{96.30}\n\t\t\t& \\underline{67.63} \\\\\n\t\t\t\\addlinespace[1pt] \\cmidrule(lr){3-16} \n\t\t\t& & MulCLIP w CLIM \n\t\t\t& 81.45  & 60.50 \n\t\t\t& 52.16 & 42.95\n\t\t\t& 34.77 & 60.48 & 48.22 & 73.28\n\t\t\t& 64.44 & 87.12  & 78.50  & 95.00\n\t\t\t& 64.91 \\\\\n\t\t\t\\midrule[1.1pt] \n\t\t\t\n\t\t\t\n\t\t\t& \\multirow{7}{*}{\\rotatebox{90}{\\scriptsize ViT-L/14}}\n\t\t\t& Zeroshot CLIP\n\t\t\t& 95.50 & 76.80\n\t\t\t& 69.90 & 31.90\n\t\t\t& 37.29 & 61.82 & 57.68 & 80.20\n\t\t\t& 65.38 & 87.36 & 86.70 & 94.50\n\t\t\t& 70.42 \\\\\n\t\t\t\\addlinespace[1pt] \\cmidrule(lr){3-16}\n\t\t\t& & Global only\n\t\t\t& \\cellcolor{blue!15}91.86 & 62.97\n\t\t\t& 51.47 & \\underline{38.50}\n\t\t\t& 42.93 & 68.57 & 59.32 & 82.50\n\t\t\t& 73.26 & 92.34 & \\cellcolor{blue!15}89.40 & 97.70\n\t\t\t& 70.90 \\\\\n\t\t\t& & W/o LC \\& w/o SAP \n\t\t\t& 90.31 & 64.34\n\t\t\t& 54.29 & 37.35\n\t\t\t& 38.17 & 64.09 & 55.40 & 79.36\n\t\t\t& 74.24 & 92.76 & \\underline{88.70} & \\underline{98.30}\n\t\t\t& 69.78 \\\\\n\t\t\t& & W/o SAP \n\t\t\t& 90.74 & 67.04\n\t\t\t& \\cellcolor{blue!15}57.73 & \\cellcolor{blue!15}38.70\n\t\t\t& \\cellcolor{blue!15}44.67 & \\cellcolor{blue!15}69.99 & \\cellcolor{blue!15}61.84 & \\cellcolor{blue!15}84.40\n\t\t\t& \\cellcolor{blue!15}75.08 & \\cellcolor{blue!15}93.18 & 88.00 & 98.20\n\t\t\t& \\cellcolor{blue!15}72.46 \\\\\n\t\t\t& & W/o WPR\n\t\t\t& \\underline{91.71} & \\underline{67.79}\n\t\t\t& 56.95 & 36.25\n\t\t\t& 43.22 & 68.78 & \\underline{60.92} & \\underline{83.28}\n\t\t\t& 74.30 & 92.36 & 88.10 & \\cellcolor{blue!15}98.50\n\t\t\t& 71.85 \\\\\n\t\t\t& & \\textbf{MulCLIP (ours)} \n\t\t\t& 90.10 & \\cellcolor{blue!15}68.43\n\t\t\t& \\underline{57.19} & 37.15\n\t\t\t& \\underline{43.69} & \\underline{69.73} & 60.76 & 83.00\n\t\t\t& \\underline{74.68} & \\underline{92.86} & 88.40 & \\underline{98.30}\n\t\t\t& \\underline{72.02} \\\\\n\t\t\t\\addlinespace[1pt] \\cmidrule(lr){3-16} \n\t\t\t& & MulCLIP w CLIM \n\t\t\t& 91.33  & 71.66 \n\t\t\t& 59.28 & 36.15\n\t\t\t& 42.66 & 67.82 & 60.40 & 82.72\n\t\t\t& 72.22 & 92.20 & 86.80 & 98.10\n\t\t\t& 71.78 \\\\\n\t\t\t\\bottomrule\n\t\t\\end{tabular}\n\t}\n\t\\caption{\\textbf{Module ablations on short-text understanding} across CIFAR-10/100 and ImageNet-v2/O classification (top-1 accuracy), and COCO/Flickr short-text retrieval.}\n\t\\label{tab:ablation_short_text_understanding}\n\t\\vspace{-1.5em}\n\\end{table*}",
+          "table_text": "caption: Module ablations on short-text understanding",
+          "rows": [],
+          "numbers": [
+            "3",
+            "2",
+            "2",
+            "4",
+            "4",
+            "3",
+            "4",
+            "-5",
+            "6",
+            "-7",
+            "8",
+            "-11",
+            "12",
+            "-15",
+            "10",
+            "100",
+            "2",
+            "2",
+            "2",
+            "2",
+            "8",
+            "-9",
+            "10",
+            "-11",
+            "12",
+            "-13",
+            "14",
+            "-15",
+            "1",
+            "5",
+            "1",
+            "5",
+            "1",
+            "5",
+            "1",
+            "5",
+            "7",
+            "90",
+            "16",
+            "90.80",
+            "67.30",
+            "61.90",
+            "42.20",
+            "37.29",
+            "61.82",
+            "57.68",
+            "80.20",
+            "63.20",
+            "86.30",
+            "82.90",
+            "97.20",
+            "69.07",
+            "1",
+            "3",
+            "-16",
+            "15",
+            "86.33",
+            "55.19",
+            "50.62",
+            "42.85",
+            "15",
+            "38.03",
+            "63.58",
+            "54.98",
+            "78.72",
+            "66.80",
+            "88.82",
+            "84.00",
+            "95.40",
+            "67.11",
+            "85.48",
+            "58.39",
+            "51.49",
+            "42.60",
+            "38.02",
+            "15",
+            "64.09",
+            "55.40",
+            "15",
+            "79.36",
+            "15",
+            "67.92",
+            "88.94",
+            "15",
+            "84.80",
+            "96.30",
+            "15",
+            "67.73",
+            "81.36",
+            "52.89",
+            "50.94",
+            "43.00",
+            "38.02",
+            "63.95",
+            "15",
+            "55.74",
+            "79.14",
+            "67.68",
+            "15",
+            "89.00",
+            "83.90",
+            "95.90",
+            "66.79",
+            "84.98",
+            "55.07",
+            "51.82",
+            "41.65",
+            "37.12",
+            "62.71",
+            "54.88",
+            "78.00",
+            "65.74",
+            "88.30",
+            "83.00",
+            "15",
+            "96.50",
+            "66.65",
+            "15",
+            "86.33",
+            "15",
+            "60.34",
+            "15",
+            "52.13",
+            "15",
+            "43.80",
+            "37.68",
+            "63.26",
+            "54.76",
+            "78.64",
+            "67.44",
+            "88.98",
+            "81.90",
+            "96.30",
+            "67.63",
+            "1",
+            "3",
+            "-16",
+            "81.45",
+            "60.50",
+            "52.16",
+            "42.95",
+            "34.77",
+            "60.48",
+            "48.22",
+            "73.28",
+            "64.44",
+            "87.12",
+            "78.50",
+            "95.00",
+            "64.91",
+            "1.1",
+            "7",
+            "90",
+            "14",
+            "95.50",
+            "76.80",
+            "69.90",
+            "31.90",
+            "37.29",
+            "61.82",
+            "57.68",
+            "80.20",
+            "65.38",
+            "87.36",
+            "86.70",
+            "94.50",
+            "70.42",
+            "1",
+            "3",
+            "-16",
+            "15",
+            "91.86",
+            "62.97",
+            "51.47",
+            "38.50",
+            "42.93",
+            "68.57",
+            "59.32",
+            "82.50",
+            "73.26",
+            "92.34",
+            "15",
+            "89.40",
+            "97.70",
+            "70.90",
+            "90.31",
+            "64.34",
+            "54.29",
+            "37.35",
+            "38.17",
+            "64.09",
+            "55.40",
+            "79.36",
+            "74.24",
+            "92.76",
+            "88.70",
+            "98.30",
+            "69.78",
+            "90.74",
+            "67.04",
+            "15",
+            "57.73",
+            "15",
+            "38.70",
+            "15",
+            "44.67",
+            "15",
+            "69.99",
+            "15",
+            "61.84",
+            "15",
+            "84.40",
+            "15",
+            "75.08",
+            "15",
+            "93.18",
+            "88.00",
+            "98.20",
+            "15",
+            "72.46",
+            "91.71",
+            "67.79",
+            "56.95",
+            "36.25",
+            "43.22",
+            "68.78",
+            "60.92",
+            "83.28",
+            "74.30",
+            "92.36",
+            "88.10",
+            "15",
+            "98.50",
+            "71.85",
+            "90.10",
+            "15",
+            "68.43",
+            "57.19",
+            "37.15",
+            "43.69",
+            "69.73",
+            "60.76",
+            "83.00",
+            "74.68",
+            "92.86",
+            "88.40",
+            "98.30",
+            "72.02",
+            "1",
+            "3",
+            "-16",
+            "91.33",
+            "71.66",
+            "59.28",
+            "36.15",
+            "42.66",
+            "67.82",
+            "60.40",
+            "82.72",
+            "72.22",
+            "92.20",
+            "86.80",
+            "98.10",
+            "71.78",
+            "10",
+            "100",
+            "1",
+            "-1.5"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Fine-grained Analysis",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsubsection",
+      "title": "Fine-grained Understanding across Difficulty Levels",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "-10pt Fine-grained understanding on FG-OVD. Accuracy (\\%) on the four difficulty subsets (hard, medium, easy, trivial) for different methods, all using a ViT-B/16 backbone fine-tuned on DOCCI. tab:fg_ovd 0.98 ! tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions. To explicitly probe local grounding, we further evaluate MulCLIP on the fine-grained FG-OVD , which is defined over localized regions rather than full images.",
+          "numbers": [
+            {
+              "value": "-10",
+              "context": "-10pt Fine-grained understanding on FG-OVD."
+            },
+            {
+              "value": "16",
+              "context": "Accuracy (\\%) on the four difficulty subsets (hard, medium, easy, trivial) for different methods, all using a ViT-B/16 backbone fine-tuned on DOCCI."
+            },
+            {
+              "value": "0.98",
+              "context": "tab:fg_ovd 0.98 !"
+            },
+            {
+              "value": "18.17",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "38.68",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "41.96",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "15",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "73.79",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "43.15",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "18.65",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "39.66",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "44.50",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "72.78",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "43.90",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "15",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "19.24",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "15",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "40.73",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "15",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "47.57",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "68.89",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "15",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "44.11",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "16.56",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "37.84",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "43.03",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "65.84",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "40.82",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "17.38",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "38.51",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "45.42",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "68.41",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            },
+            {
+              "value": "42.43",
+              "context": "tabular l c c c c c Method & hard & medium & easy & trivial & Avg \\\\ FineLIP & 18.17 & 38.68 & 41.96 & blue!15 73.79 & 43.15 \\\\ GOAL & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\ MulCLIP & blue!15 19.24 & blue!15 40.73 & blue!15 47.57 & 68.89 & blue!15 44.11 \\\\ W/o SAP & 16.56 & 37.84 & 43.03 & 65.84 & 40.82 \\\\ W/o WPR & 17.38 & 38.51 & 45.42 & 68.41 & 42.43 \\\\ tabular wraptable While our previous experiments primarily assess image-level retrieval, they mainly capture how well a model aligns global scene semantics with long or short descriptions."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "In FG-OVD, each region is annotated with one positive caption and a set of perturbed negatives created by replacing specific attribute words such as color, material, or spatial relations. These candidates are grouped into four difficulty levels—hard, medium, easy, and trivial—depending on how similar the negatives remain to the positive description, with the hardest cases differing by only one or two attributes. Following the standard protocol, we rank each region’s true caption among its candidates. As shown in Tab. [ref:tab:fg_ovd], MulCLIP consistently outperforms the other adaptation methods on the hard, medium, and easy splits, confirming that its multi-level alignment enhances sensitivity to subtle attribute changes.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsubsection",
+      "title": "Qualitative Localization Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "Figure [ref:fig:qual_maps] compares ViT-B/16 attention maps of GOAL, the ablations (W/o SAP, W/o WPR), and our full MulCLIP model. MulCLIP consistently captures local details more precisely than any of the baselines. Both MulCLIP and its ablations can detect subtle cues such as the camouflaged long-tailed lizard on the rocks and black letters or the reflection of a car in mirrors. However, while the ablations attend to these details, MulCLIP produces sharper and more semantically aligned activations; in contrast, \"W/o SAP\" and GOAL yield more diffuse responses, whereas \"W/o WPR\" produces less diffuse but more fragmented patterns that often miss broader contextual regions (i.e the eyeglass, people in a distance). Notably, GOAL completely misses the camouflaged lizard despite its use of SAM-based region proposals to support localization, revealing a blind spot compared to MulCLIP's self-learned alignment mechanism. These qualitative comparisons reinforce the quantitative results, indicating that MulCLIP effectively balances global comprehension with fine-grained localization while avoiding the drawbacks of external region-proposal modules.",
+          "numbers": [
+            {
+              "value": "16",
+              "context": "Figure [ref:fig:qual_maps] compares ViT-B/16 attention maps of GOAL, the ablations (W/o SAP, W/o WPR), and our full MulCLIP model."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "sec:conclusion We presented MulCLIP, a simple yet effective adaptation framework that brings multi-scale alignment to CLIP-style models without relying on region-proposal tools. Comprehensive experiments on long-caption retrieval and zero-shot transfer demonstrate that explicitly coupling global, sentence-level, and word-level objectives consistently improves both in-domain accuracy and cross-domain robustness. Ablation studies further show that each alignment branch plays a complementary role and that the full model provides a stronger fine-grained understanding.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "section",
+      "title": "Reproducibility Statement",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "We aim to make our results straightforward to verify. Sections [ref:sec:method] and [ref:sec:exp] document the implementation, model architectures, training/evaluation protocols, and all hyperparameters. To preserve double-blind review, the full source code and scripts will be released upon acceptance. During the rebuttal phase, if requested by reviewers or area chairs, we will provide an anonymous artifact bundle (e.g., source code, minimal pretrained checkpoints, configuration files, and step-by-step commands) via an anonymized URL compliant with the ICLR anonymity policy. All experiments use fixed random seeds; environment details are reported. Pretrained checkpoints and any preprocessed data will be shared subject to licensing constraints.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "section",
+      "title": "Appendix",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "subsection",
+      "title": "I. Zero-shot classification",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "Table [ref:tab:classification-goal-mulclip] sums up the zero-shot results. With ViT-B/16, MulCLIP is consistently higher than GOAL on all datasets for both DOCCI and DCI fine-tuning. With ViT-L/14, the picture is mixed: under DOCCI fine-tuning, GOAL leads on CIFAR-10/100 and ImageNet-V2, while MulCLIP is stronger on ImageNet-O; under DCI fine-tuning, MulCLIP improves on ImageNet-O, ImageNet-V2, and CIFAR-10, with GOAL slightly ahead on CIFAR-100.",
+          "numbers": [
+            {
+              "value": "16",
+              "context": "With ViT-B/16, MulCLIP is consistently higher than GOAL on all datasets for both DOCCI and DCI fine-tuning."
+            },
+            {
+              "value": "14",
+              "context": "With ViT-L/14, the picture is mixed: under DOCCI fine-tuning, GOAL leads on CIFAR-10/100 and ImageNet-V2, while MulCLIP is stronger on ImageNet-O; under DCI fine-tuning, MulCLIP improves on ImageNet-O, ImageNet-V2, and CIFAR-10, with GOAL slightly ahead on CIFAR-100."
+            },
+            {
+              "value": "10",
+              "context": "With ViT-L/14, the picture is mixed: under DOCCI fine-tuning, GOAL leads on CIFAR-10/100 and ImageNet-V2, while MulCLIP is stronger on ImageNet-O; under DCI fine-tuning, MulCLIP improves on ImageNet-O, ImageNet-V2, and CIFAR-10, with GOAL slightly ahead on CIFAR-100."
+            },
+            {
+              "value": "100",
+              "context": "With ViT-L/14, the picture is mixed: under DOCCI fine-tuning, GOAL leads on CIFAR-10/100 and ImageNet-V2, while MulCLIP is stronger on ImageNet-O; under DCI fine-tuning, MulCLIP improves on ImageNet-O, ImageNet-V2, and CIFAR-10, with GOAL slightly ahead on CIFAR-100."
+            },
+            {
+              "value": "10",
+              "context": "With ViT-L/14, the picture is mixed: under DOCCI fine-tuning, GOAL leads on CIFAR-10/100 and ImageNet-V2, while MulCLIP is stronger on ImageNet-O; under DCI fine-tuning, MulCLIP improves on ImageNet-O, ImageNet-V2, and CIFAR-10, with GOAL slightly ahead on CIFAR-100."
+            },
+            {
+              "value": "100",
+              "context": "With ViT-L/14, the picture is mixed: under DOCCI fine-tuning, GOAL leads on CIFAR-10/100 and ImageNet-V2, while MulCLIP is stronger on ImageNet-O; under DCI fine-tuning, MulCLIP improves on ImageNet-O, ImageNet-V2, and CIFAR-10, with GOAL slightly ahead on CIFAR-100."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s017_t001",
+          "caption": "Zeroshot top-1 accuracy classification performance on DOCCI and DCI checkpoints. We highlight the models with blue!15",
+          "label": "tab:classification-goal-mulclip",
+          "raw_latex": "\\begin{table}[ht]\n\t\\centering\n\t{\\tiny\n\t\t\n\t\t\\setlength{\\tabcolsep}{6pt}\n\t\t\\renewcommand{\\arraystretch}{1}\n\t\t\n\t\t\\resizebox{0.9\\linewidth}{!}{\n\t\t\t\\begin{tabular}{@{} l l l c c c c c @{}}  \n\t\t\t\t\\toprule\n\t\t\t\t&  & \\multirow{2}{*}{\\textbf{Method}}\n\t\t\t\t& \\multicolumn{5}{c}{\\textbf{Top-1 Accuracy (\\%)}} \\\\\n\t\t\t\t\\cmidrule(lr){4-8}\n\t\t\t\t&  &  & \\textbf{CIFAR-100} & \\textbf{ImageNet-O} & \\textbf{ImageNet-V2} & \\textbf{CIFAR-10} & \\textbf{Avg} \\\\ \n\t\t\t\t\\midrule\n\t\t\t\t\n\t\t\t\t\\multirow{4}{*}{\\rotatebox{90}{\\scriptsize ViT-B/16}}\n\t\t\t\t&  & GOAL DOCCI FT      \n\t\t\t\t& 55.41 & 42.15 & 49.85 & 84.95 & 58.09 \\\\\n\t\t\t\t&  & MulCLIP DOCCI FT   \n\t\t\t\t& \\cellcolor{blue!15}60.34 & \\cellcolor{blue!15}{43.80} & \\cellcolor{blue!15}52.13 & \\cellcolor{blue!15}86.33 & \\cellcolor{blue!15}60.65 \\\\ \n\t\t\t\t\\cmidrule(lr){3-8}\n\t\t\t\t&  & GOAL DCI FT        \n\t\t\t\t& 57.70 & 40.85 & 53.19 & 86.16 & 59.48 \\\\\n\t\t\t\t&  & MulCLIP DCI FT     \n\t\t\t\t& \\cellcolor{blue!15}{60.81} & \\cellcolor{blue!15}41.95 & \\cellcolor{blue!15}{54.77} & \\cellcolor{blue!15}{86.90} & \\cellcolor{blue!15}61.11 \\\\\n\t\t\t\t\\cmidrule(lr){1-8}\n\t\t\t\t\n\t\t\t\t\\multirow{4}{*}{\\rotatebox{90}{\\scriptsize ViT-L/14}}\n\t\t\t\t&  & GOAL DOCCI FT      \n\t\t\t\t& \\cellcolor{blue!15}69.61 & 33.90 & \\cellcolor{blue!15}63.25 & \\cellcolor{blue!15}{93.70} & \\cellcolor{blue!15}65.12 \\\\\n\t\t\t\t&  & MulCLIP DOCCI FT   \n\t\t\t\t& 68.43 & \\cellcolor{blue!15}{36.95} & 56.79 & 90.10 & 63.07 \\\\ \n\t\t\t\t\\cmidrule(lr){3-8}\n\t\t\t\t&  & GOAL DCI FT        \n\t\t\t\t& \\cellcolor{blue!15}{73.03} & 32.50 & 61.17 & 92.07 & 64.69 \\\\\n\t\t\t\t&  & MulCLIP DCI FT     \n\t\t\t\t& 71.14 & \\cellcolor{blue!15}34.00 & \\cellcolor{blue!15}{63.37} & \\cellcolor{blue!15}92.56 & \\cellcolor{blue!15}65.27 \\\\\n\t\t\t\t\\bottomrule\n\t\t\t\\end{tabular}\n\t\t}\n\t\t\\caption{Zeroshot top-1 accuracy classification performance on DOCCI and DCI checkpoints. We highlight the models with \\sethlcolor{blue!15}\\hl{best performance}.}\n\t\t\\label{tab:classification-goal-mulclip}\n\t}\n\t\\vspace{-0.5em}\n\\end{table}",
+          "table_text": "caption: Zeroshot top-1 accuracy classification performance on DOCCI and DCI checkpoints. We highlight the models with blue!15",
+          "rows": [],
+          "numbers": [
+            "6",
+            "1",
+            "0.9",
+            "2",
+            "5",
+            "1",
+            "4",
+            "-8",
+            "100",
+            "10",
+            "4",
+            "90",
+            "16",
+            "55.41",
+            "42.15",
+            "49.85",
+            "84.95",
+            "58.09",
+            "15",
+            "60.34",
+            "15",
+            "43.80",
+            "15",
+            "52.13",
+            "15",
+            "86.33",
+            "15",
+            "60.65",
+            "3",
+            "-8",
+            "57.70",
+            "40.85",
+            "53.19",
+            "86.16",
+            "59.48",
+            "15",
+            "60.81",
+            "15",
+            "41.95",
+            "15",
+            "54.77",
+            "15",
+            "86.90",
+            "15",
+            "61.11",
+            "1",
+            "-8",
+            "4",
+            "90",
+            "14",
+            "15",
+            "69.61",
+            "33.90",
+            "15",
+            "63.25",
+            "15",
+            "93.70",
+            "15",
+            "65.12",
+            "68.43",
+            "15",
+            "36.95",
+            "56.79",
+            "90.10",
+            "63.07",
+            "3",
+            "-8",
+            "15",
+            "73.03",
+            "32.50",
+            "61.17",
+            "92.07",
+            "64.69",
+            "71.14",
+            "15",
+            "34.00",
+            "15",
+            "63.37",
+            "15",
+            "92.56",
+            "15",
+            "65.27",
+            "1",
+            "15",
+            "-0.5"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "subsection",
+      "title": "II. Ablation of MulCLIP with different choices of word-patch late interaction.",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "Ablation protocol. Table [ref:tab:ablation_short_understanding] compares MulCLIP against three ablated variants that modify the word– patch objective:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s018_p002",
+          "text": "(i) \"MulCLIP w/ Text-recon\" is the full framework but sets \\( L _ Word = L _ recon ^ text \\);",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s018_p003",
+          "text": "(ii) \"MulCLIP w/ Image-recon\" is the full framework but sets \\( L _ Word = L _ recon ^ image \\);",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s018_p004",
+          "text": "(iii) \"MulCLIP w/o Recon\" (naive approach) is the full framework but replaces token reconstruction with a batch-contrastive alignment between refined tokens and patches, which sets \\( L _ Word = L ^ batch _ contrast (v',\\,t')\\). Here \\(v'\\) and \\(t'\\) denote refined patch and token embeddings, respectively;",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s018_p005",
+          "text": "Across datasets and metrics, the full MulCLIP consistently delivers competitive performance, often matching or surpassing all baselines across backbones. When reconstruction is restricted to a single direction, the model remains effective on short captions, where one-to-one cues dominate. However, such one-sided objectives and naive approach reveal consistent shortcomings in cross-domain long-text transfer. By contrast, the full bidirectional scheme balances both perspectives and avoids collapsing into a single retrieval path, leading to more stable results under distribution shifts.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s018_t001",
+          "caption": "Ablation of MulCLIP with different word--patch late-interaction objectives. All rows use the checkpoint fine-tuned on DOCCI",
+          "label": "tab:ablation_short_understanding",
+          "raw_latex": "\\begin{table*}[htbp]\n\t\\centering\n\t\\resizebox{\\linewidth}{!}{\n\t\t\\begin{tabular}{@{} l l l\n\t\t\t\tc c c c  \n\t\t\t\tc c c c  \n\t\t\t\tc c c c  \n\t\t\t\tc c c c  \n\t\t\t\tc        \n\t\t\t\t@{}} \n\t\t\t\\toprule\n\t\t\t&  & \\textbf{Method}\n\t\t\t& \\multicolumn{4}{c}{\\textbf{Urban-1K}}\n\t\t\t& \\multicolumn{4}{c}{\\textbf{DCI}}\n\t\t\t& \\multicolumn{4}{c}{\\textbf{DOCCI}}\n\t\t\t& \\multicolumn{4}{c}{\\textbf{COCO}}\n\t\t\t& \\textbf{Avg} \\\\\n\t\t\t\\cmidrule(lr){4-7}\\cmidrule(lr){8-11}\\cmidrule(lr){12-15}\\cmidrule(lr){16-19}\n\t\t\t&  &\n\t\t\t& \\multicolumn{2}{c}{\\textbf{T$\\Rightarrow$I}} & \\multicolumn{2}{c}{\\textbf{I$\\Rightarrow$T}}\n\t\t\t& \\multicolumn{2}{c}{\\textbf{T$\\Rightarrow$I}} & \\multicolumn{2}{c}{\\textbf{I$\\Rightarrow$T}}\n\t\t\t& \\multicolumn{2}{c}{\\textbf{T$\\Rightarrow$I}} & \\multicolumn{2}{c}{\\textbf{I$\\Rightarrow$T}}\n\t\t\t& \\multicolumn{2}{c}{\\textbf{T$\\Rightarrow$I}} & \\multicolumn{2}{c}{\\textbf{I$\\Rightarrow$T}} \n\t\t\t& \\\\\n\t\t\t\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}\n\t\t\t\\cmidrule(lr){8-9}\\cmidrule(lr){10-11}\n\t\t\t\\cmidrule(lr){12-13}\\cmidrule(lr){14-15}\n\t\t\t\\cmidrule(lr){16-17}\\cmidrule(lr){18-19}\n\t\t\t&  &  \n\t\t\t& R@1 & R@5 & R@1 & R@5 \n\t\t\t& R@1 & R@5 & R@1 & R@5 \n\t\t\t& R@1 & R@5 & R@1 & R@5 \n\t\t\t& R@1 & R@5 & R@1 & R@5 \n\t\t\t& \\textbf{Avg} \\\\\n\t\t\t\\midrule\n\t\t\t\n\t\t\t& \\multirow{4}{*}{\\rotatebox{90}{\\scriptsize ViT-B/16}}\n\t\t\t\n\t\t\t\n\t\t\t\n\t\t\t\n\t\t\t\n\t\t\t\n\t\t\t\n\t\t\t\n\t\t\t\n\t\t\t\n\t\t\t& MulCLIP w/ Text-recon\n\t\t\t& 73.80 & 92.00 & 81.10 & 95.40\n\t\t\t& 65.38 & 83.54 & 65.88 & 84.59\n\t\t\t& 82.27 & \\underline{97.25} & \\underline{80.94} & \\cellcolor{blue!15}{96.92}\n\t\t\t& \\underline{37.52} & 63.23 & \\cellcolor{blue!15}{55.06} & \\underline{78.28}\n\t\t\t& 77.07 \\\\\n\t\t\t&  & MulCLIP w/ Image-recon\n\t\t\t& 73.20 & 91.60 & \\underline{80.80} & 94.90\n\t\t\t& \\underline{67.08} & \\underline{84.89} & 65.73 & \\underline{84.79}\n\t\t\t& \\underline{82.71} & \\cellcolor{blue!15}{97.45} & 80.78 & \\cellcolor{blue!15}{96.92}\n\t\t\t& 37.31 & \\cellcolor{blue!15}{63.28} & 54.52 & 78.16\n\t\t\t& 77.13 \\\\\n\t\t\t&  & MulCLIP w/o Reconstruction\n\t\t\t& \\underline{73.90} & \\underline{92.30} & 80.60 & \\underline{95.60}\n\t\t\t& 66.88 & 83.84 & \\underline{66.68} & \\cellcolor{blue!15}{85.04}\n\t\t\t& \\cellcolor{blue!15}{82.73} & 97.00 & \\cellcolor{blue!15}{80.96} & 96.90\n\t\t\t& 37.19 & 62.78 & 54.26 & 78.14\n\t\t\t& \\underline{77.18} \\\\\n\t\t\t& & \\textbf{MulCLIP (ours)}\n\t\t\t& \\cellcolor{blue!15}{77.30} & \\cellcolor{blue!15}{92.60} & \\cellcolor{blue!15}{84.00} & \\cellcolor{blue!15}{96.10}\n\t\t\t& \\cellcolor{blue!15}{69.10} & \\cellcolor{blue!15}{86.00} & \\cellcolor{blue!15}{67.10} & 84.20\n\t\t\t& 82.20 & 97.10 & 80.30 & 96.90\n\t\t\t& \\cellcolor{blue!15}{37.58} & \\underline{63.26} & \\underline{54.76} & \\cellcolor{blue!15}{78.64}\n\t\t\t& \\cellcolor{blue!15}77.95 \\\\\n\t\t\t\\midrule\n\t\t\t\n\t\t\t& \\multirow{4}{*}{\\rotatebox{90}{\\scriptsize ViT-L/14}}\n\t\t\t\n\t\t\t\n\t\t\t\n\t\t\t\n\t\t\t\n\t\t\t\n\t\t\t\n\t\t\t\n\t\t\t\n\t\t\t\n\t\t\t& MulCLIP w/ Text-recon\n\t\t\t& \\cellcolor{blue!15}{86.20} & 96.50 & \\underline{87.60} & 97.00\n\t\t\t& \\cellcolor{blue!15}{73.74} & 87.74 & 71.24 & \\underline{87.84}\n\t\t\t& \\underline{86.47} & 98.22 & 84.33 & 97.78\n\t\t\t& \\underline{43.90} & \\underline{69.61} & \\underline{61.30} & \\underline{83.66}\n\t\t\t& \\underline{82.07} \\\\\n\t\t\t&  & MulCLIP w/ Image-recon\n\t\t\t& 84.80 & \\underline{96.90} & 86.60 & \\underline{97.20}\n\t\t\t& 73.54 & \\cellcolor{blue!15}{88.84} & \\cellcolor{blue!15}{72.14} & \\cellcolor{blue!15}{88.54}\n\t\t\t& 86.02 & \\cellcolor{blue!15}{98.41} & \\underline{84.67} & \\cellcolor{blue!15}{97.96}\n\t\t\t& \\cellcolor{blue!15}{44.02} & 69.54 & \\cellcolor{blue!15}{61.50} & \\cellcolor{blue!15}{84.02}\n\t\t\t& \\cellcolor{blue!15}82.17 \\\\\n\t\t\t&  & MulCLIP w/o Reconstruction\n\t\t\t& 83.00 & 95.20 & 87.20 & 96.50\n\t\t\t& 72.54 & 87.79 & \\underline{71.29} & \\underline{87.84}\n\t\t\t& 86.27 & \\underline{98.35} & 84.12 & \\underline{97.94}\n\t\t\t& 43.48 & 68.86 & 60.60 & 83.24\n\t\t\t& 81.51 \\\\\n\t\t\t& & \\textbf{MulCLIP (ours)}\n\t\t\t& \\underline{85.80} & \\cellcolor{blue!15}{97.10} & \\cellcolor{blue!15}{88.30} & \\cellcolor{blue!15}97.30\n\t\t\t& \\underline{73.70} & \\underline{88.20} & 70.80 & 86.90\n\t\t\t& \\cellcolor{blue!15}{86.70} & 98.10 & \\cellcolor{blue!15}{84.80} & 97.90\n\t\t\t& 43.69 & \\cellcolor{blue!15}{69.73} & 60.76 & 83.00\n\t\t\t& 82.05 \\\\\n\t\t\t\\bottomrule\n\t\t\\end{tabular}\n\t}\n\t\\caption{Ablation of MulCLIP with different word--patch late-interaction objectives.\n\t\tAll rows use the checkpoint fine-tuned on \\textsc{DOCCI}.}\n\t\\label{tab:ablation_short_understanding}\n\\end{table*}",
+          "table_text": "caption: Ablation of MulCLIP with different word--patch late-interaction objectives. All rows use the checkpoint fine-tuned on DOCCI",
+          "rows": [],
+          "numbers": [
+            "4",
+            "1",
+            "4",
+            "4",
+            "4",
+            "4",
+            "-7",
+            "8",
+            "-11",
+            "12",
+            "-15",
+            "16",
+            "-19",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "4",
+            "-5",
+            "6",
+            "-7",
+            "8",
+            "-9",
+            "10",
+            "-11",
+            "12",
+            "-13",
+            "14",
+            "-15",
+            "16",
+            "-17",
+            "18",
+            "-19",
+            "1",
+            "5",
+            "1",
+            "5",
+            "1",
+            "5",
+            "1",
+            "5",
+            "1",
+            "5",
+            "1",
+            "5",
+            "1",
+            "5",
+            "1",
+            "5",
+            "4",
+            "90",
+            "16",
+            "73.80",
+            "92.00",
+            "81.10",
+            "95.40",
+            "65.38",
+            "83.54",
+            "65.88",
+            "84.59",
+            "82.27",
+            "97.25",
+            "80.94",
+            "15",
+            "96.92",
+            "37.52",
+            "63.23",
+            "15",
+            "55.06",
+            "78.28",
+            "77.07",
+            "73.20",
+            "91.60",
+            "80.80",
+            "94.90",
+            "67.08",
+            "84.89",
+            "65.73",
+            "84.79",
+            "82.71",
+            "15",
+            "97.45",
+            "80.78",
+            "15",
+            "96.92",
+            "37.31",
+            "15",
+            "63.28",
+            "54.52",
+            "78.16",
+            "77.13",
+            "73.90",
+            "92.30",
+            "80.60",
+            "95.60",
+            "66.88",
+            "83.84",
+            "66.68",
+            "15",
+            "85.04",
+            "15",
+            "82.73",
+            "97.00",
+            "15",
+            "80.96",
+            "96.90",
+            "37.19",
+            "62.78",
+            "54.26",
+            "78.14",
+            "77.18",
+            "15",
+            "77.30",
+            "15",
+            "92.60",
+            "15",
+            "84.00",
+            "15",
+            "96.10",
+            "15",
+            "69.10",
+            "15",
+            "86.00",
+            "15",
+            "67.10",
+            "84.20",
+            "82.20",
+            "97.10",
+            "80.30",
+            "96.90",
+            "15",
+            "37.58",
+            "63.26",
+            "54.76",
+            "15",
+            "78.64",
+            "15",
+            "77.95",
+            "4",
+            "90",
+            "14",
+            "15",
+            "86.20",
+            "96.50",
+            "87.60",
+            "97.00",
+            "15",
+            "73.74",
+            "87.74",
+            "71.24",
+            "87.84",
+            "86.47",
+            "98.22",
+            "84.33",
+            "97.78",
+            "43.90",
+            "69.61",
+            "61.30",
+            "83.66",
+            "82.07",
+            "84.80",
+            "96.90",
+            "86.60",
+            "97.20",
+            "73.54",
+            "15",
+            "88.84",
+            "15",
+            "72.14",
+            "15",
+            "88.54",
+            "86.02",
+            "15",
+            "98.41",
+            "84.67",
+            "15",
+            "97.96",
+            "15",
+            "44.02",
+            "69.54",
+            "15",
+            "61.50",
+            "15",
+            "84.02",
+            "15",
+            "82.17",
+            "83.00",
+            "95.20",
+            "87.20",
+            "96.50",
+            "72.54",
+            "87.79",
+            "71.29",
+            "87.84",
+            "86.27",
+            "98.35",
+            "84.12",
+            "97.94",
+            "43.48",
+            "68.86",
+            "60.60",
+            "83.24",
+            "81.51",
+            "85.80",
+            "15",
+            "97.10",
+            "15",
+            "88.30",
+            "15",
+            "97.30",
+            "73.70",
+            "88.20",
+            "70.80",
+            "86.90",
+            "15",
+            "86.70",
+            "98.10",
+            "15",
+            "84.80",
+            "97.90",
+            "43.69",
+            "15",
+            "69.73",
+            "60.76",
+            "83.00",
+            "82.05"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "subsection",
+      "title": "III. Extended Retrieval Qualitative Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s019_p001",
+          "text": "Figures [ref:fig:qualitative_comparison] and Table [ref:tab:image_2_text] illustrate a recurring limitation of GOAL: it often misses small or low-contrast details such as tiny numbers, faint text, background signs, or small logos. MulCLIP overcomes this through multi-level alignment, when we start from global fine-tuning and introduce raw word–patch alignment. It ensures that subtle cues, like route numbers, street-name plates, or curb textures, are preserved rather than averaged out. In practice, this leads to fewer sign mismatches, fewer counting errors, and more accurate grounding of in-image text. These qualitative improvements are consistent with the quantitative gains observed on urban retrieval benchmarks.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Figures [ref:fig:qualitative_comparison] and Table [ref:tab:image_2_text] illustrate a recurring limitation of GOAL: it often misses small or low-contrast details such as tiny numbers, faint text, background signs, or small logos."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s020",
+      "level": "subsection",
+      "title": "IV. Open-vocabulary detection evaluation (FG-OVD)",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s020_p001",
+          "text": "To further probe MulCLIP's fine-grained localization ability, we follow the open-vocabulary detection (FG-OVD) evaluation protocol of FG-CLIP . We plug different vision--language backbones into the official FG-CLIP detection pipeline, keeping the detector, training hyperparameters, and data splits fixed, with all three models fine-tuned on Docci. Using the same ViT-B/16 backbone, we re-evaluate MulCLIP, GOAL, and FineLIP on the four FG-OVD difficulty levels (hard/medium/easy/trivial).",
+          "numbers": [
+            {
+              "value": "16",
+              "context": "Using the same ViT-B/16 backbone, we re-evaluate MulCLIP, GOAL, and FineLIP on the four FG-OVD difficulty levels (hard/medium/easy/trivial)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p002",
+          "text": "As expected, FG-CLIP is clearly best on FG-OVD, since it is trained with region-level supervision and a detection-oriented objective. In contrast, MulCLIP is only fine-tuned for long-/short-caption retrieval, without any box-level labels. Despite this, MulCLIP slightly outperforms GOAL and FineLIP on the hard, medium, and easy splits, and remains competitive on the trivial split (Table [ref:tab:fgovd]). This indicates that our multi-level alignment (Global + LC + WPR + SAP) transfers some fine-grained localization ability to an open-vocabulary detection setting, even though a dedicated OVD model like FG-CLIP still remains clearly stronger overall.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s020_t001",
+          "caption": "Open-vocabulary detection (FG-OVD).",
+          "label": "tab:fgovd",
+          "raw_latex": "\\begin{table}[!ht]\n\t\\centering\n\t\\scriptsize\n\t\\setlength{\\tabcolsep}{6pt}\n\t\\renewcommand{\\arraystretch}{1.05}\n\t\\begin{tabular}{@{} l l c c c c c @{}}\n\t\t\\toprule\n\t\t\\textbf{Method} & \\textbf{Backbone} & \\textbf{Hard} & \\textbf{Medium} & \\textbf{Easy} & \\textbf{Trivial} & \\textbf{Avg} \\\\\n\t\t\\midrule\n\t\tFG-CLIP & ViT-B/16 & \\textbf{46.10} & \\textbf{66.60} & \\textbf{68.70} & \\textbf{83.40} & \\textbf{66.20} \\\\\n\t\tMulCLIP & ViT-B/16 & 19.24 & 40.73 & 47.27 & 68.63 & 43.97 \\\\\n\t\tFineLIP & ViT-B/16 & 18.17 & 38.88 & 41.96 & 73.79 & 43.20 \\\\\n\t\tGOAL    & ViT-B/16 & 18.65 & 39.66 & 44.50 & 72.78 & 43.90 \\\\\n\t\t\\bottomrule\n\t\\end{tabular}\n\t\\caption{\\textbf{Open-vocabulary detection (FG-OVD).}\n\t\tResults under the official FG-CLIP pipeline with a shared ViT-B/16 backbone.}\n\t\\label{tab:fgovd}\n\\end{table}",
+          "table_text": "caption: Open-vocabulary detection (FG-OVD).",
+          "rows": [],
+          "numbers": [
+            "6",
+            "1.05",
+            "16",
+            "46.10",
+            "66.60",
+            "68.70",
+            "83.40",
+            "66.20",
+            "16",
+            "19.24",
+            "40.73",
+            "47.27",
+            "68.63",
+            "43.97",
+            "16",
+            "18.17",
+            "38.88",
+            "41.96",
+            "73.79",
+            "43.20",
+            "16",
+            "18.65",
+            "39.66",
+            "44.50",
+            "72.78",
+            "43.90",
+            "16"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s021",
+      "level": "subsection",
+      "title": "V. Sensitivity to local-loss weights",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s021_p001",
+          "text": "Setup. To examine sensitivity to the local losses, we tie the two local weights and sweep \\( _ word = _ sub \\ 0.2, 0.6, 0.8, 1.0\\ \\) on the ViT-B/16 checkpoint fine-tuned on DOCCI. For each setting, we evaluate R@1 on long-text benchmarks (DOCCI, DCI, Urban1K) and short-text benchmarks (Flickr30K, COCO), as summarized in Table [ref:tab:lambda_tied].",
+          "numbers": [
+            {
+              "value": "0.2",
+              "context": "To examine sensitivity to the local losses, we tie the two local weights and sweep \\( _ word = _ sub \\ 0.2, 0.6, 0.8, 1.0\\ \\) on the ViT-B/16 checkpoint fine-tuned on DOCCI."
+            },
+            {
+              "value": "0.6",
+              "context": "To examine sensitivity to the local losses, we tie the two local weights and sweep \\( _ word = _ sub \\ 0.2, 0.6, 0.8, 1.0\\ \\) on the ViT-B/16 checkpoint fine-tuned on DOCCI."
+            },
+            {
+              "value": "0.8",
+              "context": "To examine sensitivity to the local losses, we tie the two local weights and sweep \\( _ word = _ sub \\ 0.2, 0.6, 0.8, 1.0\\ \\) on the ViT-B/16 checkpoint fine-tuned on DOCCI."
+            },
+            {
+              "value": "1.0",
+              "context": "To examine sensitivity to the local losses, we tie the two local weights and sweep \\( _ word = _ sub \\ 0.2, 0.6, 0.8, 1.0\\ \\) on the ViT-B/16 checkpoint fine-tuned on DOCCI."
+            },
+            {
+              "value": "16",
+              "context": "To examine sensitivity to the local losses, we tie the two local weights and sweep \\( _ word = _ sub \\ 0.2, 0.6, 0.8, 1.0\\ \\) on the ViT-B/16 checkpoint fine-tuned on DOCCI."
+            },
+            {
+              "value": "1",
+              "context": "For each setting, we evaluate R@1 on long-text benchmarks (DOCCI, DCI, Urban1K) and short-text benchmarks (Flickr30K, COCO), as summarized in Table [ref:tab:lambda_tied]."
+            },
+            {
+              "value": "0",
+              "context": "For each setting, we evaluate R@1 on long-text benchmarks (DOCCI, DCI, Urban1K) and short-text benchmarks (Flickr30K, COCO), as summarized in Table [ref:tab:lambda_tied]."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s021_p002",
+          "text": "When we vary \\( _ word = _ sub \\) from 0.2 to 1.0, both long-text (DOCCI/DCI/Urban1K) and short-text (Flickr30K/COCO) R@1 scores change by at most about 1--2 points. In-domain performance on DOCCI is almost flat, while DCI and Urban1K show mild gains as \\( \\) increases. Our default choice \\( =1.0\\) slightly favors long-text retrieval (especially on DCI and Urban1K) without noticeably degrading short-text performance. Overall, these results indicate that MulCLIP is robust with respect to the local-loss weights within a broad mid-range.",
+          "numbers": [
+            {
+              "value": "0.2",
+              "context": "When we vary \\( _ word = _ sub \\) from 0.2 to 1.0, both long-text (DOCCI/DCI/Urban1K) and short-text (Flickr30K/COCO) R@1 scores change by at most about 1--2 points."
+            },
+            {
+              "value": "1.0",
+              "context": "When we vary \\( _ word = _ sub \\) from 0.2 to 1.0, both long-text (DOCCI/DCI/Urban1K) and short-text (Flickr30K/COCO) R@1 scores change by at most about 1--2 points."
+            },
+            {
+              "value": "0",
+              "context": "When we vary \\( _ word = _ sub \\) from 0.2 to 1.0, both long-text (DOCCI/DCI/Urban1K) and short-text (Flickr30K/COCO) R@1 scores change by at most about 1--2 points."
+            },
+            {
+              "value": "1",
+              "context": "When we vary \\( _ word = _ sub \\) from 0.2 to 1.0, both long-text (DOCCI/DCI/Urban1K) and short-text (Flickr30K/COCO) R@1 scores change by at most about 1--2 points."
+            },
+            {
+              "value": "1",
+              "context": "When we vary \\( _ word = _ sub \\) from 0.2 to 1.0, both long-text (DOCCI/DCI/Urban1K) and short-text (Flickr30K/COCO) R@1 scores change by at most about 1--2 points."
+            },
+            {
+              "value": "-2",
+              "context": "When we vary \\( _ word = _ sub \\) from 0.2 to 1.0, both long-text (DOCCI/DCI/Urban1K) and short-text (Flickr30K/COCO) R@1 scores change by at most about 1--2 points."
+            },
+            {
+              "value": "1.0",
+              "context": "Our default choice \\( =1.0\\) slightly favors long-text retrieval (especially on DCI and Urban1K) without noticeably degrading short-text performance."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s021_t001",
+          "caption": "Ablation of tied local-loss weight \\( _ word",
+          "label": "tab:lambda_tied",
+          "raw_latex": "\\begin{table}[!ht]\n\t\\centering\n\t\\scriptsize\n\t\\setlength{\\tabcolsep}{4pt}\n\t\\renewcommand{\\arraystretch}{1.05}\n\t\\begin{tabular}{@{} c\n\t\t\tc c c c c\n\t\t\tc c c c c\n\t\t\tc @{}}\n\t\t\\toprule\n\t\t\\multirow{2}{*}{$\\lambda_{\\text{word}} = \\lambda_{\\text{sub}}$} \n\t\t& \\multicolumn{5}{c}{\\textbf{Text-to-Image R@1 (\\%)}} \n\t\t& \\multicolumn{5}{c}{\\textbf{Image-to-Text R@1 (\\%)}} \n\t\t& \\textbf{Avg} \\\\\n\t\t\\cmidrule(lr){2-6}\\cmidrule(lr){7-11}\n\t\t& DOCCI & DCI & Urban1K & Flickr30K & COCO\n\t\t& DOCCI & DCI & Urban1K & Flickr30K & COCO \n\t\t&  \\\\\n\t\t\\midrule\n\t\t0.2 & 82.2 & 66.9 & 72.6 & 67.1 & 37.4\n\t\t& 80.3 & 64.1 & 82.0 & \\textbf{84.4} & \\textbf{55.1}\n\t\t& 69.21 \\\\\n\t\t0.6 & \\textbf{82.6} & 67.3 & 74.0 & 66.8 & 37.6\n\t\t& \\textbf{80.7} & 66.1 & 81.9 & 82.2 & 54.8\n\t\t& 69.40 \\\\\n\t\t0.8 & 82.2 & 66.3 & 72.2 & 66.7 & 37.5\n\t\t& \\textbf{80.7} & 65.2 & 82.0 & 81.4 & 54.8\n\t\t& 68.90 \\\\\n\t\t1.0 & 82.2 & \\textbf{69.1} & \\textbf{77.3} & \\textbf{67.4} & \\textbf{37.7}\n\t\t& 80.3 & \\textbf{67.1} & \\textbf{84.0} & 81.9 & 54.8\n\t\t& \\textbf{70.18} \\\\\n\t\t\\bottomrule\n\t\\end{tabular}\n\t\\caption{\\textbf{Ablation of tied local-loss weight \\(\\lambda_{\\text{word}} = \\lambda_{\\text{sub}}\\) (ViT-B/16, DOCCI FT).}\n\t\tWe report R@1 (\\%) for text-to-image (T$\\Rightarrow$I) and image-to-text (I$\\Rightarrow$T) retrieval on long-text (DOCCI, DCI, Urban1K) and short-text (Flickr30K, COCO) benchmarks.}\n\t\\label{tab:lambda_tied}\n\\end{table}",
+          "table_text": "caption: Ablation of tied local-loss weight \\( _ word",
+          "rows": [],
+          "numbers": [
+            "4",
+            "1.05",
+            "2",
+            "5",
+            "1",
+            "5",
+            "1",
+            "2",
+            "-6",
+            "7",
+            "-11",
+            "0",
+            "0",
+            "0.2",
+            "82.2",
+            "66.9",
+            "72.6",
+            "67.1",
+            "37.4",
+            "80.3",
+            "64.1",
+            "82.0",
+            "84.4",
+            "55.1",
+            "69.21",
+            "0.6",
+            "82.6",
+            "67.3",
+            "74.0",
+            "66.8",
+            "37.6",
+            "80.7",
+            "66.1",
+            "81.9",
+            "82.2",
+            "54.8",
+            "69.40",
+            "0.8",
+            "82.2",
+            "66.3",
+            "72.2",
+            "66.7",
+            "37.5",
+            "80.7",
+            "65.2",
+            "82.0",
+            "81.4",
+            "54.8",
+            "68.90",
+            "1.0",
+            "82.2",
+            "69.1",
+            "77.3",
+            "67.4",
+            "37.7",
+            "80.3",
+            "67.1",
+            "84.0",
+            "81.9",
+            "54.8",
+            "70.18",
+            "16",
+            "1",
+            "0"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s022",
+      "level": "subsection",
+      "title": "VI. Robustness to number of subcaptions",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s022_p001",
+          "text": "Setup. We study how sensitive MulCLIP is to the number of sentence-level subcaptions. We fine-tune ViT-B/16 on DOCCI while varying the maximum number of sentences per caption from 5 to 20, and evaluate R@1 on long-text (DOCCI, DCI, Urban1K) and short-text (Flickr30K, COCO) retrieval. Subcaptions are defined at the sentence level using punctuation-based splitting.",
+          "numbers": [
+            {
+              "value": "16",
+              "context": "We fine-tune ViT-B/16 on DOCCI while varying the maximum number of sentences per caption from 5 to 20, and evaluate R@1 on long-text (DOCCI, DCI, Urban1K) and short-text (Flickr30K, COCO) retrieval."
+            },
+            {
+              "value": "5",
+              "context": "We fine-tune ViT-B/16 on DOCCI while varying the maximum number of sentences per caption from 5 to 20, and evaluate R@1 on long-text (DOCCI, DCI, Urban1K) and short-text (Flickr30K, COCO) retrieval."
+            },
+            {
+              "value": "20",
+              "context": "We fine-tune ViT-B/16 on DOCCI while varying the maximum number of sentences per caption from 5 to 20, and evaluate R@1 on long-text (DOCCI, DCI, Urban1K) and short-text (Flickr30K, COCO) retrieval."
+            },
+            {
+              "value": "1",
+              "context": "We fine-tune ViT-B/16 on DOCCI while varying the maximum number of sentences per caption from 5 to 20, and evaluate R@1 on long-text (DOCCI, DCI, Urban1K) and short-text (Flickr30K, COCO) retrieval."
+            },
+            {
+              "value": "0",
+              "context": "We fine-tune ViT-B/16 on DOCCI while varying the maximum number of sentences per caption from 5 to 20, and evaluate R@1 on long-text (DOCCI, DCI, Urban1K) and short-text (Flickr30K, COCO) retrieval."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p002",
+          "text": "Across the range from 5 to 20 sentences, short-text R@1 on Flickr30K and COCO remains almost flat. DOCCI and DCI show small gains when increasing from very few sentences to around 10--20, after which performance saturates. Urban1K shows a mild upward trend, but improvements are incremental and never collapse.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "Across the range from 5 to 20 sentences, short-text R@1 on Flickr30K and COCO remains almost flat."
+            },
+            {
+              "value": "20",
+              "context": "Across the range from 5 to 20 sentences, short-text R@1 on Flickr30K and COCO remains almost flat."
+            },
+            {
+              "value": "1",
+              "context": "Across the range from 5 to 20 sentences, short-text R@1 on Flickr30K and COCO remains almost flat."
+            },
+            {
+              "value": "0",
+              "context": "Across the range from 5 to 20 sentences, short-text R@1 on Flickr30K and COCO remains almost flat."
+            },
+            {
+              "value": "10",
+              "context": "DOCCI and DCI show small gains when increasing from very few sentences to around 10--20, after which performance saturates."
+            },
+            {
+              "value": "-20",
+              "context": "DOCCI and DCI show small gains when increasing from very few sentences to around 10--20, after which performance saturates."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p003",
+          "text": "Sentence-count histograms for DOCCI and DCI (Figures [ref:fig:docci_sent_dist]–[ref:fig:dci_sent_dist]) show that most captions contain 3–10 sentences, with only a small fraction exceeding 20. Thus, our default cap of 15 sentences typically includes all available sentences without over-fragmenting the caption. Overall, MulCLIP benefits from multiple sentence-level subcaptions but remains stable across a wide range of reasonable caps, indicating robustness to caption granularity.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "Sentence-count histograms for DOCCI and DCI (Figures [ref:fig:docci_sent_dist]–[ref:fig:dci_sent_dist]) show that most captions contain 3–10 sentences, with only a small fraction exceeding 20."
+            },
+            {
+              "value": "10",
+              "context": "Sentence-count histograms for DOCCI and DCI (Figures [ref:fig:docci_sent_dist]–[ref:fig:dci_sent_dist]) show that most captions contain 3–10 sentences, with only a small fraction exceeding 20."
+            },
+            {
+              "value": "20",
+              "context": "Sentence-count histograms for DOCCI and DCI (Figures [ref:fig:docci_sent_dist]–[ref:fig:dci_sent_dist]) show that most captions contain 3–10 sentences, with only a small fraction exceeding 20."
+            },
+            {
+              "value": "15",
+              "context": "Thus, our default cap of 15 sentences typically includes all available sentences without over-fragmenting the caption."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s022_t001",
+          "caption": "Effect of caption granularity (max sentences per caption).",
+          "label": "tab:max_sentences",
+          "raw_latex": "\\begin{table}[ht]\n\t\\centering\n\t\\scriptsize\n\t\\setlength{\\tabcolsep}{4pt}\n\t\\renewcommand{\\arraystretch}{1.05}\n\t\\begin{tabular}{@{} c\n\t\t\tc c c c c\n\t\t\tc c c c c\n\t\t\tc @{}}\n\t\t\\toprule\n\t\t\\multirow{2}{*}{Max sentences} \n\t\t& \\multicolumn{5}{c}{\\textbf{Text-to-Image R@1 (\\%)}} \n\t\t& \\multicolumn{5}{c}{\\textbf{Image-to-Text R@1 (\\%)}} \n\t\t& \\textbf{Avg} \\\\\n\t\t\\cmidrule(lr){2-6}\\cmidrule(lr){7-11}\n\t\t& DOCCI & DCI & Urban1K & Flickr30K & COCO\n\t\t& DOCCI & DCI & Urban1K & Flickr30K & COCO \n\t\t&  \\\\\n\t\t\\midrule\n\t\t5  & \\textbf{82.9} & 66.4 & 76.2 & 65.6 & 37.1\n\t\t& 81.1 & 65.5 & 81.2 & 81.5 & 54.2\n\t\t& 69.17 \\\\\n\t\t10  & 82.3 & 65.8 & 74.8 & 66.3 & 37.3\n\t\t& \\textbf{81.4} & 66.7 & 82.1 & 81.9 & \\textbf{54.5}\n\t\t& 69.31 \\\\\n\t\t15 (default) \n\t\t& 82.6 & 67.5 & 75.3 & 66.1 & 36.9\n\t\t& 80.9 & 66.5 & 81.1 & \\textbf{82.3} & 54.3\n\t\t& 69.35 \\\\\n\t\t20  & 82.2 & \\textbf{69.0} & \\textbf{77.5} & \\textbf{67.4} & \\textbf{37.9}\n\t\t& 80.3 & \\textbf{67.1} & \\textbf{83.9} & 81.9 & 53.8\n\t\t& \\textbf{70.10} \\\\\n\t\t\\bottomrule\n\t\\end{tabular}\n\t\\caption{\\textbf{Effect of caption granularity (max sentences per caption).}\n\t\tR@1 (\\%) for text-to-image (T$\\Rightarrow$I) and image-to-text (I$\\Rightarrow$T) retrieval on long-text (DOCCI, DCI, Urban1K) and short-text (Flickr30K, COCO) benchmarks.}\n\t\\label{tab:max_sentences}\n\\end{table}",
+          "table_text": "caption: Effect of caption granularity (max sentences per caption).",
+          "rows": [],
+          "numbers": [
+            "4",
+            "1.05",
+            "2",
+            "5",
+            "1",
+            "5",
+            "1",
+            "2",
+            "-6",
+            "7",
+            "-11",
+            "0",
+            "0",
+            "5",
+            "82.9",
+            "66.4",
+            "76.2",
+            "65.6",
+            "37.1",
+            "81.1",
+            "65.5",
+            "81.2",
+            "81.5",
+            "54.2",
+            "69.17",
+            "10",
+            "82.3",
+            "65.8",
+            "74.8",
+            "66.3",
+            "37.3",
+            "81.4",
+            "66.7",
+            "82.1",
+            "81.9",
+            "54.5",
+            "69.31",
+            "15",
+            "82.6",
+            "67.5",
+            "75.3",
+            "66.1",
+            "36.9",
+            "80.9",
+            "66.5",
+            "81.1",
+            "82.3",
+            "54.3",
+            "69.35",
+            "20",
+            "82.2",
+            "69.0",
+            "77.5",
+            "67.4",
+            "37.9",
+            "80.3",
+            "67.1",
+            "83.9",
+            "81.9",
+            "53.8",
+            "70.10",
+            "1",
+            "0"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s023",
+      "level": "subsection",
+      "title": "VII. Fair comparison with FineLIP and role of the global loss",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s023_p001",
+          "text": "Total loss and local modules. For clarity, the full MulCLIP objective can be written as",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s023_p002",
+          "text": "where \\(v_ cls \\) is the global image embedding, \\(t^ long _ eot , t^ short _ eot \\) are global text embeddings for long and short captions, and \\(v', t'\\) are locally calibrated tokens used by the word- and subcaption-level objectives.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s023_p003",
+          "text": "Removing the global objective. To isolate the contribution of our local modules, we train a variant that removes the global loss and keeps only local alignment:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s023_p004",
+          "text": "As shown in Table [ref:tab:no_global], this ``No Global'' model suffers a large drop on all three long-text benchmarks compared to full MulCLIP, with R@1 roughly halved in many cases. This confirms that local objectives alone are not sufficient for robust long-text understanding, and that they must work together with a strong global alignment term.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "As shown in Table [ref:tab:no_global], this ``No Global'' model suffers a large drop on all three long-text benchmarks compared to full MulCLIP, with R@1 roughly halved in many cases."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s023_p005",
+          "text": "Adding our global loss to FineLIP. We next equip FineLIP with the same long/short global objective and 50\\% token compression as MulCLIP. Let",
+          "numbers": [
+            {
+              "value": "50",
+              "context": "We next equip FineLIP with the same long/short global objective and 50\\% token compression as MulCLIP."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s023_p006",
+          "text": "be the concatenation of global and local tokens. The original FineLIP paper provides two runnable variants of its triplet-based CLIM/FILIP objective \\(R( )\\): \\(R(V, T)\\) and \\(R(v', t')\\). We therefore define:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s023_p007",
+          "text": "For a fair comparison, we match these two FineLIP variants against our W/o SAP model",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s023_p008",
+          "text": "so all methods share the same backbone, global loss, and token-compression ratio, differing only in how local interactions are modeled (FineLIP’s CLIM/FILIP vs.\\ our Word–Patch Reconstruction).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s023_p009",
+          "text": "All three models are fine-tuned on DOCCI under the same protocol and evaluated on Urban1K, DCI, and DOCCI. Tables [ref:tab:finelip_fair_style] summarize R@1 for both directions.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Tables [ref:tab:finelip_fair_style] summarize R@1 for both directions."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s023_p010",
+          "text": "Under a fully matched setup (same backbone, global loss, token compression, data, and optimization), both FineLIP+Global variants remain consistently below our Global+LC+WPR (W/o SAP) model on all three long-text benchmarks, in both directions and for both ViT-B/16 and ViT-L/14. Since the only difference is how local tokens are used, this indicates that our Local Calibration and Word–Patch Reconstruction modules exploit compressed local tokens more effectively than FineLIP’s CLIM/FILIP interaction.",
+          "numbers": [
+            {
+              "value": "16",
+              "context": "Under a fully matched setup (same backbone, global loss, token compression, data, and optimization), both FineLIP+Global variants remain consistently below our Global+LC+WPR (W/o SAP) model on all three long-text benchmarks, in both directions and for both ViT-B/16 and ViT-L/14."
+            },
+            {
+              "value": "14",
+              "context": "Under a fully matched setup (same backbone, global loss, token compression, data, and optimization), both FineLIP+Global variants remain consistently below our Global+LC+WPR (W/o SAP) model on all three long-text benchmarks, in both directions and for both ViT-B/16 and ViT-L/14."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s023_p011",
+          "text": "The comparison with the ``No Global'' variant further highlights the complementarity of components: the global objective is essential for long-text robustness, while LC+WPR provide the additional fine-grained gains on top. In the main ablations, adding SAP on top of Global+LC+WPR then yields further, stable improvements, suggesting that subcaption–patch alignment is complementary rather than the sole driver of MulCLIP’s benefits.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s023_t001",
+          "caption": "Effect of removing the global loss (ViT-B/16, DOCCI FT).",
+          "label": "tab:no_global",
+          "raw_latex": "\\begin{table}[ht]\n\t\\centering\n\t\\scriptsize\n\t\\setlength{\\tabcolsep}{5pt}\n\t\\renewcommand{\\arraystretch}{1.05}\n\t\\begin{tabular}{@{} l\n\t\t\tc c c c c c c @{}}\n\t\t\\toprule\n\t\t\\textbf{Method}\n\t\t& \\multicolumn{2}{c}{\\textbf{DCI}} \n\t\t& \\multicolumn{2}{c}{\\textbf{DOCCI}}\n\t\t& \\multicolumn{2}{c}{\\textbf{Urban1K}}\n\t\t& \\textbf{Avg} \\\\\n\t\t\\cmidrule(lr){2-3}\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}\n\t\t& T$\\Rightarrow$I & I$\\Rightarrow$T\n\t\t& T$\\Rightarrow$I & I$\\Rightarrow$T\n\t\t& T$\\Rightarrow$I & I$\\Rightarrow$T\n\t\t& \\\\\n\t\t\\midrule\n\t\tMulCLIP (full) \n\t\t& \\textbf{69.1} & \\textbf{67.1}\n\t\t& \\textbf{82.2} & \\textbf{80.3}\n\t\t& \\textbf{77.3} & \\textbf{84.0}\n\t\t& \\textbf{76.67} \\\\\n\t\tNo Global \n\t\t& 33.47 & 28.86\n\t\t& 40.25 & 29.41\n\t\t& 25.00 & 36.30\n\t\t& 32.22 \\\\\n\t\t\\bottomrule\n\t\\end{tabular}\n\t\\caption{\\textbf{Effect of removing the global loss (ViT-B/16, DOCCI FT).}\n\t\tR@1 (\\%) for text-to-image (T$\\Rightarrow$I) and image-to-text (I$\\Rightarrow$T) retrieval.}\n\t\\label{tab:no_global}\n\\end{table}",
+          "table_text": "caption: Effect of removing the global loss (ViT-B/16, DOCCI FT).",
+          "rows": [],
+          "numbers": [
+            "5",
+            "1.05",
+            "2",
+            "2",
+            "2",
+            "2",
+            "-3",
+            "4",
+            "-5",
+            "6",
+            "-7",
+            "69.1",
+            "67.1",
+            "82.2",
+            "80.3",
+            "77.3",
+            "84.0",
+            "76.67",
+            "33.47",
+            "28.86",
+            "40.25",
+            "29.41",
+            "25.00",
+            "36.30",
+            "32.22",
+            "16",
+            "1"
+          ]
+        },
+        {
+          "table_id": "s023_t002",
+          "caption": "Fair comparison between FineLIP+Global and our Global+LC+WPR (W/o SAP)",
+          "label": "tab:finelip_fair_style",
+          "raw_latex": "\\begin{table}[ht!]\n\t\\centering\n\t\\resizebox{0.90\\linewidth}{!}{\n\t\t\\begin{tabular}{@{} l l l\n\t\t\t\tc c\n\t\t\t\tc c\n\t\t\t\tc c\n\t\t\t\tc @{}}  \n\t\t\t\\toprule\n\t\t\t& & \\textbf{Method}\n\t\t\t& \\multicolumn{2}{c}{\\textbf{Urban1K}}\n\t\t\t& \\multicolumn{2}{c}{\\textbf{DCI}}\n\t\t\t& \\multicolumn{2}{c}{\\textbf{DOCCI}}\n\t\t\t& \\textbf{Avg} \\\\\n\t\t\t\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}\\cmidrule(lr){8-9}\n\t\t\t& &\n\t\t\t& T$\\Rightarrow$I & I$\\Rightarrow$T\n\t\t\t& T$\\Rightarrow$I & I$\\Rightarrow$T\n\t\t\t& T$\\Rightarrow$I & I$\\Rightarrow$T\n\t\t\t&  \\\\\n\t\t\t\\midrule\n\t\t\t\n\t\t\t\n\t\t\t\n\t\t\t\n\t\t\t\\multirow{3}{*}{\\rotatebox{90}{\\scriptsize ViT-B/16}}\n\t\t\t& & FineLIP (ver.~1, +Global)\n\t\t\t& 64.9 & 71.4\n\t\t\t& 56.4 & 44.8\n\t\t\t& 65.6 & 60.0\n\t\t\t& 60.5 \\\\\n\t\t\t\n\t\t\t& & FineLIP (ver.~2, +Global)\n\t\t\t& 64.9 & 74.4\n\t\t\t& 56.2 & 44.7\n\t\t\t& 65.5 & 59.7\n\t\t\t& 60.9 \\\\\n\t\t\t\n\t\t\t& & \\textbf{Ours — W/o SAP}\n\t\t\t& \\textbf{74.4} & \\textbf{80.1}\n\t\t\t& \\textbf{65.4} & \\textbf{64.1}\n\t\t\t& \\textbf{80.6} & \\textbf{78.9}\n\t\t\t& \\textbf{73.9} \\\\\n\t\t\t\n\t\t\t\\cmidrule(lr){1-10}\n\t\t\t\n\t\t\t\n\t\t\t\n\t\t\t\n\t\t\t\\multirow{3}{*}{\\rotatebox{90}{\\scriptsize ViT-L/14}}\n\t\t\t& & FineLIP (ver.~1, +Global)\n\t\t\t& 68.6 & 73.2\n\t\t\t& 59.6 & 43.3\n\t\t\t& 72.9 & 67.0\n\t\t\t& 64.1 \\\\\n\t\t\t\n\t\t\t& & FineLIP (ver.~2, +Global)\n\t\t\t& 65.5 & 73.9\n\t\t\t& 57.7 & 48.0\n\t\t\t& 72.4 & 67.0\n\t\t\t& 64.1 \\\\\n\t\t\t\n\t\t\t& & \\textbf{Ours — W/o SAP}\n\t\t\t& \\textbf{85.0} & \\textbf{87.3}\n\t\t\t& \\textbf{71.9} & \\textbf{68.5}\n\t\t\t& \\textbf{85.8} & \\textbf{83.6}\n\t\t\t& \\textbf{80.4} \\\\\n\t\t\t\n\t\t\t\\bottomrule\n\t\\end{tabular}}\n\t\\caption{\\textbf{Fair comparison between FineLIP+Global and our Global+LC+WPR (W/o SAP)}.\n\t\tAll models share the same backbone, global loss, token-compression ratio, and DOCCI fine-tuning protocol.\n\t\tBest score per backbone is highlighted.}\n\t\\label{tab:finelip_fair_style}\n\\end{table}",
+          "table_text": "caption: Fair comparison between FineLIP+Global and our Global+LC+WPR (W/o SAP)",
+          "rows": [],
+          "numbers": [
+            "0.90",
+            "2",
+            "2",
+            "2",
+            "4",
+            "-5",
+            "6",
+            "-7",
+            "8",
+            "-9",
+            "3",
+            "90",
+            "16",
+            "1",
+            "64.9",
+            "71.4",
+            "56.4",
+            "44.8",
+            "65.6",
+            "60.0",
+            "60.5",
+            "2",
+            "64.9",
+            "74.4",
+            "56.2",
+            "44.7",
+            "65.5",
+            "59.7",
+            "60.9",
+            "74.4",
+            "80.1",
+            "65.4",
+            "64.1",
+            "80.6",
+            "78.9",
+            "73.9",
+            "1",
+            "-10",
+            "3",
+            "90",
+            "14",
+            "1",
+            "68.6",
+            "73.2",
+            "59.6",
+            "43.3",
+            "72.9",
+            "67.0",
+            "64.1",
+            "2",
+            "65.5",
+            "73.9",
+            "57.7",
+            "48.0",
+            "72.4",
+            "67.0",
+            "64.1",
+            "85.0",
+            "87.3",
+            "71.9",
+            "68.5",
+            "85.8",
+            "83.6",
+            "80.4"
+          ]
+        },
+        {
+          "table_id": "s023_t003",
+          "caption": "Qualitative comparison of image-text retrieval results between MulCLIP (middle column) and GOAL (right column). Borders are embedded to indicate correctness (green: correct; red: incorrect). Yellow highlights",
+          "label": "tab:image_2_text",
+          "raw_latex": "\\begin{table}[ht!]\n\t\\centering\n\t\\resizebox{\\linewidth}{!}{\n\t\t\\begin{tabular}{\n\t\t\t\tm{3.5cm}   \n\t\t\t\tm{6cm}     \n\t\t\t\tm{6cm}     \n\t\t\t}\n\t\t\t\\toprule\n\t\t\t\\textbf{Image query} \n\t\t\t& \\textbf{MulCLIP} \n\t\t\t& \\textbf{GOAL} \\\\\n\t\t\t\\midrule\n\t\t\t\n\t\t\t\n\t\t\t\\begin{adjustbox}{valign=t}\n\t\t\t\t\\makebox[\\linewidth][c]{\n\t\t\t\t\t\\includegraphics[width=3cm,height=2.5cm]{images/case_1_i2t.jpg}\n\t\t\t\t}\n\t\t\t\\end{adjustbox}\n\t\t\t&\n\t\t\t\\begin{adjustbox}{valign=t}\n\t\t\t\t\\begin{tcolorbox}[\n\t\t\t\t\tcolback=white,\n\t\t\t\t\tcolframe=green!70!black,\n\t\t\t\t\tboxrule=1pt,\n\t\t\t\t\tarc=2pt,\n\t\t\t\t\tleft=2pt,\n\t\t\t\t\tright=2pt,\n\t\t\t\t\ttop=2pt,\n\t\t\t\t\tbottom=2pt,\n\t\t\t\t\twidth=\\linewidth\n\t\t\t\t\t]\n\t\t\t\t\t\\footnotesize\n\t\t\t\t\tThis image depicts a vibrant urban street corner on a clear day with blue skies. A person in a blue checkered shirt and casual pants crosses the road at a pedestrian crosswalk, heading towards a series of red brick buildings with rounded and straight corners. The architecture suggests a charming, historic neighborhood with storefronts on the ground level, including one with a blue awning. There's a green streetlight visible and a black lamp post, adding to the quaint ambiance. Vehicles are stopped at the intersection, and the scene includes an overhanging metal structure that could be part of a bus stop. The overall atmosphere is that of a peaceful, sunny day in a bustling city neighborhood.\n\t\t\t\t\\end{tcolorbox}\n\t\t\t\\end{adjustbox}\n\t\t\t&\n\t\t\t\\begin{adjustbox}{valign=t}\n\t\t\t\t\\begin{tcolorbox}[\n\t\t\t\t\tcolback=white,\n\t\t\t\t\tcolframe=red!70!black,\n\t\t\t\t\tboxrule=1pt,\n\t\t\t\t\tarc=2pt,\n\t\t\t\t\tleft=2pt,\n\t\t\t\t\tright=2pt,\n\t\t\t\t\ttop=2pt,\n\t\t\t\t\tbottom=2pt,\n\t\t\t\t\twidth=\\linewidth\n\t\t\t\t\t]\n\t\t\t\t\t\\footnotesize\n\t\t\t\t\tThe image depicts an urban street scene during daytime. In the foreground, \\hl{two} individuals with their backs to the camera are walking, one with \\hl{a long ponytail and a white shirt, the other with a patterned blouse, and a red backpack}. A \\hl{silver car} is visible on the left side of the road, which is marked with multiple round blue traffic signs, indicating no waiting or no stopping restrictions. Across the street, there's a red-bricked five-story building with white stone trimmings and arched windows on the ground floor. The windows on the upper floors are regularly spaced, and the uppermost story appears to be an attic with smaller windows. The sky is clear, suggesting favorable weather conditions.\n\t\t\t\t\\end{tcolorbox}\n\t\t\t\\end{adjustbox}\n\t\t\t\\\\[1em]\n\t\t\t\\midrule\n\t\t\t\n\t\t\t\n\t\t\t\\begin{adjustbox}{valign=t}\n\t\t\t\t\\makebox[\\linewidth][c]{\n\t\t\t\t\t\\includegraphics[width=3cm,height=2.5cm]{images/case_2_i2t.jpg}\n\t\t\t\t}\n\t\t\t\\end{adjustbox}\n\t\t\t&\n\t\t\t\\begin{adjustbox}{valign=t}\n\t\t\t\t\\begin{tcolorbox}[\n\t\t\t\t\tcolback=white,\n\t\t\t\t\tcolframe=green!70!black,\n\t\t\t\t\tboxrule=1pt,\n\t\t\t\t\tarc=2pt,\n\t\t\t\t\tleft=2pt,\n\t\t\t\t\tright=2pt,\n\t\t\t\t\ttop=2pt,\n\t\t\t\t\tbottom=2pt,\n\t\t\t\t\twidth=\\linewidth\n\t\t\t\t\t]\n\t\t\t\t\t\\footnotesize\n\t\t\t\t\tThe image shows an urban street scene under a clear blue sky. In the foreground, a black car is driving down the road, which is lined with electrical wires above. The architecture is a mix of multi-story brick buildings with visible signs of wear and faded paint, suggesting a historical urban area. The buildings vary in height, with some having flat facades and others featuring recessed windows and ornate detailing. The street appears to be relatively empty, with no pedestrians visible and minimal vehicular traffic. The structures' color palette is predominantly red brick, with accents of tan and white on the secondary building elements.\n\t\t\t\t\\end{tcolorbox}\n\t\t\t\\end{adjustbox}\n\t\t\t&\n\t\t\t\\begin{adjustbox}{valign=t}\n\t\t\t\t\\begin{tcolorbox}[\n\t\t\t\t\tcolback=white,\n\t\t\t\t\tcolframe=red!70!black,\n\t\t\t\t\tboxrule=1pt,\n\t\t\t\t\tarc=2pt,\n\t\t\t\t\tleft=2pt,\n\t\t\t\t\tright=2pt,\n\t\t\t\t\ttop=2pt,\n\t\t\t\t\tbottom=2pt,\n\t\t\t\t\twidth=\\linewidth\n\t\t\t\t\t]\n\t\t\t\t\t\\footnotesize\n\t\t\t\t\tThe image captures a daytime scene on a city street named \\hl{\"Main Street,\"} indicated by a street sign hanging above. Vehicles, including a \\hl{red sedan} in the foreground, are \\hl{parked along one side of the street, while others, including white vans, are visible in motion}. Pedestrians are present on the sidewalks, some standing and others seated beside buildings; a group congregates near an American flag. Utility poles, traffic signals, and signs, including one indicating a “Drug-Free School Zone,” dot the streetscape. Overhead, a concrete overpass spans the thoroughfare. The sky is slightly overcast, casting even lighting across the urban environment.\n\t\t\t\t\\end{tcolorbox}\n\t\t\t\\end{adjustbox}\n\t\t\t\\\\[1em]\n\t\t\t\\midrule\n\t\t\t\n\t\t\t\n\t\t\t\\begin{adjustbox}{valign=t}\n\t\t\t\t\\makebox[\\linewidth][c]{\n\t\t\t\t\t\\includegraphics[width=3cm,height=2.5cm]{images/case_3_i2t.jpg}\n\t\t\t\t}\n\t\t\t\\end{adjustbox}\n\t\t\t&\n\t\t\t\\begin{adjustbox}{valign=t}\n\t\t\t\t\\begin{tcolorbox}[\n\t\t\t\t\tcolback=white,\n\t\t\t\t\tcolframe=green!70!black,\n\t\t\t\t\tboxrule=1pt,\n\t\t\t\t\tarc=2pt,\n\t\t\t\t\tleft=2pt,\n\t\t\t\t\tright=2pt,\n\t\t\t\t\ttop=2pt,\n\t\t\t\t\tbottom=2pt,\n\t\t\t\t\twidth=\\linewidth\n\t\t\t\t\t]\n\t\t\t\t\t\\footnotesize\n\t\t\t\t\tThis image captures an urban street scene with tall residential buildings lining one side and leafy trees displaying autumn colors. The scene includes a city bus in the center of the frame, showing the number 36 on its indicator, and various other vehicles such as cars and SUVs. The road features a dedicated bike lane on the right, demarcated by white lines and identified by painted bicycle symbols. The overcast sky and the presence of a streetlight that is turned on suggest that this is either early morning or late afternoon. The photo appears to be taken from the perspective of a pedestrian or cyclist at street level, focused on capturing the flow of urban traffic.\n\t\t\t\t\\end{tcolorbox}\n\t\t\t\\end{adjustbox}\n\t\t\t&\n\t\t\t\\begin{adjustbox}{valign=t}\n\t\t\t\t\\begin{tcolorbox}[\n\t\t\t\t\tcolback=white,\n\t\t\t\t\tcolframe=red!70!black,\n\t\t\t\t\tboxrule=1pt,\n\t\t\t\t\tarc=2pt,\n\t\t\t\t\tleft=2pt,\n\t\t\t\t\tright=2pt,\n\t\t\t\t\ttop=2pt,\n\t\t\t\t\tbottom=2pt,\n\t\t\t\t\twidth=\\linewidth\n\t\t\t\t\t]\n\t\t\t\t\t\\footnotesize\n\t\t\t\t\tThis image depicts an overcast day on an urban street lined with tall, modern office buildings. A \\hl{blue public bus marked with the number 421} is at the forefront on the road, while a \\hl{red bus} can be seen farther down the street. There is a white car on the left and \\hl{traffic lights} are visible overhead, with a red light illuminated. The road has multiple lanes and a pedestrian zebra crossing in the foreground. There's also a \\hl{traffic sign indicating no left turn} for motorcycles. Leafless trees suggest it may be winter or early spring. The overall scene appears to be calm with moderate traffic.\n\t\t\t\t\\end{tcolorbox}\n\t\t\t\\end{adjustbox}\n\t\t\t\\\\[1em]\n\t\t\t\n\t\t\t\\midrule\n\t\t\t\n\t\t\t\n\t\t\t\\begin{adjustbox}{valign=t}\n\t\t\t\t\\makebox[\\linewidth][c]{\n\t\t\t\t\t\\includegraphics[width=3cm,height=2.5cm]{images/case_4_i2t.jpg}\n\t\t\t\t}\n\t\t\t\\end{adjustbox}\n\t\t\t&\n\t\t\t\\begin{adjustbox}{valign=t}\n\t\t\t\t\\begin{tcolorbox}[\n\t\t\t\t\tcolback=white,\n\t\t\t\t\tcolframe=green!70!black,\n\t\t\t\t\tboxrule=1pt,\n\t\t\t\t\tarc=2pt,\n\t\t\t\t\tleft=2pt,\n\t\t\t\t\tright=2pt,\n\t\t\t\t\ttop=2pt,\n\t\t\t\t\tbottom=2pt,\n\t\t\t\t\twidth=\\linewidth\n\t\t\t\t\t]\n\t\t\t\t\t\\footnotesize\n\t\t\t\t\tThis image captures a British urban scene, highlighted by a classic red double-decker bus on the right, displaying route number 30. The bus has yellow text and advertisements printed on its sides. On the left, a pedestrian wearing a green jacket and carrying a bag seems to be briskly walking on the sidewalk. There's a yellow street sign indicating a diversion ahead. In the background, an ornate building towers with a clock at its apex under a clear blue sky. The street is flanked by various other buildings, likely a mix of residential and commercial structures, typical of a UK cityscape.\n\t\t\t\t\\end{tcolorbox}\n\t\t\t\\end{adjustbox}\n\t\t\t&\n\t\t\t\\begin{adjustbox}{valign=t}\n\t\t\t\t\\begin{tcolorbox}[\n\t\t\t\t\tcolback=white,\n\t\t\t\t\tcolframe=red!70!black,\n\t\t\t\t\tboxrule=1pt,\n\t\t\t\t\tarc=2pt,\n\t\t\t\t\tleft=2pt,\n\t\t\t\t\tright=2pt,\n\t\t\t\t\ttop=2pt,\n\t\t\t\t\tbottom=2pt,\n\t\t\t\t\twidth=\\linewidth\n\t\t\t\t\t]\n\t\t\t\t\t\\footnotesize\n\t\t\t\t\tThis image captures a bustling urban scene, likely in London, with a red double-decker bus dominating the foreground, bearing the signage \\hl{'Arriva' and a route number 176 to Penge via Elephant \\& Castle and Forest Hill}. A person at a \\hl{pedestrian crossing} is using a push-button signal post, while others wait by a bus stop shelter where someone points upwards. To the right, a \\hl{classic red telephone box} is in use by an individual. In the background, neoclassical architecture suggests a historical district, with a dome-topped building visible in the distance. The street is lined with cars and traditional black iron fencing, contributing to a distinctly British urban landscape.\n\t\t\t\t\\end{tcolorbox}\n\t\t\t\\end{adjustbox}\n\t\t\t\\\\\n\t\t\t\n\t\t\t\\bottomrule\n\t\t\\end{tabular}\n\t}\n\t\\caption{Qualitative comparison of image-text retrieval results between MulCLIP (middle column) and GOAL (right column). Borders are embedded to indicate correctness (green: correct; red: incorrect). \\textbf{Yellow highlights} denote visual details missing from GOAL's retrieved image but correctly matched by MulCLIP.}\n\t\\label{tab:image_2_text}\n\\end{table}",
+          "table_text": "caption: Qualitative comparison of image-text retrieval results between MulCLIP (middle column) and GOAL (right column). Borders are embedded to indicate correctness (green: correct; red: incorrect). Yellow highlights",
+          "rows": [],
+          "numbers": [
+            "3.5",
+            "6",
+            "6",
+            "3",
+            "2.5",
+            "1",
+            "70",
+            "1",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "70",
+            "1",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "1",
+            "3",
+            "2.5",
+            "2",
+            "70",
+            "1",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "70",
+            "1",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "1",
+            "3",
+            "2.5",
+            "3",
+            "70",
+            "1",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "36",
+            "70",
+            "1",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "421",
+            "1",
+            "3",
+            "2.5",
+            "4",
+            "70",
+            "1",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "30",
+            "70",
+            "1",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "176",
+            "2"
+          ]
+        }
+      ],
+      "equations": [
+        {
+          "equation_id": "s023_e001",
+          "raw_latex": "\\begin{equation}\n\t\\mathcal{L}_{\\text{total}}\n\t= \\mathcal{L}_{\\text{global}}\\bigl(v_{\\text{cls}}, t^{\\text{long}}_{\\text{eot}}, t^{\\text{short}}_{\\text{eot}}\\bigr)\n\t+ \\lambda_{\\mathrm{W}} \\,\\mathcal{L}_{\\text{Word}}\\bigl(v', t'\\bigr)\n\t+ \\lambda_{\\mathrm{S}} \\,\\mathcal{L}_{\\text{Sub}}\\bigl(v', t^{\\text{sub}}_{\\text{eot}}\\bigr),\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s023_e002",
+          "raw_latex": "\\begin{equation}\n\t\\mathcal{L}_{\\text{total}}\n\t= \\mathcal{L}_{\\text{Word}}(v', t')\n\t+ \\mathcal{L}_{\\text{Sub}}(v', t_{\\text{sub}}).\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s023_e003",
+          "raw_latex": "\\begin{equation}\n\tV = v' \\oplus v_{\\text{cls}}, \\quad\n\tT = t' \\oplus t_{\\text{eot}}\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s023_e004",
+          "raw_latex": "\\begin{equation}\n\t\\mathcal{L}_{\\text{total}}\n\t= \\mathcal{L}_{\\text{global}}(v_{\\text{cls}}, t^{\\text{long}}_{\\text{eot}}, t^{\\text{short}}_{\\text{eot}})\n\t+ R(V, T),\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s023_e005",
+          "raw_latex": "\\begin{equation}\n\t\\mathcal{L}_{\\text{total}}\n\t= \\mathcal{L}_{\\text{global}}(v_{\\text{cls}}, t^{\\text{long}}_{\\text{eot}}, t^{\\text{short}}_{\\text{eot}})\n\t+ R(v', t').\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s023_e006",
+          "raw_latex": "\\begin{equation}\n\t\\mathcal{L}_{\\text{total}}\n\t= \\mathcal{L}_{\\text{global}}(v_{\\text{cls}}, t^{\\text{long}}_{\\text{eot}}, t^{\\text{short}}_{\\text{eot}})\n\t+ \\mathcal{L}_{\\text{Word}}(v', t'),\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    }
+  ],
+  "result_section_ids": [
+    "s006",
+    "s007",
+    "s008",
+    "s009",
+    "s010",
+    "s011",
+    "s012",
+    "s013",
+    "s018",
+    "s019",
+    "s020"
+  ],
+  "stats": {
+    "tex_file_count": 2,
+    "section_count": 23,
+    "result_section_count": 11,
+    "paragraph_count": 67,
+    "table_count": 14,
+    "equation_count": 17,
+    "number_mention_count": 154
+  }
+}

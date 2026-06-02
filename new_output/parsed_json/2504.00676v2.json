@@ -1,0 +1,2067 @@
+{
+  "paper_id": "2504.00676v2",
+  "metadata": {
+    "arxiv_id": "2504.00676v2",
+    "title": "GLiNER-BioMed: A Suite of Efficient Models for Open Biomedical Named Entity Recognition",
+    "authors": [
+      "Anthony Yazdani",
+      "Ihor Stepanov",
+      "Douglas Teodoro"
+    ],
+    "published": "2025-04-01T11:40:50Z",
+    "updated": "2025-05-20T20:08:52Z",
+    "summary": "Biomedical named entity recognition (NER) presents unique challenges due to specialized vocabularies, the sheer volume of entities, and the continuous emergence of novel entities. Traditional NER models, constrained by fixed taxonomies and human annotations, struggle to generalize beyond predefined entity types. To address these issues, we introduce GLiNER-BioMed, a domain-adapted suite of Generalist and Lightweight Model for NER (GLiNER) models specifically tailored for biomedicine. In contrast to conventional approaches, GLiNER uses natural language labels to infer arbitrary entity types, enabling zero-shot recognition. Our approach first distills the annotation capabilities of large language models (LLMs) into a smaller, more efficient model, enabling the generation of high-coverage synthetic biomedical NER data. We subsequently train two GLiNER architectures, uni- and bi-encoder, at multiple scales to balance computational efficiency and recognition performance. Experiments on several biomedical datasets demonstrate that GLiNER-BioMed outperforms the state-of-the-art in both zero- and few-shot scenarios, achieving 5.96% improvement in F1-score over the strongest baseline (p-value < 0.001). Ablation studies highlight the effectiveness of our synthetic data generation strategy and emphasize the complementary benefits of synthetic biomedical pre-training combined with fine-tuning on general-domain annotations. All datasets, models, and training pipelines are publicly available at https://github.com/ds4dh/GLiNER-biomed.",
+    "categories": [
+      "cs.CL"
+    ],
+    "primary_category": "cs.CL",
+    "pdf_url": "https://arxiv.org/pdf/2504.00676v2",
+    "abs_url": "https://arxiv.org/abs/2504.00676v2",
+    "source_url": "https://arxiv.org/e-print/2504.00676",
+    "matched_query": "cat:cs.CL AND all:\"F1\" AND all:\"ablation study\"",
+    "candidate_score": 10,
+    "matched_keywords": [
+      "ablation",
+      "experiments",
+      "f1",
+      "p-value",
+      "percentage_pattern"
+    ]
+  },
+  "source_archive": "paper_collection/source/2504.00676v2.tar.gz",
+  "main_tex": "acl_latex.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Named entity recognition (NER) is a key task in biomedical natural language processing, facilitating the automated extraction of entities such as diseases, genes, and chemicals from biomedical texts. As biomedical knowledge evolves, NER models must adapt to emerging terminology, diverse subdomains, and highly specialized vocabularies .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "Early biomedical NER systems were primarily rule-based or dictionary-driven, such as MetaMap and cTAKES , relying on structured biomedical ontologies like UMLS . These approaches provided high precision for known terms but suffered from low recall and poor generalization to novel or polysemous entities . Statistical methods like conditional random fields improved generalization but required extensive feature engineering and human annotations . The emergence of transformer-based architectures such as BioBERT , significantly advanced biomedical NER by utilizing contextual embeddings and transfer learning from domain-specific text . However, the conventional NER approach using pre-trained language models, in which the classification head is fine-tuned using a fixed set of pre-defined entities, limits inference to this entity set . As a result, models struggle to generalize beyond predefined labels, limiting their ability to recognize new, domain-specific, or emerging entities .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "Addressing these issues, introduced GLiNER, an efficient encoder-based alternative that leverages natural language label types. GLiNER's key innovation lies in framing NER as a matching problem within a single encoder that jointly represents text and labels, enabling a lightweight and generalizable model for information extraction tasks. GLiNER consistently outperformed generative models like ChatGPT and fine-tuned GPT-style models, operating at a fraction of their parameter size and computational cost.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "Despite GLiNER’s promising performance in open NER, directly applying it to biomedical texts remains challenging due to specialized vocabulary, sheer volume of entities, and complex semantic structures unique to biomedical corpora . Dedicated biomedical adaptation is thus essential. To address this gap, we introduce GLiNER-BioMed, a suite of GLiNER models specifically tailored for biomedicine. Our contributions include:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "Synthetic data generation: We developed an efficient, high-throughput model for creating large-scale synthetic biomedical NER datasets. GLiNER-BioMed models: We pre-trained GLiNER-BioMed models across multiple sizes and architectural variants, ensuring applicability across diverse use cases. Large scale evaluation: We performed a large-scale evaluation of GLiNER-BioMed across eight biomedical NER benchmarks, demonstrating its effectiveness in identifying a wide range of entity types. Open-source release: All GLiNER-BioMed and synthetic-annotation models, along with the generated datasets and training pipelines, are publicly accessible at https://github.com/ds4dh/GLiNER-biomed https://github.com/ds4dh/GLiNER-biomed .",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Related Work",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "Recent open NER approaches, also known as universal or generalist NER, have moved beyond fixed taxonomies by reframing entity recognition as reading comprehension or prompt-based tasks. For example, reformulated NER as question answering, while used type descriptions to classify entities from unseen classes. Similarly, proposed OpenBioNER, a BERT-based cross-encoder that injects entity descriptions into token classification to improve generalization to novel biomedical entities. Though significantly smaller, OpenBioNER showed a marginal performance increase over GLiNER-large-v1.0, the first released version of the model.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Though significantly smaller, OpenBioNER showed a marginal performance increase over GLiNER-large-v1.0, the first released version of the model."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p002",
+          "text": "Parallel efforts have explored generative models for zero- and few-shot NER. The unified information extraction (UIE) framework unified entity, relation, event, and sentiment extraction into a single text-to-structure generation task. distilled ChatGPT-generated annotations into UniversalNER (UniNER), achieving strong performance in open NER. In the biomedical domain, instruction-tuned LLaMA-7B to create BioNER-LLaMA, which matches the performance of specialized NER models. Recently, PP-UIE extended UIE using the Qwen2 family of foundation models for multi-task extraction over longer contexts. Despite these advances, generative approaches continue to face challenges related to computational cost and inference latency . Moreover, to the best of our knowledge, the BioNER-LLaMA model has not been released to date, limiting reproducibility and comparison against other frameworks.",
+          "numbers": [
+            {
+              "value": "7",
+              "context": "In the biomedical domain, instruction-tuned LLaMA-7B to create BioNER-LLaMA, which matches the performance of specialized NER models."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p003",
+          "text": "The GLiNER framework itself, upon which our work builds, has also seen continued development. Subsequent iterations (v2.0, v2.1, v2.5) aimed to improve zero-shot performance. Variants or domain-adapted versions have also been proposed, such as NuNER-Zero, which incorporates annotations generated by large language models (LLMs) for enhanced token and span recognition , and GLiNER-news, optimized specifically for the news domain .",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Subsequent iterations (v2.0, v2.1, v2.5) aimed to improve zero-shot performance."
+            },
+            {
+              "value": "1",
+              "context": "Subsequent iterations (v2.0, v2.1, v2.5) aimed to improve zero-shot performance."
+            },
+            {
+              "value": "5",
+              "context": "Subsequent iterations (v2.0, v2.1, v2.5) aimed to improve zero-shot performance."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p004",
+          "text": "However, a dedicated biomedical adaptation remained lacking. GLiNER-BioMed addresses this by extending the GLiNER framework for biomedical NER through large-scale synthetic pre-training on biomedical data. Compared to generative models like UniNER or PP-UIE, it offers greater computational efficiency via lightweight span-classification encoders, while providing higher recognition performance.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "section",
+      "title": "Method",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "To create GLiNER-BioMed, we first constructed a large-scale synthetic pre-training dataset tailored to biomedical NER (Section [ref:pre_training_dataset]). To further enhance zero-shot generalization, we then leveraged a post-training dataset from the general domain (Section [ref:post_training_dataset]). Finally, we investigated two architectural variants of GLiNER-BioMed, with different computational complexities, across multiple model scales (Section [ref:gliner_biomed_models]), each of which underwent pre- and post-training stages.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Pre-training dataset",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "pre_training_dataset To develop a high-coverage biomedical NER dataset, we first assembled a corpus that encompasses a broad spectrum of biomedical knowledge, including scientific literature ( https://pubmed.ncbi.nlm.nih.gov/ PubMed ), clinical trials ( https://clinicaltrials.gov/ ClinicalTrials.gov ), human prescription labels ( https://dailymed.nlm.nih.gov/dailymed/ DailyMed ), as well as biomedical patents ( https://ipcpub.wipo.int/ World Intellectual Property Organization ). This diverse set of unlabeled biomedical corpora would later be synthetically annotated using a generative LLM. Below, we describe our methodology for corpus selection, quality filtering, deduplication, and synthetic annotation. The complete pipeline is depicted in Figure [ref:fig:gliner_biomed_dataset].",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsubsection",
+      "title": "Corpus selection",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "PubMed abstracts indexed between January 1 and December 16, 2024, under the MeSH term pathological conditions, signs, and symptoms were collected. For clinical trials, we extracted detailed study descriptions as well as arm-level treatment regimens from all trials registered up to November 28, 2024. From DailyMed, we retrieved all available human prescription label sections. Finally, biomedical patent descriptions registered with the WIPO were sourced under the categories A61P (Specific therapeutic activity of chemical compounds or medicinal preparations), G16H (Healthcare informatics), and A61K (Preparations for medical, dental or toiletry purposes) of the International Patent Classification.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "PubMed abstracts indexed between January 1 and December 16, 2024, under the MeSH term pathological conditions, signs, and symptoms were collected."
+            },
+            {
+              "value": "16",
+              "context": "PubMed abstracts indexed between January 1 and December 16, 2024, under the MeSH term pathological conditions, signs, and symptoms were collected."
+            },
+            {
+              "value": "2024",
+              "context": "PubMed abstracts indexed between January 1 and December 16, 2024, under the MeSH term pathological conditions, signs, and symptoms were collected."
+            },
+            {
+              "value": "28",
+              "context": "For clinical trials, we extracted detailed study descriptions as well as arm-level treatment regimens from all trials registered up to November 28, 2024."
+            },
+            {
+              "value": "2024",
+              "context": "For clinical trials, we extracted detailed study descriptions as well as arm-level treatment regimens from all trials registered up to November 28, 2024."
+            },
+            {
+              "value": "1",
+              "context": "Finally, biomedical patent descriptions registered with the WIPO were sourced under the categories A61P (Specific therapeutic activity of chemical compounds or medicinal preparations), G16H (Healthcare informatics), and A61K (Preparations for medical, dental or toiletry purposes) of the International Patent Classification."
+            },
+            {
+              "value": "6",
+              "context": "Finally, biomedical patent descriptions registered with the WIPO were sourced under the categories A61P (Specific therapeutic activity of chemical compounds or medicinal preparations), G16H (Healthcare informatics), and A61K (Preparations for medical, dental or toiletry purposes) of the International Patent Classification."
+            },
+            {
+              "value": "1",
+              "context": "Finally, biomedical patent descriptions registered with the WIPO were sourced under the categories A61P (Specific therapeutic activity of chemical compounds or medicinal preparations), G16H (Healthcare informatics), and A61K (Preparations for medical, dental or toiletry purposes) of the International Patent Classification."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsubsection",
+      "title": "Quality filtering",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "We implemented a heuristic-based pipeline to filter low-quality passages. For most corpora, text quality was quantified using a combination of lexical and structural metrics, and passages falling below predefined thresholds were excluded. We applied tailored, more stringent criteria for clinical trial treatment regimen descriptions due to their structural specificity. Details on the metrics and specific filtering rules are provided in Appendix [ref:app:quality_filtering].",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsubsection",
+      "title": "Deduplication and content diversity",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "To mitigate redundancy, we applied a graph-based deduplication strategy to each biomedical corpus independently. Text passages were first transformed into TF-IDF representations. We then constructed a similarity graph, where nodes represented individual texts and edges were formed between passages exceeding a cosine similarity of 0.9. Within this graph, connected components emerged as clusters of redundant texts. To retain a maximally informative yet diverse corpus, the passage with the highest average similarity to others was selected as the canonical representative, and all the other instances were excluded. More details are provided in Appendix [ref:app:deduplication-figure].",
+          "numbers": [
+            {
+              "value": "0.9",
+              "context": "We then constructed a similarity graph, where nodes represented individual texts and edges were formed between passages exceeding a cosine similarity of 0.9."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsubsection",
+      "title": "Stratified sampling",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "Next, we performed stratified sampling to construct a balanced dataset for synthetic NER annotation. Prior to sampling, our curated corpus comprised 106,982 PubMed abstracts, 76,145 clinical trial descriptions, 31,778 prescription label sections, 88,867 arm-level treatment regimens, and 114,609 patent descriptions. To optimize computational efficiency while preserving domain diversity, we selected approximately 115,000 passages with equal representation from all sources.",
+          "numbers": [
+            {
+              "value": "106,982",
+              "context": "Prior to sampling, our curated corpus comprised 106,982 PubMed abstracts, 76,145 clinical trial descriptions, 31,778 prescription label sections, 88,867 arm-level treatment regimens, and 114,609 patent descriptions."
+            },
+            {
+              "value": "76,145",
+              "context": "Prior to sampling, our curated corpus comprised 106,982 PubMed abstracts, 76,145 clinical trial descriptions, 31,778 prescription label sections, 88,867 arm-level treatment regimens, and 114,609 patent descriptions."
+            },
+            {
+              "value": "31,778",
+              "context": "Prior to sampling, our curated corpus comprised 106,982 PubMed abstracts, 76,145 clinical trial descriptions, 31,778 prescription label sections, 88,867 arm-level treatment regimens, and 114,609 patent descriptions."
+            },
+            {
+              "value": "88,867",
+              "context": "Prior to sampling, our curated corpus comprised 106,982 PubMed abstracts, 76,145 clinical trial descriptions, 31,778 prescription label sections, 88,867 arm-level treatment regimens, and 114,609 patent descriptions."
+            },
+            {
+              "value": "114,609",
+              "context": "Prior to sampling, our curated corpus comprised 106,982 PubMed abstracts, 76,145 clinical trial descriptions, 31,778 prescription label sections, 88,867 arm-level treatment regimens, and 114,609 patent descriptions."
+            },
+            {
+              "value": "115,000",
+              "context": "To optimize computational efficiency while preserving domain diversity, we selected approximately 115,000 passages with equal representation from all sources."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsubsection",
+      "title": "Model distillation \\& annotation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "To construct a large-scale, synthetically annotated NER dataset, we designed a multi-stage process integrating few-shot prompting and model distillation. First, from the balanced subset obtained in the previous step, 10,000 samples were used to create high-quality NER annotations using the OpenBioLLM-70B model. In a few-shot setting, incorporating four in-context examples, OpenBioLLM-70B was prompted to annotate these initial 10,000 samples.",
+          "numbers": [
+            {
+              "value": "10,000",
+              "context": "First, from the balanced subset obtained in the previous step, 10,000 samples were used to create high-quality NER annotations using the OpenBioLLM-70B model."
+            },
+            {
+              "value": "70",
+              "context": "First, from the balanced subset obtained in the previous step, 10,000 samples were used to create high-quality NER annotations using the OpenBioLLM-70B model."
+            },
+            {
+              "value": "70",
+              "context": "In a few-shot setting, incorporating four in-context examples, OpenBioLLM-70B was prompted to annotate these initial 10,000 samples."
+            },
+            {
+              "value": "10,000",
+              "context": "In a few-shot setting, incorporating four in-context examples, OpenBioLLM-70B was prompted to annotate these initial 10,000 samples."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "To control the scope of annotation, we extracted noun phrases from the input using spaCy and provided them to the model as candidate entities. The model was then prompted to classify each noun phrase according to its entity type. This constraint ensured that potentially relevant entities were not omitted. To facilitate parsing, guided decoding was applied to enforce JSON‐formatted outputs .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p003",
+          "text": "Subsequently, we fine-tuned a student model, OpenBioLLM-8B, using low-rank adaptation to internalize the annotation behavior of its larger counterpart using these 10,000 annotated samples. This distillation eliminated the need for in-context examples during inference, significantly reducing context length requirements and making annotation more efficient. The student model was then used to annotate the remaining 105,000 samples.",
+          "numbers": [
+            {
+              "value": "8",
+              "context": "Subsequently, we fine-tuned a student model, OpenBioLLM-8B, using low-rank adaptation to internalize the annotation behavior of its larger counterpart using these 10,000 annotated samples."
+            },
+            {
+              "value": "10,000",
+              "context": "Subsequently, we fine-tuned a student model, OpenBioLLM-8B, using low-rank adaptation to internalize the annotation behavior of its larger counterpart using these 10,000 annotated samples."
+            },
+            {
+              "value": "105,000",
+              "context": "The student model was then used to annotate the remaining 105,000 samples."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsubsection",
+      "title": "Synthetic pre-training dataset",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "The synthetic pre-training dataset comprises 105,000 samples, 2.3 million entity mentions covering 640,000 unique entities. For exploratory data analysis, 1.5 million of these labels were successfully linked to UMLS concepts via exact string matching, yielding over 2 million CUIs distributed across 120 of the 127 UMLS semantic types and all 15 UMLS semantic groups. This indicates broad coverage of biomedical concepts, encompassing the vast majority of semantic types and all defined semantic groups. Appendix [ref:app:sem-group-breakdown] presents the distribution of synthetic NER labels across UMLS semantic groups.",
+          "numbers": [
+            {
+              "value": "105,000",
+              "context": "The synthetic pre-training dataset comprises 105,000 samples, 2.3 million entity mentions covering 640,000 unique entities."
+            },
+            {
+              "value": "2.3",
+              "context": "The synthetic pre-training dataset comprises 105,000 samples, 2.3 million entity mentions covering 640,000 unique entities."
+            },
+            {
+              "value": "640,000",
+              "context": "The synthetic pre-training dataset comprises 105,000 samples, 2.3 million entity mentions covering 640,000 unique entities."
+            },
+            {
+              "value": "1.5",
+              "context": "For exploratory data analysis, 1.5 million of these labels were successfully linked to UMLS concepts via exact string matching, yielding over 2 million CUIs distributed across 120 of the 127 UMLS semantic types and all 15 UMLS semantic groups."
+            },
+            {
+              "value": "2",
+              "context": "For exploratory data analysis, 1.5 million of these labels were successfully linked to UMLS concepts via exact string matching, yielding over 2 million CUIs distributed across 120 of the 127 UMLS semantic types and all 15 UMLS semantic groups."
+            },
+            {
+              "value": "120",
+              "context": "For exploratory data analysis, 1.5 million of these labels were successfully linked to UMLS concepts via exact string matching, yielding over 2 million CUIs distributed across 120 of the 127 UMLS semantic types and all 15 UMLS semantic groups."
+            },
+            {
+              "value": "127",
+              "context": "For exploratory data analysis, 1.5 million of these labels were successfully linked to UMLS concepts via exact string matching, yielding over 2 million CUIs distributed across 120 of the 127 UMLS semantic types and all 15 UMLS semantic groups."
+            },
+            {
+              "value": "15",
+              "context": "For exploratory data analysis, 1.5 million of these labels were successfully linked to UMLS concepts via exact string matching, yielding over 2 million CUIs distributed across 120 of the 127 UMLS semantic types and all 15 UMLS semantic groups."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Post-training dataset",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "post_training_dataset To enhance zero-shot performance, we build upon and expand the dataset introduced in as the foundation for our post-training data. The base dataset consists of 5,000 instances, combining manually curated examples with synthetic multi-task annotations. Specifically, it includes 1,878 manually curated examples drawn from WNUT2017 , OntoNotes5 , and MultiNERD . In addition, it contains 3,122 synthetic examples derived from English Wikipedia articles. These synthetic examples were annotated using Llama-3-8B , prompted to perform multiple information extraction (IE) tasks, including NER, open IE, and relation extraction, all formulated as entity recognition tasks to align with the GLiNER framework.",
+          "numbers": [
+            {
+              "value": "5,000",
+              "context": "The base dataset consists of 5,000 instances, combining manually curated examples with synthetic multi-task annotations."
+            },
+            {
+              "value": "1,878",
+              "context": "Specifically, it includes 1,878 manually curated examples drawn from WNUT2017 , OntoNotes5 , and MultiNERD ."
+            },
+            {
+              "value": "017",
+              "context": "Specifically, it includes 1,878 manually curated examples drawn from WNUT2017 , OntoNotes5 , and MultiNERD ."
+            },
+            {
+              "value": "3,122",
+              "context": "In addition, it contains 3,122 synthetic examples derived from English Wikipedia articles."
+            },
+            {
+              "value": "3",
+              "context": "These synthetic examples were annotated using Llama-3-8B , prompted to perform multiple information extraction (IE) tasks, including NER, open IE, and relation extraction, all formulated as entity recognition tasks to align with the GLiNER framework."
+            },
+            {
+              "value": "-8",
+              "context": "These synthetic examples were annotated using Llama-3-8B , prompted to perform multiple information extraction (IE) tasks, including NER, open IE, and relation extraction, all formulated as entity recognition tasks to align with the GLiNER framework."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "In this work, we substantially augmented this base dataset by generating 14,000 additional synthetic examples, following the same methodology. For this augmentation phase, we used the FineWeb dataset as the source and annotated the text using Qwen2.5-72B . Altogether, the final post-training dataset comprises 19,000 instances, with 337,000 annotated mentions spanning 12,700 unique labels.",
+          "numbers": [
+            {
+              "value": "14,000",
+              "context": "In this work, we substantially augmented this base dataset by generating 14,000 additional synthetic examples, following the same methodology."
+            },
+            {
+              "value": "5",
+              "context": "For this augmentation phase, we used the FineWeb dataset as the source and annotated the text using Qwen2.5-72B ."
+            },
+            {
+              "value": "-72",
+              "context": "For this augmentation phase, we used the FineWeb dataset as the source and annotated the text using Qwen2.5-72B ."
+            },
+            {
+              "value": "19,000",
+              "context": "Altogether, the final post-training dataset comprises 19,000 instances, with 337,000 annotated mentions spanning 12,700 unique labels."
+            },
+            {
+              "value": "337,000",
+              "context": "Altogether, the final post-training dataset comprises 19,000 instances, with 337,000 annotated mentions spanning 12,700 unique labels."
+            },
+            {
+              "value": "12,700",
+              "context": "Altogether, the final post-training dataset comprises 19,000 instances, with 337,000 annotated mentions spanning 12,700 unique labels."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p003",
+          "text": "To assess the semantic breadth of the NER labels, we mapped entity labels to WordNet, finding that 195,000 labels matched WordNet entries across 37 of all 45 lexnames, and 26 out of 26 noun lexnames. A detailed breakdown of the 15 most frequent lexnames is presented in Appendix [ref:app:post_wordnet_coverage].",
+          "numbers": [
+            {
+              "value": "195,000",
+              "context": "To assess the semantic breadth of the NER labels, we mapped entity labels to WordNet, finding that 195,000 labels matched WordNet entries across 37 of all 45 lexnames, and 26 out of 26 noun lexnames."
+            },
+            {
+              "value": "37",
+              "context": "To assess the semantic breadth of the NER labels, we mapped entity labels to WordNet, finding that 195,000 labels matched WordNet entries across 37 of all 45 lexnames, and 26 out of 26 noun lexnames."
+            },
+            {
+              "value": "45",
+              "context": "To assess the semantic breadth of the NER labels, we mapped entity labels to WordNet, finding that 195,000 labels matched WordNet entries across 37 of all 45 lexnames, and 26 out of 26 noun lexnames."
+            },
+            {
+              "value": "26",
+              "context": "To assess the semantic breadth of the NER labels, we mapped entity labels to WordNet, finding that 195,000 labels matched WordNet entries across 37 of all 45 lexnames, and 26 out of 26 noun lexnames."
+            },
+            {
+              "value": "26",
+              "context": "To assess the semantic breadth of the NER labels, we mapped entity labels to WordNet, finding that 195,000 labels matched WordNet entries across 37 of all 45 lexnames, and 26 out of 26 noun lexnames."
+            },
+            {
+              "value": "15",
+              "context": "A detailed breakdown of the 15 most frequent lexnames is presented in Appendix [ref:app:post_wordnet_coverage]."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "Model architectures and training",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "gliner_biomed_models GLiNER-BioMed employs two distinct model architectures, uni- and bi-encoder, with varied computational complexities. Each architecture was trained across three parameter scales (small, base, and large).",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsubsection",
+      "title": "Uni-encoder architecture",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "The standard uni-encoder GLiNER architecture uses a single transformer encoder \\( f_ enc \\) to jointly process text and entity types. Given a tokenized text sequence \\( T \\) and a set of \\( k \\) target entity types \\( E = \\ e_i\\ _ i=1 ^k \\), an input sequence \\( X = [S_E, T] \\) is constructed, where \\( S_E \\) is a tokenized representation of E , constructed by formatting the entity types with special tokens. The encoder processes this combined sequence, generating contextualized hidden states: H = f_ enc (X). From the resulting contextualized hidden states \\( H \\), the text token representations \\( H_T \\) are extracted. Similarly, a set of \\( k \\) distinct vector representations for the entity types, \\( H_E = \\ h_i\\ _ i=1 ^k \\), is also derived from \\( H \\). These representations are subsequently used to compute span-to-entity-type scores. Specific encoder backbone choices for our implementation are detailed in Appendix [ref:app:implementation_details_uni_encoder].",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Given a tokenized text sequence \\( T \\) and a set of \\( k \\) target entity types \\( E = \\ e_i\\ _ i=1 ^k \\), an input sequence \\( X = [S_E, T] \\) is constructed, where \\( S_E \\) is a tokenized representation of E , constructed by formatting the entity types with special tokens."
+            },
+            {
+              "value": "1",
+              "context": "Similarly, a set of \\( k \\) distinct vector representations for the entity types, \\( H_E = \\ h_i\\ _ i=1 ^k \\), is also derived from \\( H \\)."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "subsubsection",
+      "title": "Bi-encoder architecture",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "GLiNER's computational complexity is dominated by the self-attention mechanism over the combined input, which scales as O ((|S_E| + |T|)^2) . This becomes prohibitive in settings with a large number of candidate entity types. The bi-encoder model proposed in this work leverages a recently introduced variant of GLiNER . This architecture employs two distinct encoders, one for text, f_ enc ^ T , and one for entity types, f_ enc ^ E . The text T and entity types E are processed as follows: H_T = f_ enc ^ T (T), H_E = \\ f_ enc ^ E (e_i)\\ _ i=1 ^k. The label representations \\( H_E \\) are computed independently of the text and of one another. As a result, they can be pre-computed and cached, offering significant efficiency gains in scenarios involving a large number of entity types. The span-to-entity-type scoring procedure remains the same as in the uni-encoder setup. This separation results in a more favorable complexity profile, with online computation scaling primarily with text length, O (|T|^2) , and a smaller, offline cost for encoding the entity types. Appendix [ref:app:implementation_details_bi_encoder] specifies the backbones used for each encoder.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "GLiNER's computational complexity is dominated by the self-attention mechanism over the combined input, which scales as O ((|S_E| + |T|)^2) ."
+            },
+            {
+              "value": "1",
+              "context": "The text T and entity types E are processed as follows: H_T = f_ enc ^ T (T), H_E = \\ f_ enc ^ E (e_i)\\ _ i=1 ^k."
+            },
+            {
+              "value": "2",
+              "context": "This separation results in a more favorable complexity profile, with online computation scaling primarily with text length, O (|T|^2) , and a smaller, offline cost for encoding the entity types."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "subsubsection",
+      "title": "Training procedure",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "All model variants underwent pre- and post-training stages. Uni-encoder models were pre-trained exclusively on our fully synthetic biomedical dataset (see Section [ref:pre_training_dataset]). Bi-encoder models, which have a larger parameter count and thus require broader data exposure to converge, were pre-trained on both the NuNER corpus and our synthetic biomedical dataset. In a second stage, all models were fine-tuned on the post-training dataset (see Section [ref:post_training_dataset]), allowing for broader coverage of general-domain entity types and linguistic contexts. Training hyperparameters are described in Appendix [ref:app:implementation_details_parameters].",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "section",
+      "title": "Evaluation",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "We evaluate the performance of GLiNER-BioMed models in both zero-shot and few-shot settings. To ensure a comprehensive assessment, we compute three performance metrics: (1) micro F1-score, which provides an overall measure of precision-recall balance; (2) macro mean F1-score, which averages F1-scores per entity type, treating all entity categories equally regardless of their frequency; and (3) macro median F1-score, which reports the median F1-score across all entity types, mitigating the influence of outliers.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "To ensure a comprehensive assessment, we compute three performance metrics: (1) micro F1-score, which provides an overall measure of precision-recall balance; (2) macro mean F1-score, which averages F1-scores per entity type, treating all entity categories equally regardless of their frequency; and (3) macro median F1-score, which reports the median F1-score across all entity types, mitigating the influence of outliers."
+            },
+            {
+              "value": "2",
+              "context": "To ensure a comprehensive assessment, we compute three performance metrics: (1) micro F1-score, which provides an overall measure of precision-recall balance; (2) macro mean F1-score, which averages F1-scores per entity type, treating all entity categories equally regardless of their frequency; and (3) macro median F1-score, which reports the median F1-score across all entity types, mitigating the influence of outliers."
+            },
+            {
+              "value": "3",
+              "context": "To ensure a comprehensive assessment, we compute three performance metrics: (1) micro F1-score, which provides an overall measure of precision-recall balance; (2) macro mean F1-score, which averages F1-scores per entity type, treating all entity categories equally regardless of their frequency; and (3) macro median F1-score, which reports the median F1-score across all entity types, mitigating the influence of outliers."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p002",
+          "text": "For statistical comparisons, we assess the differences between two models using a Wilcoxon signed-rank test on their per-passage F1-scores, specifically testing whether Model A’s F1-scores exceed Model B’s. A low p-value provides significant evidence that Model A outperforms Model B; a high p-value implies there is insufficient evidence for that claim.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "subsection",
+      "title": "Benchmark datasets",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "For the evaluation, we consider eight publicly available, human-annotated NER benchmarks covering a broad range of biomedical subdomains, including clinical narratives, scientific abstracts, regulatory documents, drug labels, and patient-generated content. These include TAC , CADEC , N2C2 2018 , BC5CDR , BioRED , CHIA , Biomed NER , and NCBI Disease . In total, these datasets comprise 10,918 text passages and 85,959 entity mentions spanning 58 unique biomedical entity types. Dataset descriptions and preprocessing details are provided in Appendix [ref:app:benchmark_datasets].",
+          "numbers": [
+            {
+              "value": "2018",
+              "context": "These include TAC , CADEC , N2C2 2018 , BC5CDR , BioRED , CHIA , Biomed NER , and NCBI Disease ."
+            },
+            {
+              "value": "10,918",
+              "context": "In total, these datasets comprise 10,918 text passages and 85,959 entity mentions spanning 58 unique biomedical entity types."
+            },
+            {
+              "value": "85,959",
+              "context": "In total, these datasets comprise 10,918 text passages and 85,959 entity mentions spanning 58 unique biomedical entity types."
+            },
+            {
+              "value": "58",
+              "context": "In total, these datasets comprise 10,918 text passages and 85,959 entity mentions spanning 58 unique biomedical entity types."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "subsection",
+      "title": "Results on zero-shot performance",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "We evaluate GLiNER-BioMed models in zero-shot settings against a range of GLiNER-based and generative baselines, as shown in Table [ref:tab:model_comparison]. The GLiNER baselines include the general-purpose versions v1.0 , v2.0, v2.1, and v2.5, as well as NuNER-Zero, NuNER-Zero-span , and GLiNER-news-v2.1 . The generative baselines include biomedical chat models, namely, OpenBioLLM in 8B and 70B; general-domain chat models, Qwen3 in 8B and 32B ; and five dedicated information extraction models, including UniNER-7B and PP-UIE in 0.5B, 1.5B, 7B, and 14B configurations .",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "The GLiNER baselines include the general-purpose versions v1.0 , v2.0, v2.1, and v2.5, as well as NuNER-Zero, NuNER-Zero-span , and GLiNER-news-v2.1 ."
+            },
+            {
+              "value": "0",
+              "context": "The GLiNER baselines include the general-purpose versions v1.0 , v2.0, v2.1, and v2.5, as well as NuNER-Zero, NuNER-Zero-span , and GLiNER-news-v2.1 ."
+            },
+            {
+              "value": "1",
+              "context": "The GLiNER baselines include the general-purpose versions v1.0 , v2.0, v2.1, and v2.5, as well as NuNER-Zero, NuNER-Zero-span , and GLiNER-news-v2.1 ."
+            },
+            {
+              "value": "5",
+              "context": "The GLiNER baselines include the general-purpose versions v1.0 , v2.0, v2.1, and v2.5, as well as NuNER-Zero, NuNER-Zero-span , and GLiNER-news-v2.1 ."
+            },
+            {
+              "value": "1",
+              "context": "The GLiNER baselines include the general-purpose versions v1.0 , v2.0, v2.1, and v2.5, as well as NuNER-Zero, NuNER-Zero-span , and GLiNER-news-v2.1 ."
+            },
+            {
+              "value": "8",
+              "context": "The generative baselines include biomedical chat models, namely, OpenBioLLM in 8B and 70B; general-domain chat models, Qwen3 in 8B and 32B ; and five dedicated information extraction models, including UniNER-7B and PP-UIE in 0.5B, 1.5B, 7B, and 14B configurations ."
+            },
+            {
+              "value": "70",
+              "context": "The generative baselines include biomedical chat models, namely, OpenBioLLM in 8B and 70B; general-domain chat models, Qwen3 in 8B and 32B ; and five dedicated information extraction models, including UniNER-7B and PP-UIE in 0.5B, 1.5B, 7B, and 14B configurations ."
+            },
+            {
+              "value": "8",
+              "context": "The generative baselines include biomedical chat models, namely, OpenBioLLM in 8B and 70B; general-domain chat models, Qwen3 in 8B and 32B ; and five dedicated information extraction models, including UniNER-7B and PP-UIE in 0.5B, 1.5B, 7B, and 14B configurations ."
+            },
+            {
+              "value": "32",
+              "context": "The generative baselines include biomedical chat models, namely, OpenBioLLM in 8B and 70B; general-domain chat models, Qwen3 in 8B and 32B ; and five dedicated information extraction models, including UniNER-7B and PP-UIE in 0.5B, 1.5B, 7B, and 14B configurations ."
+            },
+            {
+              "value": "7",
+              "context": "The generative baselines include biomedical chat models, namely, OpenBioLLM in 8B and 70B; general-domain chat models, Qwen3 in 8B and 32B ; and five dedicated information extraction models, including UniNER-7B and PP-UIE in 0.5B, 1.5B, 7B, and 14B configurations ."
+            },
+            {
+              "value": "0.5",
+              "context": "The generative baselines include biomedical chat models, namely, OpenBioLLM in 8B and 70B; general-domain chat models, Qwen3 in 8B and 32B ; and five dedicated information extraction models, including UniNER-7B and PP-UIE in 0.5B, 1.5B, 7B, and 14B configurations ."
+            },
+            {
+              "value": "1.5",
+              "context": "The generative baselines include biomedical chat models, namely, OpenBioLLM in 8B and 70B; general-domain chat models, Qwen3 in 8B and 32B ; and five dedicated information extraction models, including UniNER-7B and PP-UIE in 0.5B, 1.5B, 7B, and 14B configurations ."
+            },
+            {
+              "value": "7",
+              "context": "The generative baselines include biomedical chat models, namely, OpenBioLLM in 8B and 70B; general-domain chat models, Qwen3 in 8B and 32B ; and five dedicated information extraction models, including UniNER-7B and PP-UIE in 0.5B, 1.5B, 7B, and 14B configurations ."
+            },
+            {
+              "value": "14",
+              "context": "The generative baselines include biomedical chat models, namely, OpenBioLLM in 8B and 70B; general-domain chat models, Qwen3 in 8B and 32B ; and five dedicated information extraction models, including UniNER-7B and PP-UIE in 0.5B, 1.5B, 7B, and 14B configurations ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p002",
+          "text": "As shown in Table [ref:tab:model_comparison], GLiNER-BioMed outperforms all baselines across model sizes. In the large model category, it achieves a micro F1-score of 59.77\\%, improving by 5.96 points over the next-best model, GLiNER-v2.5-large ( p\\!<\\!0.001 ). Notably, despite having seven times fewer parameters, GLiNER-BioMed-small achieves performance comparable to GLiNER-v2.5-large, with no statistical evidence of superior performance ( p\\!>\\!0.05 ).",
+          "numbers": [
+            {
+              "value": "59.77",
+              "context": "In the large model category, it achieves a micro F1-score of 59.77\\%, improving by 5.96 points over the next-best model, GLiNER-v2.5-large ( p\\!<\\!0.001 )."
+            },
+            {
+              "value": "5.96",
+              "context": "In the large model category, it achieves a micro F1-score of 59.77\\%, improving by 5.96 points over the next-best model, GLiNER-v2.5-large ( p\\!<\\!0.001 )."
+            },
+            {
+              "value": "5",
+              "context": "In the large model category, it achieves a micro F1-score of 59.77\\%, improving by 5.96 points over the next-best model, GLiNER-v2.5-large ( p\\!<\\!0.001 )."
+            },
+            {
+              "value": "0.001",
+              "context": "In the large model category, it achieves a micro F1-score of 59.77\\%, improving by 5.96 points over the next-best model, GLiNER-v2.5-large ( p\\!<\\!0.001 )."
+            },
+            {
+              "value": "5",
+              "context": "Notably, despite having seven times fewer parameters, GLiNER-BioMed-small achieves performance comparable to GLiNER-v2.5-large, with no statistical evidence of superior performance ( p\\!>\\!0.05 )."
+            },
+            {
+              "value": "0.05",
+              "context": "Notably, despite having seven times fewer parameters, GLiNER-BioMed-small achieves performance comparable to GLiNER-v2.5-large, with no statistical evidence of superior performance ( p\\!>\\!0.05 )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p003",
+          "text": "Against generative LLMs, GLiNER-BioMed-large also delivers stronger zero-shot performance. It surpasses UniNER-7B, the strongest generative baseline, by 11.22 points ( p\\!<\\!0.001 ), and outperforms the top-performing PP-UIE model, PP-UIE-14B, by a wide margin ( p\\!<\\!0.001 ). OpenBioLLM-70B and OpenBioLLM-8B reach F1-scores of 36.30\\% and 15.95\\%, respectively. These results show that GLiNER-BioMed not only surpasses state-of-the-art baselines but also the foundation models used to annotate its training data ( p\\!<\\!0.001 in both cases).",
+          "numbers": [
+            {
+              "value": "7",
+              "context": "It surpasses UniNER-7B, the strongest generative baseline, by 11.22 points ( p\\!<\\!0.001 ), and outperforms the top-performing PP-UIE model, PP-UIE-14B, by a wide margin ( p\\!<\\!0.001 )."
+            },
+            {
+              "value": "11.22",
+              "context": "It surpasses UniNER-7B, the strongest generative baseline, by 11.22 points ( p\\!<\\!0.001 ), and outperforms the top-performing PP-UIE model, PP-UIE-14B, by a wide margin ( p\\!<\\!0.001 )."
+            },
+            {
+              "value": "0.001",
+              "context": "It surpasses UniNER-7B, the strongest generative baseline, by 11.22 points ( p\\!<\\!0.001 ), and outperforms the top-performing PP-UIE model, PP-UIE-14B, by a wide margin ( p\\!<\\!0.001 )."
+            },
+            {
+              "value": "14",
+              "context": "It surpasses UniNER-7B, the strongest generative baseline, by 11.22 points ( p\\!<\\!0.001 ), and outperforms the top-performing PP-UIE model, PP-UIE-14B, by a wide margin ( p\\!<\\!0.001 )."
+            },
+            {
+              "value": "0.001",
+              "context": "It surpasses UniNER-7B, the strongest generative baseline, by 11.22 points ( p\\!<\\!0.001 ), and outperforms the top-performing PP-UIE model, PP-UIE-14B, by a wide margin ( p\\!<\\!0.001 )."
+            },
+            {
+              "value": "70",
+              "context": "OpenBioLLM-70B and OpenBioLLM-8B reach F1-scores of 36.30\\% and 15.95\\%, respectively."
+            },
+            {
+              "value": "8",
+              "context": "OpenBioLLM-70B and OpenBioLLM-8B reach F1-scores of 36.30\\% and 15.95\\%, respectively."
+            },
+            {
+              "value": "36.30",
+              "context": "OpenBioLLM-70B and OpenBioLLM-8B reach F1-scores of 36.30\\% and 15.95\\%, respectively."
+            },
+            {
+              "value": "15.95",
+              "context": "OpenBioLLM-70B and OpenBioLLM-8B reach F1-scores of 36.30\\% and 15.95\\%, respectively."
+            },
+            {
+              "value": "0.001",
+              "context": "These results show that GLiNER-BioMed not only surpasses state-of-the-art baselines but also the foundation models used to annotate its training data ( p\\!<\\!0.001 in both cases)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p004",
+          "text": "GLiNER-BioMed-bi models show distinct behavior. At the small scale, it achieves a 56.93\\% F1-score, outperforming the uni-encoder by 4.40 points ( p\\!<\\!0.001 ). Similarly, at the base scale, it scores 58.31\\%, an improvement of 3.94 points over its uni-encoder counterpart ( p\\!<\\!0.001 ). However, at the large scale, its performance is 4.87 points lower than that of the uni-encoder ( p\\!<\\!0.001 ). We hypothesize that the bi-encoder framework improves performance in small and base models by doubling encoder capacity, mitigating their inherent parameter limitations. However, at larger scales, this advantage fades, as uni-encoder architectures might already have sufficient capacity.",
+          "numbers": [
+            {
+              "value": "56.93",
+              "context": "At the small scale, it achieves a 56.93\\% F1-score, outperforming the uni-encoder by 4.40 points ( p\\!<\\!0.001 )."
+            },
+            {
+              "value": "4.40",
+              "context": "At the small scale, it achieves a 56.93\\% F1-score, outperforming the uni-encoder by 4.40 points ( p\\!<\\!0.001 )."
+            },
+            {
+              "value": "0.001",
+              "context": "At the small scale, it achieves a 56.93\\% F1-score, outperforming the uni-encoder by 4.40 points ( p\\!<\\!0.001 )."
+            },
+            {
+              "value": "58.31",
+              "context": "Similarly, at the base scale, it scores 58.31\\%, an improvement of 3.94 points over its uni-encoder counterpart ( p\\!<\\!0.001 )."
+            },
+            {
+              "value": "3.94",
+              "context": "Similarly, at the base scale, it scores 58.31\\%, an improvement of 3.94 points over its uni-encoder counterpart ( p\\!<\\!0.001 )."
+            },
+            {
+              "value": "0.001",
+              "context": "Similarly, at the base scale, it scores 58.31\\%, an improvement of 3.94 points over its uni-encoder counterpart ( p\\!<\\!0.001 )."
+            },
+            {
+              "value": "4.87",
+              "context": "However, at the large scale, its performance is 4.87 points lower than that of the uni-encoder ( p\\!<\\!0.001 )."
+            },
+            {
+              "value": "0.001",
+              "context": "However, at the large scale, its performance is 4.87 points lower than that of the uni-encoder ( p\\!<\\!0.001 )."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s018_t001",
+          "caption": "Zero-shot NER performance of GLiNER-BioMed models against 17 GLiNER baselines across three model sizes (large, base, small) and 9 generative LLMs, aggregated over eight datasets. Bold: best in size category; underlined: second-best; green: overall best. *",
+          "label": "tab:model_comparison",
+          "raw_latex": "\\begin{table}[htbp]\n    \\centering\n    \\setlength{\\tabcolsep}{4pt}\n    \\renewcommand{\\theadfont}{\\small\\bfseries}\n    \\begin{tabular}{l S[table-format=2.2]\n                     S[table-format=2.2]\n                     S[table-format=2.2]}\n        \\toprule\n        \\thead{Model} & {\\thead{Micro\\\\F1}} & {\\thead{Macro\\\\Mean\\\\F1}} & {\\thead{Macro\\\\Median\\\\F1}} \\\\ \n        \\midrule\n        \\multicolumn{4}{l}{\\thead{\\textbf{Generative LLMs}}} \\\\ \\midrule\n        OpenBioLLM-70B\\textsuperscript{$*$} & 36.30 & 20.86 & 14.40 \\\\\n        Qwen3-32B\\textsuperscript{$\\dagger$}& \\underline{37.67} & \\underline{26.55} & \\underline{22.27} \\\\\n        PP-UIE-14B                          & 25.74 & 18.05 & 13.73 \\\\\n        OpenBioLLM-8B                       & 15.95 &  9.29 &  3.95 \\\\\n        Qwen3-8B\\textsuperscript{$\\dagger$} & 34.04 & 21.47 & 10.84 \\\\\n        UniNER-7B                           & \\textbf{48.55} & \\textbf{30.35} & \\textbf{28.10} \\\\\n        PP-UIE-7B                           & 24.73 & 17.30 & 13.25 \\\\\n        PP-UIE-1.5B                         & 23.87 & 16.30 & 11.59 \\\\\n        PP-UIE-0.5B                         & 19.78 & 13.27 &  9.27 \\\\\n        \\midrule\n        \\multicolumn{4}{l}{\\thead{\\textbf{GLiNER models}}} \\\\ \\midrule\n        \\multicolumn{4}{l}{\\textbf{Large}} \\\\ \\midrule \n        NuNER-Zero                          & 40.87 & 21.79 & 13.94 \\\\\n        NuNER-Zero-span                     & 40.26 & 22.51 & 14.27 \\\\\n        GLiNER-v1.0                         & 47.77 & 29.60 & 21.13 \\\\\n        GLiNER-v2.0                         & 37.38 & 21.42 & 15.44 \\\\\n        GLiNER-v2.1                         & 48.04 & 29.75 & 28.20 \\\\\n        GLiNER-news-v2.1                    & 48.99 & 31.79 & 33.77 \\\\\n        GLiNER-v2.5                         & 53.81 & 35.22 & \\underline{35.65} \\\\\n        \\midrule\n        GLiNER-BioMed                       & \\textcolor{ForestGreen}{\\textbf{59.77}} & \\textcolor{ForestGreen}{\\textbf{40.67}} & \\textcolor{ForestGreen}{\\textbf{42.65}} \\\\\n        GLiNER-BioMed-bi                    & \\underline{54.90} & \\underline{35.78} & 31.66 \\\\\n        \\midrule\n        \\multicolumn{4}{l}{\\textbf{Base}} \\\\ \\midrule \n        GLiNER-v1.0                         & 41.61 & 24.98 & 10.27 \\\\\n        GLiNER-v2.0                         & 34.33 & 24.48 & 22.01 \\\\\n        GLiNER-v2.1                         & 40.25 & 25.26 & 14.41 \\\\\n        GLiNER-news-v2.1                    & 41.59 & 27.16 & 17.74 \\\\\n        GLiNER-v2.5                         & 46.49 & 30.93 & 25.26 \\\\\n        \\midrule\n        GLiNER-BioMed                       & \\underline{54.37} & \\textbf{36.20} & \\textbf{41.61} \\\\\n        GLiNER-BioMed-bi                    & \\textbf{58.31} & \\underline{35.22} & \\underline{32.39} \\\\\n        \\midrule\n        \\multicolumn{4}{l}{\\textbf{Small}} \\\\ \\midrule \n        GLiNER-v1.0                         & 40.99 & 22.81 &  7.86 \\\\\n        GLiNER-v2.0                         & 33.55 & 21.12 & 15.76 \\\\\n        GLiNER-v2.1                         & 38.45 & 23.25 & 10.92 \\\\\n        GLiNER-news-v2.1                    & 39.15 & 24.96 & 14.48 \\\\\n        GLiNER-v2.5                         & 38.21 & 28.53 & 18.01 \\\\\n        \\midrule\n        GLiNER-BioMed                       & \\underline{52.53} & \\textbf{34.49} & \\textbf{38.17} \\\\\n        GLiNER-BioMed-bi                    & \\textbf{56.93} & \\underline{33.88} & \\underline{33.61} \\\\\n        \\bottomrule\n    \\end{tabular}\n    \\caption{Zero-shot NER performance of GLiNER-BioMed models against 17 GLiNER baselines across three model sizes (large, base, small) and 9 generative LLMs, aggregated over eight datasets. Bold: best in size category; underlined: second-best; green: overall best. \\textsuperscript{$*$}Q4KM-quantized. \\textsuperscript{$\\dagger$}Thinking mode disabled.}\n    \\label{tab:model_comparison}\n\\end{table}",
+          "table_text": "caption: Zero-shot NER performance of GLiNER-BioMed models against 17 GLiNER baselines across three model sizes (large, base, small) and 9 generative LLMs, aggregated over eight datasets. Bold: best in size category; underlined: second-best; green: overall best. *\nModel | Micro\nF1 | Macro\nMean\nF1 | Macro\nMedian\nF1\n4 l Generative LLMs\nOpenBioLLM-70B * | 36.30 | 20.86 | 14.40\nQwen3-32B | 37.67 | 26.55 | 22.27\nPP-UIE-14B | 25.74 | 18.05 | 13.73\nOpenBioLLM-8B | 15.95 | 9.29 | 3.95\nQwen3-8B | 34.04 | 21.47 | 10.84",
+          "rows": [
+            [
+              "Model",
+              "Micro"
+            ],
+            [
+              "F1",
+              "Macro"
+            ],
+            [
+              "Mean"
+            ],
+            [
+              "F1",
+              "Macro"
+            ],
+            [
+              "Median"
+            ],
+            [
+              "F1"
+            ],
+            [
+              "4 l Generative LLMs"
+            ],
+            [
+              "OpenBioLLM-70B *",
+              "36.30",
+              "20.86",
+              "14.40"
+            ],
+            [
+              "Qwen3-32B",
+              "37.67",
+              "26.55",
+              "22.27"
+            ],
+            [
+              "PP-UIE-14B",
+              "25.74",
+              "18.05",
+              "13.73"
+            ],
+            [
+              "OpenBioLLM-8B",
+              "15.95",
+              "9.29",
+              "3.95"
+            ],
+            [
+              "Qwen3-8B",
+              "34.04",
+              "21.47",
+              "10.84"
+            ],
+            [
+              "UniNER-7B",
+              "48.55",
+              "30.35",
+              "28.10"
+            ],
+            [
+              "PP-UIE-7B",
+              "24.73",
+              "17.30",
+              "13.25"
+            ],
+            [
+              "PP-UIE-1.5B",
+              "23.87",
+              "16.30",
+              "11.59"
+            ],
+            [
+              "PP-UIE-0.5B",
+              "19.78",
+              "13.27",
+              "9.27"
+            ],
+            [
+              "4 l GLiNER models"
+            ],
+            [
+              "4 l Large"
+            ],
+            [
+              "NuNER-Zero",
+              "40.87",
+              "21.79",
+              "13.94"
+            ],
+            [
+              "NuNER-Zero-span",
+              "40.26",
+              "22.51",
+              "14.27"
+            ],
+            [
+              "GLiNER-v1.0",
+              "47.77",
+              "29.60",
+              "21.13"
+            ],
+            [
+              "GLiNER-v2.0",
+              "37.38",
+              "21.42",
+              "15.44"
+            ],
+            [
+              "GLiNER-v2.1",
+              "48.04",
+              "29.75",
+              "28.20"
+            ],
+            [
+              "GLiNER-news-v2.1",
+              "48.99",
+              "31.79",
+              "33.77"
+            ],
+            [
+              "GLiNER-v2.5",
+              "53.81",
+              "35.22",
+              "35.65"
+            ],
+            [
+              "GLiNER-BioMed",
+              "ForestGreen 59.77",
+              "ForestGreen 40.67",
+              "ForestGreen 42.65"
+            ],
+            [
+              "GLiNER-BioMed-bi",
+              "54.90",
+              "35.78",
+              "31.66"
+            ],
+            [
+              "4 l Base"
+            ],
+            [
+              "GLiNER-v1.0",
+              "41.61",
+              "24.98",
+              "10.27"
+            ],
+            [
+              "GLiNER-v2.0",
+              "34.33",
+              "24.48",
+              "22.01"
+            ],
+            [
+              "GLiNER-v2.1",
+              "40.25",
+              "25.26",
+              "14.41"
+            ],
+            [
+              "GLiNER-news-v2.1",
+              "41.59",
+              "27.16",
+              "17.74"
+            ],
+            [
+              "GLiNER-v2.5",
+              "46.49",
+              "30.93",
+              "25.26"
+            ],
+            [
+              "GLiNER-BioMed",
+              "54.37",
+              "36.20",
+              "41.61"
+            ],
+            [
+              "GLiNER-BioMed-bi",
+              "58.31",
+              "35.22",
+              "32.39"
+            ],
+            [
+              "4 l Small"
+            ],
+            [
+              "GLiNER-v1.0",
+              "40.99",
+              "22.81",
+              "7.86"
+            ],
+            [
+              "GLiNER-v2.0",
+              "33.55",
+              "21.12",
+              "15.76"
+            ],
+            [
+              "GLiNER-v2.1",
+              "38.45",
+              "23.25",
+              "10.92"
+            ],
+            [
+              "GLiNER-news-v2.1",
+              "39.15",
+              "24.96",
+              "14.48"
+            ],
+            [
+              "GLiNER-v2.5",
+              "38.21",
+              "28.53",
+              "18.01"
+            ],
+            [
+              "GLiNER-BioMed",
+              "52.53",
+              "34.49",
+              "38.17"
+            ],
+            [
+              "GLiNER-BioMed-bi",
+              "56.93",
+              "33.88",
+              "33.61"
+            ]
+          ],
+          "numbers": [
+            "4",
+            "2.2",
+            "2.2",
+            "2.2",
+            "4",
+            "70",
+            "36.30",
+            "20.86",
+            "14.40",
+            "-32",
+            "37.67",
+            "26.55",
+            "22.27",
+            "14",
+            "25.74",
+            "18.05",
+            "13.73",
+            "8",
+            "15.95",
+            "9.29",
+            "3.95",
+            "-8",
+            "34.04",
+            "21.47",
+            "10.84",
+            "7",
+            "48.55",
+            "30.35",
+            "28.10",
+            "7",
+            "24.73",
+            "17.30",
+            "13.25",
+            "1.5",
+            "23.87",
+            "16.30",
+            "11.59",
+            "0.5",
+            "19.78",
+            "13.27",
+            "9.27",
+            "4",
+            "4",
+            "40.87",
+            "21.79",
+            "13.94",
+            "40.26",
+            "22.51",
+            "14.27",
+            "0",
+            "47.77",
+            "29.60",
+            "21.13",
+            "0",
+            "37.38",
+            "21.42",
+            "15.44",
+            "1",
+            "48.04",
+            "29.75",
+            "28.20",
+            "1",
+            "48.99",
+            "31.79",
+            "33.77",
+            "5",
+            "53.81",
+            "35.22",
+            "35.65",
+            "59.77",
+            "40.67",
+            "42.65",
+            "54.90",
+            "35.78",
+            "31.66",
+            "4",
+            "0",
+            "41.61",
+            "24.98",
+            "10.27",
+            "0",
+            "34.33",
+            "24.48",
+            "22.01",
+            "1",
+            "40.25",
+            "25.26",
+            "14.41",
+            "1",
+            "41.59",
+            "27.16",
+            "17.74",
+            "5",
+            "46.49",
+            "30.93",
+            "25.26",
+            "54.37",
+            "36.20",
+            "41.61",
+            "58.31",
+            "35.22",
+            "32.39",
+            "4",
+            "0",
+            "40.99",
+            "22.81",
+            "7.86",
+            "0",
+            "33.55",
+            "21.12",
+            "15.76",
+            "1",
+            "38.45",
+            "23.25",
+            "10.92",
+            "1",
+            "39.15",
+            "24.96",
+            "14.48",
+            "5",
+            "38.21",
+            "28.53",
+            "18.01",
+            "52.53",
+            "34.49",
+            "38.17",
+            "56.93",
+            "33.88",
+            "33.61",
+            "17",
+            "9"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "subsection",
+      "title": "Results on few-shot performance",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s019_p001",
+          "text": "sec:few_shot_eval Few-shot learning is particularly valuable in biomedical contexts, where annotated data is often limited due to the high cost and domain expertise required for manual labeling. To assess model performance under such constrained supervision, we fine-tune GLiNER-BioMed-large and GLiNER-BioMed-bi-large on 10, 20, and 50-shot subsets drawn from the training splits of each dataset, comparing them to the strongest baseline, GLiNER-v2.5-large. All models are evaluated on full test sets for consistency with zero-shot results.",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "To assess model performance under such constrained supervision, we fine-tune GLiNER-BioMed-large and GLiNER-BioMed-bi-large on 10, 20, and 50-shot subsets drawn from the training splits of each dataset, comparing them to the strongest baseline, GLiNER-v2.5-large."
+            },
+            {
+              "value": "20",
+              "context": "To assess model performance under such constrained supervision, we fine-tune GLiNER-BioMed-large and GLiNER-BioMed-bi-large on 10, 20, and 50-shot subsets drawn from the training splits of each dataset, comparing them to the strongest baseline, GLiNER-v2.5-large."
+            },
+            {
+              "value": "50",
+              "context": "To assess model performance under such constrained supervision, we fine-tune GLiNER-BioMed-large and GLiNER-BioMed-bi-large on 10, 20, and 50-shot subsets drawn from the training splits of each dataset, comparing them to the strongest baseline, GLiNER-v2.5-large."
+            },
+            {
+              "value": "5",
+              "context": "To assess model performance under such constrained supervision, we fine-tune GLiNER-BioMed-large and GLiNER-BioMed-bi-large on 10, 20, and 50-shot subsets drawn from the training splits of each dataset, comparing them to the strongest baseline, GLiNER-v2.5-large."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p002",
+          "text": "As shown in Table [ref:tab:few_shot_micro_f1], GLiNER-BioMed-bi-large consistently outperforms the v2.5 and uni-encoder versions in the few-shot setting, reaching a 70.39\\% micro F1-score with only 10 examples, representing a 4.46 point improvement over GLiNER-v2.5-large ( p\\!<\\!0.001 ). This advantage over GLiNER-v2.5-large holds at 20 and 50-shot, with p\\!<\\!0.05 and p\\!<\\!0.001 , respectively. The uni-encoder GLiNER-BioMed-large also performs well in these N-shot scenarios, slightly outperforming GLiNER-v2.5-large, although not statistically significantly ( p\\!>\\!0.05 for all comparisons).",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "As shown in Table [ref:tab:few_shot_micro_f1], GLiNER-BioMed-bi-large consistently outperforms the v2.5 and uni-encoder versions in the few-shot setting, reaching a 70.39\\% micro F1-score with only 10 examples, representing a 4.46 point improvement over GLiNER-v2.5-large ( p\\!<\\!0.001 )."
+            },
+            {
+              "value": "70.39",
+              "context": "As shown in Table [ref:tab:few_shot_micro_f1], GLiNER-BioMed-bi-large consistently outperforms the v2.5 and uni-encoder versions in the few-shot setting, reaching a 70.39\\% micro F1-score with only 10 examples, representing a 4.46 point improvement over GLiNER-v2.5-large ( p\\!<\\!0.001 )."
+            },
+            {
+              "value": "10",
+              "context": "As shown in Table [ref:tab:few_shot_micro_f1], GLiNER-BioMed-bi-large consistently outperforms the v2.5 and uni-encoder versions in the few-shot setting, reaching a 70.39\\% micro F1-score with only 10 examples, representing a 4.46 point improvement over GLiNER-v2.5-large ( p\\!<\\!0.001 )."
+            },
+            {
+              "value": "4.46",
+              "context": "As shown in Table [ref:tab:few_shot_micro_f1], GLiNER-BioMed-bi-large consistently outperforms the v2.5 and uni-encoder versions in the few-shot setting, reaching a 70.39\\% micro F1-score with only 10 examples, representing a 4.46 point improvement over GLiNER-v2.5-large ( p\\!<\\!0.001 )."
+            },
+            {
+              "value": "5",
+              "context": "As shown in Table [ref:tab:few_shot_micro_f1], GLiNER-BioMed-bi-large consistently outperforms the v2.5 and uni-encoder versions in the few-shot setting, reaching a 70.39\\% micro F1-score with only 10 examples, representing a 4.46 point improvement over GLiNER-v2.5-large ( p\\!<\\!0.001 )."
+            },
+            {
+              "value": "0.001",
+              "context": "As shown in Table [ref:tab:few_shot_micro_f1], GLiNER-BioMed-bi-large consistently outperforms the v2.5 and uni-encoder versions in the few-shot setting, reaching a 70.39\\% micro F1-score with only 10 examples, representing a 4.46 point improvement over GLiNER-v2.5-large ( p\\!<\\!0.001 )."
+            },
+            {
+              "value": "5",
+              "context": "This advantage over GLiNER-v2.5-large holds at 20 and 50-shot, with p\\!<\\!0.05 and p\\!<\\!0.001 , respectively."
+            },
+            {
+              "value": "20",
+              "context": "This advantage over GLiNER-v2.5-large holds at 20 and 50-shot, with p\\!<\\!0.05 and p\\!<\\!0.001 , respectively."
+            },
+            {
+              "value": "50",
+              "context": "This advantage over GLiNER-v2.5-large holds at 20 and 50-shot, with p\\!<\\!0.05 and p\\!<\\!0.001 , respectively."
+            },
+            {
+              "value": "0.05",
+              "context": "This advantage over GLiNER-v2.5-large holds at 20 and 50-shot, with p\\!<\\!0.05 and p\\!<\\!0.001 , respectively."
+            },
+            {
+              "value": "0.001",
+              "context": "This advantage over GLiNER-v2.5-large holds at 20 and 50-shot, with p\\!<\\!0.05 and p\\!<\\!0.001 , respectively."
+            },
+            {
+              "value": "5",
+              "context": "The uni-encoder GLiNER-BioMed-large also performs well in these N-shot scenarios, slightly outperforming GLiNER-v2.5-large, although not statistically significantly ( p\\!>\\!0.05 for all comparisons)."
+            },
+            {
+              "value": "0.05",
+              "context": "The uni-encoder GLiNER-BioMed-large also performs well in these N-shot scenarios, slightly outperforming GLiNER-v2.5-large, although not statistically significantly ( p\\!>\\!0.05 for all comparisons)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p003",
+          "text": "Under full supervision, all models converge. In this setting, both GLiNER-BioMed variants perform comparably to GLiNER-v2.5-large, with p\\!>\\!0.05 for all comparisons. This result suggests that the uni-encoder GLiNER-BioMed is best suited for zero-shot scenarios, while the bi-encoder variant excels in annotation-constrained settings, improving performance upon zero-shot as much as 15.49 points ( p\\!<\\!0.001 ), with only 10 annotated samples.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "In this setting, both GLiNER-BioMed variants perform comparably to GLiNER-v2.5-large, with p\\!>\\!0.05 for all comparisons."
+            },
+            {
+              "value": "0.05",
+              "context": "In this setting, both GLiNER-BioMed variants perform comparably to GLiNER-v2.5-large, with p\\!>\\!0.05 for all comparisons."
+            },
+            {
+              "value": "15.49",
+              "context": "This result suggests that the uni-encoder GLiNER-BioMed is best suited for zero-shot scenarios, while the bi-encoder variant excels in annotation-constrained settings, improving performance upon zero-shot as much as 15.49 points ( p\\!<\\!0.001 ), with only 10 annotated samples."
+            },
+            {
+              "value": "0.001",
+              "context": "This result suggests that the uni-encoder GLiNER-BioMed is best suited for zero-shot scenarios, while the bi-encoder variant excels in annotation-constrained settings, improving performance upon zero-shot as much as 15.49 points ( p\\!<\\!0.001 ), with only 10 annotated samples."
+            },
+            {
+              "value": "10",
+              "context": "This result suggests that the uni-encoder GLiNER-BioMed is best suited for zero-shot scenarios, while the bi-encoder variant excels in annotation-constrained settings, improving performance upon zero-shot as much as 15.49 points ( p\\!<\\!0.001 ), with only 10 annotated samples."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s019_t001",
+          "caption": "Few-shot NER performance of GLiNER-BioMed large models vs. GLiNER-v2.5-large, aggregated over eight datasets using micro F1-scores. N-shot denotes N training and validation samples. Bold: best per setting; underlined: second-best.",
+          "label": "tab:few_shot_micro_f1",
+          "raw_latex": "\\begin{table}[htbp]\n    \\centering\n    \\begin{tabular}{l S[table-format=2.2] \n                     S[table-format=2.2]\n                     S[table-format=2.2]}\n        \\toprule\n        \\textbf{N-shot} & {\\textbf{v2.5}} & {\\textbf{BioMed}} & {\\textbf{BioMed-bi}} \\\\\n        \\midrule\n        \\hphantom{0}0-shot         & 53.81          & \\textbf{59.77} & \\underline{54.90}   \\\\\n        \\midrule\n        10-shot        & 65.93          & \\underline{66.07} & \\textbf{70.39}   \\\\\n        20-shot        & 69.15          & \\underline{71.98} & \\textbf{73.07}   \\\\\n        50-shot        & 73.52          & \\underline{73.70} & \\textbf{76.02}   \\\\\n        \\midrule\n        Full dataset   & 84.64          & \\textbf{84.95}    & \\underline{84.91}   \\\\\n        \\bottomrule\n    \\end{tabular}\n    \\caption{Few-shot NER performance of GLiNER-BioMed large models vs. GLiNER-v2.5-large, aggregated over eight datasets using micro F1-scores. N-shot denotes N training and validation samples. Bold: best per setting; underlined: second-best.}\n    \\label{tab:few_shot_micro_f1}\n\\end{table}",
+          "table_text": "caption: Few-shot NER performance of GLiNER-BioMed large models vs. GLiNER-v2.5-large, aggregated over eight datasets using micro F1-scores. N-shot denotes N training and validation samples. Bold: best per setting; underlined: second-best.\nN-shot | v2.5 | BioMed | BioMed-bi\n0 0-shot | 53.81 | 59.77 | 54.90\n10-shot | 65.93 | 66.07 | 70.39\n20-shot | 69.15 | 71.98 | 73.07\n50-shot | 73.52 | 73.70 | 76.02\nFull dataset | 84.64 | 84.95 | 84.91",
+          "rows": [
+            [
+              "N-shot",
+              "v2.5",
+              "BioMed",
+              "BioMed-bi"
+            ],
+            [
+              "0 0-shot",
+              "53.81",
+              "59.77",
+              "54.90"
+            ],
+            [
+              "10-shot",
+              "65.93",
+              "66.07",
+              "70.39"
+            ],
+            [
+              "20-shot",
+              "69.15",
+              "71.98",
+              "73.07"
+            ],
+            [
+              "50-shot",
+              "73.52",
+              "73.70",
+              "76.02"
+            ],
+            [
+              "Full dataset",
+              "84.64",
+              "84.95",
+              "84.91"
+            ]
+          ],
+          "numbers": [
+            "2.2",
+            "2.2",
+            "2.2",
+            "5",
+            "0",
+            "0",
+            "53.81",
+            "59.77",
+            "54.90",
+            "10",
+            "65.93",
+            "66.07",
+            "70.39",
+            "20",
+            "69.15",
+            "71.98",
+            "73.07",
+            "50",
+            "73.52",
+            "73.70",
+            "76.02",
+            "84.64",
+            "84.95",
+            "84.91",
+            "5"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s020",
+      "level": "subsection",
+      "title": "Uni- vs. bi-encoder inference efficiency",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s020_p001",
+          "text": "The practical utility of NER models critically depends on inference efficiency. To evaluate this, we benchmarked the large GLiNER-BioMed and GLiNER-BioMed-bi variants on an NVIDIA RTX3090 GPU, measuring peak throughput in words per second using FP32 precision. Evaluations were conducted under two conditions: (1) using the original set of entity types for each dataset, and (2) using a set comprising all 127 UMLS semantic types. As shown in Figure [ref:fig:grouped_peak_throughput_large], the bi-encoder outperformed the uni-encoder in throughput in both settings. With dataset-specific labels, it was between 39\\% to 63\\% faster. This performance gap widened substantially under the full UMLS label set, where the uni-encoder processes text and labels jointly through self-attention, causing inference time to grow quadratically with the combined sequence length. In contrast, the bi-encoder decouples text and label encoding, allowing label embeddings to be pre-computed and cached, drastically reducing inference overhead. Under the 127-label setting, this resulted in speedups ranging from 92\\% to 568\\%, depending on the dataset.",
+          "numbers": [
+            {
+              "value": "090",
+              "context": "To evaluate this, we benchmarked the large GLiNER-BioMed and GLiNER-BioMed-bi variants on an NVIDIA RTX3090 GPU, measuring peak throughput in words per second using FP32 precision."
+            },
+            {
+              "value": "2",
+              "context": "To evaluate this, we benchmarked the large GLiNER-BioMed and GLiNER-BioMed-bi variants on an NVIDIA RTX3090 GPU, measuring peak throughput in words per second using FP32 precision."
+            },
+            {
+              "value": "1",
+              "context": "Evaluations were conducted under two conditions: (1) using the original set of entity types for each dataset, and (2) using a set comprising all 127 UMLS semantic types."
+            },
+            {
+              "value": "2",
+              "context": "Evaluations were conducted under two conditions: (1) using the original set of entity types for each dataset, and (2) using a set comprising all 127 UMLS semantic types."
+            },
+            {
+              "value": "127",
+              "context": "Evaluations were conducted under two conditions: (1) using the original set of entity types for each dataset, and (2) using a set comprising all 127 UMLS semantic types."
+            },
+            {
+              "value": "39",
+              "context": "With dataset-specific labels, it was between 39\\% to 63\\% faster."
+            },
+            {
+              "value": "63",
+              "context": "With dataset-specific labels, it was between 39\\% to 63\\% faster."
+            },
+            {
+              "value": "127",
+              "context": "Under the 127-label setting, this resulted in speedups ranging from 92\\% to 568\\%, depending on the dataset."
+            },
+            {
+              "value": "92",
+              "context": "Under the 127-label setting, this resulted in speedups ranging from 92\\% to 568\\%, depending on the dataset."
+            },
+            {
+              "value": "568",
+              "context": "Under the 127-label setting, this resulted in speedups ranging from 92\\% to 568\\%, depending on the dataset."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s021",
+      "level": "section",
+      "title": "Ablation studies",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s021_p001",
+          "text": "We perform ablation studies to quantify the individual and combined contributions of synthetic biomedical pre-training and general-domain post-training. Results are summarized in Table [ref:tab:ablation_micro_f1].",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s021_p002",
+          "text": "The baseline model, GLiNER-v2.5-large, trained solely on general-domain data, achieves 53.81\\% micro F1-score. Adding post-training yields a modest gain to 54.80\\%, suggesting some benefit from high-quality annotations but limited domain adaptation. Training a randomly initialized model on post-training data alone results in a similar F1-score of 52.38\\%, confirming the quality of the data while highlighting the need for domain-specific exposure.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "The baseline model, GLiNER-v2.5-large, trained solely on general-domain data, achieves 53.81\\% micro F1-score."
+            },
+            {
+              "value": "53.81",
+              "context": "The baseline model, GLiNER-v2.5-large, trained solely on general-domain data, achieves 53.81\\% micro F1-score."
+            },
+            {
+              "value": "54.80",
+              "context": "Adding post-training yields a modest gain to 54.80\\%, suggesting some benefit from high-quality annotations but limited domain adaptation."
+            },
+            {
+              "value": "52.38",
+              "context": "Training a randomly initialized model on post-training data alone results in a similar F1-score of 52.38\\%, confirming the quality of the data while highlighting the need for domain-specific exposure."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s021_p003",
+          "text": "Training a model exclusively on synthetic biomedical data yields 42.10\\% F1-score, with high precision (70.08\\%) but low recall (30.09\\%). This result indicates that synthetic biomedical pre-training effectively imparts domain-specific knowledge but lacks sufficient recall to achieve the highest F1-score. The best performance comes from combining biomedical synthetic pre-training with general-domain post-training, resulting in 59.77\\% F1-score, with balanced precision (56.67\\%) and recall (63.22\\%).",
+          "numbers": [
+            {
+              "value": "42.10",
+              "context": "Training a model exclusively on synthetic biomedical data yields 42.10\\% F1-score, with high precision (70.08\\%) but low recall (30.09\\%)."
+            },
+            {
+              "value": "70.08",
+              "context": "Training a model exclusively on synthetic biomedical data yields 42.10\\% F1-score, with high precision (70.08\\%) but low recall (30.09\\%)."
+            },
+            {
+              "value": "30.09",
+              "context": "Training a model exclusively on synthetic biomedical data yields 42.10\\% F1-score, with high precision (70.08\\%) but low recall (30.09\\%)."
+            },
+            {
+              "value": "59.77",
+              "context": "The best performance comes from combining biomedical synthetic pre-training with general-domain post-training, resulting in 59.77\\% F1-score, with balanced precision (56.67\\%) and recall (63.22\\%)."
+            },
+            {
+              "value": "56.67",
+              "context": "The best performance comes from combining biomedical synthetic pre-training with general-domain post-training, resulting in 59.77\\% F1-score, with balanced precision (56.67\\%) and recall (63.22\\%)."
+            },
+            {
+              "value": "63.22",
+              "context": "The best performance comes from combining biomedical synthetic pre-training with general-domain post-training, resulting in 59.77\\% F1-score, with balanced precision (56.67\\%) and recall (63.22\\%)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s021_p004",
+          "text": "These results demonstrate the effectiveness of using cost-efficient generative models to distill biomedical knowledge into GLiNER, and show that fine-tuning on high-quality, diverse data is critical for maximizing recall and overall recognition performance.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s021_t001",
+          "caption": "Ablation study evaluating the impact of different training phases on biomedical NER performance. The evaluated model configurations are: (1) GLiNER-v2.5-large trained solely on general-domain data (baseline); (2) GLiNER-v2.5-large trained on general-domain data and further trained on the post-training data (Section post_training_dataset",
+          "label": "tab:ablation_micro_f1",
+          "raw_latex": "\\begin{table*}[t]\n    \\centering\n    \\begin{tabular}{ccc S[table-format=2.2]\n                         S[table-format=2.2]\n                         S[table-format=2.2]}\n        \\toprule\n        \\multicolumn{3}{c}{\\textbf{Training phases}} & {\\multirow{2}{*}[-10pt]{{\\textbf{Precision}}}} & {\\multirow{2}{*}[-10pt]{{\\textbf{Recall}}}} & {\\multirow{2}{*}[-10pt]{{\\textbf{F1-score}}}} \\\\ \n        \\cmidrule(lr){1-3}\n        \\makecell{General-domain \\\\ pre-training} & \\makecell{Pre-training \\\\ (Section~\\ref{pre_training_dataset})} & \\makecell{Post-training \\\\ (Section~\\ref{post_training_dataset})} & & & \\\\ \n        \\midrule\n        \\checkmark        & \\texttimes          & \\texttimes          & 56.19              & 51.62             & 53.81            \\\\\n        \\checkmark        & \\texttimes          & \\checkmark          & 55.56              & 54.06             & 54.80            \\\\\n        \\texttimes        & \\texttimes          & \\checkmark          & 51.53              & 53.25             & 52.38            \\\\\n        \\texttimes        & \\checkmark          & \\texttimes          & \\textbf{70.08}     & 30.09             & 42.10            \\\\\n        \\texttimes        & \\checkmark          & \\checkmark          & 56.67              & \\textbf{63.22}    & \\textbf{59.77}   \\\\\n        \\bottomrule\n    \\end{tabular}\n    \\caption{Ablation study evaluating the impact of different training phases on biomedical NER performance. The evaluated model configurations are: (1) GLiNER-v2.5-large trained solely on general-domain data (baseline); (2) GLiNER-v2.5-large trained on general-domain data and further trained on the post-training data (Section~\\ref{post_training_dataset}); (3) randomly initialized GLiNER-large trained only on the post-training data; (4) randomly initialized GLiNER-large trained exclusively on synthetic biomedical data (Section~\\ref{pre_training_dataset}); and (5) randomly initialized GLiNER-large trained on our synthetic biomedical data and subsequently trained on the post-training data (GLiNER-BioMed-large). All reported metrics are micro-averaged.}\n    \\label{tab:ablation_micro_f1}\n\\end{table*}",
+          "table_text": "caption: Ablation study evaluating the impact of different training phases on biomedical NER performance. The evaluated model configurations are: (1) GLiNER-v2.5-large trained solely on general-domain data (baseline); (2) GLiNER-v2.5-large trained on general-domain data and further trained on the post-training data (Section post_training_dataset\n3 c Training phases | 2 * [-10pt] Precision | 2 * [-10pt] Recall | 2 * [-10pt] F1-score\n(lr) 1-3 General-domain\npre-training | Pre-training\n(Section [ref:pre_training_dataset]) | Post-training\n(Section [ref:post_training_dataset])\n56.19 | 51.62 | 53.81\n55.56 | 54.06 | 54.80\n51.53 | 53.25 | 52.38\n70.08 | 30.09 | 42.10\n56.67 | 63.22 | 59.77",
+          "rows": [
+            [
+              "3 c Training phases",
+              "2 * [-10pt] Precision",
+              "2 * [-10pt] Recall",
+              "2 * [-10pt] F1-score"
+            ],
+            [
+              "(lr) 1-3 General-domain"
+            ],
+            [
+              "pre-training",
+              "Pre-training"
+            ],
+            [
+              "(Section [ref:pre_training_dataset])",
+              "Post-training"
+            ],
+            [
+              "(Section [ref:post_training_dataset])"
+            ],
+            [
+              "56.19",
+              "51.62",
+              "53.81"
+            ],
+            [
+              "55.56",
+              "54.06",
+              "54.80"
+            ],
+            [
+              "51.53",
+              "53.25",
+              "52.38"
+            ],
+            [
+              "70.08",
+              "30.09",
+              "42.10"
+            ],
+            [
+              "56.67",
+              "63.22",
+              "59.77"
+            ]
+          ],
+          "numbers": [
+            "2.2",
+            "2.2",
+            "2.2",
+            "3",
+            "2",
+            "-10",
+            "2",
+            "-10",
+            "2",
+            "-10",
+            "1",
+            "-3",
+            "56.19",
+            "51.62",
+            "53.81",
+            "55.56",
+            "54.06",
+            "54.80",
+            "51.53",
+            "53.25",
+            "52.38",
+            "70.08",
+            "30.09",
+            "42.10",
+            "56.67",
+            "63.22",
+            "59.77",
+            "1",
+            "5",
+            "2",
+            "5",
+            "3",
+            "4",
+            "5"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s022",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s022_p001",
+          "text": "This work introduces GLiNER-BioMed, a specialized suite of open biomedical NER models. Unlike conventional approaches that rely on fixed taxonomies, GLiNER-BioMed incorporates natural language labels, enabling more flexible and adaptive entity recognition. Our approach begins by distilling annotations from a large generative biomedical model into a smaller generative model, which is then used to generate a high-coverage synthetic biomedical NER dataset. We then pre-train GLiNER models on this synthetic dataset, followed by post-training on high-quality general-domain data, enhancing annotation accuracy while preserving strong domain adaptation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s022_p002",
+          "text": "Through extensive zero-shot and few-shot evaluations across eight biomedical datasets, GLiNER-BioMed consistently outperforms state-of-the-art information extraction models, achieving a 5.96-point F1-score improvement over the strongest baseline. Additionally, GLiNER-BioMed-bi, the bi-encoder variant, proves particularly effective in low-data settings, achieving a 70.39\\% micro F1-score with as few as 10 annotated samples and further improving to 76.02\\% with 50 annotated instances. Beyond accuracy, GLiNER-BioMed-bi offers substantial efficiency gains, achieving 39\\% to 568\\% higher throughput compared to the uni-encoder across a range of evaluation scenarios. These results demonstrate its advantage in few-shot learning and resource-constrained scenarios, highlighting its potential for real-world biomedical applications.",
+          "numbers": [
+            {
+              "value": "5.96",
+              "context": "Through extensive zero-shot and few-shot evaluations across eight biomedical datasets, GLiNER-BioMed consistently outperforms state-of-the-art information extraction models, achieving a 5.96-point F1-score improvement over the strongest baseline."
+            },
+            {
+              "value": "70.39",
+              "context": "Additionally, GLiNER-BioMed-bi, the bi-encoder variant, proves particularly effective in low-data settings, achieving a 70.39\\% micro F1-score with as few as 10 annotated samples and further improving to 76.02\\% with 50 annotated instances."
+            },
+            {
+              "value": "10",
+              "context": "Additionally, GLiNER-BioMed-bi, the bi-encoder variant, proves particularly effective in low-data settings, achieving a 70.39\\% micro F1-score with as few as 10 annotated samples and further improving to 76.02\\% with 50 annotated instances."
+            },
+            {
+              "value": "76.02",
+              "context": "Additionally, GLiNER-BioMed-bi, the bi-encoder variant, proves particularly effective in low-data settings, achieving a 70.39\\% micro F1-score with as few as 10 annotated samples and further improving to 76.02\\% with 50 annotated instances."
+            },
+            {
+              "value": "50",
+              "context": "Additionally, GLiNER-BioMed-bi, the bi-encoder variant, proves particularly effective in low-data settings, achieving a 70.39\\% micro F1-score with as few as 10 annotated samples and further improving to 76.02\\% with 50 annotated instances."
+            },
+            {
+              "value": "39",
+              "context": "Beyond accuracy, GLiNER-BioMed-bi offers substantial efficiency gains, achieving 39\\% to 568\\% higher throughput compared to the uni-encoder across a range of evaluation scenarios."
+            },
+            {
+              "value": "568",
+              "context": "Beyond accuracy, GLiNER-BioMed-bi offers substantial efficiency gains, achieving 39\\% to 568\\% higher throughput compared to the uni-encoder across a range of evaluation scenarios."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p003",
+          "text": "Future research could explore more capable and scalable generative large language models for synthetic data annotations, multilingual adaptations, and continual learning strategies to ensure robust adaptation to the ever-evolving biomedical landscape.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s023",
+      "level": "section",
+      "title": "Limitations",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s023_p001",
+          "text": "Although GLiNER-BioMed achieves substantial gains, several limitations remain. First, our synthetic pre-training data, generated via distilled generative models, may introduce biases or fail to fully capture the complexity inherent in human-annotated data, potentially limiting generalizability. Additionally, despite their diversity, the evaluation datasets may not represent all biomedical subdomains or linguistic variations, especially less common areas, such as veterinary medicine or dentistry. Furthermore, despite optimization efforts, the computational resources required by our complete pipeline may pose barriers to reproducibility and adoption for researchers operating in resource-constrained environments. Finally, while quantitatively extensive, our evaluation currently lacks detailed qualitative analysis, limiting deeper insights into model errors, interpretability, and possible directions for further improvement.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s024",
+      "level": "section",
+      "title": "Text quality filtering details",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s024_p001",
+          "text": "We applied a set of heuristic quality filters to human prescription labels, clinical trial detailed descriptions, PubMed abstracts, and biomedical patents. Texts were excluded if they failed any of our quality thresholds. Specifically, we required passages to contain no more than 30\\% words with non-alphabetic characters, at least 6 sentences, and an average sentence length of 10 words or more. The proportion of uppercase letters among all alphabetic characters was limited to a maximum of 20\\%, and no single word could exceed 20\\% of the total word count to avoid excessive repetition. Passages were also removed if they contained too many line breaks, defined as more than one newline cluster for every two sentences. Additionally, we ensured at least 10\\% lexical diversity, meaning at least 10\\% of the words needed to be unique, and required a minimum of 5\\% common English stopwords.",
+          "numbers": [
+            {
+              "value": "30",
+              "context": "Specifically, we required passages to contain no more than 30\\% words with non-alphabetic characters, at least 6 sentences, and an average sentence length of 10 words or more."
+            },
+            {
+              "value": "6",
+              "context": "Specifically, we required passages to contain no more than 30\\% words with non-alphabetic characters, at least 6 sentences, and an average sentence length of 10 words or more."
+            },
+            {
+              "value": "10",
+              "context": "Specifically, we required passages to contain no more than 30\\% words with non-alphabetic characters, at least 6 sentences, and an average sentence length of 10 words or more."
+            },
+            {
+              "value": "20",
+              "context": "The proportion of uppercase letters among all alphabetic characters was limited to a maximum of 20\\%, and no single word could exceed 20\\% of the total word count to avoid excessive repetition."
+            },
+            {
+              "value": "20",
+              "context": "The proportion of uppercase letters among all alphabetic characters was limited to a maximum of 20\\%, and no single word could exceed 20\\% of the total word count to avoid excessive repetition."
+            },
+            {
+              "value": "10",
+              "context": "Additionally, we ensured at least 10\\% lexical diversity, meaning at least 10\\% of the words needed to be unique, and required a minimum of 5\\% common English stopwords."
+            },
+            {
+              "value": "10",
+              "context": "Additionally, we ensured at least 10\\% lexical diversity, meaning at least 10\\% of the words needed to be unique, and required a minimum of 5\\% common English stopwords."
+            },
+            {
+              "value": "5",
+              "context": "Additionally, we ensured at least 10\\% lexical diversity, meaning at least 10\\% of the words needed to be unique, and required a minimum of 5\\% common English stopwords."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s024_p002",
+          "text": "Due to their distinctive formatting, we applied more stringent criteria for filtering clinical trial treatment regimens. Passages were retained only if they began with a capital letter, included at least one digit, ended with a period, and contained at least two well-formed sentences.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s025",
+      "level": "section",
+      "title": "Graph-based semantic deduplication",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s025_p001",
+          "text": "To illustrate our deduplication strategy, Figure [ref:fig:semantic_deduplication_gliner_biomed] shows an example of a TF-IDF-based similarity graph constructed from biomedical passages. In this graph, each node represents a text passage, and edges connect pairs of passages whose cosine similarity exceeds 0.9. Connected components reflect clusters of redundant texts. For each cluster, we retain only the passage with the highest average similarity to the others, discarding the rest to ensure diversity without sacrificing coverage.",
+          "numbers": [
+            {
+              "value": "0.9",
+              "context": "In this graph, each node represents a text passage, and edges connect pairs of passages whose cosine similarity exceeds 0.9."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s026",
+      "level": "section",
+      "title": "Entity type distribution in pre-training dataset",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s026_p001",
+          "text": "Figure [ref:fig:semantic_group_distribution_neperian_log] presents the distribution of all 15 UMLS semantic groups found in the synthetic pre-training dataset. This breakdown offers insight into the biomedical concept coverage of the pre-training dataset, highlighting the most commonly represented entity types.",
+          "numbers": [
+            {
+              "value": "15",
+              "context": "Figure [ref:fig:semantic_group_distribution_neperian_log] presents the distribution of all 15 UMLS semantic groups found in the synthetic pre-training dataset."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s027",
+      "level": "section",
+      "title": "WordNet coverage in post-training dataset",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s027_p001",
+          "text": "Figure [ref:fig:wordnet_lexname_distribution_styled_log_final] shows the distribution of the 15 most frequent WordNet lexnames in the post-training dataset. Lexnames are coarse semantic categories used by WordNet to group concepts. We mapped each entity label to the first WordNet synset, corresponding to its most frequent sense, and assigned the associated lexname. Unlike the pre-training dataset, where each label could map to multiple UMLS semantic groups, WordNet provides a frequency-based ordering of senses, allowing us to select a single most likely interpretation.",
+          "numbers": [
+            {
+              "value": "15",
+              "context": "Figure [ref:fig:wordnet_lexname_distribution_styled_log_final] shows the distribution of the 15 most frequent WordNet lexnames in the post-training dataset."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s028",
+      "level": "section",
+      "title": "Implementation details",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s029",
+      "level": "subsection",
+      "title": "Uni-encoder GLiNER-BioMed",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s029_p001",
+          "text": "app:implementation_details_uni_encoder For the uni-encoder variants of GLiNER-BioMed, we used DeBERTa-v3 backbones , specifically, the small, base, and large models, as the encoder component \\( f_ enc \\).",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s030",
+      "level": "subsection",
+      "title": "Bi-encoder GLiNER-BioMed",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s030_p001",
+          "text": "app:implementation_details_bi_encoder For the bi-encoder architecture, f_ enc ^ T was DeBERTa-v3 (small, base, large). The label encoder f_ enc ^ E utilized all-MiniLM-L6-v2 for small, bge-small-en-v1.5 for base, and bge-base-en-v1.5 for large.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "The label encoder f_ enc ^ E utilized all-MiniLM-L6-v2 for small, bge-small-en-v1.5 for base, and bge-base-en-v1.5 for large."
+            },
+            {
+              "value": "5",
+              "context": "The label encoder f_ enc ^ E utilized all-MiniLM-L6-v2 for small, bge-small-en-v1.5 for base, and bge-base-en-v1.5 for large."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s031",
+      "level": "subsection",
+      "title": "Training hyperparameters",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s031_p001",
+          "text": "app:implementation_details_parameters Both the pre- and post-training datasets were split into 90\\% training and 10\\% validation sets. During synthetic biomedical pre-training, models were trained for 20,000 steps with a batch size of 8, using the AdamW optimizer with a weight decay of 0.01. The learning rate was set to 1 10^ -5 for the encoder backbone and 5 10^ -5 for all other model parameters. For post-training, models were trained for 10,000 steps with a batch size of 4, again using AdamW with a weight decay of 0.01. The learning rate during this phase was reduced to 5 10^ -6 for the encoder backbone and 1 10^ -5 for the remaining parameters.",
+          "numbers": [
+            {
+              "value": "90",
+              "context": "app:implementation_details_parameters Both the pre- and post-training datasets were split into 90\\% training and 10\\% validation sets."
+            },
+            {
+              "value": "10",
+              "context": "app:implementation_details_parameters Both the pre- and post-training datasets were split into 90\\% training and 10\\% validation sets."
+            },
+            {
+              "value": "20,000",
+              "context": "During synthetic biomedical pre-training, models were trained for 20,000 steps with a batch size of 8, using the AdamW optimizer with a weight decay of 0.01."
+            },
+            {
+              "value": "8",
+              "context": "During synthetic biomedical pre-training, models were trained for 20,000 steps with a batch size of 8, using the AdamW optimizer with a weight decay of 0.01."
+            },
+            {
+              "value": "0.01",
+              "context": "During synthetic biomedical pre-training, models were trained for 20,000 steps with a batch size of 8, using the AdamW optimizer with a weight decay of 0.01."
+            },
+            {
+              "value": "1",
+              "context": "The learning rate was set to 1 10^ -5 for the encoder backbone and 5 10^ -5 for all other model parameters."
+            },
+            {
+              "value": "10",
+              "context": "The learning rate was set to 1 10^ -5 for the encoder backbone and 5 10^ -5 for all other model parameters."
+            },
+            {
+              "value": "-5",
+              "context": "The learning rate was set to 1 10^ -5 for the encoder backbone and 5 10^ -5 for all other model parameters."
+            },
+            {
+              "value": "5",
+              "context": "The learning rate was set to 1 10^ -5 for the encoder backbone and 5 10^ -5 for all other model parameters."
+            },
+            {
+              "value": "10",
+              "context": "The learning rate was set to 1 10^ -5 for the encoder backbone and 5 10^ -5 for all other model parameters."
+            },
+            {
+              "value": "-5",
+              "context": "The learning rate was set to 1 10^ -5 for the encoder backbone and 5 10^ -5 for all other model parameters."
+            },
+            {
+              "value": "10,000",
+              "context": "For post-training, models were trained for 10,000 steps with a batch size of 4, again using AdamW with a weight decay of 0.01."
+            },
+            {
+              "value": "4",
+              "context": "For post-training, models were trained for 10,000 steps with a batch size of 4, again using AdamW with a weight decay of 0.01."
+            },
+            {
+              "value": "0.01",
+              "context": "For post-training, models were trained for 10,000 steps with a batch size of 4, again using AdamW with a weight decay of 0.01."
+            },
+            {
+              "value": "5",
+              "context": "The learning rate during this phase was reduced to 5 10^ -6 for the encoder backbone and 1 10^ -5 for the remaining parameters."
+            },
+            {
+              "value": "10",
+              "context": "The learning rate during this phase was reduced to 5 10^ -6 for the encoder backbone and 1 10^ -5 for the remaining parameters."
+            },
+            {
+              "value": "-6",
+              "context": "The learning rate during this phase was reduced to 5 10^ -6 for the encoder backbone and 1 10^ -5 for the remaining parameters."
+            },
+            {
+              "value": "1",
+              "context": "The learning rate during this phase was reduced to 5 10^ -6 for the encoder backbone and 1 10^ -5 for the remaining parameters."
+            },
+            {
+              "value": "10",
+              "context": "The learning rate during this phase was reduced to 5 10^ -6 for the encoder backbone and 1 10^ -5 for the remaining parameters."
+            },
+            {
+              "value": "-5",
+              "context": "The learning rate during this phase was reduced to 5 10^ -6 for the encoder backbone and 1 10^ -5 for the remaining parameters."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s032",
+      "level": "section",
+      "title": "Benchmark datasets details and preprocessing",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s033",
+      "level": "subsection",
+      "title": "NER benchmark datasets",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s033_p001",
+          "text": "We evaluate GLiNER-BioMed on eight biomedical NER datasets spanning a broad range of entity types. TAC 2017 consists of structured drug labels annotated with adverse drug event (ADE) mentions and contextual cues such as severity and negation. CADEC contains user forum posts related to medications and health issues, reflecting informal language and covering ADEs, symptoms, and drug mentions. N2C2 2018 focuses on medication-related concepts in discharge summaries, such as drug, dosage, frequency, route, duration, ADEs, and indications. BC5CDR is a widely used benchmark for recognizing chemical and disease mentions in PubMed abstracts. BioRED broadens the biomedical NER scope to include genes, sequence variants, organisms, and cell lines in scientific abstracts. CHIA covers clinical trial eligibility criteria, with annotations spanning conditions, procedures, devices, and other medical concepts. BioMed NER is a large-scale dataset covering a broad spectrum of biomedical, clinical, and regulatory entity types, including drugs, anatomical structures, phenotypes, and legal concepts. Finally, NCBI Disease is a curated dataset for disease name recognition in biomedical abstracts. An overview of total and test mention counts for each dataset is provided in Table [ref:tab:benchmark_datasets].",
+          "numbers": [
+            {
+              "value": "2017",
+              "context": "TAC 2017 consists of structured drug labels annotated with adverse drug event (ADE) mentions and contextual cues such as severity and negation."
+            },
+            {
+              "value": "2018",
+              "context": "N2C2 2018 focuses on medication-related concepts in discharge summaries, such as drug, dosage, frequency, route, duration, ADEs, and indications."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s033_t001",
+          "caption": "Overview of benchmark datasets used for evaluation. Mention counts refer to annotated entity spans. Test mentions refer to entities in the held-out test set.",
+          "label": "tab:benchmark_datasets",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\begin{tabular}{lcc}\n\\toprule\n\\textbf{Dataset} & \\multicolumn{2}{c}{\\textbf{Mention counts}} \\\\\n\\cmidrule(lr){2-3}\n & Total & Test \\\\\n\\midrule\nBC5CDR         & 28,785  & 9,809  \\\\\nBioMed NER     & 190,330 & 19,314 \\\\\nBioRED         & 20,419  & 3,535  \\\\\nCADEC          & 8,045   & 1,302  \\\\\nCHIA           & 47,081  & 4,745  \\\\\nN2C2 2018      & 83,869  & 32,918 \\\\\nNCBI Disease   & 6,892   & 960    \\\\\nTAC            & 28,122  & 13,478 \\\\\n\\bottomrule\n\\end{tabular}\n\\caption{Overview of benchmark datasets used for evaluation. Mention counts refer to annotated entity spans. Test mentions refer to entities in the held-out test set.}\n\\label{tab:benchmark_datasets}\n\\end{table}",
+          "table_text": "caption: Overview of benchmark datasets used for evaluation. Mention counts refer to annotated entity spans. Test mentions refer to entities in the held-out test set.\nDataset | 2 c Mention counts\n(lr) 2-3 | Total | Test\nBC5CDR | 28,785 | 9,809\nBioMed NER | 190,330 | 19,314\nBioRED | 20,419 | 3,535\nCADEC | 8,045 | 1,302\nCHIA | 47,081 | 4,745\nN2C2 2018 | 83,869 | 32,918\nNCBI Disease | 6,892 | 960\nTAC | 28,122 | 13,478",
+          "rows": [
+            [
+              "Dataset",
+              "2 c Mention counts"
+            ],
+            [
+              "(lr) 2-3",
+              "Total",
+              "Test"
+            ],
+            [
+              "BC5CDR",
+              "28,785",
+              "9,809"
+            ],
+            [
+              "BioMed NER",
+              "190,330",
+              "19,314"
+            ],
+            [
+              "BioRED",
+              "20,419",
+              "3,535"
+            ],
+            [
+              "CADEC",
+              "8,045",
+              "1,302"
+            ],
+            [
+              "CHIA",
+              "47,081",
+              "4,745"
+            ],
+            [
+              "N2C2 2018",
+              "83,869",
+              "32,918"
+            ],
+            [
+              "NCBI Disease",
+              "6,892",
+              "960"
+            ],
+            [
+              "TAC",
+              "28,122",
+              "13,478"
+            ]
+          ],
+          "numbers": [
+            "2",
+            "2",
+            "-3",
+            "28,785",
+            "9,809",
+            "190,330",
+            "19,314",
+            "20,419",
+            "3,535",
+            "8,045",
+            "1,302",
+            "47,081",
+            "4,745",
+            "2018",
+            "83,869",
+            "32,918",
+            "6,892",
+            "960",
+            "28,122",
+            "13,478"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s034",
+      "level": "subsection",
+      "title": "Preprocessing details",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s034_p001",
+          "text": "To ensure consistency across all benchmark datasets, we applied a unified preprocessing pipeline. All texts were tokenized using spaCy, and entity annotations, originally provided in different formats such as BRAT, BIO tags, or XML, were mapped to token-level start and end indices. Where available, we retained official train/val/test splits; otherwise, we created stratified splits using fixed random seeds for reproducibility. Discontinuous entities were excluded to ensure compatibility with the GLiNER framework, and entity type names were standardized or renamed to ensure self-contained and interpretable label sets. To handle long documents, we chunked examples into segments capped at 512 subword tokens using the DeBERTa tokenizer, ensuring that no entity span was split across chunks. Each chunk was treated as an independent instance, and missing entity types were recorded as negatives to support learning from absence during few-shot and full-data training.",
+          "numbers": [
+            {
+              "value": "512",
+              "context": "To handle long documents, we chunked examples into segments capped at 512 subword tokens using the DeBERTa tokenizer, ensuring that no entity span was split across chunks."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s016",
+    "s017",
+    "s018",
+    "s019",
+    "s021"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 34,
+    "result_section_count": 5,
+    "paragraph_count": 55,
+    "table_count": 4,
+    "equation_count": 0,
+    "number_mention_count": 188
+  }
+}

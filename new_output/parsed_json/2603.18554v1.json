@@ -1,0 +1,1307 @@
+{
+  "paper_id": "2603.18554v1",
+  "metadata": {
+    "arxiv_id": "2603.18554v1",
+    "title": "End-to-End QGAN-Based Image Synthesis via Neural Noise Encoding and Intensity Calibration",
+    "authors": [
+      "Xue Yang",
+      "Rigui Zhou",
+      "Shizheng Jia",
+      "Dax Enshan Koh",
+      "Siong Thye Goh",
+      "Yaochong Li",
+      "Hongyu Chen",
+      "Fuhui Xiong"
+    ],
+    "published": "2026-03-19T07:09:24Z",
+    "updated": "2026-03-19T07:09:24Z",
+    "summary": "Quantum Generative Adversarial Networks (QGANs) offer a promising path for learning data distributions on near-term quantum devices. However, existing QGANs for image synthesis avoid direct full-image generation, relying on classical post-processing or patch-based methods. These approaches dilute the quantum generator's role and struggle to capture global image semantics. To address this, we propose ReQGAN, an end-to-end framework that synthesizes an entire N=2^D-pixel image using a single D-qubit quantum circuit. ReQGAN overcomes two fundamental bottlenecks hindering direct pixel generation: (1) the rigid classical-to-quantum noise interface and (2) the output mismatch between normalized quantum statistics and the desired pixel-intensity space. We introduce a learnable Neural Noise Encoder for adaptive state preparation and a differentiable Intensity Calibration module to map measurements to a stable, visually meaningful pixel domain. Experiments on MNIST and Fashion-MNIST demonstrate that ReQGAN achieves stable training and effective image synthesis under stringent qubit budgets, with ablation studies verifying the contribution of each component.",
+    "categories": [
+      "quant-ph",
+      "cs.CV"
+    ],
+    "primary_category": "quant-ph",
+    "pdf_url": "https://arxiv.org/pdf/2603.18554v1",
+    "abs_url": "https://arxiv.org/abs/2603.18554v1",
+    "source_url": "https://arxiv.org/e-print/2603.18554",
+    "matched_query": "cat:cs.CV AND all:\"mAP\" AND all:\"ablation study\"",
+    "candidate_score": 7,
+    "matched_keywords": [
+      "ablation",
+      "experiments",
+      "map",
+      "table"
+    ]
+  },
+  "source_archive": "paper_collection/source/2603.18554v1.tar.gz",
+  "main_tex": "ijcai26.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Generative modeling is a central task in modern machine learning, and Generative Adversarial Networks (GANs) have become a canonical framework for learning high-dimensional data distributions via adversarial training . In parallel, quantum machine learning has explored whether quantum devices can offer new representational or computational capabilities for learning problems . Quantum Generative Adversarial Networks (QGANs) bring these lines together by instantiating the generator and/or discriminator with quantum models , and have been demonstrated in early proof-of-principle experiments . A key motivation is that an n -qubit quantum state lives in a 2^n -dimensional Hilbert space, enabling compact representations of high-dimensional vectors through amplitude-style encodings . While preparing arbitrary amplitudes can be resource-intensive in general , the exponential size of the state space still makes QGANs an appealing candidate for modeling complex distributions with limited physical resources.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "A key motivation is that an n -qubit quantum state lives in a 2^n -dimensional Hilbert space, enabling compact representations of high-dimensional vectors through amplitude-style encodings ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "Despite this promise, near-term Noisy Intermediate-Scale Quantum (NISQ) devices impose tight constraints on qubit count and circuit depth , and training parameterized quantum circuits (PQCs) can suffer from optimization pathologies such as barren plateaus . Consequently, most QGAN studies targeting image synthesis focus on MNIST-scale benchmarks and adopt engineering strategies that avoid direct, full-resolution generation. As summarized in Fig. [ref:fig:intro], existing methods largely follow two routes. Low-dimensional generation compresses images using classical dimensionality reduction (e.g., principal component analysis (PCA) or autoencoder-style encoders), allowing the quantum generator to model only the compact representation, and then relies on a classical decoder to reconstruct the image. This approach is often practical, but it tightly couples success to classical pre-/post-processing, which can obscure the real contribution of the quantum generator. Patch-wise generation instead targets pixel space directly by training multiple quantum sub-generators to synthesize local patches that are later stitched into a full image . While effective under severe qubit limits, patch-wise schemes may struggle to capture global structure and tend to scale quantum resources with the number of patches.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "These observations raise a natural question: why is end-to-end, pixel-level full-image generation from a single quantum state still uncommon in QGANs? In this paper, we argue that two mechanism-level mismatches make naive ``one-shot'' QGAN image synthesis hard to train. First, the latent noise interface is often implemented by directly feeding classical noise components into fixed single-qubit rotations , which is convenient but may be poorly aligned with the expressive characteristics of a given PQC. More broadly, data/noise encoding strategies can dominate the behavior of variational quantum models . Second, the quantum-to-image mapping is intrinsically constrained by quantum normalization: measurement probabilities (or amplitudes) live on a simplex (or a unit sphere), whereas natural images require flexible global intensity and contrast statistics. Simple probability-to-pixel mappings (e.g., max-normalization) can therefore collapse magnitude information and destabilize training, motivating a principled, differentiable calibration from quantum statistics to pixel intensities.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "To address these challenges, we propose ReQGAN, an end-to-end QGAN framework that synthesizes an N -pixel image using a single PQC with D= _2 N data qubits. ReQGAN introduces two coordinated components. (1) A Neural Noise Encoder adaptively transforms raw latent noise into circuit-driving parameters, learning a noise injection scheme matched to the PQC and simultaneously predicting sample-conditioned affine coefficients for downstream calibration. (2) An Intensity Calibration module converts the measured conditional distribution into a stable pixel domain through a structured cascade (smoothing, deviation-driven modeling, contrast normalization, and adaptive affine projection), explicitly correcting the scale/normalization mismatch between quantum outputs and images. Together, these designs enable end-to-end adversarial training for full-image pixel synthesis under stringent qubit budgets.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "To address these challenges, we propose ReQGAN, an end-to-end QGAN framework that synthesizes an N -pixel image using a single PQC with D= _2 N data qubits."
+            },
+            {
+              "value": "1",
+              "context": "(1) A Neural Noise Encoder adaptively transforms raw latent noise into circuit-driving parameters, learning a noise injection scheme matched to the PQC and simultaneously predicting sample-conditioned affine coefficients for downstream calibration."
+            },
+            {
+              "value": "2",
+              "context": "(2) An Intensity Calibration module converts the measured conditional distribution into a stable pixel domain through a structured cascade (smoothing, deviation-driven modeling, contrast normalization, and adaptive affine projection), explicitly correcting the scale/normalization mismatch between quantum outputs and images."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "We propose ReQGAN, an end-to-end QGAN framework that performs full-image pixel generation with a single PQC, avoiding patch stitching and explicit classical reconstruction pipelines. We introduce a learnable Neural Noise Encoder to replace rigid noise-to-circuit heuristics with an adaptive, trainable interface. We design a structured Intensity Calibration module that robustly maps normalized quantum measurement statistics into a visually coherent pixel-intensity space. We empirically validate ReQGAN on MNIST and Fashion-MNIST and provide ablation analyses that isolate the impact of the Neural Noise Encoder and Intensity Calibration on training stability and synthesis quality.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Related Work and Background",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "Foundations of Adversarial Learning. GANs learn a data distribution via a minimax game between a generator G and a discriminator D . To enhance training stability, variants like Wasserstein GAN (WGAN) and WGAN-GP introduce the Wasserstein-1 distance and a gradient penalty, respectively . This adversarial training paradigm has been extended to quantum settings, where the generator and/or discriminator can be quantum models , with early experiments demonstrating feasibility on contemporary hardware .",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "To enhance training stability, variants like Wasserstein GAN (WGAN) and WGAN-GP introduce the Wasserstein-1 distance and a gradient penalty, respectively ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p002",
+          "text": "Prevalent Routes in QGAN Image Synthesis. Recent QGAN research for image synthesis has increasingly targeted MNIST-scale benchmarks to move beyond toy problems . However, current approaches predominantly follow two engineering routes that circumvent direct, full-image generation. (i) Patch-wise generation composes a full image by stitching together outputs from multiple smaller quantum sub-generators . (ii) Low-dimensional generation first down-samples high-dimensional data (e.g., via PCA), generates new samples in this compact latent space, and then reconstructs them back to the full image size . While these strategies have enabled practical progress, they also indicate that one-shot, end-to-end generation of a full image from a single quantum state remains a less explored area.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p003",
+          "text": "The Latent Noise Interface Challenge. A critical design choice in QGANs is the interface mapping classical latent noise to the quantum circuit. A common practice is to use latent vector entries as parameters for fixed single-qubit rotations (e.g., RY( z(i)) ) . This heuristic approach is convenient but not necessarily optimal. Several recent studies argue this interface is a key factor for performance. For instance, IQGAN found an adjustable input encoder crucial for quality , MosaiQ introduced adaptive input noise generation to improve variety , and it is known more generally that the data-encoding strategy strongly impacts the expressive power of variational models . These findings motivate treating the noise-to-circuit mapping as a learnable component.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p004",
+          "text": "The Quantum-to-Image Mapping and Normalization Challenge. The output mapping from a quantum state to an image presents another significant challenge. While various quantum image representations exist , QGANs often decode pixel values from measurement probabilities or amplitudes . A core issue with these approaches stems from the inherent normalization in quantum mechanics. Formally, in an amplitude-style encoding, a real vector x R ^ 2^n is mapped to a quantum state where the amplitudes are normalized: |x = 1 \\|x\\|_2 _ j=0 ^ 2^n-1 x_j |j .",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Formally, in an amplitude-style encoding, a real vector x R ^ 2^n is mapped to a quantum state where the amplitudes are normalized: |x = 1 \\|x\\|_2 _ j=0 ^ 2^n-1 x_j |j ."
+            },
+            {
+              "value": "1",
+              "context": "Formally, in an amplitude-style encoding, a real vector x R ^ 2^n is mapped to a quantum state where the amplitudes are normalized: |x = 1 \\|x\\|_2 _ j=0 ^ 2^n-1 x_j |j ."
+            },
+            {
+              "value": "2",
+              "context": "Formally, in an amplitude-style encoding, a real vector x R ^ 2^n is mapped to a quantum state where the amplitudes are normalized: |x = 1 \\|x\\|_2 _ j=0 ^ 2^n-1 x_j |j ."
+            },
+            {
+              "value": "0",
+              "context": "Formally, in an amplitude-style encoding, a real vector x R ^ 2^n is mapped to a quantum state where the amplitudes are normalized: |x = 1 \\|x\\|_2 _ j=0 ^ 2^n-1 x_j |j ."
+            },
+            {
+              "value": "2",
+              "context": "Formally, in an amplitude-style encoding, a real vector x R ^ 2^n is mapped to a quantum state where the amplitudes are normalized: |x = 1 \\|x\\|_2 _ j=0 ^ 2^n-1 x_j |j ."
+            },
+            {
+              "value": "1 x",
+              "context": "Formally, in an amplitude-style encoding, a real vector x R ^ 2^n is mapped to a quantum state where the amplitudes are normalized: |x = 1 \\|x\\|_2 _ j=0 ^ 2^n-1 x_j |j ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p005",
+          "text": "This forced normalization, explicit in the 1/\\|x\\|_2 term, can collapse magnitude information and alter the global intensity and contrast semantics of an image, which are crucial for visual fidelity . Consequently, the inherently normalized quantum output space is not naturally aligned with the target image space, making the quantum-to-image map a first-class modeling problem.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "This forced normalization, explicit in the 1/\\|x\\|_2 term, can collapse magnitude information and alter the global intensity and contrast semantics of an image, which are crucial for visual fidelity ."
+            },
+            {
+              "value": "2",
+              "context": "This forced normalization, explicit in the 1/\\|x\\|_2 term, can collapse magnitude information and alter the global intensity and contrast semantics of an image, which are crucial for visual fidelity ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "section",
+      "title": "The Proposed Framework",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Overview",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "We propose ReQGAN, an end-to-end quantum generative adversarial framework that synthesizes an N -pixel image using a single PQC, where N = 2^D and D denotes the number of data qubits. As illustrated in Fig. [ref:fig:overview], the generator is composed of three sequential modules: a Neural Noise Encoder, a Quantum Circuit, and an Intensity Calibration module. The generation process begins by sampling a classical noise vector a U(-1,1)^D , which is fed into the Neural Noise Encoder. This encoder outputs two components: (i) a noise-injection vector z R ^D to control the quantum state preparation, and (ii) an affine parameter pair =( , ) for adaptive pixel intensity calibration. The quantum circuit then evolves the prepared state, and a subsequent measurement in the computational basis yields a probability distribution. Critically, instead of directly interpreting this distribution as pixel values, our Intensity Calibration module applies a differentiable cascade of transformations—smoothing, deviation-driven modeling, contrast normalization, and affine projection—to robustly map the quantum statistics into a valid and visually coherent pixel domain.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "We propose ReQGAN, an end-to-end quantum generative adversarial framework that synthesizes an N -pixel image using a single PQC, where N = 2^D and D denotes the number of data qubits."
+            },
+            {
+              "value": "-1,1",
+              "context": "The generation process begins by sampling a classical noise vector a U(-1,1)^D , which is fed into the Neural Noise Encoder."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Neural Noise Encoder",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "The Neural Noise Encoder serves as the interface between classical stochasticity and the quantum generator. Given a U(-1,1)^D , the encoder f_ ( ) produces a noise-injection vector z R ^D and affine parameters =( , ) :",
+          "numbers": [
+            {
+              "value": "-1,1",
+              "context": "Given a U(-1,1)^D , the encoder f_ ( ) produces a noise-injection vector z R ^D and affine parameters =( , ) :"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "This dual-output design is intentional. The vector z modulates the initial quantum state, diversifying the probability landscapes produced by the PQC. Concurrently, the parameters ( , ) provide a learnable, sample-conditioned mechanism to restore global brightness and contrast information that might be lost during subsequent normalization steps, ensuring stable and consistent image synthesis.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s005_e001",
+          "raw_latex": "\\begin{equation}\n    (\\mathbf{z}, \\boldsymbol{\\phi}) = f_\\theta(\\mathbf{a}).\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Quantum Circuit",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "The core of our generator is a quantum circuit, shown in Fig. [ref:fig:circuit], which acts on D data qubits and one ancilla qubit. It consists of a state preparation layer P( z ) followed by an L -layer PQC U( ) .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "State Preparation. The system is initialized in the all-zero state 0 ^ (D+1) . The noise-injection vector z from the encoder then prepares the data register by applying controlled y -axis rotations to each data qubit, creating the initial state:",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "The system is initialized in the all-zero state 0 ^ (D+1) ."
+            },
+            {
+              "value": "1",
+              "context": "The system is initialized in the all-zero state 0 ^ (D+1) ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p003",
+          "text": "PQC Evolution. Following preparation, the state _0 is evolved by the L -layer PQC, which alternates between trainable single-qubit rotations and fixed entangling operations (CNOT gates). Denoting the l -th layer as U_l( _l) with trainable parameters _l , the full unitary is given by:",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Following preparation, the state _0 is evolved by the L -layer PQC, which alternates between trainable single-qubit rotations and fixed entangling operations (CNOT gates)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p004",
+          "text": "where =\\ _1, , _L\\ . The final state of the system is thus = U( ) _0 .",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "where =\\ _1, , _L\\ ."
+            },
+            {
+              "value": "0",
+              "context": "The final state of the system is thus = U( ) _0 ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p005",
+          "text": "Measurement and Conditional Output. A measurement of the final state in the computational basis yields a joint probability distribution p( i , b) = | i , b |^2 , where i \\ 0,1\\ ^D is the outcome of the data qubits and b \\ 0,1\\ is the ancilla outcome. We then derive a conditional distribution over the data space by post-selecting on the ancilla being measured as 0 :",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "A measurement of the final state in the computational basis yields a joint probability distribution p( i , b) = | i , b |^2 , where i \\ 0,1\\ ^D is the outcome of the data qubits and b \\ 0,1\\ is the ancilla outcome."
+            },
+            {
+              "value": "0,1",
+              "context": "A measurement of the final state in the computational basis yields a joint probability distribution p( i , b) = | i , b |^2 , where i \\ 0,1\\ ^D is the outcome of the data qubits and b \\ 0,1\\ is the ancilla outcome."
+            },
+            {
+              "value": "0,1",
+              "context": "A measurement of the final state in the computational basis yields a joint probability distribution p( i , b) = | i , b |^2 , where i \\ 0,1\\ ^D is the outcome of the data qubits and b \\ 0,1\\ is the ancilla outcome."
+            },
+            {
+              "value": "0",
+              "context": "We then derive a conditional distribution over the data space by post-selecting on the ancilla being measured as 0 :"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p006",
+          "text": "This conditional distribution p_ cond ^ (0) serves as the raw quantum output. We interpret each basis string i as a pixel location (via its integer representation), yielding an N=2^D dimensional vector that is then processed by the Intensity Calibration module.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "This conditional distribution p_ cond ^ (0) serves as the raw quantum output."
+            },
+            {
+              "value": "2",
+              "context": "We interpret each basis string i as a pixel location (via its integer representation), yielding an N=2^D dimensional vector that is then processed by the Intensity Calibration module."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s006_e001",
+          "raw_latex": "\\begin{equation}\n\\ket{\\psi_0}\n=\n\\left(\\bigotimes_{i=1}^{D} R_y(z_i)\\right)\\ket{0}^{\\otimes D}\\otimes\\ket{0}_{\\mathrm{anc}}.\n\\end{equation}",
+          "numbers": [
+            "0",
+            "1",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "equation_id": "s006_e002",
+          "raw_latex": "\\begin{equation}\nU(\\boldsymbol{\\omega}) = U_L(\\boldsymbol{\\omega}_L)\\cdots U_2(\\boldsymbol{\\omega}_2)U_1(\\boldsymbol{\\omega}_1),\n\\end{equation}",
+          "numbers": [
+            "2",
+            "2",
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s006_e003",
+          "raw_latex": "\\begin{equation}\np_{\\mathrm{cond}}^{(0)}(\\mathbf{i})\n=\n\\frac{p(\\mathbf{i},0)}{\\sum_{\\mathbf{j}\\in\\{0,1\\}^D} p(\\mathbf{j},0)}.\n\\end{equation}",
+          "numbers": [
+            "0",
+            "0",
+            "0,1",
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Intensity Calibration",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "Conventional QGANs often directly map measurement probabilities to pixel intensities, a process prone to instability. We introduce a robust, fully differentiable calibration module that transforms the raw distribution p_ cond ^ (0) into a meaningful image. This is achieved through a four-stage cascade.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "We introduce a robust, fully differentiable calibration module that transforms the raw distribution p_ cond ^ (0) into a meaningful image."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "Temperature-Based Smoothing. The raw conditional distribution p_ cond ^ (0) can be highly peaked, concentrating learning signals on a few basis states. To mitigate this and encourage a broader feature representation, we apply temperature-based smoothing:",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "The raw conditional distribution p_ cond ^ (0) can be highly peaked, concentrating learning signals on a few basis states."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "where is a temperature hyperparameter that flattens the distribution, and _p > 0 ensures numerical stability.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "where is a temperature hyperparameter that flattens the distribution, and _p > 0 ensures numerical stability."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p004",
+          "text": "Probability Deviation-Driven Intensity Modeling. We reframe the smoothed distribution p as evidence of relative saliency rather than absolute intensity. To quantify this, we measure its deviation from a non-informative baseline, the uniform distribution p^ uni _ i =1/N . This relative deviation is defined as:",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "To quantify this, we measure its deviation from a non-informative baseline, the uniform distribution p^ uni _ i =1/N ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p005",
+          "text": "Here, u_ i >0 signifies higher-than-average probability concentration. To amplify these salient signals while suppressing negative (less-than-average) interference, we apply a non-linear mapping:",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Here, u_ i >0 signifies higher-than-average probability concentration."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p006",
+          "text": "which ensures x_ i =0 when p _ i matches the uniform baseline ( u_ i =0 ).",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "which ensures x_ i =0 when p _ i matches the uniform baseline ( u_ i =0 )."
+            },
+            {
+              "value": "0",
+              "context": "which ensures x_ i =0 when p _ i matches the uniform baseline ( u_ i =0 )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p007",
+          "text": "Contrast Normalization. The vector x =(x_ i )_ i captures spatial structure but may exhibit sample-wise variations in global scale and offset. To remove this drift and focus the model on learning relative patterns, we apply instance-level contrast normalization. For each sample, we compute its mean and standard deviation :",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p008",
+          "text": "where _n>0 is a small stabilizer. This step standardizes the dynamic range of each generated sample.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "where _n>0 is a small stabilizer."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p009",
+          "text": "Affine Transformation and Projection. Contrast normalization discards absolute intensity information. To reintroduce controllable brightness and contrast in a sample-specific manner, we apply a final affine transformation using the parameters ( , ) predicted by the Neural Noise Encoder:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p010",
+          "text": "Finally, the resulting values are projected into a valid pixel range using an element-wise function ( ) . We use the sigmoid function, ( ) = ( ) , to map intensities to the (0,1) range:",
+          "numbers": [
+            {
+              "value": "0,1",
+              "context": "We use the sigmoid function, ( ) = ( ) , to map intensities to the (0,1) range:"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p011",
+          "text": "The resulting vector x ^ img can be reshaped into the final image.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s007_e001",
+          "raw_latex": "\\begin{equation}\n\\tilde{p}_{\\mathbf{i}}\n=\n\\frac{\\left(p_{\\mathrm{cond}}^{(0)}(\\mathbf{i})+\\epsilon_p\\right)^{1/\\tau}}\n{\\sum_{\\mathbf{j}}\\left(p_{\\mathrm{cond}}^{(0)}(\\mathbf{j})+\\epsilon_p\\right)^{1/\\tau}},\n\\qquad \\tau>1,\n\\end{equation}",
+          "numbers": [
+            "0",
+            "1",
+            "0",
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s007_e002",
+          "raw_latex": "\\begin{equation}\nu_{\\mathbf{i}}\n= N\\tilde{p}_{\\mathbf{i}} - 1\n= \\frac{\\tilde{p}_{\\mathbf{i}} - 1/N}{1/N}.\n\\end{equation}",
+          "numbers": [
+            "1",
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s007_e003",
+          "raw_latex": "\\begin{equation}\nx_{\\mathbf{i}}\n=\n\\mathrm{softplus}(k u_{\\mathbf{i}}) - \\mathrm{softplus}(0),\n\\qquad k>0,\n\\end{equation}",
+          "numbers": [
+            "0",
+            "0"
+          ]
+        },
+        {
+          "equation_id": "s007_e004",
+          "raw_latex": "\\begin{equation}\n\\mu = \\frac{1}{N}\\sum_{\\mathbf{i}} x_{\\mathbf{i}},\n\\qquad\n\\sigma = \\sqrt{\\frac{1}{N}\\sum_{\\mathbf{i}}(x_{\\mathbf{i}}-\\mu)^2},\n\\end{equation}",
+          "numbers": [
+            "1",
+            "1",
+            "2"
+          ]
+        },
+        {
+          "equation_id": "s007_e005",
+          "raw_latex": "\\begin{equation}\n\\bar{x}_{\\mathbf{i}} = \\frac{x_{\\mathbf{i}}-\\mu}{\\sigma+\\epsilon_n},\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s007_e006",
+          "raw_latex": "\\begin{equation}\nv_{\\mathbf{i}} = \\alpha \\bar{x}_{\\mathbf{i}} + \\beta.\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s007_e007",
+          "raw_latex": "\\begin{equation}\nx^{\\mathrm{img}}_{\\mathbf{i}} = \\pi(v_{\\mathbf{i}}).\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Adversarial Training",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "The ReQGAN framework is trained end-to-end within a standard adversarial setting. For a fair comparison with prior work and to avoid introducing additional inductive biases, we employ a purely classical discriminator with an identical architecture to that used in PQWGAN.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "The training proceeds via a min-max game, where we alternate between updating the discriminator and the generator. The generator's loss is backpropagated through the entire differentiable pipeline, jointly optimizing the classical encoder parameters and the quantum circuit parameters .",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "section",
+      "title": "Experiments",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Datasets",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "Due to the limited qubit resources of near-term NISQ hardware, most QGAN studies validate on standard grayscale image benchmarks. Following this established practice and to enable fair comparison with prior work, we use MNIST and Fashion-MNIST , both consisting of 10 classes of 28 28 grayscale images. We used 1,250 images from each dataset and split them into training and test sets at an 8:2 ratio, resulting in 1,000 training images and 250 test images.",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "Following this established practice and to enable fair comparison with prior work, we use MNIST and Fashion-MNIST , both consisting of 10 classes of 28 28 grayscale images."
+            },
+            {
+              "value": "28",
+              "context": "Following this established practice and to enable fair comparison with prior work, we use MNIST and Fashion-MNIST , both consisting of 10 classes of 28 28 grayscale images."
+            },
+            {
+              "value": "28",
+              "context": "Following this established practice and to enable fair comparison with prior work, we use MNIST and Fashion-MNIST , both consisting of 10 classes of 28 28 grayscale images."
+            },
+            {
+              "value": "1,250",
+              "context": "We used 1,250 images from each dataset and split them into training and test sets at an 8:2 ratio, resulting in 1,000 training images and 250 test images."
+            },
+            {
+              "value": "8",
+              "context": "We used 1,250 images from each dataset and split them into training and test sets at an 8:2 ratio, resulting in 1,000 training images and 250 test images."
+            },
+            {
+              "value": "2",
+              "context": "We used 1,250 images from each dataset and split them into training and test sets at an 8:2 ratio, resulting in 1,000 training images and 250 test images."
+            },
+            {
+              "value": "1,000",
+              "context": "We used 1,250 images from each dataset and split them into training and test sets at an 8:2 ratio, resulting in 1,000 training images and 250 test images."
+            },
+            {
+              "value": "250",
+              "context": "We used 1,250 images from each dataset and split them into training and test sets at an 8:2 ratio, resulting in 1,000 training images and 250 test images."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Implementation Details",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "All experiments were implemented in TensorFlow with TensorCircuit for quantum circuit simulation. Numerical simulations were conducted on a server with an AMD EPYC 9654 CPU and 128 GB RAM. We used the Adam optimizer for all trainable components. The initial learning rate was set to 2 10^ -4 for the classical discriminator and the neural noise encoder, whereas the PQC was optimized with a higher initial learning rate of 10^ -2 . The Adam momentum parameters were fixed to _1=0.0 and _2=0.9 . All models were trained for 50 epochs with a batch size of 5.",
+          "numbers": [
+            {
+              "value": "9654",
+              "context": "Numerical simulations were conducted on a server with an AMD EPYC 9654 CPU and 128 GB RAM."
+            },
+            {
+              "value": "128",
+              "context": "Numerical simulations were conducted on a server with an AMD EPYC 9654 CPU and 128 GB RAM."
+            },
+            {
+              "value": "2",
+              "context": "The initial learning rate was set to 2 10^ -4 for the classical discriminator and the neural noise encoder, whereas the PQC was optimized with a higher initial learning rate of 10^ -2 ."
+            },
+            {
+              "value": "10",
+              "context": "The initial learning rate was set to 2 10^ -4 for the classical discriminator and the neural noise encoder, whereas the PQC was optimized with a higher initial learning rate of 10^ -2 ."
+            },
+            {
+              "value": "-4",
+              "context": "The initial learning rate was set to 2 10^ -4 for the classical discriminator and the neural noise encoder, whereas the PQC was optimized with a higher initial learning rate of 10^ -2 ."
+            },
+            {
+              "value": "10",
+              "context": "The initial learning rate was set to 2 10^ -4 for the classical discriminator and the neural noise encoder, whereas the PQC was optimized with a higher initial learning rate of 10^ -2 ."
+            },
+            {
+              "value": "-2",
+              "context": "The initial learning rate was set to 2 10^ -4 for the classical discriminator and the neural noise encoder, whereas the PQC was optimized with a higher initial learning rate of 10^ -2 ."
+            },
+            {
+              "value": "1",
+              "context": "The Adam momentum parameters were fixed to _1=0.0 and _2=0.9 ."
+            },
+            {
+              "value": "0.0",
+              "context": "The Adam momentum parameters were fixed to _1=0.0 and _2=0.9 ."
+            },
+            {
+              "value": "2",
+              "context": "The Adam momentum parameters were fixed to _1=0.0 and _2=0.9 ."
+            },
+            {
+              "value": "0.9",
+              "context": "The Adam momentum parameters were fixed to _1=0.0 and _2=0.9 ."
+            },
+            {
+              "value": "50",
+              "context": "All models were trained for 50 epochs with a batch size of 5."
+            },
+            {
+              "value": "5",
+              "context": "All models were trained for 50 epochs with a batch size of 5."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "The objective of this study is to achieve direct pixel-level synthesis of full images in an end-to-end manner using a single quantum circuit. Accordingly, we select PQWGAN as the baseline for comparison. As a representative of existing QGAN design paradigms, PQWGAN without patch-wise decomposition (i.e., Patch =1 ) effectively attempts a naive end-to-end image synthesis. By directly comparing our method with PQWGAN under this setting, we can explicitly evaluate the effectiveness of the proposed architecture in overcoming the inherent limitations of conventional approaches.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "As a representative of existing QGAN design paradigms, PQWGAN without patch-wise decomposition (i.e., Patch =1 ) effectively attempts a naive end-to-end image synthesis."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "Evaluation Metrics",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "To quantitatively assess both the quality and diversity of the generated images, we adopt two widely established metrics: Fr\\'echet Inception Distance (FID) and Kernel Inception Distance (KID) . FID measures the Fr\\'echet distance between feature distributions of real and generated images, with lower FID values indicating superior quality and better diversity:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "where ( _r, _r) and ( _g, _g) denote the mean and covariance of the feature vectors extracted from real and generated images, respectively. And KID computes the squared MMD with a polynomial kernel in the same feature space, providing an unbiased estimate suitable for small sample sizes:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p003",
+          "text": "where k( , ) is the polynomial kernel function used to measure similarity in the feature space. A lower KID value indicates that the generated distribution is closer to the real data distribution.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p004",
+          "text": "In addition, to assess whether quantum measurement outcomes are properly mapped to a reasonable pixel-intensity scale, we report average brightness and RMS contrast as intensity statistics. In addition, we monitor the Wasserstein distance to quantify the convergence behavior of model.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s012_e001",
+          "raw_latex": "\\begin{equation}\n\\small\n\\text{FID}(P_r, P_g) = \\|\\mu_r - \\mu_g\\|^2 + \\text{Tr}\\left(\\Sigma_r + \\Sigma_g - 2(\\Sigma_r \\Sigma_g)^{1/2}\\right)\n\\end{equation}",
+          "numbers": [
+            "2",
+            "2",
+            "1",
+            "2"
+          ]
+        },
+        {
+          "equation_id": "s012_e002",
+          "raw_latex": "\\begin{equation}\n\\small\n\\begin{aligned}\n\\text{KID}(P_r,& P_g) = \\text{MMD}^2(P_r, P_g) = \\mathbb{E}_{x,x'\\sim P_r}[k(x,x')] \\\\&+ \\mathbb{E}_{y,y'\\sim P_g}[k(y,y')] - 2\\mathbb{E}_{x\\sim P_r,y\\sim P_g}[k(x,y)]\n\\end{aligned}\n\\end{equation}",
+          "numbers": [
+            "2",
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s013",
+      "level": "section",
+      "title": "Results",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "subsection",
+      "title": "Comparison with the Baseline Model",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "We evaluate ReQGAN against PQWGAN in terms of training behavior and generation quality using both quantitative metrics and qualitative comparisons.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s014_p002",
+          "text": "Training stability and qualitative comparison. We conduct a controlled comparison on the MNIST single-class subset of digit 0. Figure [ref:fig:visual] provides representative visual comparisons between real samples and generated samples (including perturbed variants), together with their corresponding average FFT spectra before and after the Edge-to-RGB completion. Overall, ReQGAN produces cleaner digit structures and backgrounds, while PQWGAN is more prone to unstable artifacts during optimization. In addition, we monitor the Wasserstein objective during training and observe that ReQGAN converges more smoothly, whereas PQWGAN exhibits larger fluctuations.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "We conduct a controlled comparison on the MNIST single-class subset of digit 0."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p003",
+          "text": "Performance across MNIST digit classes. We further compare the two methods across all MNIST digit classes (0--9). Each class is trained independently, and the generated samples are evaluated using FID and KID. Figure [ref:fig:digit] shows qualitative results across classes, where ReQGAN generally yields clearer contours and fewer background artifacts. Table [ref:tab:mnist_vertical] reports class-wise FID/KID scores, showing that ReQGAN achieves lower FID and KID on most digit classes, indicating improved robustness across categories.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "We further compare the two methods across all MNIST digit classes (0--9)."
+            },
+            {
+              "value": "-9",
+              "context": "We further compare the two methods across all MNIST digit classes (0--9)."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s014_t001",
+          "caption": "Class-wise comparison on MNIST (digits 0--9). Lower is better for both FID and KID. The best result in each row is highlighted in bold.",
+          "label": "tab:mnist_vertical",
+          "raw_latex": "\\begin{table}[!htbp]\n\\renewcommand\\arraystretch{1.05}\n\\centering\n\\scriptsize\n\\begin{tabular}{c|cc|cc}\n\\toprule\n& \\multicolumn{2}{c|}{PQWGAN} & \\multicolumn{2}{c}{ReQGAN (ours)} \\\\\n\\cmidrule(lr){2-3} \\cmidrule(lr){4-5}\n& FID$\\downarrow$ & KID$\\downarrow$ & FID$\\downarrow$ & KID$\\downarrow$ \\\\\n\\midrule\nDigit 0 & 89.46 $\\pm$ 0.35 & 0.1931 $\\pm$ 0.0039 & \\textbf{45.53} $\\pm$ 0.11 & \\textbf{0.0436} $\\pm$ 0.0023 \\\\\nDigit 1 & 42.11 $\\pm$ 0.11 & 0.0834 $\\pm$ 0.0006 & \\textbf{12.54} $\\pm$ 0.11 & \\textbf{0.0092} $\\pm$ 0.0010 \\\\\nDigit 2 & 79.88 $\\pm$ 0.09 & 0.1347 $\\pm$ 0.0047 & \\textbf{44.25} $\\pm$ 0.07 & \\textbf{0.0241} $\\pm$ 0.0019 \\\\\nDigit 3 & 73.02 $\\pm$ 0.09 & 0.1361 $\\pm$ 0.0031 & \\textbf{40.27} $\\pm$ 0.07 & \\textbf{0.0259} $\\pm$ 0.0011 \\\\\nDigit 4 & 68.44 $\\pm$ 0.12 & 0.1237 $\\pm$ 0.0022 & \\textbf{32.83} $\\pm$ 0.07 & \\textbf{0.0187} $\\pm$ 0.0002 \\\\\nDigit 5 & 67.82 $\\pm$ 0.08 & 0.0994 $\\pm$ 0.0037 & \\textbf{37.54} $\\pm$ 0.30 & \\textbf{0.0203} $\\pm$ 0.0011 \\\\\nDigit 6 & 68.54 $\\pm$ 0.06 & 0.1376 $\\pm$ 0.0034 & \\textbf{30.82} $\\pm$ 0.12 & \\textbf{0.0204} $\\pm$ 0.0006 \\\\\nDigit 7 & 57.10 $\\pm$ 0.10 & 0.0931 $\\pm$ 0.0026 & \\textbf{27.49} $\\pm$ 0.29 & \\textbf{0.0240} $\\pm$ 0.0025 \\\\\nDigit 8 & 87.81 $\\pm$ 0.16 & 0.1932 $\\pm$ 0.0077 & \\textbf{33.93} $\\pm$ 0.29 & \\textbf{0.0192} $\\pm$ 0.0028 \\\\\nDigit 9 & 67.81 $\\pm$ 0.03 & 0.1370 $\\pm$ 0.0031 & \\textbf{36.25} $\\pm$ 0.09 & \\textbf{0.0277} $\\pm$ 0.0016 \\\\\n\\bottomrule\n\\end{tabular}\n\\caption{Class-wise comparison on MNIST (digits 0--9). Lower is better for both FID and KID. The best result in each row is highlighted in bold.}\n\\label{tab:mnist_vertical}\n\\end{table}",
+          "table_text": "caption: Class-wise comparison on MNIST (digits 0--9). Lower is better for both FID and KID. The best result in each row is highlighted in bold.\nPQWGAN | ReQGAN (ours)\n(lr) 2-3 (lr) 4-5 | FID | KID | FID | KID\nDigit 0 | 89.46 0.35 | 0.1931 0.0039 | 45.53 0.11 | 0.0436 0.0023\nDigit 1 | 42.11 0.11 | 0.0834 0.0006 | 12.54 0.11 | 0.0092 0.0010\nDigit 2 | 79.88 0.09 | 0.1347 0.0047 | 44.25 0.07 | 0.0241 0.0019\nDigit 3 | 73.02 0.09 | 0.1361 0.0031 | 40.27 0.07 | 0.0259 0.0011\nDigit 4 | 68.44 0.12 | 0.1237 0.0022 | 32.83 0.07 | 0.0187 0.0002\nDigit 5 | 67.82 0.08 | 0.0994 0.0037 | 37.54 0.30 | 0.0203 0.0011\nDigit 6 | 68.54 0.06 | 0.1376 0.0034 | 30.82 0.12 | 0.0204 0.0006\nDigit 7 | 57.10 0.10 | 0.0931 0.0026 | 27.49 0.29 | 0.0240 0.0025\nDigit 8 | 87.81 0.16 | 0.1932 0.0077 | 33.93 0.29 | 0.0192 0.0028\nDigit 9 | 67.81 0.03 | 0.1370 0.0031 | 36.25 0.09 | 0.0277 0.0016",
+          "rows": [
+            [
+              "PQWGAN",
+              "ReQGAN (ours)"
+            ],
+            [
+              "(lr) 2-3 (lr) 4-5",
+              "FID",
+              "KID",
+              "FID",
+              "KID"
+            ],
+            [
+              "Digit 0",
+              "89.46 0.35",
+              "0.1931 0.0039",
+              "45.53 0.11",
+              "0.0436 0.0023"
+            ],
+            [
+              "Digit 1",
+              "42.11 0.11",
+              "0.0834 0.0006",
+              "12.54 0.11",
+              "0.0092 0.0010"
+            ],
+            [
+              "Digit 2",
+              "79.88 0.09",
+              "0.1347 0.0047",
+              "44.25 0.07",
+              "0.0241 0.0019"
+            ],
+            [
+              "Digit 3",
+              "73.02 0.09",
+              "0.1361 0.0031",
+              "40.27 0.07",
+              "0.0259 0.0011"
+            ],
+            [
+              "Digit 4",
+              "68.44 0.12",
+              "0.1237 0.0022",
+              "32.83 0.07",
+              "0.0187 0.0002"
+            ],
+            [
+              "Digit 5",
+              "67.82 0.08",
+              "0.0994 0.0037",
+              "37.54 0.30",
+              "0.0203 0.0011"
+            ],
+            [
+              "Digit 6",
+              "68.54 0.06",
+              "0.1376 0.0034",
+              "30.82 0.12",
+              "0.0204 0.0006"
+            ],
+            [
+              "Digit 7",
+              "57.10 0.10",
+              "0.0931 0.0026",
+              "27.49 0.29",
+              "0.0240 0.0025"
+            ],
+            [
+              "Digit 8",
+              "87.81 0.16",
+              "0.1932 0.0077",
+              "33.93 0.29",
+              "0.0192 0.0028"
+            ],
+            [
+              "Digit 9",
+              "67.81 0.03",
+              "0.1370 0.0031",
+              "36.25 0.09",
+              "0.0277 0.0016"
+            ]
+          ],
+          "numbers": [
+            "1.05",
+            "2",
+            "2",
+            "2",
+            "-3",
+            "4",
+            "-5",
+            "0",
+            "89.46",
+            "0.35",
+            "0.1931",
+            "0.0039",
+            "45.53",
+            "0.11",
+            "0.0436",
+            "0.0023",
+            "1",
+            "42.11",
+            "0.11",
+            "0.0834",
+            "0.0006",
+            "12.54",
+            "0.11",
+            "0.0092",
+            "0.0010",
+            "2",
+            "79.88",
+            "0.09",
+            "0.1347",
+            "0.0047",
+            "44.25",
+            "0.07",
+            "0.0241",
+            "0.0019",
+            "3",
+            "73.02",
+            "0.09",
+            "0.1361",
+            "0.0031",
+            "40.27",
+            "0.07",
+            "0.0259",
+            "0.0011",
+            "4",
+            "68.44",
+            "0.12",
+            "0.1237",
+            "0.0022",
+            "32.83",
+            "0.07",
+            "0.0187",
+            "0.0002",
+            "5",
+            "67.82",
+            "0.08",
+            "0.0994",
+            "0.0037",
+            "37.54",
+            "0.30",
+            "0.0203",
+            "0.0011",
+            "6",
+            "68.54",
+            "0.06",
+            "0.1376",
+            "0.0034",
+            "30.82",
+            "0.12",
+            "0.0204",
+            "0.0006",
+            "7",
+            "57.10",
+            "0.10",
+            "0.0931",
+            "0.0026",
+            "27.49",
+            "0.29",
+            "0.0240",
+            "0.0025",
+            "8",
+            "87.81",
+            "0.16",
+            "0.1932",
+            "0.0077",
+            "33.93",
+            "0.29",
+            "0.0192",
+            "0.0028",
+            "9",
+            "67.81",
+            "0.03",
+            "0.1370",
+            "0.0031",
+            "36.25",
+            "0.09",
+            "0.0277",
+            "0.0016",
+            "0",
+            "-9"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "subsection",
+      "title": "Ablation Experiments of ReQGAN",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "To assess the contribution of each component in ReQGAN, we conduct ablation studies under a single-class MNIST setting. For each ablation group, the digit class is fixed across variants to ensure a fair comparison.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s015_p002",
+          "text": "Noise injection in the quantum circuit. We study the impact of the learned noise injection mechanism on the MNIST single-class subset of digit 2. When the learned noise injection is removed and replaced by i.i.d.\\ noise sampled from U(0,1) or N (0,1) , generation quality degrades substantially. Table [ref:tab:ablation_noise_injection] reports the quantitative results, and Figure [ref:fig:tab2] shows qualitative comparisons. The learned noise injection provides effective regularization and improves both stability and visual fidelity.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "We study the impact of the learned noise injection mechanism on the MNIST single-class subset of digit 2."
+            },
+            {
+              "value": "0,1",
+              "context": "When the learned noise injection is removed and replaced by i.i.d.\\ noise sampled from U(0,1) or N (0,1) , generation quality degrades substantially."
+            },
+            {
+              "value": "0,1",
+              "context": "When the learned noise injection is removed and replaced by i.i.d.\\ noise sampled from U(0,1) or N (0,1) , generation quality degrades substantially."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p003",
+          "text": "Probability-to-intensity mapping. We evaluate whether the probability-to-intensity mapping affects generation quality on the MNIST single-class subset of digit 7. We compare the proposed intensity calibration mapping in ReQGAN against a direct max-normalization baseline (``/max'' mapping). Table [ref:tab:ablation_mapping_reQgan] shows that the proposed mapping improves FID/KID and yields more appropriate brightness/contrast statistics. Figure [ref:fig:tab3] provides qualitative comparisons: the baseline mapping tends to produce samples with lower brightness and insufficient contrast, while ReQGAN produces cleaner backgrounds and more visually consistent digits.",
+          "numbers": [
+            {
+              "value": "7",
+              "context": "We evaluate whether the probability-to-intensity mapping affects generation quality on the MNIST single-class subset of digit 7."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p004",
+          "text": "Ablation of individual intensity calibration submodules. We analyze the roles of the submodules within the intensity calibration module on the MNIST single-class subset of digit 6. We remove four submodules individually and report the quantitative results in Table [ref:tab:ablation_revgan_left_breaks], with qualitative comparisons in Figure [ref:fig:tab4]. Removing temperature-based smoothing yields overly peaked probability patterns and increases discrete noise in pixel space. Removing deviation-driven intensity modeling makes it harder to suppress background activity, resulting in fragmented contours. Without contrast normalization, overall brightness becomes less consistent across samples, although degradation is moderate. Removing affine correction causes the most severe degradation, introducing global brightness bias and reduced contrast. Overall, all submodules contribute positively, and affine correction is particularly important for stable and high-fidelity generation.",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "We analyze the roles of the submodules within the intensity calibration module on the MNIST single-class subset of digit 6."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s015_t001",
+          "caption": "Ablation on the noise injection mechanism in the quantum circuit (MNIST digit 2). Lower is better for both FID and KID.",
+          "label": "tab:ablation_noise_injection",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\renewcommand\\arraystretch{1.05}\n\\footnotesize\n\\setlength{\\tabcolsep}{3.5pt}\n\\begin{tabular}{c|ccc}\n\\toprule\n& \\multicolumn{2}{c|}{w/o learned noise injection} & ReQGAN (ours) \\\\\n\\cmidrule(lr){2-3}\\cmidrule(lr){4-4}\n& \\begin{tabular}[c]{@{}c@{}}Uniform\\\\ $U(0,1)$\\end{tabular}\n& \\begin{tabular}[c]{@{}c@{}}Gaussian\\\\ $\\mathcal{N}(0,1)$\\end{tabular}\n& \\begin{tabular}[c]{@{}c@{}}Learned\\\\ noise injection\\end{tabular} \\\\\n\\midrule\nFID$\\downarrow$ & 62.23 $\\pm$ 0.09 & 78.39 $\\pm$ 0.80 & 44.25 $\\pm$ 0.07 \\\\\nKID$\\downarrow$ & 0.0662 $\\pm$ 0.0027 & 0.1397 $\\pm$ 0.0036 & 0.0241 $\\pm$ 0.0019 \\\\\n\\bottomrule\n\\end{tabular}\n\\caption{Ablation on the noise injection mechanism in the quantum circuit (MNIST digit 2). Lower is better for both FID and KID.}\n\\label{tab:ablation_noise_injection}\n\\end{table}",
+          "table_text": "caption: Ablation on the noise injection mechanism in the quantum circuit (MNIST digit 2). Lower is better for both FID and KID.\nw/o learned noise injection | ReQGAN (ours)\n(lr) 2-3 (lr) 4-4 | tabular [c] @ c@ Uniform\nU(0,1)",
+          "rows": [
+            [
+              "w/o learned noise injection",
+              "ReQGAN (ours)"
+            ],
+            [
+              "(lr) 2-3 (lr) 4-4",
+              "tabular [c] @ c@ Uniform"
+            ],
+            [
+              "U(0,1)"
+            ]
+          ],
+          "numbers": [
+            "1.05",
+            "3.5",
+            "2",
+            "2",
+            "-3",
+            "4",
+            "-4",
+            "0,1",
+            "0,1",
+            "62.23",
+            "0.09",
+            "78.39",
+            "0.80",
+            "44.25",
+            "0.07",
+            "0.0662",
+            "0.0027",
+            "0.1397",
+            "0.0036",
+            "0.0241",
+            "0.0019",
+            "2"
+          ]
+        },
+        {
+          "table_id": "s015_t002",
+          "caption": "Ablation on the probability-to-intensity mapping strategy (MNIST digit 7). The baseline rescales the circuit output by its maximum value (``/max'' mapping), while ReQGAN uses the proposed intensity calibration. Lower is better for FID/KID; higher is better for brightness and contrast.",
+          "label": "tab:ablation_mapping_reQgan",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\renewcommand\\arraystretch{1.05}\n\\footnotesize\n\\setlength{\\tabcolsep}{2pt}\n\\begin{tabular}{c|cc}\n\\toprule\n& Baseline mapping & ReQGAN (ours) \\\\\n\\midrule\nFID$\\downarrow$ & 38.78 $\\pm$ 0.12 & 27.49 $\\pm$ 0.29 \\\\\nKID$\\downarrow$ & 0.0272 $\\pm$ 0.0021 & 0.0240 $\\pm$ 0.0025 \\\\\nAvg Brightness$\\uparrow$ & 29.6261 $\\pm$ 2.6922 & 31.7062 $\\pm$ 9.3662 \\\\\nRMS Contrast$\\uparrow$ & 43.8794 $\\pm$ 4.0255 & 61.4014 $\\pm$ 8.0891 \\\\\n\\bottomrule\n\\end{tabular}\n\\caption{Ablation on the probability-to-intensity mapping strategy (MNIST digit 7). The baseline rescales the circuit output by its maximum value (``/max'' mapping), while ReQGAN uses the proposed intensity calibration. Lower is better for FID/KID; higher is better for brightness and contrast.}\n\\label{tab:ablation_mapping_reQgan}\n\\end{table}",
+          "table_text": "caption: Ablation on the probability-to-intensity mapping strategy (MNIST digit 7). The baseline rescales the circuit output by its maximum value (``/max'' mapping), while ReQGAN uses the proposed intensity calibration. Lower is better for FID/KID; higher is better for brightness and contrast.\nBaseline mapping | ReQGAN (ours)\nFID | 38.78 0.12 | 27.49 0.29\nKID | 0.0272 0.0021 | 0.0240 0.0025\nAvg Brightness | 29.6261 2.6922 | 31.7062 9.3662\nRMS Contrast | 43.8794 4.0255 | 61.4014 8.0891",
+          "rows": [
+            [
+              "Baseline mapping",
+              "ReQGAN (ours)"
+            ],
+            [
+              "FID",
+              "38.78 0.12",
+              "27.49 0.29"
+            ],
+            [
+              "KID",
+              "0.0272 0.0021",
+              "0.0240 0.0025"
+            ],
+            [
+              "Avg Brightness",
+              "29.6261 2.6922",
+              "31.7062 9.3662"
+            ],
+            [
+              "RMS Contrast",
+              "43.8794 4.0255",
+              "61.4014 8.0891"
+            ]
+          ],
+          "numbers": [
+            "1.05",
+            "2",
+            "38.78",
+            "0.12",
+            "27.49",
+            "0.29",
+            "0.0272",
+            "0.0021",
+            "0.0240",
+            "0.0025",
+            "29.6261",
+            "2.6922",
+            "31.7062",
+            "9.3662",
+            "43.8794",
+            "4.0255",
+            "61.4014",
+            "8.0891",
+            "7"
+          ]
+        },
+        {
+          "table_id": "s015_t003",
+          "caption": "Class-wise FID and KID scores of ReQGAN on FashionMNIST. Lower is better for both FID and KID.",
+          "label": "tab:fashion_reqgan_A",
+          "raw_latex": "\\begin{table*}[!h]\n\\centering\n\\renewcommand\\arraystretch{1}\n\\small\n\\setlength{\\tabcolsep}{2pt}\n\\resizebox{1\\textwidth}{!}{\n\\begin{tabular}{l|cccccccccc}\n\\toprule\n& class 0 & class 1 & class 2 & class 3 & class 4 & class 5 & class 6 & class 7 & class 8 & class 9 \\\\\n\\midrule\nFID$\\downarrow$ & 52.21 $\\pm$ 0.36 & 37.15 $\\pm$ 0.08 & 54.92 $\\pm$ 0.67 & 48.97 $\\pm$ 0.28 & 45.21 $\\pm$ 0.27 & 82.81 $\\pm$ 0.34 & 63.33 $\\pm$ 0.67 & 51.93 $\\pm$ 0.38 & 73.67 $\\pm$ 0.79 & 62.69 $\\pm$ 0.02 \\\\\nKID$\\downarrow$ & 0.1415 $\\pm$ 0.0027 & 0.0973 $\\pm$ 0.0040 & 0.1242 $\\pm$ 0.0038 & 0.1027 $\\pm$ 0.0028 & 0.0868 $\\pm$ 0.0004 & 0.2125 $\\pm$ 0.0041 & 0.1643 $\\pm$ 0.0105 & 0.1653 $\\pm$ 0.0034 & 0.1427 $\\pm$ 0.0028 & 0.1587 $\\pm$ 0.0083 \\\\\n\\bottomrule\n\\end{tabular}\n}\n\\caption{Class-wise FID and KID scores of ReQGAN on FashionMNIST. Lower is better for both FID and KID.}\n\\label{tab:fashion_reqgan_A}\n\\end{table*}",
+          "table_text": "caption: Class-wise FID and KID scores of ReQGAN on FashionMNIST. Lower is better for both FID and KID.\nclass 0 | class 1 | class 2 | class 3 | class 4 | class 5 | class 6 | class 7 | class 8 | class 9\nFID | 52.21 0.36 | 37.15 0.08 | 54.92 0.67 | 48.97 0.28 | 45.21 0.27 | 82.81 0.34 | 63.33 0.67 | 51.93 0.38 | 73.67 0.79 | 62.69 0.02\nKID | 0.1415 0.0027 | 0.0973 0.0040 | 0.1242 0.0038 | 0.1027 0.0028 | 0.0868 0.0004 | 0.2125 0.0041 | 0.1643 0.0105 | 0.1653 0.0034 | 0.1427 0.0028 | 0.1587 0.0083",
+          "rows": [
+            [
+              "class 0",
+              "class 1",
+              "class 2",
+              "class 3",
+              "class 4",
+              "class 5",
+              "class 6",
+              "class 7",
+              "class 8",
+              "class 9"
+            ],
+            [
+              "FID",
+              "52.21 0.36",
+              "37.15 0.08",
+              "54.92 0.67",
+              "48.97 0.28",
+              "45.21 0.27",
+              "82.81 0.34",
+              "63.33 0.67",
+              "51.93 0.38",
+              "73.67 0.79",
+              "62.69 0.02"
+            ],
+            [
+              "KID",
+              "0.1415 0.0027",
+              "0.0973 0.0040",
+              "0.1242 0.0038",
+              "0.1027 0.0028",
+              "0.0868 0.0004",
+              "0.2125 0.0041",
+              "0.1643 0.0105",
+              "0.1653 0.0034",
+              "0.1427 0.0028",
+              "0.1587 0.0083"
+            ]
+          ],
+          "numbers": [
+            "1",
+            "2",
+            "1",
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "52.21",
+            "0.36",
+            "37.15",
+            "0.08",
+            "54.92",
+            "0.67",
+            "48.97",
+            "0.28",
+            "45.21",
+            "0.27",
+            "82.81",
+            "0.34",
+            "63.33",
+            "0.67",
+            "51.93",
+            "0.38",
+            "73.67",
+            "0.79",
+            "62.69",
+            "0.02",
+            "0.1415",
+            "0.0027",
+            "0.0973",
+            "0.0040",
+            "0.1242",
+            "0.0038",
+            "0.1027",
+            "0.0028",
+            "0.0868",
+            "0.0004",
+            "0.2125",
+            "0.0041",
+            "0.1643",
+            "0.0105",
+            "0.1653",
+            "0.0034",
+            "0.1427",
+            "0.0028",
+            "0.1587",
+            "0.0083"
+          ]
+        },
+        {
+          "table_id": "s015_t004",
+          "caption": "Ablation study on submodules of the intensity calibration module in ReQGAN (MNIST digit 6). Lower is better for both FID and KID.",
+          "label": "tab:ablation_revgan_left_breaks",
+          "raw_latex": "\\begin{table}[!htbp]\n\\centering\n\\renewcommand\\arraystretch{1.05}\n\\scriptsize\n\\setlength{\\tabcolsep}{4pt}\n\\begin{tabular}{p{0.54\\linewidth}|cc}\n\\toprule\nMethod & FID$\\downarrow$ & KID$\\downarrow$ \\\\\n\\midrule\n\\makecell[l]{ReQGAN w/o Temperature-Based Smoothing} & 33.88 $\\pm$ 0.12 & 0.0219 $\\pm$ 0.0012 \\\\\n\\makecell[l]{ReQGAN w/o Probability Deviation-Driven \\\\ Intensity Modeling} & 33.42 $\\pm$ 0.07 & 0.0223 $\\pm$ 0.0013 \\\\\n\\makecell[l]{ReQGAN w/o Contrast Normalization} & 33.97 $\\pm$ 0.32 & 0.0167 $\\pm$ 0.0008 \\\\\n\\makecell[l]{ReQGAN w/o Affine Correction} & 142.31 $\\pm$ 0.02 & 0.6229 $\\pm$ 0.0056 \\\\\n\\makecell[l]{ReQGAN} & 30.82 $\\pm$ 0.12 & 0.0204 $\\pm$ 0.0006 \\\\\n\\bottomrule\n\\end{tabular}\n\\caption{Ablation study on submodules of the intensity calibration module in ReQGAN (MNIST digit 6). Lower is better for both FID and KID.}\n\\label{tab:ablation_revgan_left_breaks}\n\\end{table}",
+          "table_text": "caption: Ablation study on submodules of the intensity calibration module in ReQGAN (MNIST digit 6). Lower is better for both FID and KID.",
+          "rows": [],
+          "numbers": [
+            "1.05",
+            "4",
+            "0.54",
+            "33.88",
+            "0.12",
+            "0.0219",
+            "0.0012",
+            "33.42",
+            "0.07",
+            "0.0223",
+            "0.0013",
+            "33.97",
+            "0.32",
+            "0.0167",
+            "0.0008",
+            "142.31",
+            "0.02",
+            "0.6229",
+            "0.0056",
+            "30.82",
+            "0.12",
+            "0.0204",
+            "0.0006",
+            "6"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "subsection",
+      "title": "Generalization Performance of ReQGAN",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "To evaluate generalization, we train ReQGAN on FashionMNIST and generate samples across all ten categories (0--9) without changing the architecture or training configuration. Figure [ref:fig:Fashion] shows that ReQGAN produces structurally coherent and visually distinguishable samples across classes. The class-wise quantitative results are reported in Table [ref:tab:fashion_reqgan_A], indicating stable generative performance under a different data distribution.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "To evaluate generalization, we train ReQGAN on FashionMNIST and generate samples across all ten categories (0--9) without changing the architecture or training configuration."
+            },
+            {
+              "value": "-9",
+              "context": "To evaluate generalization, we train ReQGAN on FashionMNIST and generate samples across all ten categories (0--9) without changing the architecture or training configuration."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "This paper studied the bottlenecks that limit end-to-end, pixel-level image synthesis in QGANs under NISQ constraints. We argued that two mismatches are particularly critical: a rigid classical-to-quantum noise interface and the normalization-induced misalignment between quantum outputs and image intensity statistics. To overcome these issues, we presented ReQGAN, which synthesizes a full N=2^D -pixel image from a single PQC by combining a learnable Neural Noise Encoder with a differentiable Intensity Calibration module. Across MNIST-scale benchmarks, ReQGAN enables stable end-to-end adversarial training and effective image synthesis within strict qubit budgets, while ablations confirm that both the Neural Noise Encoder and Intensity Calibration are key to convergence and quality. Looking forward, promising directions include extending calibration to color images and higher resolutions, incorporating shot-noise-aware training for hardware execution, and exploring more expressive yet trainable circuit ans\\\"atze and encoding strategies.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "To overcome these issues, we presented ReQGAN, which synthesizes a full N=2^D -pixel image from a single PQC by combining a learnable Neural Noise Encoder with a differentiable Intensity Calibration module."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s009",
+    "s010",
+    "s011",
+    "s012",
+    "s013",
+    "s014",
+    "s015"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 17,
+    "result_section_count": 7,
+    "paragraph_count": 48,
+    "table_count": 5,
+    "equation_count": 13,
+    "number_mention_count": 69
+  }
+}

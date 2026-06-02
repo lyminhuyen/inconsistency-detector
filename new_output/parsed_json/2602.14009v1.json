@@ -1,0 +1,2410 @@
+{
+  "paper_id": "2602.14009v1",
+  "metadata": {
+    "arxiv_id": "2602.14009v1",
+    "title": "Named Entity Recognition for Payment Data Using NLP",
+    "authors": [
+      "Srikumar Nayak"
+    ],
+    "published": "2026-02-15T06:28:57Z",
+    "updated": "2026-02-15T06:28:57Z",
+    "summary": "Named Entity Recognition (NER) has emerged as a critical component in automating financial transaction processing, particularly in extracting structured information from unstructured payment data. This paper presents a comprehensive analysis of state-of-the-art NER algorithms specifically designed for payment data extraction, including Conditional Random Fields (CRF), Bidirectional Long Short-Term Memory with CRF (BiLSTM-CRF), and transformer-based models such as BERT and FinBERT. We conduct extensive experiments on a dataset of 50,000 annotated payment transactions across multiple payment formats including SWIFT MT103, ISO 20022, and domestic payment systems. Our experimental results demonstrate that fine-tuned BERT models achieve an F1-score of 94.2% for entity extraction, outperforming traditional CRF-based approaches by 12.8 percentage points. Furthermore, we introduce PaymentBERT, a novel hybrid architecture combining domain-specific financial embeddings with contextual representations, achieving state-of-the-art performance with 95.7% F1-score while maintaining real-time processing capabilities. We provide detailed analysis of cross-format generalization, ablation studies, and deployment considerations. This research provides practical insights for financial institutions implementing automated sanctions screening, anti-money laundering (AML) compliance, and payment processing systems.",
+    "categories": [
+      "cs.CL",
+      "cs.AI",
+      "cs.LG"
+    ],
+    "primary_category": "cs.CL",
+    "pdf_url": "https://arxiv.org/pdf/2602.14009v1",
+    "abs_url": "https://arxiv.org/abs/2602.14009v1",
+    "source_url": "https://arxiv.org/e-print/2602.14009",
+    "matched_query": "cat:cs.CL AND all:\"F1\" AND all:\"ablation study\"",
+    "candidate_score": 10,
+    "matched_keywords": [
+      "ablation",
+      "experiments",
+      "f1",
+      "percentage_pattern",
+      "results"
+    ]
+  },
+  "source_archive": "paper_collection/source/2602.14009v1.tar.gz",
+  "main_tex": "ner_payment_paper_final.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "subsection",
+      "title": "Background and Motivation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "The global financial system processes billions of payment transactions daily, generating massive volumes of unstructured and semi-structured textual data. According to SWIFT, over 11 billion financial messages were exchanged through their network in 2023 alone. Extracting meaningful entities such as beneficiary names, sender information, financial institutions, account numbers, and transaction purposes from this data is essential for regulatory compliance, fraud detection, and operational efficiency. Named Entity Recognition (NER), a fundamental task in Natural Language Processing (NLP), has become increasingly critical in automating these extraction processes.",
+          "numbers": [
+            {
+              "value": "11",
+              "context": "According to SWIFT, over 11 billion financial messages were exchanged through their network in 2023 alone."
+            },
+            {
+              "value": "2023",
+              "context": "According to SWIFT, over 11 billion financial messages were exchanged through their network in 2023 alone."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p002",
+          "text": "Traditional rule-based approaches to entity extraction in payment systems suffer from several significant limitations. Payment data exhibits high variability in format, with messages conforming to different standards (SWIFT, ISO 20022, regional formats) while still containing substantial free-text content. Language mixing is common, with multilingual text appearing within single transactions—for example, a payment from Germany to Spain might contain German beneficiary information, Spanish remittance details, and English banking instructions. The extensive use of abbreviations (e.g., ``BNFCRY'' for beneficiary, ``MSG'' for message) and non-standard naming conventions further complicates extraction. Manual rule engineering for each payment type and regional variation is labor-intensive, error-prone, and difficult to maintain as formats evolve and new standards emerge.",
+          "numbers": [
+            {
+              "value": "20022",
+              "context": "Payment data exhibits high variability in format, with messages conforming to different standards (SWIFT, ISO 20022, regional formats) while still containing substantial free-text content."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p003",
+          "text": "Machine learning-based NER offers a promising alternative by learning patterns directly from annotated data. These approaches can adapt to new formats with relatively modest retraining, handle linguistic variations more robustly than rigid rules, and improve continuously as more data becomes available. However, successful application to payment data requires addressing domain-specific challenges that distinguish financial messages from the news articles and Wikipedia text typically used to train NER models.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "Problem Statement and Challenges",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "This research addresses three key challenges in applying NER to payment data extraction:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "Domain Specificity: Payment messages contain specialized terminology and formatting conventions that general-purpose NER models fail to capture effectively. For example, SWIFT field tags like ``:50K:'' (ordering customer) or ``:59:'' (beneficiary) provide structural cues that generic models ignore. Financial entities follow specific patterns—IBANs have check digits and country codes, BIC codes have standardized formats, amounts include currency codes—that can significantly improve extraction accuracy if properly modeled.",
+          "numbers": [
+            {
+              "value": "50",
+              "context": "For example, SWIFT field tags like ``:50K:'' (ordering customer) or ``:59:'' (beneficiary) provide structural cues that generic models ignore."
+            },
+            {
+              "value": "59",
+              "context": "For example, SWIFT field tags like ``:50K:'' (ordering customer) or ``:59:'' (beneficiary) provide structural cues that generic models ignore."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p003",
+          "text": "Accuracy Requirements: Financial regulations such as the Bank Secrecy Act (BSA), EU Payment Services Directive (PSD2), and various sanctions regimes (OFAC, UN, EU) impose strict accuracy requirements on entity extraction systems. False negatives in sanctions screening can result in substantial fines (up to millions of dollars per violation) and reputational damage. False positives, while less severe, generate costly manual review work and can delay legitimate transactions. Production systems must achieve very high precision and recall simultaneously.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p004",
+          "text": "Performance Constraints: Real-time processing constraints in production payment systems demand models that balance accuracy with computational efficiency. High-volume payment processors may handle tens of thousands of transactions per minute during peak periods. Excessive latency can create bottlenecks in the payment pipeline, delaying funds availability and potentially causing compliance issues. The system must process messages fast enough to maintain throughput while preserving accuracy.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Research Contributions",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "The primary contributions of this paper include:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "Comprehensive Benchmark: We provide a systematic evaluation of classical machine learning approaches (CRF with domain features) and deep learning methods (BiLSTM-CRF, BERT variants) on payment data, establishing performance benchmarks across multiple metrics including precision, recall, F1-score, processing latency, and cross-format generalization.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p003",
+          "text": "Specialized Dataset: We introduce a carefully curated dataset of 50,000 annotated payment messages covering multiple formats (SWIFT MT103, ISO 20022, domestic systems), with realistic complexity including multilingual content (23\\% of messages), abbreviations (15\\%), and nested entities (8\\%). The dataset includes detailed annotation guidelines and inter-annotator agreement analysis.",
+          "numbers": [
+            {
+              "value": "50,000",
+              "context": "Specialized Dataset: We introduce a carefully curated dataset of 50,000 annotated payment messages covering multiple formats (SWIFT MT103, ISO 20022, domestic systems), with realistic complexity including multilingual content (23\\% of messages), abbreviations (15\\%), and nested entities (8\\%)."
+            },
+            {
+              "value": "03",
+              "context": "Specialized Dataset: We introduce a carefully curated dataset of 50,000 annotated payment messages covering multiple formats (SWIFT MT103, ISO 20022, domestic systems), with realistic complexity including multilingual content (23\\% of messages), abbreviations (15\\%), and nested entities (8\\%)."
+            },
+            {
+              "value": "20022",
+              "context": "Specialized Dataset: We introduce a carefully curated dataset of 50,000 annotated payment messages covering multiple formats (SWIFT MT103, ISO 20022, domestic systems), with realistic complexity including multilingual content (23\\% of messages), abbreviations (15\\%), and nested entities (8\\%)."
+            },
+            {
+              "value": "23",
+              "context": "Specialized Dataset: We introduce a carefully curated dataset of 50,000 annotated payment messages covering multiple formats (SWIFT MT103, ISO 20022, domestic systems), with realistic complexity including multilingual content (23\\% of messages), abbreviations (15\\%), and nested entities (8\\%)."
+            },
+            {
+              "value": "15",
+              "context": "Specialized Dataset: We introduce a carefully curated dataset of 50,000 annotated payment messages covering multiple formats (SWIFT MT103, ISO 20022, domestic systems), with realistic complexity including multilingual content (23\\% of messages), abbreviations (15\\%), and nested entities (8\\%)."
+            },
+            {
+              "value": "8",
+              "context": "Specialized Dataset: We introduce a carefully curated dataset of 50,000 annotated payment messages covering multiple formats (SWIFT MT103, ISO 20022, domestic systems), with realistic complexity including multilingual content (23\\% of messages), abbreviations (15\\%), and nested entities (8\\%)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p004",
+          "text": "PaymentBERT Architecture: We propose PaymentBERT, a novel hybrid architecture that augments BERT with payment-specific embeddings and format features. Unlike pure transfer learning approaches, PaymentBERT explicitly integrates domain knowledge through specialized embedding spaces and format-aware features, achieving 95.7\\% F1-score—a 1.5 percentage point improvement over FinBERT.",
+          "numbers": [
+            {
+              "value": "95.7",
+              "context": "Unlike pure transfer learning approaches, PaymentBERT explicitly integrates domain knowledge through specialized embedding spaces and format-aware features, achieving 95.7\\% F1-score—a 1.5 percentage point improvement over FinBERT."
+            },
+            {
+              "value": "1.5 percent",
+              "context": "Unlike pure transfer learning approaches, PaymentBERT explicitly integrates domain knowledge through specialized embedding spaces and format-aware features, achieving 95.7\\% F1-score—a 1.5 percentage point improvement over FinBERT."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p005",
+          "text": "Deployment Analysis: We provide detailed analysis of production deployment considerations, including optimization techniques (knowledge distillation, quantization, batching), infrastructure requirements (CPU vs GPU), and cost-accuracy trade-offs. This practical guidance helps practitioners implement NER systems that meet both accuracy and performance requirements.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p006",
+          "text": "Error Analysis and Ablation Studies: We conduct thorough error analysis identifying common failure modes (boundary errors, nested entities, abbreviation handling) and ablation studies demonstrating the contribution of each architectural component. These insights guide future research and inform feature engineering efforts.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Paper Organization",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "The remainder of this paper is organized as follows. Section 2 reviews related work in NER, financial text processing, and domain adaptation. Section 3 presents our methodology, describing the problem formulation, baseline approaches, and the PaymentBERT architecture in detail. Section 4 details the experimental setup including dataset construction, evaluation metrics, and baseline systems. Section 5 presents comprehensive results covering overall performance, per-entity analysis, cross-format generalization, ablation studies, and deployment considerations. Section 6 discusses implications, limitations, and future directions. Section 7 concludes the paper.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Section 2 reviews related work in NER, financial text processing, and domain adaptation."
+            },
+            {
+              "value": "3",
+              "context": "Section 3 presents our methodology, describing the problem formulation, baseline approaches, and the PaymentBERT architecture in detail."
+            },
+            {
+              "value": "4",
+              "context": "Section 4 details the experimental setup including dataset construction, evaluation metrics, and baseline systems."
+            },
+            {
+              "value": "5",
+              "context": "Section 5 presents comprehensive results covering overall performance, per-entity analysis, cross-format generalization, ablation studies, and deployment considerations."
+            },
+            {
+              "value": "6",
+              "context": "Section 6 discusses implications, limitations, and future directions."
+            },
+            {
+              "value": "7",
+              "context": "Section 7 concludes the paper."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "section",
+      "title": "Related Work",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Evolution of Named Entity Recognition",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "Named Entity Recognition has evolved significantly since its introduction at the Message Understanding Conference (MUC-6) in 1996. Early approaches relied primarily on handcrafted rules and gazetteers—manually curated lists of entity names. While these methods achieved reasonable performance on well-defined domains, they required substantial human expertise and struggled with ambiguity and novel entity mentions.",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "Named Entity Recognition has evolved significantly since its introduction at the Message Understanding Conference (MUC-6) in 1996."
+            },
+            {
+              "value": "1996",
+              "context": "Named Entity Recognition has evolved significantly since its introduction at the Message Understanding Conference (MUC-6) in 1996."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "The shift toward statistical approaches began with Hidden Markov Models (HMMs) and Maximum Entropy models. These probabilistic models learned to recognize entity patterns from labeled training data, reducing the need for manual rule engineering. However, they suffered from the label bias problem—the tendency to prefer paths with fewer states—which limited their effectiveness on sequence labeling tasks.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "The introduction of Conditional Random Fields (CRFs) by Lafferty et al. marked a major advancement. CRFs model the conditional probability of label sequences given observation sequences, explicitly avoiding label bias while maintaining computational tractability through dynamic programming. McCallum and Li demonstrated that CRFs with carefully engineered features could achieve state-of-the-art performance on entity recognition tasks. Typical features included orthographic patterns (capitalization, presence of digits, special characters), morphological features (prefixes, suffixes, word shapes), contextual features (surrounding words, POS tags, syntactic chunks), lexicon features (gazetteer matches, word clusters, distributional similarity), and domain features (regular expressions for emails, URLs, phone numbers).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p004",
+          "text": "Despite their success, CRF-based systems required extensive feature engineering, with performance heavily dependent on domain expertise and careful tuning.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Deep Learning for NER",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "The deep learning revolution transformed NER research by enabling automatic feature learning. Collobert et al. showed that neural networks with word embeddings could learn effective representations without manual feature engineering, achieving competitive results with significantly less human effort.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "A key innovation was character-level modeling. Ma and Hovy demonstrated that character-level CNNs or RNNs could capture morphological information, handling out-of-vocabulary words and languages with rich morphology more effectively than word-level models alone. This proved particularly valuable for financial text with its extensive abbreviations.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p003",
+          "text": "Huang et al. introduced the BiLSTM-CRF architecture, which became the standard neural baseline for NER. This model combines bidirectional LSTM (processes sequences in both directions, capturing contextual information from past and future tokens) with a CRF layer (models dependencies between adjacent labels, ensuring predictions satisfy constraints). This architecture achieved robust performance across multiple NER benchmarks (CoNLL-2003, OntoNotes) while maintaining reasonable computational requirements.",
+          "numbers": [
+            {
+              "value": "2003",
+              "context": "This architecture achieved robust performance across multiple NER benchmarks (CoNLL-2003, OntoNotes) while maintaining reasonable computational requirements."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsection",
+      "title": "Transformer-Based Models",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "The introduction of the Transformer architecture and pre-trained language models revolutionized NLP. BERT (Bidirectional Encoder Representations from Transformers) demonstrated that pre-training on large text corpora (3.3B words from Wikipedia and BookCorpus) followed by fine-tuning on specific tasks could achieve substantial performance improvements.",
+          "numbers": [
+            {
+              "value": "3.3",
+              "context": "BERT (Bidirectional Encoder Representations from Transformers) demonstrated that pre-training on large text corpora (3.3B words from Wikipedia and BookCorpus) followed by fine-tuning on specific tasks could achieve substantial performance improvements."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "BERT's architecture uses stacked Transformer encoder layers with multi-head self-attention. Each attention head computes weighted combinations of all input tokens, enabling the model to capture long-range dependencies more effectively than recurrent architectures. Pre-training uses two objectives: masked language modeling (predicting randomly masked tokens) and next sentence prediction (predicting whether two sentences are consecutive).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p003",
+          "text": "For NER, BERT's bidirectional context encoding proved particularly effective. Li et al. showed that BERT-based models outperformed BiLSTM-CRF on standard NER benchmarks by 2-4 F1 points. The model's WordPiece tokenization handles out-of-vocabulary words by decomposing them into subword units, a critical capability for financial text with its extensive abbreviations and entity name variations.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "showed that BERT-based models outperformed BiLSTM-CRF on standard NER benchmarks by 2-4 F1 points."
+            },
+            {
+              "value": "-4",
+              "context": "showed that BERT-based models outperformed BiLSTM-CRF on standard NER benchmarks by 2-4 F1 points."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p004",
+          "text": "Domain-specific pre-trained models further enhanced performance. FinBERT continued pre-training BERT on financial news and reports, improving downstream task performance by learning financial terminology and contextual patterns. Recent work has explored efficiency improvements including distillation (training smaller models to mimic larger ones), quantization (reducing numerical precision), and sparse attention patterns.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "NER in Financial Text Processing",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "Application of NER to financial text has received increasing attention. Yang et al. applied NER to financial news for stock price prediction, extracting company names, person names, and financial metrics. Loukas et al. developed systems for extracting entities from earnings call transcripts, focusing on financial metrics, company names, and product mentions.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "However, research specifically targeting payment message processing remains limited. Payment data presents unique challenges: structured formats (SWIFT messages follow strict field-based formatting with tags indicating field types), format diversity (multiple payment standards coexist), domain terminology (specialized financial terms require domain knowledge), and multilingual content (international payments frequently mix languages within single messages).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p003",
+          "text": "Chaudhary and Sharma explored rule-based approaches for SWIFT message parsing, achieving reasonable accuracy on clean data but struggling with variations and errors. Chen et al. applied BiLSTM-CRF to extract customer information from payment messages, achieving 87\\% F1-score. However, their approach relied on format-specific features and required retraining for different message types.",
+          "numbers": [
+            {
+              "value": "87",
+              "context": "applied BiLSTM-CRF to extract customer information from payment messages, achieving 87\\% F1-score."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p004",
+          "text": "Our work advances the state-of-the-art by systematically evaluating modern deep learning approaches on payment data, introducing domain adaptation techniques that improve generalization across formats, and providing production deployment guidance.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "section",
+      "title": "Methodology",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "Problem Formulation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "We formulate payment entity extraction as a sequence labeling task. Given an input sequence of tokens X = (x_1, x_2, , x_n) , the objective is to predict a sequence of labels Y = (y_1, y_2, , y_n) , where each y_i L and L represents the label set.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Given an input sequence of tokens X = (x_1, x_2, , x_n) , the objective is to predict a sequence of labels Y = (y_1, y_2, , y_n) , where each y_i L and L represents the label set."
+            },
+            {
+              "value": "2",
+              "context": "Given an input sequence of tokens X = (x_1, x_2, , x_n) , the objective is to predict a sequence of labels Y = (y_1, y_2, , y_n) , where each y_i L and L represents the label set."
+            },
+            {
+              "value": "1",
+              "context": "Given an input sequence of tokens X = (x_1, x_2, , x_n) , the objective is to predict a sequence of labels Y = (y_1, y_2, , y_n) , where each y_i L and L represents the label set."
+            },
+            {
+              "value": "2",
+              "context": "Given an input sequence of tokens X = (x_1, x_2, , x_n) , the objective is to predict a sequence of labels Y = (y_1, y_2, , y_n) , where each y_i L and L represents the label set."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "We adopt the BIO (Begin-Inside-Outside) tagging scheme, extended to include entity types specific to payment data: PERSON\\_NAME (names of individuals involved in the transaction), ORGANIZATION (financial institutions, companies, government entities), ACCOUNT\\_NUMBER (bank account identifiers including IBAN, domestic account numbers, wallet identifiers), LOCATION (geographic information including addresses, cities, states, countries), AMOUNT (transaction amounts with associated currency codes), and PURPOSE (transaction purpose, remittance information, payment reference codes).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p003",
+          "text": "For each entity type E , we introduce labels B - E (beginning of entity), I - E (inside/continuation of entity), and O (outside any entity). This yields a label set of size | L | = 2 6 + 1 = 13 .",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "This yields a label set of size | L | = 2 6 + 1 = 13 ."
+            },
+            {
+              "value": "6",
+              "context": "This yields a label set of size | L | = 2 6 + 1 = 13 ."
+            },
+            {
+              "value": "1",
+              "context": "This yields a label set of size | L | = 2 6 + 1 = 13 ."
+            },
+            {
+              "value": "13",
+              "context": "This yields a label set of size | L | = 2 6 + 1 = 13 ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Baseline Approach: CRF with Domain Features",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "Conditional Random Fields model the conditional probability of label sequences given observations. For a linear-chain CRF:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "where Z(X) is the partition function normalizing the distribution, f_k are feature functions, and _k are learned weights.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "We engineer domain-specific features for payment data including token-level features (capitalization patterns, numeric content, special characters, token length), contextual features (previous/next tokens, token position within field, field type indicators), lexicon features (bank name gazetteer matches, country name list matches, currency code recognition), pattern features (IBAN format validation, SWIFT BIC pattern, account number formats, date/time patterns), and transition features (label bigrams and trigrams to capture sequential dependencies).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p004",
+          "text": "We implement CRF using CRFsuite with L-BFGS optimization. Hyperparameters tuned via 5-fold cross-validation include L2 regularization coefficient (lambda = 0.1), maximum iterations (200), and feature pruning threshold.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "Hyperparameters tuned via 5-fold cross-validation include L2 regularization coefficient (lambda = 0.1), maximum iterations (200), and feature pruning threshold."
+            },
+            {
+              "value": "0.1",
+              "context": "Hyperparameters tuned via 5-fold cross-validation include L2 regularization coefficient (lambda = 0.1), maximum iterations (200), and feature pruning threshold."
+            },
+            {
+              "value": "200",
+              "context": "Hyperparameters tuned via 5-fold cross-validation include L2 regularization coefficient (lambda = 0.1), maximum iterations (200), and feature pruning threshold."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s013_e001",
+          "raw_latex": "\\begin{equation}\nP(Y|X) = \\frac{1}{Z(X)} \\exp\\left(\\sum_{i=1}^{n} \\sum_{k=1}^{K} \\lambda_k f_k(y_{i-1}, y_i, X, i)\\right)\n\\end{equation}",
+          "numbers": [
+            "1",
+            "1",
+            "1",
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s014",
+      "level": "subsection",
+      "title": "BiLSTM-CRF Architecture",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "The BiLSTM-CRF model combines representation learning with structured prediction. The architecture consists of an embedding layer (each token is mapped to a dense vector through concatenation of word embeddings, character-level embeddings, and financial domain embeddings), a BiLSTM layer (processes the sequence in both forward and backward directions), and a CRF layer (models label dependencies).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s014_p002",
+          "text": "We use 2 stacked BiLSTM layers with 256 hidden units each. Dropout (0.5) is applied between layers and gradient clipping (threshold 5.0) prevents exploding gradients. Training minimizes negative log-likelihood using Adam optimizer (learning rate 0.001, batch size 32) with early stopping based on validation F1-score (patience 10 epochs).",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "We use 2 stacked BiLSTM layers with 256 hidden units each."
+            },
+            {
+              "value": "256",
+              "context": "We use 2 stacked BiLSTM layers with 256 hidden units each."
+            },
+            {
+              "value": "0.5",
+              "context": "Dropout (0.5) is applied between layers and gradient clipping (threshold 5.0) prevents exploding gradients."
+            },
+            {
+              "value": "5.0",
+              "context": "Dropout (0.5) is applied between layers and gradient clipping (threshold 5.0) prevents exploding gradients."
+            },
+            {
+              "value": "0.001",
+              "context": "Training minimizes negative log-likelihood using Adam optimizer (learning rate 0.001, batch size 32) with early stopping based on validation F1-score (patience 10 epochs)."
+            },
+            {
+              "value": "32",
+              "context": "Training minimizes negative log-likelihood using Adam optimizer (learning rate 0.001, batch size 32) with early stopping based on validation F1-score (patience 10 epochs)."
+            },
+            {
+              "value": "10",
+              "context": "Training minimizes negative log-likelihood using Adam optimizer (learning rate 0.001, batch size 32) with early stopping based on validation F1-score (patience 10 epochs)."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "subsection",
+      "title": "BERT-Based Models",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "We evaluate three BERT-based approaches:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s015_p002",
+          "text": "BERT-Base Fine-tuning: We fine-tune bert-base-uncased (110M parameters, 12 layers, 768 hidden units) by adding a token classification head. We use learning rate 2e-5, batch size 16, training for 3 epochs with linear learning rate warmup (10\\% of steps) and decay.",
+          "numbers": [
+            {
+              "value": "110",
+              "context": "BERT-Base Fine-tuning: We fine-tune bert-base-uncased (110M parameters, 12 layers, 768 hidden units) by adding a token classification head."
+            },
+            {
+              "value": "12",
+              "context": "BERT-Base Fine-tuning: We fine-tune bert-base-uncased (110M parameters, 12 layers, 768 hidden units) by adding a token classification head."
+            },
+            {
+              "value": "768",
+              "context": "BERT-Base Fine-tuning: We fine-tune bert-base-uncased (110M parameters, 12 layers, 768 hidden units) by adding a token classification head."
+            },
+            {
+              "value": "2",
+              "context": "We use learning rate 2e-5, batch size 16, training for 3 epochs with linear learning rate warmup (10\\% of steps) and decay."
+            },
+            {
+              "value": "5",
+              "context": "We use learning rate 2e-5, batch size 16, training for 3 epochs with linear learning rate warmup (10\\% of steps) and decay."
+            },
+            {
+              "value": "16",
+              "context": "We use learning rate 2e-5, batch size 16, training for 3 epochs with linear learning rate warmup (10\\% of steps) and decay."
+            },
+            {
+              "value": "3",
+              "context": "We use learning rate 2e-5, batch size 16, training for 3 epochs with linear learning rate warmup (10\\% of steps) and decay."
+            },
+            {
+              "value": "10",
+              "context": "We use learning rate 2e-5, batch size 16, training for 3 epochs with linear learning rate warmup (10\\% of steps) and decay."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p003",
+          "text": "FinBERT Adaptation: FinBERT was pre-trained on financial news and reports. We hypothesize that exposure to financial language improves entity recognition in payment messages. Fine-tuning follows the same procedure as BERT-base but initializes from FinBERT weights.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s015_p004",
+          "text": "BERT-CRF Hybrid: We combine BERT representations with CRF decoding, leveraging both BERT's contextual representations and CRF's ability to model label dependencies explicitly.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s015_p005",
+          "text": "We implement custom tokenization preprocessing to handle payment-specific formatting: SWIFT field tags are preserved as single tokens, ISO 20022 XML elements are stripped preserving content, account numbers are split intelligently, and reference codes split on meaningful boundaries.",
+          "numbers": [
+            {
+              "value": "20022 X",
+              "context": "We implement custom tokenization preprocessing to handle payment-specific formatting: SWIFT field tags are preserved as single tokens, ISO 20022 XML elements are stripped preserving content, account numbers are split intelligently, and reference codes split on meaningful boundaries."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "subsection",
+      "title": "PaymentBERT: Proposed Hybrid Architecture",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "We propose PaymentBERT, integrating three information sources: contextual representations from BERT's Transformer layers, domain-specific payment embeddings capturing financial terminology, and explicit format features encoding payment message structure.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s016_p002",
+          "text": "Format features encode field type (ordering customer, beneficiary, remittance info) as one-hot vectors, relative position within field (normalized 0-1), pattern indicators (IBAN, BIC, date, currency code) as binary features, and message type (MT103, pain.001, ACH, SEPA) as embeddings.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Format features encode field type (ordering customer, beneficiary, remittance info) as one-hot vectors, relative position within field (normalized 0-1), pattern indicators (IBAN, BIC, date, currency code) as binary features, and message type (MT103, pain.001, ACH, SEPA) as embeddings."
+            },
+            {
+              "value": "-1",
+              "context": "Format features encode field type (ordering customer, beneficiary, remittance info) as one-hot vectors, relative position within field (normalized 0-1), pattern indicators (IBAN, BIC, date, currency code) as binary features, and message type (MT103, pain.001, ACH, SEPA) as embeddings."
+            },
+            {
+              "value": "03",
+              "context": "Format features encode field type (ordering customer, beneficiary, remittance info) as one-hot vectors, relative position within field (normalized 0-1), pattern indicators (IBAN, BIC, date, currency code) as binary features, and message type (MT103, pain.001, ACH, SEPA) as embeddings."
+            },
+            {
+              "value": "001",
+              "context": "Format features encode field type (ordering customer, beneficiary, remittance info) as one-hot vectors, relative position within field (normalized 0-1), pattern indicators (IBAN, BIC, date, currency code) as binary features, and message type (MT103, pain.001, ACH, SEPA) as embeddings."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p003",
+          "text": "The fusion layer concatenates and projects these representations through an MLP with two hidden layers (512 and 256 units) with ReLU activation and dropout (0.3), followed by CRF decoding.",
+          "numbers": [
+            {
+              "value": "512",
+              "context": "The fusion layer concatenates and projects these representations through an MLP with two hidden layers (512 and 256 units) with ReLU activation and dropout (0.3), followed by CRF decoding."
+            },
+            {
+              "value": "256",
+              "context": "The fusion layer concatenates and projects these representations through an MLP with two hidden layers (512 and 256 units) with ReLU activation and dropout (0.3), followed by CRF decoding."
+            },
+            {
+              "value": "0.3",
+              "context": "The fusion layer concatenates and projects these representations through an MLP with two hidden layers (512 and 256 units) with ReLU activation and dropout (0.3), followed by CRF decoding."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p004",
+          "text": "Training follows a staged approach: initialize BERT from bert-base-uncased, initialize payment embeddings using FastText trained on 10M payment messages, freeze BERT for first epoch training only fusion layers, then unfreeze BERT training end-to-end with differential learning rates (BERT layers: 1e-5, payment embeddings: 5e-4, fusion layers and CRF: 1e-3).",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "Training follows a staged approach: initialize BERT from bert-base-uncased, initialize payment embeddings using FastText trained on 10M payment messages, freeze BERT for first epoch training only fusion layers, then unfreeze BERT training end-to-end with differential learning rates (BERT layers: 1e-5, payment embeddings: 5e-4, fusion layers and CRF: 1e-3)."
+            },
+            {
+              "value": "1",
+              "context": "Training follows a staged approach: initialize BERT from bert-base-uncased, initialize payment embeddings using FastText trained on 10M payment messages, freeze BERT for first epoch training only fusion layers, then unfreeze BERT training end-to-end with differential learning rates (BERT layers: 1e-5, payment embeddings: 5e-4, fusion layers and CRF: 1e-3)."
+            },
+            {
+              "value": "5",
+              "context": "Training follows a staged approach: initialize BERT from bert-base-uncased, initialize payment embeddings using FastText trained on 10M payment messages, freeze BERT for first epoch training only fusion layers, then unfreeze BERT training end-to-end with differential learning rates (BERT layers: 1e-5, payment embeddings: 5e-4, fusion layers and CRF: 1e-3)."
+            },
+            {
+              "value": "5",
+              "context": "Training follows a staged approach: initialize BERT from bert-base-uncased, initialize payment embeddings using FastText trained on 10M payment messages, freeze BERT for first epoch training only fusion layers, then unfreeze BERT training end-to-end with differential learning rates (BERT layers: 1e-5, payment embeddings: 5e-4, fusion layers and CRF: 1e-3)."
+            },
+            {
+              "value": "4",
+              "context": "Training follows a staged approach: initialize BERT from bert-base-uncased, initialize payment embeddings using FastText trained on 10M payment messages, freeze BERT for first epoch training only fusion layers, then unfreeze BERT training end-to-end with differential learning rates (BERT layers: 1e-5, payment embeddings: 5e-4, fusion layers and CRF: 1e-3)."
+            },
+            {
+              "value": "1",
+              "context": "Training follows a staged approach: initialize BERT from bert-base-uncased, initialize payment embeddings using FastText trained on 10M payment messages, freeze BERT for first epoch training only fusion layers, then unfreeze BERT training end-to-end with differential learning rates (BERT layers: 1e-5, payment embeddings: 5e-4, fusion layers and CRF: 1e-3)."
+            },
+            {
+              "value": "3",
+              "context": "Training follows a staged approach: initialize BERT from bert-base-uncased, initialize payment embeddings using FastText trained on 10M payment messages, freeze BERT for first epoch training only fusion layers, then unfreeze BERT training end-to-end with differential learning rates (BERT layers: 1e-5, payment embeddings: 5e-4, fusion layers and CRF: 1e-3)."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "section",
+      "title": "Experimental Setup",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "subsection",
+      "title": "Dataset Construction",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "We construct a comprehensive payment entity recognition dataset comprising 50,000 annotated payment messages: 20,000 SWIFT MT103 messages, 15,000 ISO 20022 pain.001 messages, 7,000 ACH messages, 5,000 SEPA credit transfers, and 3,000 other regional formats.",
+          "numbers": [
+            {
+              "value": "50,000",
+              "context": "We construct a comprehensive payment entity recognition dataset comprising 50,000 annotated payment messages: 20,000 SWIFT MT103 messages, 15,000 ISO 20022 pain.001 messages, 7,000 ACH messages, 5,000 SEPA credit transfers, and 3,000 other regional formats."
+            },
+            {
+              "value": "20,000",
+              "context": "We construct a comprehensive payment entity recognition dataset comprising 50,000 annotated payment messages: 20,000 SWIFT MT103 messages, 15,000 ISO 20022 pain.001 messages, 7,000 ACH messages, 5,000 SEPA credit transfers, and 3,000 other regional formats."
+            },
+            {
+              "value": "03",
+              "context": "We construct a comprehensive payment entity recognition dataset comprising 50,000 annotated payment messages: 20,000 SWIFT MT103 messages, 15,000 ISO 20022 pain.001 messages, 7,000 ACH messages, 5,000 SEPA credit transfers, and 3,000 other regional formats."
+            },
+            {
+              "value": "15,000",
+              "context": "We construct a comprehensive payment entity recognition dataset comprising 50,000 annotated payment messages: 20,000 SWIFT MT103 messages, 15,000 ISO 20022 pain.001 messages, 7,000 ACH messages, 5,000 SEPA credit transfers, and 3,000 other regional formats."
+            },
+            {
+              "value": "20022",
+              "context": "We construct a comprehensive payment entity recognition dataset comprising 50,000 annotated payment messages: 20,000 SWIFT MT103 messages, 15,000 ISO 20022 pain.001 messages, 7,000 ACH messages, 5,000 SEPA credit transfers, and 3,000 other regional formats."
+            },
+            {
+              "value": "001",
+              "context": "We construct a comprehensive payment entity recognition dataset comprising 50,000 annotated payment messages: 20,000 SWIFT MT103 messages, 15,000 ISO 20022 pain.001 messages, 7,000 ACH messages, 5,000 SEPA credit transfers, and 3,000 other regional formats."
+            },
+            {
+              "value": "7,000",
+              "context": "We construct a comprehensive payment entity recognition dataset comprising 50,000 annotated payment messages: 20,000 SWIFT MT103 messages, 15,000 ISO 20022 pain.001 messages, 7,000 ACH messages, 5,000 SEPA credit transfers, and 3,000 other regional formats."
+            },
+            {
+              "value": "5,000",
+              "context": "We construct a comprehensive payment entity recognition dataset comprising 50,000 annotated payment messages: 20,000 SWIFT MT103 messages, 15,000 ISO 20022 pain.001 messages, 7,000 ACH messages, 5,000 SEPA credit transfers, and 3,000 other regional formats."
+            },
+            {
+              "value": "3,000",
+              "context": "We construct a comprehensive payment entity recognition dataset comprising 50,000 annotated payment messages: 20,000 SWIFT MT103 messages, 15,000 ISO 20022 pain.001 messages, 7,000 ACH messages, 5,000 SEPA credit transfers, and 3,000 other regional formats."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p002",
+          "text": "The dataset exhibits realistic challenges: 23\\% multilingual messages, 15\\% non-standard formatting, 8\\% nested entities, average message length 487 characters (sigma = 312), and entity density 12.3 entities per message (sigma = 4.8).",
+          "numbers": [
+            {
+              "value": "23",
+              "context": "The dataset exhibits realistic challenges: 23\\% multilingual messages, 15\\% non-standard formatting, 8\\% nested entities, average message length 487 characters (sigma = 312), and entity density 12.3 entities per message (sigma = 4.8)."
+            },
+            {
+              "value": "15",
+              "context": "The dataset exhibits realistic challenges: 23\\% multilingual messages, 15\\% non-standard formatting, 8\\% nested entities, average message length 487 characters (sigma = 312), and entity density 12.3 entities per message (sigma = 4.8)."
+            },
+            {
+              "value": "8",
+              "context": "The dataset exhibits realistic challenges: 23\\% multilingual messages, 15\\% non-standard formatting, 8\\% nested entities, average message length 487 characters (sigma = 312), and entity density 12.3 entities per message (sigma = 4.8)."
+            },
+            {
+              "value": "487",
+              "context": "The dataset exhibits realistic challenges: 23\\% multilingual messages, 15\\% non-standard formatting, 8\\% nested entities, average message length 487 characters (sigma = 312), and entity density 12.3 entities per message (sigma = 4.8)."
+            },
+            {
+              "value": "312",
+              "context": "The dataset exhibits realistic challenges: 23\\% multilingual messages, 15\\% non-standard formatting, 8\\% nested entities, average message length 487 characters (sigma = 312), and entity density 12.3 entities per message (sigma = 4.8)."
+            },
+            {
+              "value": "12.3",
+              "context": "The dataset exhibits realistic challenges: 23\\% multilingual messages, 15\\% non-standard formatting, 8\\% nested entities, average message length 487 characters (sigma = 312), and entity density 12.3 entities per message (sigma = 4.8)."
+            },
+            {
+              "value": "4.8",
+              "context": "The dataset exhibits realistic challenges: 23\\% multilingual messages, 15\\% non-standard formatting, 8\\% nested entities, average message length 487 characters (sigma = 312), and entity density 12.3 entities per message (sigma = 4.8)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p003",
+          "text": "Annotation was performed by two financial compliance experts independently, with disagreements identified automatically and adjudication by senior expert. Inter-annotator agreement Cohen's kappa = 0.89 (substantial agreement).",
+          "numbers": [
+            {
+              "value": "0.89",
+              "context": "Inter-annotator agreement Cohen's kappa = 0.89 (substantial agreement)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p004",
+          "text": "Dataset splits: training 35,000 messages (70\\%), validation 7,500 messages (15\\%), test 7,500 messages (15\\%), stratified by message type and entity distribution.",
+          "numbers": [
+            {
+              "value": "35,000",
+              "context": "Dataset splits: training 35,000 messages (70\\%), validation 7,500 messages (15\\%), test 7,500 messages (15\\%), stratified by message type and entity distribution."
+            },
+            {
+              "value": "70",
+              "context": "Dataset splits: training 35,000 messages (70\\%), validation 7,500 messages (15\\%), test 7,500 messages (15\\%), stratified by message type and entity distribution."
+            },
+            {
+              "value": "7,500",
+              "context": "Dataset splits: training 35,000 messages (70\\%), validation 7,500 messages (15\\%), test 7,500 messages (15\\%), stratified by message type and entity distribution."
+            },
+            {
+              "value": "15",
+              "context": "Dataset splits: training 35,000 messages (70\\%), validation 7,500 messages (15\\%), test 7,500 messages (15\\%), stratified by message type and entity distribution."
+            },
+            {
+              "value": "7,500",
+              "context": "Dataset splits: training 35,000 messages (70\\%), validation 7,500 messages (15\\%), test 7,500 messages (15\\%), stratified by message type and entity distribution."
+            },
+            {
+              "value": "15",
+              "context": "Dataset splits: training 35,000 messages (70\\%), validation 7,500 messages (15\\%), test 7,500 messages (15\\%), stratified by message type and entity distribution."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "subsection",
+      "title": "Evaluation Metrics",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s019_p001",
+          "text": "We evaluate models using standard sequence labeling metrics computed using exact match (both boundaries and type must match):",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p002",
+          "text": "We report micro-averaged scores (aggregating across all entity types) as primary metrics and per-entity-type scores for detailed analysis. Additionally, we measure latency (milliseconds per message), throughput (messages per second), memory footprint (peak RAM usage), and model size (parameters and disk space).",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s019_e001",
+          "raw_latex": "\\begin{align}\n\\text{Precision} &= \\frac{\\text{True Positives}}{\\text{True Positives + False Positives}} \\\\\n\\text{Recall} &= \\frac{\\text{True Positives}}{\\text{True Positives + False Negatives}} \\\\\n\\text{F1-Score} &= \\frac{2 \\times \\text{Precision} \\times \\text{Recall}}{\\text{Precision + Recall}}\n\\end{align}",
+          "numbers": [
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s020",
+      "level": "subsection",
+      "title": "Baseline Systems",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s020_p001",
+          "text": "Rule-based System: Handcrafted regular expressions and gazetteer matching for IBAN/BIC patterns, bank name gazetteer, country/city lists, common name patterns, and field-specific rules.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s020_p002",
+          "text": "spaCy NER: Off-the-shelf en\\_core\\_web\\_lg model (spaCy v3.0) without domain adaptation, mapping spaCy's entity types to our schema.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "spaCy NER: Off-the-shelf en\\_core\\_web\\_lg model (spaCy v3.0) without domain adaptation, mapping spaCy's entity types to our schema."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p003",
+          "text": "Stanford NER: CRF-based tagger with default feature templates from Stanford CoreNLP 4.0.",
+          "numbers": [
+            {
+              "value": "4.0",
+              "context": "Stanford NER: CRF-based tagger with default feature templates from Stanford CoreNLP 4.0."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s021",
+      "level": "section",
+      "title": "Results and Analysis",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [
+        {
+          "table_id": "s021_t001",
+          "caption": "Overall Performance Comparison on Test Set",
+          "label": "tab:overall_performance",
+          "raw_latex": "\\begin{table*}[t]\n\\caption{Overall Performance Comparison on Test Set}\n\\label{tab:overall_performance}\n\\centering\n\\begin{tabular}{lccccc}\n\\toprule\n\\textbf{Model} & \\textbf{Precision (\\%)} & \\textbf{Recall (\\%)} & \\textbf{F1-Score (\\%)} & \\textbf{Latency (ms)} & \\textbf{Parameters} \\\\\n\\midrule\nRule-based & 76.3 & 68.1 & 71.9 & 2.3 & - \\\\\nspaCy NER & 73.5 & 69.8 & 71.6 & 8.1 & 560M \\\\\nStanford NER & 78.9 & 74.2 & 76.5 & 6.7 & - \\\\\nCRF (ours) & 84.7 & 78.9 & 81.7 & 4.2 & - \\\\\nBiLSTM-CRF & 89.3 & 86.1 & 87.7 & 12.5 & 8.2M \\\\\nBERT-base & 93.1 & 91.5 & 92.3 & 45.2 & 110M \\\\\nFinBERT & 94.8 & 93.6 & 94.2 & 46.8 & 110M \\\\\nBERT-CRF & 94.5 & 93.1 & 93.8 & 48.3 & 110M \\\\\n\\textbf{PaymentBERT} & \\textbf{96.3} & \\textbf{95.1} & \\textbf{95.7} & \\textbf{52.1} & \\textbf{125M} \\\\\n\\midrule\n\\multicolumn{6}{l}{\\textit{Optimized Variants}} \\\\\nPaymentBERT-Distilled & 95.1 & 94.7 & 94.9 & 28.3 & 66M \\\\\nPaymentBERT-Quantized & 96.1 & 95.2 & 95.6 & 35.2 & 125M \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: Overall Performance Comparison on Test Set\nModel | Precision (\\%) | Recall (\\%) | F1-Score (\\%) | Latency (ms) | Parameters\nRule-based | 76.3 | 68.1 | 71.9 | 2.3 | -\nspaCy NER | 73.5 | 69.8 | 71.6 | 8.1 | 560M\nStanford NER | 78.9 | 74.2 | 76.5 | 6.7 | -\nCRF (ours) | 84.7 | 78.9 | 81.7 | 4.2 | -\nBiLSTM-CRF | 89.3 | 86.1 | 87.7 | 12.5 | 8.2M\nBERT-base | 93.1 | 91.5 | 92.3 | 45.2 | 110M\nFinBERT | 94.8 | 93.6 | 94.2 | 46.8 | 110M\nBERT-CRF | 94.5 | 93.1 | 93.8 | 48.3 | 110M\nPaymentBERT | 96.3 | 95.1 | 95.7 | 52.1 | 125M\n6 l Optimized Variants\nPaymentBERT-Distilled | 95.1 | 94.7 | 94.9 | 28.3 | 66M",
+          "rows": [
+            [
+              "Model",
+              "Precision (\\%)",
+              "Recall (\\%)",
+              "F1-Score (\\%)",
+              "Latency (ms)",
+              "Parameters"
+            ],
+            [
+              "Rule-based",
+              "76.3",
+              "68.1",
+              "71.9",
+              "2.3",
+              "-"
+            ],
+            [
+              "spaCy NER",
+              "73.5",
+              "69.8",
+              "71.6",
+              "8.1",
+              "560M"
+            ],
+            [
+              "Stanford NER",
+              "78.9",
+              "74.2",
+              "76.5",
+              "6.7",
+              "-"
+            ],
+            [
+              "CRF (ours)",
+              "84.7",
+              "78.9",
+              "81.7",
+              "4.2",
+              "-"
+            ],
+            [
+              "BiLSTM-CRF",
+              "89.3",
+              "86.1",
+              "87.7",
+              "12.5",
+              "8.2M"
+            ],
+            [
+              "BERT-base",
+              "93.1",
+              "91.5",
+              "92.3",
+              "45.2",
+              "110M"
+            ],
+            [
+              "FinBERT",
+              "94.8",
+              "93.6",
+              "94.2",
+              "46.8",
+              "110M"
+            ],
+            [
+              "BERT-CRF",
+              "94.5",
+              "93.1",
+              "93.8",
+              "48.3",
+              "110M"
+            ],
+            [
+              "PaymentBERT",
+              "96.3",
+              "95.1",
+              "95.7",
+              "52.1",
+              "125M"
+            ],
+            [
+              "6 l Optimized Variants"
+            ],
+            [
+              "PaymentBERT-Distilled",
+              "95.1",
+              "94.7",
+              "94.9",
+              "28.3",
+              "66M"
+            ],
+            [
+              "PaymentBERT-Quantized",
+              "96.1",
+              "95.2",
+              "95.6",
+              "35.2",
+              "125M"
+            ]
+          ],
+          "numbers": [
+            "76.3",
+            "68.1",
+            "71.9",
+            "2.3",
+            "73.5",
+            "69.8",
+            "71.6",
+            "8.1",
+            "560",
+            "78.9",
+            "74.2",
+            "76.5",
+            "6.7",
+            "84.7",
+            "78.9",
+            "81.7",
+            "4.2",
+            "89.3",
+            "86.1",
+            "87.7",
+            "12.5",
+            "8.2",
+            "93.1",
+            "91.5",
+            "92.3",
+            "45.2",
+            "110",
+            "94.8",
+            "93.6",
+            "94.2",
+            "46.8",
+            "110",
+            "94.5",
+            "93.1",
+            "93.8",
+            "48.3",
+            "110",
+            "96.3",
+            "95.1",
+            "95.7",
+            "52.1",
+            "125",
+            "6",
+            "95.1",
+            "94.7",
+            "94.9",
+            "28.3",
+            "66",
+            "96.1",
+            "95.2",
+            "95.6",
+            "35.2",
+            "125"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s022",
+      "level": "subsection",
+      "title": "Overall Performance",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s022_p001",
+          "text": "Table [ref:tab:overall_performance] presents comprehensive performance comparison. Several key observations emerge:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s022_p002",
+          "text": "Domain Features Matter: Our CRF implementation with payment-specific features achieves 81.7\\% F1, a 5.2 percentage point improvement over Stanford NER's generic features. The largest gains come from pattern features (IBAN, BIC) and field type indicators.",
+          "numbers": [
+            {
+              "value": "81.7",
+              "context": "Domain Features Matter: Our CRF implementation with payment-specific features achieves 81.7\\% F1, a 5.2 percentage point improvement over Stanford NER's generic features."
+            },
+            {
+              "value": "5.2 percent",
+              "context": "Domain Features Matter: Our CRF implementation with payment-specific features achieves 81.7\\% F1, a 5.2 percentage point improvement over Stanford NER's generic features."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p003",
+          "text": "Deep Learning Advantages: BiLSTM-CRF reaches 87.7\\% F1 without manual feature engineering, demonstrating that learned representations capture patterns beyond handcrafted features. Character-level modeling proves particularly valuable, contributing 2.3 F1 points for handling abbreviations and morphological variations.",
+          "numbers": [
+            {
+              "value": "87.7",
+              "context": "Deep Learning Advantages: BiLSTM-CRF reaches 87.7\\% F1 without manual feature engineering, demonstrating that learned representations capture patterns beyond handcrafted features."
+            },
+            {
+              "value": "2.3",
+              "context": "Character-level modeling proves particularly valuable, contributing 2.3 F1 points for handling abbreviations and morphological variations."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p004",
+          "text": "Transformer Superiority: BERT-base achieves 92.3\\% F1, substantially outperforming BiLSTM-CRF. Attention visualization reveals that BERT learns to attend to field indicators without explicit supervision, effectively discovering the domain features we manually engineered for CRF.",
+          "numbers": [
+            {
+              "value": "92.3",
+              "context": "Transformer Superiority: BERT-base achieves 92.3\\% F1, substantially outperforming BiLSTM-CRF."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p005",
+          "text": "Domain Pre-training Benefits: FinBERT's financial language pre-training provides 1.9 percentage points over BERT-base (94.2\\% vs 92.3\\% F1). Analysis shows FinBERT better captures financial terminology semantics.",
+          "numbers": [
+            {
+              "value": "1.9 percent",
+              "context": "Domain Pre-training Benefits: FinBERT's financial language pre-training provides 1.9 percentage points over BERT-base (94.2\\% vs 92.3\\% F1)."
+            },
+            {
+              "value": "94.2",
+              "context": "Domain Pre-training Benefits: FinBERT's financial language pre-training provides 1.9 percentage points over BERT-base (94.2\\% vs 92.3\\% F1)."
+            },
+            {
+              "value": "92.3",
+              "context": "Domain Pre-training Benefits: FinBERT's financial language pre-training provides 1.9 percentage points over BERT-base (94.2\\% vs 92.3\\% F1)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p006",
+          "text": "PaymentBERT Performance: Our proposed architecture achieves best performance at 95.7\\% F1 (96.3\\% precision, 95.1\\% recall). The 1.5 percentage point improvement over FinBERT translates to approximately 450 additional correctly extracted entities in the test set. Statistical significance testing (paired bootstrap, 10,000 iterations) confirms improvement is significant (p less than 0.001).",
+          "numbers": [
+            {
+              "value": "95.7",
+              "context": "PaymentBERT Performance: Our proposed architecture achieves best performance at 95.7\\% F1 (96.3\\% precision, 95.1\\% recall)."
+            },
+            {
+              "value": "96.3",
+              "context": "PaymentBERT Performance: Our proposed architecture achieves best performance at 95.7\\% F1 (96.3\\% precision, 95.1\\% recall)."
+            },
+            {
+              "value": "95.1",
+              "context": "PaymentBERT Performance: Our proposed architecture achieves best performance at 95.7\\% F1 (96.3\\% precision, 95.1\\% recall)."
+            },
+            {
+              "value": "1.5 percent",
+              "context": "The 1.5 percentage point improvement over FinBERT translates to approximately 450 additional correctly extracted entities in the test set."
+            },
+            {
+              "value": "450",
+              "context": "The 1.5 percentage point improvement over FinBERT translates to approximately 450 additional correctly extracted entities in the test set."
+            },
+            {
+              "value": "10,000",
+              "context": "Statistical significance testing (paired bootstrap, 10,000 iterations) confirms improvement is significant (p less than 0.001)."
+            },
+            {
+              "value": "0.001",
+              "context": "Statistical significance testing (paired bootstrap, 10,000 iterations) confirms improvement is significant (p less than 0.001)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p007",
+          "text": "Latency Analysis: PaymentBERT processes messages at 52.1ms latency on CPU, translating to approximately 19 messages/second per core. The 6ms additional latency vs BERT-base stems primarily from the fusion layer and format feature computation.",
+          "numbers": [
+            {
+              "value": "52.1ms",
+              "context": "Latency Analysis: PaymentBERT processes messages at 52.1ms latency on CPU, translating to approximately 19 messages/second per core."
+            },
+            {
+              "value": "19",
+              "context": "Latency Analysis: PaymentBERT processes messages at 52.1ms latency on CPU, translating to approximately 19 messages/second per core."
+            },
+            {
+              "value": "6ms",
+              "context": "The 6ms additional latency vs BERT-base stems primarily from the fusion layer and format feature computation."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p008",
+          "text": "Optimization Results: Knowledge distillation reduces latency to 28.3ms while maintaining 94.9\\% F1. INT8 quantization achieves 35.2ms latency with negligible accuracy loss (95.6\\% F1).",
+          "numbers": [
+            {
+              "value": "28.3ms",
+              "context": "Optimization Results: Knowledge distillation reduces latency to 28.3ms while maintaining 94.9\\% F1."
+            },
+            {
+              "value": "94.9",
+              "context": "Optimization Results: Knowledge distillation reduces latency to 28.3ms while maintaining 94.9\\% F1."
+            },
+            {
+              "value": "35.2ms",
+              "context": "INT8 quantization achieves 35.2ms latency with negligible accuracy loss (95.6\\% F1)."
+            },
+            {
+              "value": "95.6",
+              "context": "INT8 quantization achieves 35.2ms latency with negligible accuracy loss (95.6\\% F1)."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s023",
+      "level": "subsection",
+      "title": "Per-Entity-Type Analysis",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s023_p001",
+          "text": "Table [ref:tab:entity_performance] shows PaymentBERT performance by entity type. Figure [ref:fig:entity_performance] visualizes comparison across models.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s023_p002",
+          "text": "PERSON\\_NAME (97.2\\% F1): Highest performance, benefiting from clear capitalization patterns, consistent contextual markers, and limited vocabulary. Errors primarily involve compound surnames, titles and honorifics, and business entities using personal names.",
+          "numbers": [
+            {
+              "value": "97.2",
+              "context": "PERSON\\_NAME (97.2\\% F1): Highest performance, benefiting from clear capitalization patterns, consistent contextual markers, and limited vocabulary."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s023_p003",
+          "text": "AMOUNT (97.5\\% F1): Second highest, aided by distinctive patterns, standardized formats, and dedicated SWIFT fields. Errors primarily occur with multiple amounts in free text and ambiguous currency context.",
+          "numbers": [
+            {
+              "value": "97.5",
+              "context": "AMOUNT (97.5\\% F1): Second highest, aided by distinctive patterns, standardized formats, and dedicated SWIFT fields."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s023_p004",
+          "text": "ACCOUNT\\_NUMBER (96.8\\% F1): Strong performance due to well-defined formats, format features explicitly capturing IBAN patterns, and limited context ambiguity. Errors involve non-standard formats, wallet IDs and cryptocurrency addresses, and routing numbers versus account numbers.",
+          "numbers": [
+            {
+              "value": "96.8",
+              "context": "ACCOUNT\\_NUMBER (96.8\\% F1): Strong performance due to well-defined formats, format features explicitly capturing IBAN patterns, and limited context ambiguity."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s023_p005",
+          "text": "LOCATION (94.1\\% F1): Moderate challenges from nested locations, multi-line addresses, and ambiguous place names. PaymentBERT's format features help by indicating field type.",
+          "numbers": [
+            {
+              "value": "94.1",
+              "context": "LOCATION (94.1\\% F1): Moderate challenges from nested locations, multi-line addresses, and ambiguous place names."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s023_p006",
+          "text": "ORGANIZATION (93.4\\% F1): Complexity arises from name variations, legal suffixes, language mixing, abbreviations, and merged words. Manual review shows PaymentBERT correctly handles 78\\% of abbreviation cases versus 52\\% for BERT-base.",
+          "numbers": [
+            {
+              "value": "93.4",
+              "context": "ORGANIZATION (93.4\\% F1): Complexity arises from name variations, legal suffixes, language mixing, abbreviations, and merged words."
+            },
+            {
+              "value": "78",
+              "context": "Manual review shows PaymentBERT correctly handles 78\\% of abbreviation cases versus 52\\% for BERT-base."
+            },
+            {
+              "value": "52",
+              "context": "Manual review shows PaymentBERT correctly handles 78\\% of abbreviation cases versus 52\\% for BERT-base."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s023_p007",
+          "text": "PURPOSE (91.2\\% F1): Most challenging entity type due to free-text content with minimal structure, wide diversity, variable length, and mixed languages and abbreviations. Common errors include incomplete extraction, over-extraction, and ambiguous boundaries.",
+          "numbers": [
+            {
+              "value": "91.2",
+              "context": "PURPOSE (91.2\\% F1): Most challenging entity type due to free-text content with minimal structure, wide diversity, variable length, and mixed languages and abbreviations."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s023_t001",
+          "caption": "Per-Entity-Type Performance (PaymentBERT)",
+          "label": "tab:entity_performance",
+          "raw_latex": "\\begin{table}[t]\n\\caption{Per-Entity-Type Performance (PaymentBERT)}\n\\label{tab:entity_performance}\n\\centering\n\\begin{tabular}{lccc}\n\\toprule\n\\textbf{Entity Type} & \\textbf{Prec} & \\textbf{Rec} & \\textbf{F1} \\\\\n\\midrule\nPERSON\\_NAME & 97.8 & 96.6 & 97.2 \\\\\nORGANIZATION & 94.1 & 92.7 & 93.4 \\\\\nACCOUNT\\_NUMBER & 97.3 & 96.3 & 96.8 \\\\\nLOCATION & 94.9 & 93.4 & 94.1 \\\\\nAMOUNT & 98.1 & 96.9 & 97.5 \\\\\nPURPOSE & 92.3 & 90.2 & 91.2 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Per-Entity-Type Performance (PaymentBERT)\nEntity Type | Prec | Rec | F1\nPERSON\\_NAME | 97.8 | 96.6 | 97.2\nORGANIZATION | 94.1 | 92.7 | 93.4\nACCOUNT\\_NUMBER | 97.3 | 96.3 | 96.8\nLOCATION | 94.9 | 93.4 | 94.1\nAMOUNT | 98.1 | 96.9 | 97.5\nPURPOSE | 92.3 | 90.2 | 91.2",
+          "rows": [
+            [
+              "Entity Type",
+              "Prec",
+              "Rec",
+              "F1"
+            ],
+            [
+              "PERSON\\_NAME",
+              "97.8",
+              "96.6",
+              "97.2"
+            ],
+            [
+              "ORGANIZATION",
+              "94.1",
+              "92.7",
+              "93.4"
+            ],
+            [
+              "ACCOUNT\\_NUMBER",
+              "97.3",
+              "96.3",
+              "96.8"
+            ],
+            [
+              "LOCATION",
+              "94.9",
+              "93.4",
+              "94.1"
+            ],
+            [
+              "AMOUNT",
+              "98.1",
+              "96.9",
+              "97.5"
+            ],
+            [
+              "PURPOSE",
+              "92.3",
+              "90.2",
+              "91.2"
+            ]
+          ],
+          "numbers": [
+            "97.8",
+            "96.6",
+            "97.2",
+            "94.1",
+            "92.7",
+            "93.4",
+            "97.3",
+            "96.3",
+            "96.8",
+            "94.9",
+            "93.4",
+            "94.1",
+            "98.1",
+            "96.9",
+            "97.5",
+            "92.3",
+            "90.2",
+            "91.2"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s024",
+      "level": "subsection",
+      "title": "Cross-Format Generalization",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s024_p001",
+          "text": "We evaluate robustness by testing on held-out formats not seen during training. Table [ref:tab:cross_format] and Figure [ref:fig:cross_format] present results.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s024_p002",
+          "text": "Key findings: CRF performance drops 15.3 points on unseen formats as handcrafted features overfit to training format conventions. BiLSTM-CRF degrades only 8.7 points, BERT-base 4.2 points, demonstrating that learned features capture more universal entity patterns. PaymentBERT shows only 2.8 point degradation on unseen formats, substantially better than alternatives. This stems from explicit format features that help the model distinguish format-specific conventions from universal payment semantics.",
+          "numbers": [
+            {
+              "value": "15.3",
+              "context": "Key findings: CRF performance drops 15.3 points on unseen formats as handcrafted features overfit to training format conventions."
+            },
+            {
+              "value": "8.7",
+              "context": "BiLSTM-CRF degrades only 8.7 points, BERT-base 4.2 points, demonstrating that learned features capture more universal entity patterns."
+            },
+            {
+              "value": "4.2",
+              "context": "BiLSTM-CRF degrades only 8.7 points, BERT-base 4.2 points, demonstrating that learned features capture more universal entity patterns."
+            },
+            {
+              "value": "2.8",
+              "context": "PaymentBERT shows only 2.8 point degradation on unseen formats, substantially better than alternatives."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s024_t001",
+          "caption": "Cross-Format Generalization (F1-Score \\%)",
+          "label": "tab:cross_format",
+          "raw_latex": "\\begin{table}[t]\n\\caption{Cross-Format Generalization (F1-Score \\%)}\n\\label{tab:cross_format}\n\\centering\n\\begin{tabular}{lcccc}\n\\toprule\n\\textbf{Model} & \\textbf{Same} & \\textbf{Similar} & \\textbf{Different} & \\textbf{Unseen} \\\\\n\\midrule\nCRF & 81.7 & 75.2 & 68.4 & 66.4 \\\\\nBiLSTM-CRF & 87.7 & 82.1 & 79.8 & 79.0 \\\\\nBERT-base & 92.3 & 90.5 & 89.1 & 88.1 \\\\\nFinBERT & 94.2 & 93.1 & 91.8 & 90.9 \\\\\nPaymentBERT & 95.7 & 94.8 & 93.5 & 92.9 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Cross-Format Generalization (F1-Score \\%)\nModel | Same | Similar | Different | Unseen\nCRF | 81.7 | 75.2 | 68.4 | 66.4\nBiLSTM-CRF | 87.7 | 82.1 | 79.8 | 79.0\nBERT-base | 92.3 | 90.5 | 89.1 | 88.1\nFinBERT | 94.2 | 93.1 | 91.8 | 90.9\nPaymentBERT | 95.7 | 94.8 | 93.5 | 92.9",
+          "rows": [
+            [
+              "Model",
+              "Same",
+              "Similar",
+              "Different",
+              "Unseen"
+            ],
+            [
+              "CRF",
+              "81.7",
+              "75.2",
+              "68.4",
+              "66.4"
+            ],
+            [
+              "BiLSTM-CRF",
+              "87.7",
+              "82.1",
+              "79.8",
+              "79.0"
+            ],
+            [
+              "BERT-base",
+              "92.3",
+              "90.5",
+              "89.1",
+              "88.1"
+            ],
+            [
+              "FinBERT",
+              "94.2",
+              "93.1",
+              "91.8",
+              "90.9"
+            ],
+            [
+              "PaymentBERT",
+              "95.7",
+              "94.8",
+              "93.5",
+              "92.9"
+            ]
+          ],
+          "numbers": [
+            "81.7",
+            "75.2",
+            "68.4",
+            "66.4",
+            "87.7",
+            "82.1",
+            "79.8",
+            "79.0",
+            "92.3",
+            "90.5",
+            "89.1",
+            "88.1",
+            "94.2",
+            "93.1",
+            "91.8",
+            "90.9",
+            "95.7",
+            "94.8",
+            "93.5",
+            "92.9"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s025",
+      "level": "subsection",
+      "title": "Ablation Studies",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s025_p001",
+          "text": "Table [ref:tab:ablation] and Figure [ref:fig:ablation] present ablation results.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s025_p002",
+          "text": "Removing payment-specific embeddings causes the largest single component degradation (1.3 F1 points). Format features provide smaller but meaningful contribution (0.9 points). FastText's subword approach provides advantages for handling abbreviations (0.7 points). Continued pre-training on unlabeled payment data helps adapt BERT to payment language (0.8 points).",
+          "numbers": [
+            {
+              "value": "1.3",
+              "context": "Removing payment-specific embeddings causes the largest single component degradation (1.3 F1 points)."
+            },
+            {
+              "value": "0.9",
+              "context": "Format features provide smaller but meaningful contribution (0.9 points)."
+            },
+            {
+              "value": "0.7",
+              "context": "FastText's subword approach provides advantages for handling abbreviations (0.7 points)."
+            },
+            {
+              "value": "0.8",
+              "context": "Continued pre-training on unlabeled payment data helps adapt BERT to payment language (0.8 points)."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s025_t001",
+          "caption": "PaymentBERT Ablation Study",
+          "label": "tab:ablation",
+          "raw_latex": "\\begin{table}[t]\n\\caption{PaymentBERT Ablation Study}\n\\label{tab:ablation}\n\\centering\n\\begin{tabular}{lcc}\n\\toprule\n\\textbf{Configuration} & \\textbf{F1 (\\%)} & \\textbf{Delta} \\\\\n\\midrule\nFull PaymentBERT & 95.7 & - \\\\\n\\midrule\nw/o Payment Embeddings & 94.4 & -1.3 \\\\\nw/o Format Features & 94.8 & -0.9 \\\\\nw/o Both (BERT-CRF) & 93.6 & -2.1 \\\\\n\\midrule\nWord2Vec vs FastText & 95.0 & -0.7 \\\\\nw/o Continued Pre-training & 94.9 & -0.8 \\\\\nw/o Character Features & 95.3 & -0.4 \\\\\n\\midrule\nSingle-stage Training & 94.7 & -1.0 \\\\\nNo Differential LR & 95.1 & -0.6 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: PaymentBERT Ablation Study\nConfiguration | F1 (\\%) | Delta\nFull PaymentBERT | 95.7 | -\nw/o Payment Embeddings | 94.4 | -1.3\nw/o Format Features | 94.8 | -0.9\nw/o Both (BERT-CRF) | 93.6 | -2.1\nWord2Vec vs FastText | 95.0 | -0.7\nw/o Continued Pre-training | 94.9 | -0.8\nw/o Character Features | 95.3 | -0.4\nSingle-stage Training | 94.7 | -1.0\nNo Differential LR | 95.1 | -0.6",
+          "rows": [
+            [
+              "Configuration",
+              "F1 (\\%)",
+              "Delta"
+            ],
+            [
+              "Full PaymentBERT",
+              "95.7",
+              "-"
+            ],
+            [
+              "w/o Payment Embeddings",
+              "94.4",
+              "-1.3"
+            ],
+            [
+              "w/o Format Features",
+              "94.8",
+              "-0.9"
+            ],
+            [
+              "w/o Both (BERT-CRF)",
+              "93.6",
+              "-2.1"
+            ],
+            [
+              "Word2Vec vs FastText",
+              "95.0",
+              "-0.7"
+            ],
+            [
+              "w/o Continued Pre-training",
+              "94.9",
+              "-0.8"
+            ],
+            [
+              "w/o Character Features",
+              "95.3",
+              "-0.4"
+            ],
+            [
+              "Single-stage Training",
+              "94.7",
+              "-1.0"
+            ],
+            [
+              "No Differential LR",
+              "95.1",
+              "-0.6"
+            ]
+          ],
+          "numbers": [
+            "95.7",
+            "94.4",
+            "-1.3",
+            "94.8",
+            "-0.9",
+            "93.6",
+            "-2.1",
+            "95.0",
+            "-0.7",
+            "94.9",
+            "-0.8",
+            "95.3",
+            "-0.4",
+            "94.7",
+            "-1.0",
+            "95.1",
+            "-0.6"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s026",
+      "level": "subsection",
+      "title": "Training Dynamics",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s026_p001",
+          "text": "Figure [ref:fig:training_curves] shows training curves. PaymentBERT converges in fewer epochs than BiLSTM-CRF (8 vs 15 epochs to plateau), benefiting from BERT's pre-trained initialization. PaymentBERT shows smallest gap between training and validation loss, suggesting better generalization.",
+          "numbers": [
+            {
+              "value": "8",
+              "context": "PaymentBERT converges in fewer epochs than BiLSTM-CRF (8 vs 15 epochs to plateau), benefiting from BERT's pre-trained initialization."
+            },
+            {
+              "value": "15",
+              "context": "PaymentBERT converges in fewer epochs than BiLSTM-CRF (8 vs 15 epochs to plateau), benefiting from BERT's pre-trained initialization."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s027",
+      "level": "subsection",
+      "title": "Inference Efficiency Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s027_p001",
+          "text": "Figure [ref:fig:latency_accuracy] visualizes the accuracy-efficiency trade-off. Throughput analysis shows CRF: 238 msg/sec, BiLSTM-CRF: 80 msg/sec, BERT-base: 22 msg/sec, PaymentBERT: 19 msg/sec (single core CPU), PaymentBERT-GPU: 180 msg/sec (NVIDIA T4).",
+          "numbers": [
+            {
+              "value": "238 ms",
+              "context": "Throughput analysis shows CRF: 238 msg/sec, BiLSTM-CRF: 80 msg/sec, BERT-base: 22 msg/sec, PaymentBERT: 19 msg/sec (single core CPU), PaymentBERT-GPU: 180 msg/sec (NVIDIA T4)."
+            },
+            {
+              "value": "80 ms",
+              "context": "Throughput analysis shows CRF: 238 msg/sec, BiLSTM-CRF: 80 msg/sec, BERT-base: 22 msg/sec, PaymentBERT: 19 msg/sec (single core CPU), PaymentBERT-GPU: 180 msg/sec (NVIDIA T4)."
+            },
+            {
+              "value": "22 ms",
+              "context": "Throughput analysis shows CRF: 238 msg/sec, BiLSTM-CRF: 80 msg/sec, BERT-base: 22 msg/sec, PaymentBERT: 19 msg/sec (single core CPU), PaymentBERT-GPU: 180 msg/sec (NVIDIA T4)."
+            },
+            {
+              "value": "19 ms",
+              "context": "Throughput analysis shows CRF: 238 msg/sec, BiLSTM-CRF: 80 msg/sec, BERT-base: 22 msg/sec, PaymentBERT: 19 msg/sec (single core CPU), PaymentBERT-GPU: 180 msg/sec (NVIDIA T4)."
+            },
+            {
+              "value": "180 ms",
+              "context": "Throughput analysis shows CRF: 238 msg/sec, BiLSTM-CRF: 80 msg/sec, BERT-base: 22 msg/sec, PaymentBERT: 19 msg/sec (single core CPU), PaymentBERT-GPU: 180 msg/sec (NVIDIA T4)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s027_p002",
+          "text": "Dynamic batching improves throughput significantly. Optimal batch size 8 provides 2.4x throughput improvement with acceptable P95 latency increase (52ms to 75ms).",
+          "numbers": [
+            {
+              "value": "8",
+              "context": "Optimal batch size 8 provides 2.4x throughput improvement with acceptable P95 latency increase (52ms to 75ms)."
+            },
+            {
+              "value": "2.4x",
+              "context": "Optimal batch size 8 provides 2.4x throughput improvement with acceptable P95 latency increase (52ms to 75ms)."
+            },
+            {
+              "value": "5",
+              "context": "Optimal batch size 8 provides 2.4x throughput improvement with acceptable P95 latency increase (52ms to 75ms)."
+            },
+            {
+              "value": "52ms",
+              "context": "Optimal batch size 8 provides 2.4x throughput improvement with acceptable P95 latency increase (52ms to 75ms)."
+            },
+            {
+              "value": "75ms",
+              "context": "Optimal batch size 8 provides 2.4x throughput improvement with acceptable P95 latency increase (52ms to 75ms)."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s028",
+      "level": "subsection",
+      "title": "Error Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s028_p001",
+          "text": "We manually analyzed 200 randomly sampled errors. Figure [ref:fig:confusion_matrix] shows the confusion matrix. Error categories: Boundary Errors (42\\%), Type Confusion (23\\%), Nested Entities (18\\%), Abbreviations (11\\%), Format Variations (6\\%).",
+          "numbers": [
+            {
+              "value": "200",
+              "context": "We manually analyzed 200 randomly sampled errors."
+            },
+            {
+              "value": "42",
+              "context": "Error categories: Boundary Errors (42\\%), Type Confusion (23\\%), Nested Entities (18\\%), Abbreviations (11\\%), Format Variations (6\\%)."
+            },
+            {
+              "value": "23",
+              "context": "Error categories: Boundary Errors (42\\%), Type Confusion (23\\%), Nested Entities (18\\%), Abbreviations (11\\%), Format Variations (6\\%)."
+            },
+            {
+              "value": "18",
+              "context": "Error categories: Boundary Errors (42\\%), Type Confusion (23\\%), Nested Entities (18\\%), Abbreviations (11\\%), Format Variations (6\\%)."
+            },
+            {
+              "value": "11",
+              "context": "Error categories: Boundary Errors (42\\%), Type Confusion (23\\%), Nested Entities (18\\%), Abbreviations (11\\%), Format Variations (6\\%)."
+            },
+            {
+              "value": "6",
+              "context": "Error categories: Boundary Errors (42\\%), Type Confusion (23\\%), Nested Entities (18\\%), Abbreviations (11\\%), Format Variations (6\\%)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p002",
+          "text": "Based on error analysis, we recommend span-based architectures for improved boundary detection, multi-task learning for reduced type confusion, data augmentation for improved robustness, and active learning for targeted improvement.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s029",
+      "level": "subsection",
+      "title": "Dataset Statistics and Entity Distribution",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s029_p001",
+          "text": "Figure [ref:fig:dataset_stats] visualizes dataset composition. SWIFT MT103 (40\\%) and ISO 20022 (30\\%) dominate, reflecting real-world usage patterns. All entity types appear in substantial quantities (38K-50K instances), ensuring sufficient training signal.",
+          "numbers": [
+            {
+              "value": "03",
+              "context": "SWIFT MT103 (40\\%) and ISO 20022 (30\\%) dominate, reflecting real-world usage patterns."
+            },
+            {
+              "value": "40",
+              "context": "SWIFT MT103 (40\\%) and ISO 20022 (30\\%) dominate, reflecting real-world usage patterns."
+            },
+            {
+              "value": "20022",
+              "context": "SWIFT MT103 (40\\%) and ISO 20022 (30\\%) dominate, reflecting real-world usage patterns."
+            },
+            {
+              "value": "30",
+              "context": "SWIFT MT103 (40\\%) and ISO 20022 (30\\%) dominate, reflecting real-world usage patterns."
+            },
+            {
+              "value": "38",
+              "context": "All entity types appear in substantial quantities (38K-50K instances), ensuring sufficient training signal."
+            },
+            {
+              "value": "50",
+              "context": "All entity types appear in substantial quantities (38K-50K instances), ensuring sufficient training signal."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s030",
+      "level": "section",
+      "title": "Discussion",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s031",
+      "level": "subsection",
+      "title": "Practical Implications",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s031_p001",
+          "text": "Our research demonstrates that neural NER approaches, particularly PaymentBERT, can achieve accuracy levels suitable for production financial systems. The 95.7\\% F1-score translates to approximately 4.3\\% error rate. For sanctions screening, PaymentBERT achieves 96.6\\% and 92.7\\% recall on PERSON\\_NAME and ORGANIZATION entities respectively.",
+          "numbers": [
+            {
+              "value": "95.7",
+              "context": "The 95.7\\% F1-score translates to approximately 4.3\\% error rate."
+            },
+            {
+              "value": "4.3",
+              "context": "The 95.7\\% F1-score translates to approximately 4.3\\% error rate."
+            },
+            {
+              "value": "96.6",
+              "context": "For sanctions screening, PaymentBERT achieves 96.6\\% and 92.7\\% recall on PERSON\\_NAME and ORGANIZATION entities respectively."
+            },
+            {
+              "value": "92.7",
+              "context": "For sanctions screening, PaymentBERT achieves 96.6\\% and 92.7\\% recall on PERSON\\_NAME and ORGANIZATION entities respectively."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s032",
+      "level": "subsection",
+      "title": "Computational Considerations",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s032_p001",
+          "text": "A financial institution processing 1M transactions/day requires modest computational resources with PaymentBERT. With batching (batch=8), only 0.15 cores needed. In practice, 2-4 cores for redundancy and peak load handling. GPU deployment enables comfortable handling of much higher volumes.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "A financial institution processing 1M transactions/day requires modest computational resources with PaymentBERT."
+            },
+            {
+              "value": "8",
+              "context": "With batching (batch=8), only 0.15 cores needed."
+            },
+            {
+              "value": "0.15",
+              "context": "With batching (batch=8), only 0.15 cores needed."
+            },
+            {
+              "value": "2",
+              "context": "In practice, 2-4 cores for redundancy and peak load handling."
+            },
+            {
+              "value": "-4",
+              "context": "In practice, 2-4 cores for redundancy and peak load handling."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s033",
+      "level": "subsection",
+      "title": "Limitations",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s033_p001",
+          "text": "Several limitations warrant acknowledgment: data availability (50K messages is substantial but represents fraction of production volumes), language coverage (primarily English with some European languages), temporal stability (payment formats and terminology evolve), error cost asymmetry (false negatives in sanctions screening carry higher cost), and explainability (neural models offer limited interpretability).",
+          "numbers": [
+            {
+              "value": "50",
+              "context": "Several limitations warrant acknowledgment: data availability (50K messages is substantial but represents fraction of production volumes), language coverage (primarily English with some European languages), temporal stability (payment formats and terminology evolve), error cost asymmetry (false negatives in sanctions screening carry higher cost), and explainability (neural models offer limited interpretability)."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s034",
+      "level": "subsection",
+      "title": "Future Research Directions",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s034_p001",
+          "text": "Promising directions include multi-task learning (joint training with entity linking, relation extraction, message classification, anomaly detection), few-shot adaptation (rapid adaptation to new payment formats), cross-lingual transfer (reduce annotation burden for new languages), causal analysis (understand why models fail), continual learning (adapt incrementally without catastrophic forgetting), and uncertainty quantification (calibrated confidence estimates).",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s035",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s035_p001",
+          "text": "This paper presented a comprehensive study of Named Entity Recognition for payment data using natural language processing. We systematically evaluated classical approaches (CRF with domain features) and modern deep learning methods (BiLSTM-CRF, BERT variants) on a carefully curated dataset of 50,000 payment messages spanning multiple formats.",
+          "numbers": [
+            {
+              "value": "50,000",
+              "context": "We systematically evaluated classical approaches (CRF with domain features) and modern deep learning methods (BiLSTM-CRF, BERT variants) on a carefully curated dataset of 50,000 payment messages spanning multiple formats."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s035_p002",
+          "text": "Our key contributions include PaymentBERT architecture achieving 95.7\\% F1-score, comprehensive benchmark establishing performance baselines, cross-format generalization analysis showing PaymentBERT maintains performance within 2.8 F1 points on unseen formats, deployment guidance including optimization techniques, and error analysis and ablation studies identifying failure modes and component contributions.",
+          "numbers": [
+            {
+              "value": "95.7",
+              "context": "Our key contributions include PaymentBERT architecture achieving 95.7\\% F1-score, comprehensive benchmark establishing performance baselines, cross-format generalization analysis showing PaymentBERT maintains performance within 2.8 F1 points on unseen formats, deployment guidance including optimization techniques, and error analysis and ablation studies identifying failure modes and component contributions."
+            },
+            {
+              "value": "2.8",
+              "context": "Our key contributions include PaymentBERT architecture achieving 95.7\\% F1-score, comprehensive benchmark establishing performance baselines, cross-format generalization analysis showing PaymentBERT maintains performance within 2.8 F1 points on unseen formats, deployment guidance including optimization techniques, and error analysis and ablation studies identifying failure modes and component contributions."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s035_p003",
+          "text": "Our results demonstrate that transformer-based NER approaches augmented with domain knowledge can achieve accuracy levels suitable for production financial systems while maintaining acceptable computational requirements. Future work should explore multi-task learning, few-shot adaptation, cross-lingual transfer, and uncertainty quantification.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s036",
+      "level": "section",
+      "title": "Acknowledgments",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s036_p001",
+          "text": "The author thanks the anonymous reviewers for their valuable feedback. This research was conducted with synthetic data to protect payment data privacy while maintaining realistic linguistic patterns.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s036_p002",
+          "text": "swift2023 SWIFT, ``Annual Report 2023,'' SWIFT, Brussels, Belgium, 2023.",
+          "numbers": [
+            {
+              "value": "023",
+              "context": "swift2023 SWIFT, ``Annual Report 2023,'' SWIFT, Brussels, Belgium, 2023."
+            },
+            {
+              "value": "2023",
+              "context": "swift2023 SWIFT, ``Annual Report 2023,'' SWIFT, Brussels, Belgium, 2023."
+            },
+            {
+              "value": "2023",
+              "context": "swift2023 SWIFT, ``Annual Report 2023,'' SWIFT, Brussels, Belgium, 2023."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p003",
+          "text": "grishman1996 R. Grishman and B. Sundheim, ``Message Understanding Conference - 6: A Brief History,'' in Proc. Int. Conf. Computational Linguistics, 1996, pp. 466-471.",
+          "numbers": [
+            {
+              "value": "996",
+              "context": "grishman1996 R."
+            },
+            {
+              "value": "6",
+              "context": "Sundheim, ``Message Understanding Conference - 6: A Brief History,'' in Proc."
+            },
+            {
+              "value": "1996",
+              "context": "Computational Linguistics, 1996, pp."
+            },
+            {
+              "value": "466",
+              "context": "466-471."
+            },
+            {
+              "value": "-471",
+              "context": "466-471."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p004",
+          "text": "bikel1997 D. M. Bikel, S. Miller, R. Schwartz, and R. Weischedel, ``Nymble: A High-Performance Learning Name-Finder,'' in Proc. Applied Natural Language Processing, 1997, pp. 194-201.",
+          "numbers": [
+            {
+              "value": "997",
+              "context": "bikel1997 D."
+            },
+            {
+              "value": "1997",
+              "context": "Applied Natural Language Processing, 1997, pp."
+            },
+            {
+              "value": "194",
+              "context": "194-201."
+            },
+            {
+              "value": "-201",
+              "context": "194-201."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p005",
+          "text": "borthwick1999 A. Borthwick, ``A Maximum Entropy Approach to Named Entity Recognition,'' Ph.D. dissertation, New York University, 1999.",
+          "numbers": [
+            {
+              "value": "999",
+              "context": "borthwick1999 A."
+            },
+            {
+              "value": "1999",
+              "context": "dissertation, New York University, 1999."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p006",
+          "text": "lafferty2001 J. Lafferty, A. McCallum, and F. Pereira, ``Conditional Random Fields: Probabilistic Models for Segmenting and Labeling Sequence Data,'' in Proc. ICML, 2001, pp. 282-289.",
+          "numbers": [
+            {
+              "value": "001",
+              "context": "lafferty2001 J."
+            },
+            {
+              "value": "2001",
+              "context": "ICML, 2001, pp."
+            },
+            {
+              "value": "282",
+              "context": "282-289."
+            },
+            {
+              "value": "-289",
+              "context": "282-289."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p007",
+          "text": "mccallum2003 A. McCallum and W. Li, ``Early Results for Named Entity Recognition with Conditional Random Fields, Feature Induction and Web-Enhanced Lexicons,'' in Proc. CoNLL, 2003, pp. 188-191.",
+          "numbers": [
+            {
+              "value": "003",
+              "context": "mccallum2003 A."
+            },
+            {
+              "value": "2003",
+              "context": "CoNLL, 2003, pp."
+            },
+            {
+              "value": "188",
+              "context": "188-191."
+            },
+            {
+              "value": "-191",
+              "context": "188-191."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p008",
+          "text": "collobert2011 R. Collobert et al., ``Natural Language Processing (Almost) from Scratch,'' J. Machine Learning Research, vol. 12, pp. 2493-2537, 2011.",
+          "numbers": [
+            {
+              "value": "011",
+              "context": "collobert2011 R."
+            },
+            {
+              "value": "12",
+              "context": "12, pp."
+            },
+            {
+              "value": "2493",
+              "context": "2493-2537, 2011."
+            },
+            {
+              "value": "-2537",
+              "context": "2493-2537, 2011."
+            },
+            {
+              "value": "2011",
+              "context": "2493-2537, 2011."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p009",
+          "text": "ma2016 X. Ma and E. Hovy, ``End-to-end Sequence Labeling via Bi-directional LSTM-CNNs-CRF,'' in Proc. ACL, 2016, pp. 1064-1074.",
+          "numbers": [
+            {
+              "value": "016 X",
+              "context": "ma2016 X."
+            },
+            {
+              "value": "2016",
+              "context": "ACL, 2016, pp."
+            },
+            {
+              "value": "1064",
+              "context": "1064-1074."
+            },
+            {
+              "value": "-1074",
+              "context": "1064-1074."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p010",
+          "text": "huang2015 Z. Huang, W. Xu, and K. Yu, ``Bidirectional LSTM-CRF Models for Sequence Tagging,'' arXiv preprint arXiv:1508.01991, 2015.",
+          "numbers": [
+            {
+              "value": "015",
+              "context": "huang2015 Z."
+            },
+            {
+              "value": "1508.01991",
+              "context": "Yu, ``Bidirectional LSTM-CRF Models for Sequence Tagging,'' arXiv preprint arXiv:1508.01991, 2015."
+            },
+            {
+              "value": "2015",
+              "context": "Yu, ``Bidirectional LSTM-CRF Models for Sequence Tagging,'' arXiv preprint arXiv:1508.01991, 2015."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p011",
+          "text": "vaswani2017 A. Vaswani et al., ``Attention Is All You Need,'' in Proc. NeurIPS, 2017, pp. 5998-6008.",
+          "numbers": [
+            {
+              "value": "017",
+              "context": "vaswani2017 A."
+            },
+            {
+              "value": "2017",
+              "context": "NeurIPS, 2017, pp."
+            },
+            {
+              "value": "5998",
+              "context": "5998-6008."
+            },
+            {
+              "value": "-6008",
+              "context": "5998-6008."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p012",
+          "text": "devlin2019 J. Devlin, M.-W. Chang, K. Lee, and K. Toutanova, ``BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding,'' in Proc. NAACL-HLT, 2019, pp. 4171-4186.",
+          "numbers": [
+            {
+              "value": "019",
+              "context": "devlin2019 J."
+            },
+            {
+              "value": "2019",
+              "context": "NAACL-HLT, 2019, pp."
+            },
+            {
+              "value": "4171",
+              "context": "4171-4186."
+            },
+            {
+              "value": "-4186",
+              "context": "4171-4186."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p013",
+          "text": "li2020 J. Li, A. Sun, J. Han, and C. Li, ``A Survey on Deep Learning for Named Entity Recognition,'' IEEE Trans. Knowledge and Data Engineering, vol. 34, no. 1, pp. 50-70, 2020.",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "li2020 J."
+            },
+            {
+              "value": "34",
+              "context": "34, no."
+            },
+            {
+              "value": "1",
+              "context": "1, pp."
+            },
+            {
+              "value": "50",
+              "context": "50-70, 2020."
+            },
+            {
+              "value": "-70",
+              "context": "50-70, 2020."
+            },
+            {
+              "value": "2020",
+              "context": "50-70, 2020."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p014",
+          "text": "araci2019 D. Araci, ``FinBERT: Financial Sentiment Analysis with Pre-trained Language Models,'' arXiv preprint arXiv:1908.10063, 2019.",
+          "numbers": [
+            {
+              "value": "019",
+              "context": "araci2019 D."
+            },
+            {
+              "value": "1908.10063",
+              "context": "Araci, ``FinBERT: Financial Sentiment Analysis with Pre-trained Language Models,'' arXiv preprint arXiv:1908.10063, 2019."
+            },
+            {
+              "value": "2019",
+              "context": "Araci, ``FinBERT: Financial Sentiment Analysis with Pre-trained Language Models,'' arXiv preprint arXiv:1908.10063, 2019."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p015",
+          "text": "yang2020 Z. Yang et al., ``BioBERT: A Pre-trained Biomedical Language Representation Model for Biomedical Text Mining,'' Bioinformatics, vol. 36, no. 4, pp. 1234-1240, 2020.",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "yang2020 Z."
+            },
+            {
+              "value": "36",
+              "context": "36, no."
+            },
+            {
+              "value": "4",
+              "context": "4, pp."
+            },
+            {
+              "value": "1234",
+              "context": "1234-1240, 2020."
+            },
+            {
+              "value": "-1240",
+              "context": "1234-1240, 2020."
+            },
+            {
+              "value": "2020",
+              "context": "1234-1240, 2020."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p016",
+          "text": "yang2018stock S. Yang, Q. Liu, Y. Gu, and Y. Yang, ``Named Entity Recognition in Financial News Articles for Stock Price Prediction,'' in Proc. Int. Conf. Data Mining and Big Data, 2018, pp. 512-521.",
+          "numbers": [
+            {
+              "value": "018",
+              "context": "yang2018stock S."
+            },
+            {
+              "value": "2018",
+              "context": "Data Mining and Big Data, 2018, pp."
+            },
+            {
+              "value": "512",
+              "context": "512-521."
+            },
+            {
+              "value": "-521",
+              "context": "512-521."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p017",
+          "text": "loukas2021 L. Loukas et al., ``Extracting Entities and Relations from Earnings Call Transcripts,'' in Proc. Workshop on Economics and NLP, 2021, pp. 87-93.",
+          "numbers": [
+            {
+              "value": "021",
+              "context": "loukas2021 L."
+            },
+            {
+              "value": "2021",
+              "context": "Workshop on Economics and NLP, 2021, pp."
+            },
+            {
+              "value": "87",
+              "context": "87-93."
+            },
+            {
+              "value": "-93",
+              "context": "87-93."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p018",
+          "text": "chaudhary2020 R. Chaudhary and V. Sharma, ``Rule-Based Information Extraction from SWIFT Payment Messages,'' Int. J. Financial Technology, vol. 8, no. 2, pp. 145-162, 2020.",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "chaudhary2020 R."
+            },
+            {
+              "value": "8",
+              "context": "8, no."
+            },
+            {
+              "value": "2",
+              "context": "2, pp."
+            },
+            {
+              "value": "145",
+              "context": "145-162, 2020."
+            },
+            {
+              "value": "-162",
+              "context": "145-162, 2020."
+            },
+            {
+              "value": "2020",
+              "context": "145-162, 2020."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p019",
+          "text": "chen2021 L. Chen, Y. Wang, and H. Zhang, ``Deep Learning for Entity Extraction in Payment Transaction Processing,'' in Proc. Int. Conf. Financial Engineering, 2021, pp. 234-241.",
+          "numbers": [
+            {
+              "value": "021",
+              "context": "chen2021 L."
+            },
+            {
+              "value": "2021",
+              "context": "Financial Engineering, 2021, pp."
+            },
+            {
+              "value": "234",
+              "context": "234-241."
+            },
+            {
+              "value": "-241",
+              "context": "234-241."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p020",
+          "text": "gururangan2020 S. Gururangan et al., ``Don't Stop Pretraining: Adapt Language Models to Domains and Tasks,'' in Proc. ACL, 2020, pp. 8342-8360.",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "gururangan2020 S."
+            },
+            {
+              "value": "2020",
+              "context": "ACL, 2020, pp."
+            },
+            {
+              "value": "8342",
+              "context": "8342-8360."
+            },
+            {
+              "value": "-8360",
+              "context": "8342-8360."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s017",
+    "s018",
+    "s019",
+    "s021",
+    "s022",
+    "s023",
+    "s024",
+    "s025"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 36,
+    "result_section_count": 8,
+    "paragraph_count": 108,
+    "table_count": 4,
+    "equation_count": 2,
+    "number_mention_count": 246
+  }
+}

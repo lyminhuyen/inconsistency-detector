@@ -1,0 +1,784 @@
+{
+  "paper_id": "2508.20551v1",
+  "metadata": {
+    "arxiv_id": "2508.20551v1",
+    "title": "Contrastive Learning through Auxiliary Branch for Video Object Detection",
+    "authors": [
+      "Lucas Rakotoarivony"
+    ],
+    "published": "2025-08-28T08:43:03Z",
+    "updated": "2025-08-28T08:43:03Z",
+    "summary": "Video object detection is a challenging task because videos often suffer from image deterioration such as motion blur, occlusion, and deformable shapes, making it significantly more difficult than detecting objects in still images. Prior approaches have improved video object detection performance by employing feature aggregation and complex post-processing techniques, though at the cost of increased computational demands. To improve robustness to image degradation without additional computational load during inference, we introduce a straightforward yet effective Contrastive Learning through Auxiliary Branch (CLAB) method. First, we implement a constrastive auxiliary branch using a contrastive loss to enhance the feature representation capability of the video object detector's backbone. Next, we propose a dynamic loss weighting strategy that emphasizes auxiliary feature learning early in training while gradually prioritizing the detection task as training converges. We validate our approach through comprehensive experiments and ablation studies, demonstrating consistent performance gains. Without bells and whistles, CLAB reaches a performance of 84.0% mAP and 85.2% mAP with ResNet-101 and ResNeXt-101, respectively, on the ImageNet VID dataset, thus achieving state-of-the-art performance for CNN-based models without requiring additional post-processing methods.",
+    "categories": [
+      "cs.CV"
+    ],
+    "primary_category": "cs.CV",
+    "pdf_url": "https://arxiv.org/pdf/2508.20551v1",
+    "abs_url": "https://arxiv.org/abs/2508.20551v1",
+    "source_url": "https://arxiv.org/e-print/2508.20551",
+    "matched_query": "cat:cs.CV AND all:\"mAP\" AND all:\"ablation study\"",
+    "candidate_score": 10,
+    "matched_keywords": [
+      "ablation",
+      "experiments",
+      "map",
+      "percentage_pattern",
+      "significant"
+    ]
+  },
+  "source_archive": "paper_collection/source/2508.20551v1.tar.gz",
+  "main_tex": "clab.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Video object detection is a key area of computer vision that focuses on detecting objects in a continuous sequence of images. Unlike object tracking , which assumes known object locations and follows them across frames, video object detection requires detecting objects from scratch in each frame, making it inherently more challenging. Directly applying state-of-the-art detectors to solve this task leads to suboptimal performance due to typical video challenges like motion blur, occlusion, and deformable shapes. To address these issues, previous works have used images from the same video sequence, called \"support frames\", to extract relevant features and temporal context, which improves the detection in the target frame. However, to keep enhancing video object detectors, state-of-the-art methods rely on complex techniques to efficiently aggregate support frame knowledge. These include using external memory or post-processing methods , which require significant computational resources.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "On the other hand, video representation learning methods focus on extracting rich, high-quality visual features from video clips. These methods aim to capture not only the spatial details of individual frames but also the temporal dynamics across frames, which is crucial for understanding motion, object interactions, and scene changes in videos. One of the most effective techniques in this task is contrastive learning , which enhances the ability of a model to distinguish between different features within a video. By learning to pull together similar frames (positive pairs) and push apart dissimilar ones (negative pairs), contrastive learning helps the model develop more robust and discriminative feature representations. These representations are essential for downstream tasks like object detection, action recognition, and tracking, as they help in distinguishing objects even under challenging conditions mentioned previously.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "To enhance the performance of video object detectors without adding computational complexity during inference, we propose a simple yet effective Contrastive Learning through Auxiliary Branch strategy dubbed as CLAB. This approach uses a constrastive auxiliary branch (CAB) based on the InfoNCE loss to improve the feature representations of a video clip. The benefits of this contrastive task are illustrated in Figure [ref:benefit]. In a batch of video sequences, we treat all images from the same video (i.e., the target frame and its support frames) as positive pairs, and images from different video sequences as negative pairs. Since this auxiliary branch is only used during training, it doesn’t increase computational costs during inference.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "Additionally, inspired by the success of auxiliary strategies like , we introduce a dynamic loss weight (DLW) strategy. Instead of using a fixed weight to combine the auxiliary loss with the detection loss, DLW gradually decreases the loss weight to zero over the course of training. This approach allows the auxiliary branch to have a greater impact during the early stages, where learning general features is crucial, and ensures the model focuses on the primary task as training concludes.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "We implemented our method on top of the Sequence Level Semantics Aggregation (SELSA) + Temporal ROI Align (TROI) method, leveraging SELSA’s long-range temporal information and TROI’s high-quality proposals. As these methods are based on a Faster R-CNN model with a ResNet backbone, we evaluated our method with the same architecture and demonstrated its effectiveness in boosting performance on the popular ImageNet VID dataset without adding complexity at inference. ImageNet VID includes a wide range of target object sizes, such as small objects like squirrels, medium ones like cats, and large ones like bears, as illustrated in Figure [ref:benefit], which highlights the value of improving feature representations under such variation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p006",
+          "text": "Our paper’s main contributions can be summarized as follows:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p007",
+          "text": "We propose a simple yet effective method, CLAB, which uses an auxiliary branch based on contrastive loss to enhance feature representation quality and, consequently, improve the performance of video object detectors. We introduce DLW, an auxiliary loss weighting strategy that enables the model to effectively incorporate knowledge from the auxiliary branch without disrupting the primary task. We evaluate CLAB on the widely used ImageNet VID video detection dataset, achieving 84.0\\% mAP with ResNet-101 and 85.2\\% mAP with ResNeXt-101, achieving state-of-the-art performance for CNN-based video object detectors without increasing computational complexity during inference. We conduct extensive experiments to analyze our method’s performance under various hyperparameters.",
+          "numbers": [
+            {
+              "value": "84.0",
+              "context": "We evaluate CLAB on the widely used ImageNet VID video detection dataset, achieving 84.0\\% mAP with ResNet-101 and 85.2\\% mAP with ResNeXt-101, achieving state-of-the-art performance for CNN-based video object detectors without increasing computational complexity during inference."
+            },
+            {
+              "value": "101",
+              "context": "We evaluate CLAB on the widely used ImageNet VID video detection dataset, achieving 84.0\\% mAP with ResNet-101 and 85.2\\% mAP with ResNeXt-101, achieving state-of-the-art performance for CNN-based video object detectors without increasing computational complexity during inference."
+            },
+            {
+              "value": "85.2",
+              "context": "We evaluate CLAB on the widely used ImageNet VID video detection dataset, achieving 84.0\\% mAP with ResNet-101 and 85.2\\% mAP with ResNeXt-101, achieving state-of-the-art performance for CNN-based video object detectors without increasing computational complexity during inference."
+            },
+            {
+              "value": "101",
+              "context": "We evaluate CLAB on the widely used ImageNet VID video detection dataset, achieving 84.0\\% mAP with ResNet-101 and 85.2\\% mAP with ResNeXt-101, achieving state-of-the-art performance for CNN-based video object detectors without increasing computational complexity during inference."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Related Work",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "Video Object Detection",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "Video object detection is more challenging than still-image detection due to image degradation caused by motion blur, defocus, occlusion, and unusual object poses. Early video object detection methods combined motion and frame features, using optical flow to aggregate information and object tracking to refine detection. improved accuracy by focusing on fewer frames, while employed deformable convolutions for pixel-level changes. Plug-and-play modules adapted still-image components like ROI Align for video tasks.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "Most video object detection models rely on R-CNN-based architectures , but their performance depends on the region proposal network (RPN), which can miss objects or generate false positives. However, Transformer-based architectures are gaining popularity, leveraging long-range dependencies for better performance but at higher computational cost.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Video Contrastive Self-supervised Learning",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "Following the success of contrastive learning in self-supervised image representation , many methods extended it to video. Video contrastive self-supervised learning typically used instance-level discrimination, treating clips from the same video as positive pairs and those from different videos as negatives. combined 2D CNN static features with 3D CNN motion features, while refined temporal augmentation. introduced local and global temporal losses to enhance feature diversity.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "combined 2D CNN static features with 3D CNN motion features, while refined temporal augmentation."
+            },
+            {
+              "value": "3",
+              "context": "combined 2D CNN static features with 3D CNN motion features, while refined temporal augmentation."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Auxiliary Learning",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "Auxiliary learning enhances a primary task by leveraging auxiliary tasks to develop generalizable features, benefiting fields like reinforcement learning , knowledge distillation , transfer learning , and computer vision . In semantic segmentation, used an auxiliary branch to mitigate vanishing gradients, while explored joint classification and segmentation. Most methods optimize a weighted sum of primary and auxiliary losses , though recent work introduced adaptive weighting.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "section",
+      "title": "Methods",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "Overview. In this section, we present CLAB, a simple yet effective method that enhances video object detection performance without adding computational overhead during inference. Our approach introduces a constrastive auxiliary branch that applies the InfoNCE loss on video sequence features, designating frames from the same video as positive pairs and those from different videos as negatives to improve robustness against frame degradation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "Additionally, to efficiently integrate auxiliary knowledge into the model, we propose a dynamic loss weight strategy. This approach reduces the auxiliary loss weight throughout training, promoting the learning of general features in the early stages while ensuring the model focuses on the primary task as training progresses. An overview of our proposed method is shown in Figure [ref:overview].",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Auxiliary Branch",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "Inspired by previous work in video representation learning , we introduce CAB, an auxiliary branch that applies the InfoNCE contrastive loss on features extracted from video sequences. InfoNCE is considered a contrastive loss because it explicitly distinguishes between positive pairs, which are frames from the same video, and negative pairs, which are frames from different videos. By optimizing the loss, it encourages the model to bring features of frames from the same video sequence closer together in the feature space while pushing apart features from different videos. This process enhances robustness to frame degradation by improving the model's ability to distinguish relevant temporal patterns within video sequences. An illustration of the contrastive loss strategy is provided in Figure [ref:contrastive].",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "As proposed by , CAB takes an intermediate feature from the backbone to enhance robustness and mitigate vanishing gradients. The CAB architecture includes a convolutional layer with a 3 3 kernel, followed by a ReLU activation. The output is then processed by an adaptive average pooling layer, which reduces the spatial dimensions of the feature map to 1 1, meaning each channel is collapsed to a single average value, resulting in a compact, global representation of the input feature. The output is then flattened into a vector. Finally, as proposed by , a projection module with two fully connected layers reduces the embedding dimensionality, with each layer followed by a ReLU activation, producing a 128-dimensional encoded feature vector used to compute the loss.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "The CAB architecture includes a convolutional layer with a 3 3 kernel, followed by a ReLU activation."
+            },
+            {
+              "value": "3",
+              "context": "The CAB architecture includes a convolutional layer with a 3 3 kernel, followed by a ReLU activation."
+            },
+            {
+              "value": "1",
+              "context": "The output is then processed by an adaptive average pooling layer, which reduces the spatial dimensions of the feature map to 1 1, meaning each channel is collapsed to a single average value, resulting in a compact, global representation of the input feature."
+            },
+            {
+              "value": "1",
+              "context": "The output is then processed by an adaptive average pooling layer, which reduces the spatial dimensions of the feature map to 1 1, meaning each channel is collapsed to a single average value, resulting in a compact, global representation of the input feature."
+            },
+            {
+              "value": "128",
+              "context": "Finally, as proposed by , a projection module with two fully connected layers reduces the embedding dimensionality, with each layer followed by a ReLU activation, producing a 128-dimensional encoded feature vector used to compute the loss."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "Suppose we have a batch of \\( N \\) videos, each containing \\( T \\) sampled frames. Let \\( z _ i \\) and \\( z _ i' \\) denote the encoded features of frames \\( i \\) and \\( i' \\) from the \\( i \\)-th video, respectively. The cosine similarity between two feature vectors \\( u \\) and \\( v \\) is defined by sim (u, v) = u v \\|u\\| \\|v\\| .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p004",
+          "text": "The auxiliary InfoNCE contrastive loss, \\( L _ aux \\), is defined in Equation [ref:eq:infonce] as follows:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p005",
+          "text": "Here, \\( \\) is a temperature parameter, and \\( 1 _ [k i] \\) is an indicator function that equals 1 if \\( k i \\), and 0 otherwise.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Here, \\( \\) is a temperature parameter, and \\( 1 _ [k i] \\) is an indicator function that equals 1 if \\( k i \\), and 0 otherwise."
+            },
+            {
+              "value": "1",
+              "context": "Here, \\( \\) is a temperature parameter, and \\( 1 _ [k i] \\) is an indicator function that equals 1 if \\( k i \\), and 0 otherwise."
+            },
+            {
+              "value": "0",
+              "context": "Here, \\( \\) is a temperature parameter, and \\( 1 _ [k i] \\) is an indicator function that equals 1 if \\( k i \\), and 0 otherwise."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p006",
+          "text": "CAB is discarded during inference because it is an auxiliary branch that does not contribute to the final object detection. As it does not assist in the primary task, removing it leads to a more performant backbone without adding any extra computational overhead during evaluation.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s007_e001",
+          "raw_latex": "\\begin{equation}\n    \\mathcal{L}_{\\text{aux}}=-\\frac{1}{N}\\sum_{i=1}^{N}\\log\\frac{\\exp(\\text{sim}(\\mathbf{z}_{i},\\mathbf{z}_{i'})/\\tau)}{\\sum_{k=1}^{N \\times T}\\mathbf{1}_{[k\\neq i]}\\exp(\\text{sim}(\\mathbf{z}_{i},\\mathbf{z}_{k})/\\tau)}, \\label{eq:infonce}\n\\end{equation}",
+          "numbers": [
+            "1",
+            "1",
+            "1",
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Dynamic Loss Weighting",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "To enhance training stability using our auxiliary branch while maintaining focus on the primary task, we introduce a dynamic weighting strategy that integrates the auxiliary loss into the overall training objective. Building on insights from previous works on auxiliary tasks , we propose a straightforward yet effective approach called dynamic loss weighting.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "As illustrated in Equation [ref:eq:dlw], the auxiliary loss is initially assigned a weight \\(w\\), which decreases linearly over time, reaching zero at step \\(k\\).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p003",
+          "text": "Here, \\(t\\) represents the current training step.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p004",
+          "text": "This schedule enables the auxiliary branch to contribute significantly to feature learning during the early stages of training. Over time, its influence diminishes, ensuring that the model prioritizes the primary task as training converges.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p005",
+          "text": "The auxiliary loss is then incorporated into the primary loss, as shown in Equation [ref:eq:loss], where \\( L _ regr \\) and \\( L _ classif \\) represent the traditional detection losses (i.e., bounding box regression and object classification).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p006",
+          "text": "By leveraging this auxiliary loss, the model learns high-quality video representations, aligning similar images and improving robustness against frame degradation. Thanks to DLW strategy, the model benefits from these high-quality features during the initial stages of training while concentrating fully on video object detection as training concludes.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s008_e001",
+          "raw_latex": "\\begin{equation}\nw(t) = w \\cdot \\max\\left(0, 1 - t / k \\right), \\label{eq:dlw}\n\\end{equation}",
+          "numbers": [
+            "0",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s008_e002",
+          "raw_latex": "\\begin{equation}\n\\mathcal{L}(t) = \\mathcal{L}_{\\text{regr}} + \\mathcal{L}_{\\text{classif}} + w(t) \\mathcal{L}_{\\text{aux}} \\label{eq:loss}\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s009",
+      "level": "section",
+      "title": "Experiments",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "Experiments use the ImageNet VID dataset with 30 object categories for video object detection. The training set has 3,862 videos, and the validation set has 555. Following previous work, the models are trained using a combination of the ImageNet VID and ImageNet DET datasets, incorporating 30 classes from VID and the corresponding 30 overlapping classes from the 200 DET categories, and we use the split proposed by FGFA . Evaluation is done on the ImageNet VID validation set using mean average precision (mAP).",
+          "numbers": [
+            {
+              "value": "30",
+              "context": "Experiments use the ImageNet VID dataset with 30 object categories for video object detection."
+            },
+            {
+              "value": "3,862",
+              "context": "The training set has 3,862 videos, and the validation set has 555."
+            },
+            {
+              "value": "555",
+              "context": "The training set has 3,862 videos, and the validation set has 555."
+            },
+            {
+              "value": "30",
+              "context": "Following previous work, the models are trained using a combination of the ImageNet VID and ImageNet DET datasets, incorporating 30 classes from VID and the corresponding 30 overlapping classes from the 200 DET categories, and we use the split proposed by FGFA ."
+            },
+            {
+              "value": "30",
+              "context": "Following previous work, the models are trained using a combination of the ImageNet VID and ImageNet DET datasets, incorporating 30 classes from VID and the corresponding 30 overlapping classes from the 200 DET categories, and we use the split proposed by FGFA ."
+            },
+            {
+              "value": "200",
+              "context": "Following previous work, the models are trained using a combination of the ImageNet VID and ImageNet DET datasets, incorporating 30 classes from VID and the corresponding 30 overlapping classes from the 200 DET categories, and we use the split proposed by FGFA ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Implementation Details",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "The ResNet-101 (R101) is used as the backbone network for ablation studies. While we also use ResNeXt-101 (X101) for the final results.",
+          "numbers": [
+            {
+              "value": "101",
+              "context": "The ResNet-101 (R101) is used as the backbone network for ablation studies."
+            },
+            {
+              "value": "01",
+              "context": "The ResNet-101 (R101) is used as the backbone network for ablation studies."
+            },
+            {
+              "value": "101",
+              "context": "While we also use ResNeXt-101 (X101) for the final results."
+            },
+            {
+              "value": "01",
+              "context": "While we also use ResNeXt-101 (X101) for the final results."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "Except for our CAB module, the model's architecture and hyperparameters follow those proposed by TROI . For a more detailed description of the architecture, we refer the reader to . CAB is composed by a convolutional layer with a 3 3 kernel, followed by a ReLU activation. The feature map is then processed by adaptive average pooling, which produces a 1 1 spatial map. This output is flattened and passed through a fully connected projection module consisting of two linear layers: the first layer maps from 512 to 256 dimensions, and the second maps from 256 to 128 dimensions, both followed by ReLU activations. The InfoNCE loss is then computed on this sequence of vector with a temperature of = 0.1 . CAB is discarded during inference. In DLW, the auxiliary loss weight w is initialized at 0.005 and gradually decreases to zero at k=25,000 , corresponding to the midpoint of the training process.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "CAB is composed by a convolutional layer with a 3 3 kernel, followed by a ReLU activation."
+            },
+            {
+              "value": "3",
+              "context": "CAB is composed by a convolutional layer with a 3 3 kernel, followed by a ReLU activation."
+            },
+            {
+              "value": "1",
+              "context": "The feature map is then processed by adaptive average pooling, which produces a 1 1 spatial map."
+            },
+            {
+              "value": "1",
+              "context": "The feature map is then processed by adaptive average pooling, which produces a 1 1 spatial map."
+            },
+            {
+              "value": "512",
+              "context": "This output is flattened and passed through a fully connected projection module consisting of two linear layers: the first layer maps from 512 to 256 dimensions, and the second maps from 256 to 128 dimensions, both followed by ReLU activations."
+            },
+            {
+              "value": "256",
+              "context": "This output is flattened and passed through a fully connected projection module consisting of two linear layers: the first layer maps from 512 to 256 dimensions, and the second maps from 256 to 128 dimensions, both followed by ReLU activations."
+            },
+            {
+              "value": "256",
+              "context": "This output is flattened and passed through a fully connected projection module consisting of two linear layers: the first layer maps from 512 to 256 dimensions, and the second maps from 256 to 128 dimensions, both followed by ReLU activations."
+            },
+            {
+              "value": "128",
+              "context": "This output is flattened and passed through a fully connected projection module consisting of two linear layers: the first layer maps from 512 to 256 dimensions, and the second maps from 256 to 128 dimensions, both followed by ReLU activations."
+            },
+            {
+              "value": "0.1",
+              "context": "The InfoNCE loss is then computed on this sequence of vector with a temperature of = 0.1 ."
+            },
+            {
+              "value": "0.005",
+              "context": "In DLW, the auxiliary loss weight w is initialized at 0.005 and gradually decreases to zero at k=25,000 , corresponding to the midpoint of the training process."
+            },
+            {
+              "value": "25,000",
+              "context": "In DLW, the auxiliary loss weight w is initialized at 0.005 and gradually decreases to zero at k=25,000 , corresponding to the midpoint of the training process."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p003",
+          "text": "The backbone networks are initialized with ImageNet pre-trained weights. Training is performed using SGD for 7 epochs with a total batch size of 16 across two A100 GPUs. The initial learning rate is 0.01, reduced by a factor of 10 at the 4th and 6th epochs. During training, one frame is sampled from the video along with 2 random support frames. Therefore, each image contains 2 positive pairs and 48 negative pairs. For inference, 30 support frames are sampled along with the target frame. Following STSN , if the support frames exceed the video boundaries, the first or last frame is repeated. Non-maximum suppression (NMS) with a 0.5 threshold is applied to remove duplicate detections. Images are resized to a shorter side of 600 pixels in both training and inference.",
+          "numbers": [
+            {
+              "value": "7",
+              "context": "Training is performed using SGD for 7 epochs with a total batch size of 16 across two A100 GPUs."
+            },
+            {
+              "value": "16",
+              "context": "Training is performed using SGD for 7 epochs with a total batch size of 16 across two A100 GPUs."
+            },
+            {
+              "value": "00",
+              "context": "Training is performed using SGD for 7 epochs with a total batch size of 16 across two A100 GPUs."
+            },
+            {
+              "value": "0.01",
+              "context": "The initial learning rate is 0.01, reduced by a factor of 10 at the 4th and 6th epochs."
+            },
+            {
+              "value": "10",
+              "context": "The initial learning rate is 0.01, reduced by a factor of 10 at the 4th and 6th epochs."
+            },
+            {
+              "value": "4",
+              "context": "The initial learning rate is 0.01, reduced by a factor of 10 at the 4th and 6th epochs."
+            },
+            {
+              "value": "6",
+              "context": "The initial learning rate is 0.01, reduced by a factor of 10 at the 4th and 6th epochs."
+            },
+            {
+              "value": "2",
+              "context": "During training, one frame is sampled from the video along with 2 random support frames."
+            },
+            {
+              "value": "2",
+              "context": "Therefore, each image contains 2 positive pairs and 48 negative pairs."
+            },
+            {
+              "value": "48",
+              "context": "Therefore, each image contains 2 positive pairs and 48 negative pairs."
+            },
+            {
+              "value": "30",
+              "context": "For inference, 30 support frames are sampled along with the target frame."
+            },
+            {
+              "value": "0.5",
+              "context": "Non-maximum suppression (NMS) with a 0.5 threshold is applied to remove duplicate detections."
+            },
+            {
+              "value": "600",
+              "context": "Images are resized to a shorter side of 600 pixels in both training and inference."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Comparison With State-of-the-art Methods",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "While CLAB is based on TROI , it enables a direct performance comparison between CLAB and TROI. As shown in Table [ref:comparo], CLAB outperforms TROI by 2.0 points and 0.9 points for the ResNet-101 and ResNeXt-101 backbones, respectively, without adding any computational cost during inference.",
+          "numbers": [
+            {
+              "value": "2.0",
+              "context": "As shown in Table [ref:comparo], CLAB outperforms TROI by 2.0 points and 0.9 points for the ResNet-101 and ResNeXt-101 backbones, respectively, without adding any computational cost during inference."
+            },
+            {
+              "value": "0.9",
+              "context": "As shown in Table [ref:comparo], CLAB outperforms TROI by 2.0 points and 0.9 points for the ResNet-101 and ResNeXt-101 backbones, respectively, without adding any computational cost during inference."
+            },
+            {
+              "value": "101",
+              "context": "As shown in Table [ref:comparo], CLAB outperforms TROI by 2.0 points and 0.9 points for the ResNet-101 and ResNeXt-101 backbones, respectively, without adding any computational cost during inference."
+            },
+            {
+              "value": "101",
+              "context": "As shown in Table [ref:comparo], CLAB outperforms TROI by 2.0 points and 0.9 points for the ResNet-101 and ResNeXt-101 backbones, respectively, without adding any computational cost during inference."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "Table [ref:comparo] further highlights the performance of the proposed method alongside other state-of-the-art models on the ImageNet VID validation set. The compared methods span various categories: motion-based methods like FGFA , MANet and STSN ; attention-based methods such as SELSA , TROI , and BoxMask ; and relation-based methods including MEGA and HVRNet . For fairness, all methods were evaluated without using postprocessing-based scoring techniques such as Seq-NMS or BLR . Additionally, only CNN-based methods were included, so results from are not presented.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p003",
+          "text": "Without bells and whistles, CLAB achieves 84.0\\% mAP with ResNet-101, surpassing well-known motion-based methods like STSN, as well as optical flow-based approaches such as FGFA and MANet. SELSA and TROI are simplified versions of our approach and therefore naturally achieve lower performance than CLAB. Notably, we successfully outperform state-of-the-art methods such as MEGA, HVRNet, and BoxMask while maintaining a significantly simpler design. Using a stronger ResNeXt-101 backbone, CLAB achieved an 85.2\\% mAP, marking the highest accuracy among competitors and demonstrating the effectiveness of CLAB method in enhancing robustness and overall performance.",
+          "numbers": [
+            {
+              "value": "84.0",
+              "context": "Without bells and whistles, CLAB achieves 84.0\\% mAP with ResNet-101, surpassing well-known motion-based methods like STSN, as well as optical flow-based approaches such as FGFA and MANet."
+            },
+            {
+              "value": "101",
+              "context": "Without bells and whistles, CLAB achieves 84.0\\% mAP with ResNet-101, surpassing well-known motion-based methods like STSN, as well as optical flow-based approaches such as FGFA and MANet."
+            },
+            {
+              "value": "101",
+              "context": "Using a stronger ResNeXt-101 backbone, CLAB achieved an 85.2\\% mAP, marking the highest accuracy among competitors and demonstrating the effectiveness of CLAB method in enhancing robustness and overall performance."
+            },
+            {
+              "value": "85.2",
+              "context": "Using a stronger ResNeXt-101 backbone, CLAB achieved an 85.2\\% mAP, marking the highest accuracy among competitors and demonstrating the effectiveness of CLAB method in enhancing robustness and overall performance."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s011_t001",
+          "caption": "Comparisons with state-of-the-art methods on ImageNet VID validation set with various backbones (R101 / X101).",
+          "label": "comparo",
+          "raw_latex": "\\begin{table}[t]\n\\caption{Comparisons with state-of-the-art methods on ImageNet VID validation set with various backbones (R101 / X101).}\n\\centering\n\\begin{tabular}{@{}c|cccccccc|c@{}}\n    \\toprule\n    Backbone & FGFA  &  MANet & STSN  & SELSA  & TROI  & MEGA  & HVRNet  & BoxMask  & CLAB \\\\ \\midrule \\midrule\n    R101 & 76.3 & 78.1 & 78.9 & 80.3 & 82.0 & 82.9 & 83.2 & 83.2 & \\textbf{84.0} \\\\ \n    X101 & - & - & - & 83.1 & 84.3 & 84.1 & 84.8 & 84.8 & \\textbf{85.2} \\\\\n    \\bottomrule[0.5pt]\n\\end{tabular}\n\\label{comparo}\n\\end{table}",
+          "table_text": "caption: Comparisons with state-of-the-art methods on ImageNet VID validation set with various backbones (R101 / X101).",
+          "rows": [],
+          "numbers": [
+            "01",
+            "01",
+            "01",
+            "76.3",
+            "78.1",
+            "78.9",
+            "80.3",
+            "82.0",
+            "82.9",
+            "83.2",
+            "83.2",
+            "84.0",
+            "01",
+            "83.1",
+            "84.3",
+            "84.1",
+            "84.8",
+            "84.8",
+            "85.2",
+            "0.5"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "Ablation Study",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "CAB and DLW We evaluate the effectiveness of our proposed modules, CAB and DLW, as summarized in Table [ref:Ablation-module]. Starting with the TROI baseline, we incrementally incorporate CAB and DLW into CLAB method to validate the contributions of each module. First, integrating CAB alone results in a 1.4\\% improvement in mAP, highlighting the benefits of contrastive learning for producing high-quality video representations. Next, adding DLW further enhances the performance, yielding an additional 0.6\\% gain, thanks to the effective integration of contrastive knowledge without disrupting the primary task. Overall, the combination of CAB and DLW achieves a total performance boost of 2\\% compared to the baseline, all without introducing any additional computational overhead during inference.",
+          "numbers": [
+            {
+              "value": "1.4",
+              "context": "First, integrating CAB alone results in a 1.4\\% improvement in mAP, highlighting the benefits of contrastive learning for producing high-quality video representations."
+            },
+            {
+              "value": "0.6",
+              "context": "Next, adding DLW further enhances the performance, yielding an additional 0.6\\% gain, thanks to the effective integration of contrastive knowledge without disrupting the primary task."
+            },
+            {
+              "value": "2",
+              "context": "Overall, the combination of CAB and DLW achieves a total performance boost of 2\\% compared to the baseline, all without introducing any additional computational overhead during inference."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "Temperature As proposed by , the temperature hyperparameter of the InfoNCE loss plays a critical role in model performance. It controls the sharpness of the softmax distribution, balancing the weighting of positive and negative pairs. A small temperature ( < 0.1 ) emphasizes hard negatives and sharpens decision boundaries but can lead to an instable training, while a large temperature ( > 1 ) reduces contrast, treating positives and negatives too similarly and lowering discriminative power. As shown in Table [ref:Ablation-temperature], a temperature of 0.1 achieves the best performance with 84\\% mAP and is chosen as the default. Increasing to 0.5 or 1 slightly reduces performance by 0.5\\% and 0.4\\% mAP, respectively, whereas lowering to 0.05 significantly drops performance by nearly 1\\%. This indicates that for auxiliary tasks, higher temperatures are preferable to stabilize training.",
+          "numbers": [
+            {
+              "value": "0.1",
+              "context": "A small temperature ( < 0.1 ) emphasizes hard negatives and sharpens decision boundaries but can lead to an instable training, while a large temperature ( > 1 ) reduces contrast, treating positives and negatives too similarly and lowering discriminative power."
+            },
+            {
+              "value": "1",
+              "context": "A small temperature ( < 0.1 ) emphasizes hard negatives and sharpens decision boundaries but can lead to an instable training, while a large temperature ( > 1 ) reduces contrast, treating positives and negatives too similarly and lowering discriminative power."
+            },
+            {
+              "value": "0.1",
+              "context": "As shown in Table [ref:Ablation-temperature], a temperature of 0.1 achieves the best performance with 84\\% mAP and is chosen as the default."
+            },
+            {
+              "value": "84",
+              "context": "As shown in Table [ref:Ablation-temperature], a temperature of 0.1 achieves the best performance with 84\\% mAP and is chosen as the default."
+            },
+            {
+              "value": "0.5",
+              "context": "Increasing to 0.5 or 1 slightly reduces performance by 0.5\\% and 0.4\\% mAP, respectively, whereas lowering to 0.05 significantly drops performance by nearly 1\\%."
+            },
+            {
+              "value": "1",
+              "context": "Increasing to 0.5 or 1 slightly reduces performance by 0.5\\% and 0.4\\% mAP, respectively, whereas lowering to 0.05 significantly drops performance by nearly 1\\%."
+            },
+            {
+              "value": "0.5",
+              "context": "Increasing to 0.5 or 1 slightly reduces performance by 0.5\\% and 0.4\\% mAP, respectively, whereas lowering to 0.05 significantly drops performance by nearly 1\\%."
+            },
+            {
+              "value": "0.4",
+              "context": "Increasing to 0.5 or 1 slightly reduces performance by 0.5\\% and 0.4\\% mAP, respectively, whereas lowering to 0.05 significantly drops performance by nearly 1\\%."
+            },
+            {
+              "value": "0.05",
+              "context": "Increasing to 0.5 or 1 slightly reduces performance by 0.5\\% and 0.4\\% mAP, respectively, whereas lowering to 0.05 significantly drops performance by nearly 1\\%."
+            },
+            {
+              "value": "1",
+              "context": "Increasing to 0.5 or 1 slightly reduces performance by 0.5\\% and 0.4\\% mAP, respectively, whereas lowering to 0.05 significantly drops performance by nearly 1\\%."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p003",
+          "text": "Auxiliary loss weight Table [ref:Ablation-weight] shows the impact of the auxiliary loss weight on performance. We found that a weight w of 0.005 yields the best performance and is set as the default. Increasing or decreasing this weight leads to performance degradation. Nevertheless, CLAB consistently outperforms the baseline TROI, achieving 82.7\\% mAP even with a loss weight of 0.05 compared to 82.0\\% mAP for TROI, demonstrating the effectiveness of our approach.",
+          "numbers": [
+            {
+              "value": "0.005",
+              "context": "We found that a weight w of 0.005 yields the best performance and is set as the default."
+            },
+            {
+              "value": "82.7",
+              "context": "Nevertheless, CLAB consistently outperforms the baseline TROI, achieving 82.7\\% mAP even with a loss weight of 0.05 compared to 82.0\\% mAP for TROI, demonstrating the effectiveness of our approach."
+            },
+            {
+              "value": "0.05",
+              "context": "Nevertheless, CLAB consistently outperforms the baseline TROI, achieving 82.7\\% mAP even with a loss weight of 0.05 compared to 82.0\\% mAP for TROI, demonstrating the effectiveness of our approach."
+            },
+            {
+              "value": "82.0",
+              "context": "Nevertheless, CLAB consistently outperforms the baseline TROI, achieving 82.7\\% mAP even with a loss weight of 0.05 compared to 82.0\\% mAP for TROI, demonstrating the effectiveness of our approach."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p004",
+          "text": "Visualisation results Figure [ref:visualisation] presents the detection results for several video clips, arranged in chronological order. We compare our proposed CLAB method (second row) with TROI (first row), as CLAB is built upon TROI, a previous state-of-the-art approach. In snippet (a), the squirrel initially appears in an unusual pose, making it challenging to recognize. Subsequently, its rapid movements result in motion blur. In snippet (b), the bear is partially obscured by a bush, while the trash can overlaps with the bear. In snippet (c), the monkeys start in rare poses, and the camera’s rapid movement introduces motion blur.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p005",
+          "text": "Comparing the detection results of TROI and CLAB clearly shows that CLAB significantly improves detection quality. In snippet (a), CLAB consistently detects the squirrel throughout the sequence, whereas TROI only identifies it when there is no overlap with the cat and assigns a low confidence score when it does. In snippet (b), while both methods confidently detect the bear despite obstruction, TROI misclassifies a trash can as another bear or even a watercraft. In snippet (c), TROI struggles with a monkey in a rare pose, often misidentifying it as a squirrel and assigning a low confidence score to another monkey. In contrast, CLAB reliably detects both monkeys, regardless of pose or camera movement.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s012_t001",
+          "caption": "Ablation studies of CAB and DLW.",
+          "label": "Ablation-module",
+          "raw_latex": "\\begin{table}[t]\n\\caption{Ablation studies of CAB and DLW.}\n\t\\centering\n\t\\begin{tabular}{@{}cccc@{}}\n\t\t\\toprule\n\t\tMethod           & CAB          & DLW & mAP\\! (\\%)  \\\\ \\midrule\n\t\tTemporal ROI Baseline \\cite{gong2021temporal} &                  &               & 82.0   \\\\\n\t\tCLAB & \\checkmark              &               & 83.4   \\\\\n\t\tCLAB & \\checkmark                  & \\checkmark              & \\textbf{84.0}   \\\\\n\t\t \\bottomrule[0.5pt]\n\t\\end{tabular}\n\t\\label{Ablation-module}\n\\end{table}",
+          "table_text": "caption: Ablation studies of CAB and DLW.",
+          "rows": [],
+          "numbers": [
+            "021",
+            "82.0",
+            "83.4",
+            "84.0",
+            "0.5"
+          ]
+        },
+        {
+          "table_id": "s012_t002",
+          "caption": "Ablation on temperature.",
+          "label": "Ablation-temperature",
+          "raw_latex": "\\begin{table}[t]\n    \\centering\n    \\begin{minipage}{0.45\\textwidth}\n        \\centering\n\\caption{Ablation on temperature.}\n\t\\centering\n\t\\begin{tabular}{@{}ccccc@{}}\n\t\t\\toprule\n\t\t$\\tau$           & 0.05          & 0.1 & 0.5 & 1  \\\\ \\midrule\n\t\tmAP\\! (\\%) &  83.1                & \\textbf{84.0}       & 83.5       & 83.6  \\\\\n\t\t \\bottomrule[0.5pt]\n\t\\end{tabular}\n\t\\label{Ablation-temperature}\n    \\end{minipage}\n    \\hfill\n    \\begin{minipage}{0.45\\textwidth}\n\\caption{Ablation on loss weight.}\n\t\\centering\n\t\\begin{tabular}{@{}ccccc@{}}\n\t\t\\toprule\n\t\t$w$           & 0.001          & 0.005 & 0.01 & 0.05  \\\\ \\midrule\n\t\tmAP\\! (\\%) &  83.1                & \\textbf{84.0}       & 83.1       & 82.7  \\\\\n\t\t \\bottomrule[0.5pt]\n\t\\end{tabular}\n\t\\label{Ablation-weight}\n    \\end{minipage}\n\\end{table}",
+          "table_text": "caption: Ablation on temperature.",
+          "rows": [],
+          "numbers": [
+            "0.45",
+            "0.05",
+            "0.1",
+            "0.5",
+            "1",
+            "83.1",
+            "84.0",
+            "83.5",
+            "83.6",
+            "0.5",
+            "0.45",
+            "0.001",
+            "0.005",
+            "0.01",
+            "0.05",
+            "83.1",
+            "84.0",
+            "83.1",
+            "82.7",
+            "0.5"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "In this paper, we propose CLAB, a simple yet effective approach to improve video object detection performance without adding any computational cost at inference. Our method introduces an auxiliary branch with a contrastive loss to bring together features from the same video in the feature space. We combine this auxiliary branch with a dynamic loss weighting strategy to effectively integrate the auxiliary knowledge into the model. Extensive experiments on ImageNet VID demonstrate that CLAB can effectively boost performance and surpass state-of-the-art CNN-based methods. We hope this work contributes to advancing video object detection while maintaining reduced computational requirements.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "document get arXiv to do 4 passes: Label(s) may have changed. Rerun",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "document get arXiv to do 4 passes: Label(s) may have changed."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s009",
+    "s010",
+    "s011",
+    "s012"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 13,
+    "result_section_count": 4,
+    "paragraph_count": 39,
+    "table_count": 3,
+    "equation_count": 3,
+    "number_mention_count": 74
+  }
+}

@@ -22,6 +22,7 @@ from pathlib import Path
 
 DEFAULT_INPUT_DIR = Path("paper_collection/parsed_json")
 DEFAULT_OUTPUT = Path("paper_collection/claims/numerical_claims.jsonl")
+DEFAULT_METADATA = Path("paper_collection/metadata/arxiv_candidates.jsonl")
 
 METRIC_KEYWORDS = {
     "accuracy",
@@ -54,6 +55,8 @@ METRIC_KEYWORDS = {
     "best",
     "worst",
 }
+
+REF_RE = re.compile(r"\[ref:([^\]]+)\]")
 
 
 def looks_like_structural_number(value: str, context: str) -> bool:
@@ -90,10 +93,54 @@ def unique_preserve_order(values: list[str]) -> list[str]:
     return output
 
 
+def referenced_labels(text: str) -> list[str]:
+    return unique_preserve_order([match.group(1).strip() for match in REF_RE.finditer(text)])
+
+
+def table_lookup(parsed: dict) -> dict[str, dict]:
+    lookup: dict[str, dict] = {}
+    for section in parsed.get("sections", []):
+        for table in section.get("tables", []):
+            label = table.get("label")
+            if label:
+                lookup[label] = table
+    return lookup
+
+
+def evidence_tables_for_labels(labels: list[str], tables_by_label: dict[str, dict]) -> list[dict]:
+    evidence = []
+    for label in labels:
+        table = tables_by_label.get(label)
+        if table is None:
+            continue
+        evidence.append(
+            {
+                "table_id": table.get("table_id"),
+                "label": table.get("label"),
+                "caption": table.get("caption"),
+                "table_text": table.get("table_text"),
+                "numbers": table.get("numbers", []),
+            }
+        )
+    return evidence
+
+
+def load_allowed_paper_ids(path: Path | None) -> set[str] | None:
+    if path is None:
+        return None
+    allowed_ids: set[str] = set()
+    with path.open("r", encoding="utf-8") as file:
+        for line in file:
+            if line.strip():
+                allowed_ids.add(json.loads(line)["arxiv_id"])
+    return allowed_ids
+
+
 def iter_claims(parsed: dict, min_score: int) -> list[dict]:
     paper_id = parsed["paper_id"]
     title = parsed.get("metadata", {}).get("title", "")
     result_section_ids = set(parsed.get("result_section_ids", []))
+    tables_by_label = table_lookup(parsed)
     claims: list[dict] = []
 
     for section in parsed.get("sections", []):
@@ -112,21 +159,27 @@ def iter_claims(parsed: dict, min_score: int) -> list[dict]:
             score = claim_score(paragraph["text"], values)
             if score < min_score:
                 continue
+            refs = referenced_labels(paragraph["text"])
+            evidence_tables = evidence_tables_for_labels(refs, tables_by_label)
 
-            claims.append(
-                {
-                    "claim_id": f"{paper_id}_{len(claims) + 1:04d}",
-                    "paper_id": paper_id,
-                    "paper_title": title,
-                    "section_id": section["section_id"],
-                    "section_title": section["title"],
-                    "paragraph_id": paragraph["paragraph_id"],
-                    "claim_text": paragraph["text"],
-                    "values": values,
-                    "candidate_score": score,
-                    "source": "latex_parsed_results_section",
-                }
-            )
+            claim = {
+                "claim_id": f"{paper_id}_{len(claims) + 1:04d}",
+                "paper_id": paper_id,
+                "paper_title": title,
+                "section_id": section["section_id"],
+                "section_title": section["title"],
+                "paragraph_id": paragraph["paragraph_id"],
+                "claim_text": paragraph["text"],
+                "values": values,
+                "candidate_score": score,
+                "source": "latex_parsed_results_section",
+            }
+            if refs:
+                claim["referenced_labels"] = refs
+            if evidence_tables:
+                claim["evidence_tables"] = evidence_tables
+                claim["evidence_table_ids"] = [table["table_id"] for table in evidence_tables]
+            claims.append(claim)
 
         for table in section.get("tables", []):
             values = unique_preserve_order(table.get("numbers", []))
@@ -144,6 +197,10 @@ def iter_claims(parsed: dict, min_score: int) -> list[dict]:
                     "section_id": section["section_id"],
                     "section_title": section["title"],
                     "table_id": table["table_id"],
+                    "table_label": table.get("label"),
+                    "table_caption": table.get("caption"),
+                    "table_text": table.get("table_text"),
+                    "table_rows": table.get("rows", []),
                     "claim_text": context,
                     "values": values,
                     "candidate_score": score,
@@ -158,6 +215,12 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Extract numerical claim candidates.")
     parser.add_argument("--input-dir", type=Path, default=DEFAULT_INPUT_DIR)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument(
+        "--metadata",
+        type=Path,
+        default=DEFAULT_METADATA,
+        help="Only extract papers listed in this metadata JSONL. Pass an empty string to disable.",
+    )
     parser.add_argument("--min-score", type=int, default=2)
     parser.add_argument("--limit-per-paper", type=int, default=50)
     return parser.parse_args()
@@ -165,9 +228,13 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
+    metadata_path = args.metadata if str(args.metadata) else None
+    allowed_paper_ids = load_allowed_paper_ids(metadata_path)
     rows: list[dict] = []
     for path in sorted(args.input_dir.glob("*.json")):
         parsed = json.loads(path.read_text(encoding="utf-8"))
+        if allowed_paper_ids is not None and parsed["paper_id"] not in allowed_paper_ids:
+            continue
         claims = iter_claims(parsed, args.min_score)[: args.limit_per_paper]
         rows.extend(claims)
         print(f"{parsed['paper_id']}: claims={len(claims)}")

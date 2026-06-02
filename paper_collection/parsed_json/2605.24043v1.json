@@ -1,0 +1,1098 @@
+{
+  "paper_id": "2605.24043v1",
+  "metadata": {
+    "arxiv_id": "2605.24043v1",
+    "title": "LLM-AutoSciLab: Closed-Loop Scientific Discovery via Active Experimentation with LLMs",
+    "authors": [
+      "Sanchit Kabra",
+      "Nikhil Abhyankar",
+      "Saaketh Desai",
+      "Prasad Iyer",
+      "Chandan K Reddy"
+    ],
+    "published": "2026-05-21T20:30:56Z",
+    "updated": "2026-05-21T20:30:56Z",
+    "summary": "Scientific discovery is a closed-loop process in which hypotheses guide data acquisition and observations refine the hypothesis space. Yet most approaches reduce discovery to supervised learning over fixed datasets, where limited observations can support multiple plausible mechanisms that fit locally but fail to generalize. Thus, the key challenge is selecting informative observations to resolve uncertainty, shifting the focus from static inference to adaptive data acquisition. To address this, we propose LLM-AutoSciLab, a closed-loop framework that couples hypothesis generation with hypothesis-conditioned experiment selection and mechanism refinement. Rather than fitting models to passively collected data, LLM-AutoSciLab iteratively proposes plausible hypotheses, selects informative experiments to distinguish or refine them, and updates its state using the resulting evidence. To evaluate dynamic, closed-loop scientific discovery with active data acquisition, we introduce ActiveSciBench, comprising two datasets: ActiveSciBench-Chem with 57 enzyme-kinetics tasks and ActiveSciBench-GRN with 45 gene-regulatory-network tasks. These datasets model discovery as a budget-constrained process requiring adaptive experiment design, variable selection, and recovery of true mechanisms. Across NewtonBench, ActiveSciBench-Chem, and ActiveSciBench-GRN, LLM-AutoSciLab outperforms prior methods, achieving 67.6% and 35.1% symbolic accuracy on NewtonBench and ActiveSciBench-Chem, respectively, and 31.1% exact graph recovery on ActiveSciBench-GRN. Moreover, hypothesis-guided experimentation is 2-5x more sample-efficient than the strongest competing baselines. Code and data are available at: https://github.com/scientific-discovery/LLM-AutoSciLab",
+    "categories": [
+      "cs.LG",
+      "cs.AI"
+    ],
+    "primary_category": "cs.LG",
+    "pdf_url": "https://arxiv.org/pdf/2605.24043v1",
+    "abs_url": "https://arxiv.org/abs/2605.24043v1",
+    "source_url": "https://arxiv.org/e-print/2605.24043",
+    "matched_query": "cat:cs.AI AND all:\"accuracy\" AND all:\"experiments\"",
+    "candidate_score": 6,
+    "matched_keywords": [
+      "accuracy",
+      "experiments",
+      "percentage_pattern"
+    ]
+  },
+  "source_archive": "paper_collection/source/2605.24043v1.tar.gz",
+  "main_tex": "sections/appendix.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "subsection",
+      "title": "Reproducibility Statement",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "To ensure reproducibility, we provide the relevant implementation and experimental details throughout the paper, including the overall methodology described in Section [ref:sec:method] and Appendix [ref:appendix_autoscilab_method], and the LLM prompts listed in Appendix [ref:app:prompts]. We also document the datasets used in our experiments in Appendix [ref:appendix_benchmark_details] and release the accompanying code and data to support future research.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "subsection",
+      "title": "Impact Statement",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "LLM-AutoSciLab accelerates scientific discovery by automating hypothesis-driven experimentation, with potential benefits for researchers in biology, chemistry, and physics who face costly experimental budgets, reducing the number of experiments needed to recover governing mechanisms and lowering barriers for smaller research groups. The primary risks are over-reliance on model outputs in safety-critical domains such as drug discovery, where a plausible but incorrect mechanistic law could have downstream consequences, and the inheritance of LLM biases that may systematically favor well-represented mechanisms over genuinely novel ones. The framework currently targets simulator-based discovery rather than direct laboratory deployment, limiting immediate risk, but domain-specific safety review remains essential before application in sensitive real-world contexts. We do not anticipate direct dual-use concerns.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "section",
+      "title": "Appendix",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "section",
+      "title": "Additional Results",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Noise Sensitivity",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "tables/noise Figure [ref:fig:noise_robustness] reports a noise sensitivity analysis evaluating robustness to increasing levels of observation noise across all three benchmarks. For each benchmark, we inject controlled Gaussian noise at varying levels and measure the effect on both primary recovery metrics and predictive fidelity. Across all settings, shows stronger recovery than baselines as noise increases, consistent with scientific priors that constrain the search to physically plausible structures even as data quality degrades. On NewtonBench and , symbolic accuracy exhibits threshold behavior, degrading in a step-function pattern while RMSLE increases smoothly, reflecting a transition between a regime where noise blurs parameter estimates but structural identifiability is preserved, and a regime where competing hypotheses become observationally indistinguishable within the current budget. On , the two recovery metrics decouple sharply under noise. Exact graph accuracy drops severely even at moderate noise levels, while edge F1 deteriorates slowly and gradually. This dissociation reveals that noise primarily disrupts precise topology recovery while the broader edge-level structure remains partially identifiable. The result suggests that activation versus repression provides a stronger, more noise-resilient signal than exact graph structure and points to precise topology recovery as the primary fragility of the current framework under noisy perturbation settings.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Model Capability",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "Table [ref:tab:qwen_capability] evaluates the effect of LLM backbone capability on closed-loop discovery. We keep the Qwen2.5-7B-Instruct as the smaller local ensemble model, but vary the primary model driving the experiments. Model scale is most beneficial on the more compositional and structured benchmarks. improves consistently from Qwen3-4B to Qwen3-32B across SA, exact accuracy, and RMSLE, while shows clear gains in edge F1 and exact graph accuracy. This suggests that stronger backbones provide better mechanistic priors for selecting relevant variables, proposing discriminative experiments, and reasoning over structured mechanisms. NewtonBench reveals a different pattern. Qwen3-32B achieves the lowest RMSLE and highest exact accuracy, but Qwen3-14B obtains higher symbolic accuracy. Thus, larger models can fit behavior more accurately without always recovering the exact symbolic form. Since the difference is small, this should not be interpreted as evidence against larger models; rather, the non-monotonic symbolic trend suggests that closed-loop discovery is not determined by scale alone, but by the interaction between hypothesis generation, experiment selection, and refinement.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "We keep the Qwen2.5-7B-Instruct as the smaller local ensemble model, but vary the primary model driving the experiments."
+            },
+            {
+              "value": "-7",
+              "context": "We keep the Qwen2.5-7B-Instruct as the smaller local ensemble model, but vary the primary model driving the experiments."
+            },
+            {
+              "value": "-4",
+              "context": "improves consistently from Qwen3-4B to Qwen3-32B across SA, exact accuracy, and RMSLE, while shows clear gains in edge F1 and exact graph accuracy."
+            },
+            {
+              "value": "-32",
+              "context": "improves consistently from Qwen3-4B to Qwen3-32B across SA, exact accuracy, and RMSLE, while shows clear gains in edge F1 and exact graph accuracy."
+            },
+            {
+              "value": "-32",
+              "context": "Qwen3-32B achieves the lowest RMSLE and highest exact accuracy, but Qwen3-14B obtains higher symbolic accuracy."
+            },
+            {
+              "value": "-14",
+              "context": "Qwen3-32B achieves the lowest RMSLE and highest exact accuracy, but Qwen3-14B obtains higher symbolic accuracy."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Relative Sample Efficiency",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "Figure [ref:fig:relative_query_cost] reports target-matching relative sample efficiency across the three benchmark families. For each benchmark, we treat the fixed-budget performance of as the reference target and measure how many oracle queries a comparison method requires to match that target. A relative sample efficiency of \\(2 \\) therefore means that the comparison method requires twice as many queries as to attain the same level of performance.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "A relative sample efficiency of \\(2 \\) therefore means that the comparison method requires twice as many queries as to attain the same level of performance."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "On NewtonBench, all comparison methods require more than twice the query budget of , with symbolic regression baselines ranging from \\(2.17 \\) to \\(2.58 \\) and LLM-only variants ranging from \\(2.75 \\) to \\(2.92 \\). On , the strongest non-LLM methods remain above \\(2.3 \\), while the LLM-only and code-assisted LLM conditions require \\(5.97 \\) and \\(5.20 \\) the reference budget, respectively. On , the canonical graph baselines GENIE3, GIES, and NOTEARS require \\(2.4 \\), \\(1.3 \\), and \\(1.9 \\) the reference budget, while active and LLM-based alternatives require between \\(3.9 \\) and \\(7.4 \\). Taken together, these results show that the main benefit of is not only improved final recovery but also substantially better budget utilization, since conditioning acquisition on explicitly competing mechanistic explanations makes each oracle query more informative for resolving structural ambiguity.",
+          "numbers": [
+            {
+              "value": "2.17",
+              "context": "On NewtonBench, all comparison methods require more than twice the query budget of , with symbolic regression baselines ranging from \\(2.17 \\) to \\(2.58 \\) and LLM-only variants ranging from \\(2.75 \\) to \\(2.92 \\)."
+            },
+            {
+              "value": "2.58",
+              "context": "On NewtonBench, all comparison methods require more than twice the query budget of , with symbolic regression baselines ranging from \\(2.17 \\) to \\(2.58 \\) and LLM-only variants ranging from \\(2.75 \\) to \\(2.92 \\)."
+            },
+            {
+              "value": "2.75",
+              "context": "On NewtonBench, all comparison methods require more than twice the query budget of , with symbolic regression baselines ranging from \\(2.17 \\) to \\(2.58 \\) and LLM-only variants ranging from \\(2.75 \\) to \\(2.92 \\)."
+            },
+            {
+              "value": "2.92",
+              "context": "On NewtonBench, all comparison methods require more than twice the query budget of , with symbolic regression baselines ranging from \\(2.17 \\) to \\(2.58 \\) and LLM-only variants ranging from \\(2.75 \\) to \\(2.92 \\)."
+            },
+            {
+              "value": "2.3",
+              "context": "On , the strongest non-LLM methods remain above \\(2.3 \\), while the LLM-only and code-assisted LLM conditions require \\(5.97 \\) and \\(5.20 \\) the reference budget, respectively."
+            },
+            {
+              "value": "5.97",
+              "context": "On , the strongest non-LLM methods remain above \\(2.3 \\), while the LLM-only and code-assisted LLM conditions require \\(5.97 \\) and \\(5.20 \\) the reference budget, respectively."
+            },
+            {
+              "value": "5.20",
+              "context": "On , the strongest non-LLM methods remain above \\(2.3 \\), while the LLM-only and code-assisted LLM conditions require \\(5.97 \\) and \\(5.20 \\) the reference budget, respectively."
+            },
+            {
+              "value": "2.4",
+              "context": "On , the canonical graph baselines GENIE3, GIES, and NOTEARS require \\(2.4 \\), \\(1.3 \\), and \\(1.9 \\) the reference budget, while active and LLM-based alternatives require between \\(3.9 \\) and \\(7.4 \\)."
+            },
+            {
+              "value": "1.3",
+              "context": "On , the canonical graph baselines GENIE3, GIES, and NOTEARS require \\(2.4 \\), \\(1.3 \\), and \\(1.9 \\) the reference budget, while active and LLM-based alternatives require between \\(3.9 \\) and \\(7.4 \\)."
+            },
+            {
+              "value": "1.9",
+              "context": "On , the canonical graph baselines GENIE3, GIES, and NOTEARS require \\(2.4 \\), \\(1.3 \\), and \\(1.9 \\) the reference budget, while active and LLM-based alternatives require between \\(3.9 \\) and \\(7.4 \\)."
+            },
+            {
+              "value": "3.9",
+              "context": "On , the canonical graph baselines GENIE3, GIES, and NOTEARS require \\(2.4 \\), \\(1.3 \\), and \\(1.9 \\) the reference budget, while active and LLM-based alternatives require between \\(3.9 \\) and \\(7.4 \\)."
+            },
+            {
+              "value": "7.4",
+              "context": "On , the canonical graph baselines GENIE3, GIES, and NOTEARS require \\(2.4 \\), \\(1.3 \\), and \\(1.9 \\) the reference budget, while active and LLM-based alternatives require between \\(3.9 \\) and \\(7.4 \\)."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Qualitative Analysis",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "Figure [ref:fig:qual_grn] shows a representative example where the target mechanism is a sparse activation chain, S A B C , with an irrelevant regulator R . exactly recovers the ground-truth chain and correctly excludes R , indicating that its perturbation choices isolate the causal backbone rather than merely fitting correlated responses. In contrast, the baselines recover only parts of the structure. LLM-only adds shortcut and auxiliary edges, code-assisted LLM preserves the main chain but introduces a spurious side branch, and classical graph-discovery methods either overconnect the graph, reverse orientations, or miss key dependencies. This example illustrates the main GRN failure mode: baselines often detect local associations but fail to distinguish direct causal edges from indirect or irrelevant perturbation effects, whereas hypothesis-conditioned acquisition supports targeted disambiguation of the signed graph structure.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsection",
+      "title": "Statistical significance",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "To assess statistical significance, we repeated each benchmark configuration across three seeds and report the mean and standard deviation of the seed-level aggregate scores. The mean results are presented in Table [ref:tab:main_results]. For NewtonBench and , we report symbolic accuracy (SA), exact accuracy, and RMSLE. For , we report edge F_1 , exact graph accuracy, and sign accuracy. Overall, the variance across benchmarks is modest. The strongest methods, including , remain stable across seeds, while weaker LLM-only or unguided baselines show somewhat larger variability, particularly on harder graph-recovery settings. Standard deviations of 0.00 indicate that the seed-level aggregate scores are identical at the displayed precision as expected for deterministic baselines or methods run under fixed random seeds.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "For , we report edge F_1 , exact graph accuracy, and sign accuracy."
+            },
+            {
+              "value": "0.00",
+              "context": "Standard deviations of 0.00 indicate that the seed-level aggregate scores are identical at the displayed precision as expected for deterministic baselines or methods run under fixed random seeds."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "section",
+      "title": "Benchmark Details",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "is an active enzyme kinetics benchmark for mechanism recovery under finite experimental budgets. Rather than receiving a fixed dataset, the learner adaptively selects biochemical assay conditions and observes reaction rates to infer hidden kinetic mechanisms and parameters. This setup reflects the challenge of scientific discovery, where multiple mechanisms can explain limited observations and targeted experiments are required to distinguish competing hypotheses.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "\\[ x =(C_A, C_I, C_B, C_P, Enz , T, pH ), \\] covering substrate, inhibitor, secondary substrate, product concentration, enzyme loading, temperature, and pH. While every task exposes the same interface, each mechanism depends on only a subset of variables, requiring the learner to identify both the governing law and the relevant dimensions. Dependence on different variables corresponds to distinct mechanistic behaviors such as inhibition, bisubstrate reactions, product feedback, or environmental modulation. contains 57 curated tasks organized into easy, medium, and hard tiers. Easy tasks correspond to standard kinetic families, medium tasks introduce structured compositions, and hard tasks include weaker identifiability and nonstandard behaviors such as cooperative or allosteric kinetics.",
+          "numbers": [
+            {
+              "value": "57",
+              "context": "contains 57 curated tasks organized into easy, medium, and hard tiers."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p003",
+          "text": "The benchmark evaluates both active experimentation and symbolic scientific reasoning and is organized around nine canonical base families: [leftmargin=*] -0.2em Michaelis--Menten saturation Competitive inhibition Product inhibition Arrhenius temperature dependence Ping-pong bisubstrate kinetics Uncompetitive inhibition Substrate inhibition Hill cooperativity Noncompetitive inhibition",
+          "numbers": [
+            {
+              "value": "-0.2",
+              "context": "The benchmark evaluates both active experimentation and symbolic scientific reasoning and is organized around nine canonical base families: [leftmargin=*] -0.2em Michaelis--Menten saturation Competitive inhibition Product inhibition Arrhenius temperature dependence Ping-pong bisubstrate kinetics Uncompetitive inhibition Substrate inhibition Hill cooperativity Noncompetitive inhibition"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p004",
+          "text": "Beyond the nine base families, includes structured composite mechanisms that combine substrate-response kinetics with modifiers such as inhibition, temperature dependence, or feedback. Examples include Michaelis--Menten with competitive inhibition and Arrhenius modulation, ping-pong bisubstrate kinetics with noncompetitive inhibition, and Hill cooperativity with product feedback. These composites move beyond isolated textbook mechanisms and require the learner to distinguish competing mechanistic explanations under a shared assay interface. also includes a targeted set of extended and nonstandard mechanism families beyond the core base library:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p005",
+          "text": "[leftmargin=*] -0.2em Ordered sequential bisubstrate kinetics Allosteric activation Anti-cooperative Hill behavior Fractal or anomalous kinetics Mixed inhibition Cooperative inhibition Monotonic pH dependence Metal-ion activation Product activation / autocatalytic feedback Dual inhibition by inhibitor and product",
+          "numbers": [
+            {
+              "value": "-0.2",
+              "context": "[leftmargin=*] -0.2em Ordered sequential bisubstrate kinetics Allosteric activation Anti-cooperative Hill behavior Fractal or anomalous kinetics Mixed inhibition Cooperative inhibition Monotonic pH dependence Metal-ion activation Product activation / autocatalytic feedback Dual inhibition by inhibitor and product"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p006",
+          "text": "Taken together, the 57 tasks span textbook kinetic families, structured compositions, and targeted extended mechanisms beyond the standard library. This makes both interpretable at the mechanism level and sufficiently rich to require active experimentation, relevant-variable identification, and mechanistic discrimination rather than simple equation retrieval. is a simulator-based oracle benchmark designed to isolate active kinetic mechanism discovery under controlled, reproducible conditions. Observations are generated from mechanistically specified kinetic families with hidden parameters and benchmark-defined noise, rather than physical wet-lab experiments. While it does not capture the full complexity of laboratory biochemistry, such as assay failures, batch effects, protocol variability, or experimental cost, it provides a clean, budget-controlled setting for evaluating closed-loop mechanistic recovery.",
+          "numbers": [
+            {
+              "value": "57",
+              "context": "Taken together, the 57 tasks span textbook kinetic families, structured compositions, and targeted extended mechanisms beyond the standard library."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "is an online gene perturbation benchmark for active causal graph discovery in gene regulation. Unlike , which focuses on recovering biochemical rate laws, requires the learner to infer hidden causal structure and nonlinear dynamics from interventional data. Each task simulates a hidden regulatory system with unknown graph structure, edge signs, and nonlinear dynamics. The learner performs discrete interventions, such as gene knock-up or knock-down experiments, and observes downstream expression changes, while the underlying graph remains unobserved. Different motifs can produce similar responses under limited interventions, and hidden parameters can make identical motifs appear qualitatively different, requiring the learner to jointly infer topology, sign, and dynamics from sparse experimental data. is built from canonical regulatory motifs spanning increasing structural complexity, including activation, repression, feedback, and switching behavior. The paper-facing benchmark contains five core motif families, three topological variants, and three difficulty levels, yielding 45 tasks per random seed. These motifs are standard systems biology primitives that provide a compact yet meaningful testbed for mechanistic graph discovery.",
+          "numbers": [
+            {
+              "value": "45",
+              "context": "The paper-facing benchmark contains five core motif families, three topological variants, and three difficulty levels, yielding 45 tasks per random seed."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "The five motif families are: -0.2em [leftmargin=*] Activation chain. A layered activation cascade from signal to intermediate regulators to the reporter. Coherent feedforward loop. A motif in which the input acts through both a direct and a mediated activating branch. Incoherent feedforward loop. A motif in which activation and repression act along competing paths, producing adaptation-like or pulse-like behavior. Negative-feedback circuit. A self-limiting repression architecture in which downstream activation induces a repressive branch. Toggle-switch or bistable decision circuit. A mutually repressive switching architecture used to model bistability, state selection, and cellular decision making.",
+          "numbers": [
+            {
+              "value": "-0.2",
+              "context": "The five motif families are: -0.2em [leftmargin=*] Activation chain."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p003",
+          "text": "Each motif family is instantiated across three topological variants and three difficulty levels. The topological variants preserve the motif identity while changing the precise wiring structure, whereas the difficulty levels correspond to increasingly nonlinear and feedback-sensitive parameter regimes. Easy tasks exhibit near-linear responses that reveal the graph relatively clearly, while medium and hard tasks introduce saturation, switching behavior, and bistability that obscure weak or mediated dependencies. As a result, is not simply a passive graph estimation problem, but a budgeted intervention design task in which the learner must select perturbations that best distinguish competing regulatory mechanisms. is a simulator-based oracle benchmark designed to isolate intervention-driven regulatory discovery under controlled, reproducible conditions. Responses are generated from motif-specific nonlinear dynamics with hidden parameters and benchmark-defined noise rather than physical biological experiments. Although it does not capture the full complexity of real perturbation biology, including failed interventions, cell-state heterogeneity, batch effects, off-target effects, or experimental cost variability, it provides a clean, budget-controlled testbed for evaluating closed-loop mechanistic graph recovery.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "NewtonBench",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "-0.5em NewtonBench provides the physics component of our benchmark suite. In contrast to and , it isolates active symbolic law discovery in a setting where the relevant variables for each task are already known. In our experiments, one oracle call evaluates the hidden physical law at a chosen assignment of task-specific input variables, and the learner must recover the symbolic law under a finite query budget. Because NewtonBench is already introduced as a standalone benchmark in , we refer readers there for the full benchmark construction, counterfactual law-generation procedure, and task catalog. Table [ref:tab:benchmark_summary_long] summarizes the benchmark suite we use for evaluation in this work. tables/appendix_benchmarks",
+          "numbers": [
+            {
+              "value": "-0.5",
+              "context": "-0.5em NewtonBench provides the physics component of our benchmark suite."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "section",
+      "title": "Metrics",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "appendix_metrics -0.5em We evaluate all three benchmarks under a unified objective of recovering the true scientific mechanism. For NewtonBench and , we report three metrics. First, we measure predictive fidelity using the root mean squared logarithmic error (RMSLE), -0.25em \\[ RMSLE ( f , f) = 1 N _ i=1 ^ N ( (1+ y _i)- (1+y_i) )^2 . \\] -0.25em -0.25em RMSLE is appropriate because target values in these domains can span multiple orders of magnitude. Second, we report numerical exact accuracy, -0.15em \\[ ExAcc ( f ) = 1 \\! , \\] -0.15em -0.25em which follows the paper's exact-recovery criterion. Third, we report symbolic accuracy (SA), which measures whether the recovered law matches the ground-truth mechanism up to algebraic rewriting, fitted constants, and variable renaming. Symbolic accuracy is stricter than numerical exactness, since a numerically accurate approximation need not recover the correct mechanistic form. For , the target is graph recovery rather than scalar law recovery. We therefore report edge-level precision, recall, and F1, sign accuracy for activation versus repression, exact graph accuracy, and motif accuracy. These metrics distinguish partial structural recovery from full mechanistic recovery. For NewtonBench and , symbolic accuracy is evaluated with an LLM judge that determines whether the predicted hypothesis is equivalent to the ground-truth expression up to constant parameter values. In this evaluation, the ground-truth law is presented as expression A , and the candidate hypothesis B may be represented either as an executable program or as a symbolic expression. As illustrated, the judge is prompted as follows: -0.5em verbatim Question: Given the ground truth mathematical expression A and the hypothesis B, determine if there exist any constant parameter values that would make the hypothesis equivalent to the given ground truth expression. Let's think step by step. Explain your reasoning and then provide the final answer as: \"reasoning\": \"Brief step-by-step analysis\", \"answer\": \"Yes/No\" verbatim",
+          "numbers": [
+            {
+              "value": "-0.5",
+              "context": "appendix_metrics -0.5em We evaluate all three benchmarks under a unified objective of recovering the true scientific mechanism."
+            },
+            {
+              "value": "-0.25",
+              "context": "First, we measure predictive fidelity using the root mean squared logarithmic error (RMSLE), -0.25em \\[ RMSLE ( f , f) = 1 N _ i=1 ^ N ( (1+ y _i)- (1+y_i) )^2 ."
+            },
+            {
+              "value": "1",
+              "context": "First, we measure predictive fidelity using the root mean squared logarithmic error (RMSLE), -0.25em \\[ RMSLE ( f , f) = 1 N _ i=1 ^ N ( (1+ y _i)- (1+y_i) )^2 ."
+            },
+            {
+              "value": "1",
+              "context": "First, we measure predictive fidelity using the root mean squared logarithmic error (RMSLE), -0.25em \\[ RMSLE ( f , f) = 1 N _ i=1 ^ N ( (1+ y _i)- (1+y_i) )^2 ."
+            },
+            {
+              "value": "1",
+              "context": "First, we measure predictive fidelity using the root mean squared logarithmic error (RMSLE), -0.25em \\[ RMSLE ( f , f) = 1 N _ i=1 ^ N ( (1+ y _i)- (1+y_i) )^2 ."
+            },
+            {
+              "value": "1",
+              "context": "First, we measure predictive fidelity using the root mean squared logarithmic error (RMSLE), -0.25em \\[ RMSLE ( f , f) = 1 N _ i=1 ^ N ( (1+ y _i)- (1+y_i) )^2 ."
+            },
+            {
+              "value": "2",
+              "context": "First, we measure predictive fidelity using the root mean squared logarithmic error (RMSLE), -0.25em \\[ RMSLE ( f , f) = 1 N _ i=1 ^ N ( (1+ y _i)- (1+y_i) )^2 ."
+            },
+            {
+              "value": "-0.25",
+              "context": "\\] -0.25em -0.25em RMSLE is appropriate because target values in these domains can span multiple orders of magnitude."
+            },
+            {
+              "value": "-0.25",
+              "context": "\\] -0.25em -0.25em RMSLE is appropriate because target values in these domains can span multiple orders of magnitude."
+            },
+            {
+              "value": "-0.15",
+              "context": "Second, we report numerical exact accuracy, -0.15em \\[ ExAcc ( f ) = 1 \\!"
+            },
+            {
+              "value": "1",
+              "context": "Second, we report numerical exact accuracy, -0.15em \\[ ExAcc ( f ) = 1 \\!"
+            },
+            {
+              "value": "-0.15",
+              "context": ", \\] -0.15em -0.25em which follows the paper's exact-recovery criterion."
+            },
+            {
+              "value": "-0.25",
+              "context": ", \\] -0.15em -0.25em which follows the paper's exact-recovery criterion."
+            },
+            {
+              "value": "-0.5",
+              "context": "As illustrated, the judge is prompted as follows: -0.5em verbatim Question: Given the ground truth mathematical expression A and the hypothesis B, determine if there exist any constant parameter values that would make the hypothesis equivalent to the given ground truth expression."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p002",
+          "text": "A prediction is counted as symbolically correct if the judge returns ``Yes.'' This metric is stricter than numerical exactness, since a numerically accurate approximation need not recover the same underlying symbolic form.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "section",
+      "title": "Design and Memorization",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "memorization_appendix A key concern for LLM-based scientific discovery is whether strong performance reflects genuine mechanistic recovery or simple recall of textbook systems. Our benchmarks are designed to make retrieval alone insufficient. Each run begins without observations, requiring the learner to actively select experiments under a limited oracle budget and infer the hidden mechanism from the resulting responses. The instantiated system, not just the family label, is hidden throughout. In NewtonBench, the learner observes the natural variables but not the hidden governing law. In , all tasks share a common seven-variable assay interface while the relevant variables, mechanism class, and parameterization remain hidden. In , the learner must infer a hidden signed regulatory mechanism from perturbation responses rather than directly observing the graph. At the same time, realistic scientific semantics are preserved through variables such as substrate, inhibitor, temperature, and perturbation target, ensuring the evaluation measures scientific reasoning rather than anonymized symbol matching. This can also be quantified through conservative lower bounds on the hidden task space. In , the 57 mechanism classes contain between 2 and 8 hidden continuous parameters (median 5). Even under a coarse discretization of only 100 possible values per parameter, this yields more than 6 10^ 16 possible hidden instantiations. is broader still: the target is a signed regulatory graph over signal, A, B, C, R with 20 possible directed non-self edges, each absent, activating, or repressing, yielding 3^ 20 3.5 10^9 unconstrained signed graphs. Even with a sparsity cap of six edges, this leaves more than 3 million candidate graphs before accounting for hidden continuous dynamics. These values are conservative lower bounds, but they illustrate that the benchmarks cannot be reduced to retrieving a small library of familiar mechanisms.",
+          "numbers": [
+            {
+              "value": "57",
+              "context": "In , the 57 mechanism classes contain between 2 and 8 hidden continuous parameters (median 5)."
+            },
+            {
+              "value": "2",
+              "context": "In , the 57 mechanism classes contain between 2 and 8 hidden continuous parameters (median 5)."
+            },
+            {
+              "value": "8",
+              "context": "In , the 57 mechanism classes contain between 2 and 8 hidden continuous parameters (median 5)."
+            },
+            {
+              "value": "5",
+              "context": "In , the 57 mechanism classes contain between 2 and 8 hidden continuous parameters (median 5)."
+            },
+            {
+              "value": "100",
+              "context": "Even under a coarse discretization of only 100 possible values per parameter, this yields more than 6 10^ 16 possible hidden instantiations."
+            },
+            {
+              "value": "6",
+              "context": "Even under a coarse discretization of only 100 possible values per parameter, this yields more than 6 10^ 16 possible hidden instantiations."
+            },
+            {
+              "value": "10",
+              "context": "Even under a coarse discretization of only 100 possible values per parameter, this yields more than 6 10^ 16 possible hidden instantiations."
+            },
+            {
+              "value": "16",
+              "context": "Even under a coarse discretization of only 100 possible values per parameter, this yields more than 6 10^ 16 possible hidden instantiations."
+            },
+            {
+              "value": "20",
+              "context": "is broader still: the target is a signed regulatory graph over signal, A, B, C, R with 20 possible directed non-self edges, each absent, activating, or repressing, yielding 3^ 20 3.5 10^9 unconstrained signed graphs."
+            },
+            {
+              "value": "3",
+              "context": "is broader still: the target is a signed regulatory graph over signal, A, B, C, R with 20 possible directed non-self edges, each absent, activating, or repressing, yielding 3^ 20 3.5 10^9 unconstrained signed graphs."
+            },
+            {
+              "value": "20",
+              "context": "is broader still: the target is a signed regulatory graph over signal, A, B, C, R with 20 possible directed non-self edges, each absent, activating, or repressing, yielding 3^ 20 3.5 10^9 unconstrained signed graphs."
+            },
+            {
+              "value": "3.5",
+              "context": "is broader still: the target is a signed regulatory graph over signal, A, B, C, R with 20 possible directed non-self edges, each absent, activating, or repressing, yielding 3^ 20 3.5 10^9 unconstrained signed graphs."
+            },
+            {
+              "value": "10",
+              "context": "is broader still: the target is a signed regulatory graph over signal, A, B, C, R with 20 possible directed non-self edges, each absent, activating, or repressing, yielding 3^ 20 3.5 10^9 unconstrained signed graphs."
+            },
+            {
+              "value": "9",
+              "context": "is broader still: the target is a signed regulatory graph over signal, A, B, C, R with 20 possible directed non-self edges, each absent, activating, or repressing, yielding 3^ 20 3.5 10^9 unconstrained signed graphs."
+            },
+            {
+              "value": "3",
+              "context": "Even with a sparsity cap of six edges, this leaves more than 3 million candidate graphs before accounting for hidden continuous dynamics."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "section",
+      "title": "Implementation Details",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "appendix_autoscilab_method wrapfigure r 0.48 -2.50em minipage algorithm [H] Adaptive Ensemble alg:adaptive_ensemble algorithmic [1] Prompt context S_t , base ensemble size K , cap K_ , entropy threshold _H C ,\\; H_ prev | C | < K_ b (K, K_ -| C |) B SampleHypotheses( _ ^ small , S_t, b) C C FilterValid( B ) | C | < K continue gray \\# Cluster C by structural skeleton and compute entropy H",
+          "numbers": [
+            {
+              "value": "0.48",
+              "context": "appendix_autoscilab_method wrapfigure r 0.48 -2.50em minipage algorithm [H] Adaptive Ensemble alg:adaptive_ensemble algorithmic [1] Prompt context S_t , base ensemble size K , cap K_ , entropy threshold _H C ,\\; H_ prev | C | < K_ b (K, K_ -| C |) B SampleHypotheses( _ ^ small , S_t, b) C C FilterValid( B ) | C | < K continue gray \\# Cluster C by structural skeleton and compute entropy H"
+            },
+            {
+              "value": "-2.50",
+              "context": "appendix_autoscilab_method wrapfigure r 0.48 -2.50em minipage algorithm [H] Adaptive Ensemble alg:adaptive_ensemble algorithmic [1] Prompt context S_t , base ensemble size K , cap K_ , entropy threshold _H C ,\\; H_ prev | C | < K_ b (K, K_ -| C |) B SampleHypotheses( _ ^ small , S_t, b) C C FilterValid( B ) | C | < K continue gray \\# Cluster C by structural skeleton and compute entropy H"
+            },
+            {
+              "value": "1",
+              "context": "appendix_autoscilab_method wrapfigure r 0.48 -2.50em minipage algorithm [H] Adaptive Ensemble alg:adaptive_ensemble algorithmic [1] Prompt context S_t , base ensemble size K , cap K_ , entropy threshold _H C ,\\; H_ prev | C | < K_ b (K, K_ -| C |) B SampleHypotheses( _ ^ small , S_t, b) C C FilterValid( B ) | C | < K continue gray \\# Cluster C by structural skeleton and compute entropy H"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p002",
+          "text": "H_ prev |H-H_ prev | < _H break H_ prev H BuildDistribution( C ) algorithmic algorithm minipage -2.5em wrapfigure Our implementation of instantiates the closed-loop discovery framework in a hypothesis-driven setting with adaptive ensembling. At each stage, the system maintains a set of candidate mechanisms, proposes informative experiments conditioned on disagreement among those candidates, updates the observation set with oracle feedback, and periodically refines the candidate laws through symbolic fitting. The implementation uses a two-model architecture in which a smaller local model generates a diverse hypothesis set, while the main model synthesizes these hypotheses with accumulated evidence to guide subsequent experimentation. Symbolic refinement results are summarized in a structured memory representation and re-injected into later reasoning steps.",
+          "numbers": [
+            {
+              "value": "-2.5",
+              "context": "H_ prev |H-H_ prev | < _H break H_ prev H BuildDistribution( C ) algorithmic algorithm minipage -2.5em wrapfigure Our implementation of instantiates the closed-loop discovery framework in a hypothesis-driven setting with adaptive ensembling."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p003",
+          "text": "The hypothesis-generation step receives the current goal, domain description, parameter names, Python function signature, experiment history as a text table, the current working hypothesis, the remaining budget, the current phase, the best symbolic equation found so far (if available), and the structured memory summary. At this stage, the model is asked to propose one primary hypothesis together with multiple alternate hypotheses, but not search regions. All hypotheses are returned as pure Python expressions using the exact oracle variable names and symbolic free constants such as C0, C1, alpha, and beta. In the paper configuration, the smaller ensemble model is sampled in parallel with base ensemble size K=5 , and each call produces a structured hypothesis output from which the primary candidate is retained for ensemble construction.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "In the paper configuration, the smaller ensemble model is sampled in parallel with base ensemble size K=5 , and each call produces a structured hypothesis output from which the primary candidate is retained for ensemble construction."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p004",
+          "text": "Raw ensemble hypotheses are filtered before use: expressions that cannot be executed on the observed data, produce predominantly non-finite predictions, or are clearly nonsensical under the current dataset are discarded. The remaining hypotheses are then clustered by structural skeleton, obtained by canonicalizing constants while preserving functional form. uses adaptive ensemble growth in which hypotheses are sampled in batches of size K , reclustered after each batch, and the Shannon entropy of the structural cluster distribution is recomputed. Sampling stops when the entropy change between successive batches falls below 0.1 , or when the hard cap of K_ =20 samples is reached. The resulting hypothesis distribution stores the raw hypotheses, structurally unique representatives, cluster assignments, the majority-cluster agreement score, and a synthesis summary that is passed to the main model.",
+          "numbers": [
+            {
+              "value": "0.1",
+              "context": "Sampling stops when the entropy change between successive batches falls below 0.1 , or when the hard cap of K_ =20 samples is reached."
+            },
+            {
+              "value": "20",
+              "context": "Sampling stops when the entropy change between successive batches falls below 0.1 , or when the hard cap of K_ =20 samples is reached."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p005",
+          "text": "The main model receives a second prompt containing the full experiment history, the current working hypothesis, the structured memory summary, and a compact summary of the current hypothesis set, including the number of sampled hypotheses, the number of unique structures, and representative candidates from each structural cluster. It returns an updated primary hypothesis, alternate hypotheses, and a set of search regions. In parallel, computes a falsification-oriented disagreement score directly from the current hypothesis set. For a candidate point x , let f _1( x ), , f _K( x ) denote the predictions induced by the current candidate mechanisms. We define the disagreement score as \\[ ( x ) = Std \\! ( _ 10 f _1( x ), , _ 10 f _K( x ) ). \\] For , disagreement is computed over fitted graph hypotheses through their predicted intervention responses. If graph hypothesis g_k predicts a post-intervention response vector _k(a) R _ >0 ^d for intervention a , we define \\[ _ GRN (a) = 1 d _ =1 ^ d Var _ k=1, ,K \\! . \\] This means that edge and sign disagreements matter only through their falsifiable intervention consequences. The role of the LLM at this stage is to propose search regions expected to be informative for separating competing mechanisms; the final experiment points are then selected by the active-learning layer within those regions. When the system is in the low-confidence regime, candidate points are sampled from the proposed bounds, scored by ( x ) , and a small diverse subset is chosen for oracle evaluation. This yields a hypothesis-conditioned acquisition rule that preferentially queries regions where competing mechanisms make sharply different predictions.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "For a candidate point x , let f _1( x ), , f _K( x ) denote the predictions induced by the current candidate mechanisms."
+            },
+            {
+              "value": "10",
+              "context": "( _ 10 f _1( x ), , _ 10 f _K( x ) )."
+            },
+            {
+              "value": "1",
+              "context": "( _ 10 f _1( x ), , _ 10 f _K( x ) )."
+            },
+            {
+              "value": "10",
+              "context": "( _ 10 f _1( x ), , _ 10 f _K( x ) )."
+            },
+            {
+              "value": "0",
+              "context": "If graph hypothesis g_k predicts a post-intervention response vector _k(a) R _ >0 ^d for intervention a , we define \\[ _ GRN (a) = 1 d _ =1 ^ d Var _ k=1, ,K \\!"
+            },
+            {
+              "value": "1",
+              "context": "If graph hypothesis g_k predicts a post-intervention response vector _k(a) R _ >0 ^d for intervention a , we define \\[ _ GRN (a) = 1 d _ =1 ^ d Var _ k=1, ,K \\!"
+            },
+            {
+              "value": "1",
+              "context": "If graph hypothesis g_k predicts a post-intervention response vector _k(a) R _ >0 ^d for intervention a , we define \\[ _ GRN (a) = 1 d _ =1 ^ d Var _ k=1, ,K \\!"
+            },
+            {
+              "value": "1",
+              "context": "If graph hypothesis g_k predicts a post-intervention response vector _k(a) R _ >0 ^d for intervention a , we define \\[ _ GRN (a) = 1 d _ =1 ^ d Var _ k=1, ,K \\!"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p006",
+          "text": "Hypothesis Refinement. Mechanism refinement is performed on accumulated observations using a domain-specific refinement backend. The refinement stage is run periodically rather than continuously. Before the backend is invoked, the loop extracts the variables implicated by the current hypothesis set and uses them to focus the refinement search, optionally reintroducing variables whose residual behavior suggests missing structure. In equation-discovery settings, refinement combines direct fitting of candidate structural families with numerical parameter optimization and symbolic search over the accumulated observations. In graph-discovery settings, refinement updates the candidate signed regulatory structures and their associated dynamical parameters using the observed perturbation responses. The refined candidates are then pooled for later arbitration and memory updates.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s016_p007",
+          "text": "Bootstrap Confidence. Confidence is computed in bootstrap mode and is used to control the acquisition regime rather than to terminate the run. After fitting a candidate mechanism, the domain-specific refinement backend is rerun on bootstrap resamples of the training split, and the resulting models are evaluated on a held-out validation split. Let y ^ (b) denote the prediction vector from bootstrap fit b . We compute bootstrap confidence from the mean coefficient of variation across validation predictions, \\[ conf _ boot = 1 - 1 N _ i=1 ^ N std _b\\! ( y ^ (b) _i ) | mean _b\\! ( y ^ (b) _i ) | + , \\] clipped to [0,1] . In our setup, this confidence determines whether acquisition emphasizes hypothesis disambiguation or parameter refinement. When bootstrap confidence remains below the gating threshold, the system stays in a disagreement-driven regime and selects experiments using hypothesis-conditioned acquisition to separate competing mechanisms. Once confidence exceeds the threshold (0.9 in the paper configuration), the system switches to a refinement regime, where acquisition is driven by uncertainty sampling to reduce residual uncertainty within the current high-confidence mechanism class.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We compute bootstrap confidence from the mean coefficient of variation across validation predictions, \\[ conf _ boot = 1 - 1 N _ i=1 ^ N std _b\\!"
+            },
+            {
+              "value": "1",
+              "context": "We compute bootstrap confidence from the mean coefficient of variation across validation predictions, \\[ conf _ boot = 1 - 1 N _ i=1 ^ N std _b\\!"
+            },
+            {
+              "value": "1",
+              "context": "We compute bootstrap confidence from the mean coefficient of variation across validation predictions, \\[ conf _ boot = 1 - 1 N _ i=1 ^ N std _b\\!"
+            },
+            {
+              "value": "0,1",
+              "context": "( y ^ (b) _i ) | + , \\] clipped to [0,1] ."
+            },
+            {
+              "value": "0.9",
+              "context": "Once confidence exceeds the threshold (0.9 in the paper configuration), the system switches to a refinement regime, where acquisition is driven by uncertainty sampling to reduce residual uncertainty within the current high-confidence mechanism class."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p008",
+          "text": "Memory and Final Selection. The memory injected into later prompts is a structured summary rather than a raw conversation transcript. It can include the full symbolic-regression history, the current best equation and its fit statistics, bootstrap confidence, mid-run ground-truth RMSLE when available, validated hypotheses that survived discriminating experiments, negative evidence for falsified forms, and a hypothesis scoreboard that tracks validated, failed, and uncertain structures. At budget exhaustion, performs a final symbolic fitting pass using the full symbolic-regression budget, reuses the final variable filter and hypothesis-family pool, and constructs a final candidate set from domain-specific optimization candidates, direct skeleton fits, and validated hypothesis survivors. The main model then arbitrates among these final candidates based on scientific plausibility and consistency with the observed data, rather than selecting solely on training R^2 . If a mid-run candidate achieved a clearly better ground-truth validation score, that candidate is preserved as the final equation.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "The main model then arbitrates among these final candidates based on scientific plausibility and consistency with the observed data, rather than selecting solely on training R^2 ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "subsection",
+      "title": "Baselines",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "appendix_baselines All methods use the same oracle, task instance, difficulty, law version, and total experiment budget as . For the LLM-only and Code-assisted LLM conditions, we follow the same definitions and prompting/tool-use setups as in NewtonBench and refer readers to for those implementation details. Below, we summarize the remaining comparison methods used in our benchmark suite.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p002",
+          "text": "Random+PySR. This method uses a non-adaptive experimental design followed by symbolic regression. It serves as the non-adaptive floor.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p003",
+          "text": "BO+PySR. This method uses Gaussian-process Bayesian optimization without LLM guidance.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p004",
+          "text": "BED+PySR. This method performs Bayesian experimental design over a fixed hand-specified mechanism library. At each step, each candidate mechanism is fit to the current observations by nonlinear least squares in log-space, candidate experiments are sampled from the admissible bounds, and the next experiment is chosen to maximize the disagreement between the fitted mechanisms. After the budget is exhausted, the best-fitting library member is retained, and PySR is run as a final symbolic refinement stage. This uses the same general style of mechanistic library reasoning as the LLM pipeline, but with a fixed, predefined family set rather than dynamically generated hypotheses.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p005",
+          "text": "GENIE3. We evaluate GENIE3 on fixed datasets collected under the same task budget and use the standard GENIE3 implementation , with a lightweight post-processing step to convert the output into the signed-graph format required by evaluation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p006",
+          "text": "GIES. We evaluate GIES on the same fixed datasets using the standard pcalg implementation , with intervention labels corresponding to the benchmark perturbation environments and the same signed-graph conversion.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p007",
+          "text": "NOTEARS. We evaluate the linear NOTEARS method on the same fixed datasets using the reference notears implementation , followed by the same signed-graph conversion used for benchmark evaluation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p008",
+          "text": "LLM-only and Code Assisted LLM. We follow the implementation of these baselines as presented in NewtonBench .",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "subsection",
+      "title": "Experimental Protocol",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "Unless otherwise noted, all experiments use deterministic benchmark instances with zero oracle noise and matched task manifests. NewtonBench evaluates 12 domains across 3 difficulty levels, 3 law versions, and 3 seeds (324 runs total), with representative budget studies using 96 tasks. For , representative manifests contain 36 tasks, with standard budgets \\(B \\ 20,40,60,80,100\\ \\) and fixed-budget comparisons at \\(B=60\\). For , representative manifests contain 36 tasks for budget studies and 18 for noise studies, using \\(B \\ 10,20,50\\ \\) with fixed-budget comparisons at \\(B=20\\). NewtonBench fixed-budget comparisons also use \\(B=20\\), with extended studies reported up to \\(B=100\\). Evaluation is performed on held-out oracle outputs. Symbolic regression tasks report RMSLE-based recovery together with exact and symbolic recovery, while reports edge \\(F_1\\), exact graph accuracy, and sign accuracy against the hidden graph. All LLM-based experiments use GPT-4o-mini as the primary reasoning model and Qwen/Qwen2.5-7B-Instruct for adaptive ensembling via local vLLM. The main model is used without task-specific fine-tuning, and ensemble sampling uses a temperature of 1.0 for structural diversity. Symbolic regression refinement uses PySR with 800 iterations plus direct fitting of candidate mechanism skeletons when available, while uses signed-graph fitting with BFGS optimization. Bootstrap confidence from held-out validation fits is used only for acquisition-mode switching.",
+          "numbers": [
+            {
+              "value": "12",
+              "context": "NewtonBench evaluates 12 domains across 3 difficulty levels, 3 law versions, and 3 seeds (324 runs total), with representative budget studies using 96 tasks."
+            },
+            {
+              "value": "3",
+              "context": "NewtonBench evaluates 12 domains across 3 difficulty levels, 3 law versions, and 3 seeds (324 runs total), with representative budget studies using 96 tasks."
+            },
+            {
+              "value": "3",
+              "context": "NewtonBench evaluates 12 domains across 3 difficulty levels, 3 law versions, and 3 seeds (324 runs total), with representative budget studies using 96 tasks."
+            },
+            {
+              "value": "3",
+              "context": "NewtonBench evaluates 12 domains across 3 difficulty levels, 3 law versions, and 3 seeds (324 runs total), with representative budget studies using 96 tasks."
+            },
+            {
+              "value": "324",
+              "context": "NewtonBench evaluates 12 domains across 3 difficulty levels, 3 law versions, and 3 seeds (324 runs total), with representative budget studies using 96 tasks."
+            },
+            {
+              "value": "96",
+              "context": "NewtonBench evaluates 12 domains across 3 difficulty levels, 3 law versions, and 3 seeds (324 runs total), with representative budget studies using 96 tasks."
+            },
+            {
+              "value": "36",
+              "context": "For , representative manifests contain 36 tasks, with standard budgets \\(B \\ 20,40,60,80,100\\ \\) and fixed-budget comparisons at \\(B=60\\)."
+            },
+            {
+              "value": "20,40",
+              "context": "For , representative manifests contain 36 tasks, with standard budgets \\(B \\ 20,40,60,80,100\\ \\) and fixed-budget comparisons at \\(B=60\\)."
+            },
+            {
+              "value": "60,80",
+              "context": "For , representative manifests contain 36 tasks, with standard budgets \\(B \\ 20,40,60,80,100\\ \\) and fixed-budget comparisons at \\(B=60\\)."
+            },
+            {
+              "value": "100",
+              "context": "For , representative manifests contain 36 tasks, with standard budgets \\(B \\ 20,40,60,80,100\\ \\) and fixed-budget comparisons at \\(B=60\\)."
+            },
+            {
+              "value": "60",
+              "context": "For , representative manifests contain 36 tasks, with standard budgets \\(B \\ 20,40,60,80,100\\ \\) and fixed-budget comparisons at \\(B=60\\)."
+            },
+            {
+              "value": "36",
+              "context": "For , representative manifests contain 36 tasks for budget studies and 18 for noise studies, using \\(B \\ 10,20,50\\ \\) with fixed-budget comparisons at \\(B=20\\)."
+            },
+            {
+              "value": "18",
+              "context": "For , representative manifests contain 36 tasks for budget studies and 18 for noise studies, using \\(B \\ 10,20,50\\ \\) with fixed-budget comparisons at \\(B=20\\)."
+            },
+            {
+              "value": "10,20",
+              "context": "For , representative manifests contain 36 tasks for budget studies and 18 for noise studies, using \\(B \\ 10,20,50\\ \\) with fixed-budget comparisons at \\(B=20\\)."
+            },
+            {
+              "value": "50",
+              "context": "For , representative manifests contain 36 tasks for budget studies and 18 for noise studies, using \\(B \\ 10,20,50\\ \\) with fixed-budget comparisons at \\(B=20\\)."
+            },
+            {
+              "value": "20",
+              "context": "For , representative manifests contain 36 tasks for budget studies and 18 for noise studies, using \\(B \\ 10,20,50\\ \\) with fixed-budget comparisons at \\(B=20\\)."
+            },
+            {
+              "value": "20",
+              "context": "NewtonBench fixed-budget comparisons also use \\(B=20\\), with extended studies reported up to \\(B=100\\)."
+            },
+            {
+              "value": "100",
+              "context": "NewtonBench fixed-budget comparisons also use \\(B=20\\), with extended studies reported up to \\(B=100\\)."
+            },
+            {
+              "value": "1",
+              "context": "Symbolic regression tasks report RMSLE-based recovery together with exact and symbolic recovery, while reports edge \\(F_1\\), exact graph accuracy, and sign accuracy against the hidden graph."
+            },
+            {
+              "value": "4",
+              "context": "All LLM-based experiments use GPT-4o-mini as the primary reasoning model and Qwen/Qwen2.5-7B-Instruct for adaptive ensembling via local vLLM."
+            },
+            {
+              "value": "5",
+              "context": "All LLM-based experiments use GPT-4o-mini as the primary reasoning model and Qwen/Qwen2.5-7B-Instruct for adaptive ensembling via local vLLM."
+            },
+            {
+              "value": "-7",
+              "context": "All LLM-based experiments use GPT-4o-mini as the primary reasoning model and Qwen/Qwen2.5-7B-Instruct for adaptive ensembling via local vLLM."
+            },
+            {
+              "value": "1.0",
+              "context": "The main model is used without task-specific fine-tuning, and ensemble sampling uses a temperature of 1.0 for structural diversity."
+            },
+            {
+              "value": "800",
+              "context": "Symbolic regression refinement uses PySR with 800 iterations plus direct fitting of candidate mechanism skeletons when available, while uses signed-graph fitting with BFGS optimization."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "subsection",
+      "title": "Prompt Templates",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s019_p001",
+          "text": "tcolorbox [title=Hypothesis Generation (Symbolic Regression),colback=gray!5,colframe=black] verbatim GOAL: goal",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "tcolorbox [title=Hypothesis Generation (Symbolic Regression),colback=gray!5,colframe=black] verbatim GOAL: goal"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p002",
+          "text": "DOMAIN: domain PARAMETERS: param_names param_description OBJECTIVE TYPE: objective_type OBJECTIVE DIRECTION: objective_direction optional_objective_profile",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p003",
+          "text": "Best symbolic equation so far: best_equation_fit",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p004",
+          "text": "memory_str Current hypotheses: current_hypothesis CURRENT PHASE: current_phase",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p005",
+          "text": "TASK: Generate one primary and 2-6 alternate EQUATION hypotheses that remain plausible under current data. Do NOT propose search regions in this step. Focus only on plausible competing hypotheses and concise reasoning for ambiguity. verbatim tcolorbox",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "TASK: Generate one primary and 2-6 alternate EQUATION hypotheses that remain plausible under current data."
+            },
+            {
+              "value": "-6",
+              "context": "TASK: Generate one primary and 2-6 alternate EQUATION hypotheses that remain plausible under current data."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p006",
+          "text": "tcolorbox [title=Search-Region Proposal (Symbolic Regression),colback=gray!5,colframe=black] verbatim GOAL: goal",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "tcolorbox [title=Search-Region Proposal (Symbolic Regression),colback=gray!5,colframe=black] verbatim GOAL: goal"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p007",
+          "text": "DOMAIN: domain PARAMETERS: param_names param_description OBJECTIVE TYPE: objective_type OBJECTIVE DIRECTION: objective_direction optional_objective_profile",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p008",
+          "text": "DISCOVERED LAW FUNCTION SIGNATURE (must match exactly): function_signature",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p009",
+          "text": "EXPERIMENTAL DATA ( budget_pct experiments remaining): data_table",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p010",
+          "text": "best_equation_if_present hypothesis_requirement_if_present Current best hypothesis: current_hypothesis memory_str phase_instruction discrimination_hints",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p011",
+          "text": "Based on this data, propose the most informative parameter regions to explore next. Think carefully about what the data represents and what experiments would most help discover the governing equation via disambiguating the competing hypotheses set.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p012",
+          "text": "search_regions must be a list of objects with this exact structure: \"bounds\": \"p1\": [lo, hi], \"p2\": [lo, hi], ... , \"n_experiments\": 4, \"priority\": \"high\", \"rationale\": \"why\" verbatim tcolorbox",
+          "numbers": [
+            {
+              "value": "4",
+              "context": ", \"n_experiments\": 4, \"priority\": \"high\", \"rationale\": \"why\" verbatim tcolorbox"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p013",
+          "text": "tcolorbox [title=Hypothesis-to-Executable Structure (Symbolic Regression),colback=gray!5,colframe=black] verbatim GOAL: goal",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "tcolorbox [title=Hypothesis-to-Executable Structure (Symbolic Regression),colback=gray!5,colframe=black] verbatim GOAL: goal"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p014",
+          "text": "REQUIRED FUNCTION SIGNATURE (use EXACTLY this): function_signature",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p015",
+          "text": "EXPERIMENTAL DATA (raw values and [log10 values]): data_table",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "EXPERIMENTAL DATA (raw values and [log10 values]): data_table"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p016",
+          "text": "CURRENT HYPOTHESIS: current_hypothesis previous_attempts_if_any",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p017",
+          "text": "Read the log10 columns to estimate exponents: log10(measurement) / log10(param) exponent. Then propose a Python function 'discovered_law' that fits this structural form.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Read the log10 columns to estimate exponents: log10(measurement) / log10(param) exponent."
+            },
+            {
+              "value": "0",
+              "context": "Read the log10 columns to estimate exponents: log10(measurement) / log10(param) exponent."
+            },
+            {
+              "value": "0",
+              "context": "Read the log10 columns to estimate exponents: log10(measurement) / log10(param) exponent."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p018",
+          "text": "RULES: - Use free constants C0, C1, alpha, beta, ... — they will be fitted numerically. - Use ONLY standard Python math (no imports). Powers: use ** not pow(). - Use the EXACT parameter names from the FUNCTION SIGNATURE above. - Constants must appear in the return expression. verbatim tcolorbox",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p019",
+          "text": "tcolorbox [title=Hypothesis Generation and Region Proposal (Graph Recovery),colback=gray!5,colframe=black] verbatim GOAL: goal",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "tcolorbox [title=Hypothesis Generation and Region Proposal (Graph Recovery),colback=gray!5,colframe=black] verbatim GOAL: goal"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p020",
+          "text": "CURRENT BEST HYPOTHESIS: current_hypothesis",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p021",
+          "text": "ENSEMBLE GRAPH DISTRIBUTION: ensemble_summary",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p022",
+          "text": "BUDGET REMAINING: budget_remaining MAX EXPERIMENTS THIS ITERATION: max_experiments_per_iter",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p023",
+          "text": "Return: - 2-5 natural-language mechanism hypotheses with stable IDs like h1, h2, h3 - a primary_hypothesis_id naming the current best one - 1-4 search regions for the next experiments - confidence and done flag verbatim tcolorbox",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Return: - 2-5 natural-language mechanism hypotheses with stable IDs like h1, h2, h3 - a primary_hypothesis_id naming the current best one - 1-4 search regions for the next experiments - confidence and done flag verbatim tcolorbox"
+            },
+            {
+              "value": "-5",
+              "context": "Return: - 2-5 natural-language mechanism hypotheses with stable IDs like h1, h2, h3 - a primary_hypothesis_id naming the current best one - 1-4 search regions for the next experiments - confidence and done flag verbatim tcolorbox"
+            },
+            {
+              "value": "1",
+              "context": "Return: - 2-5 natural-language mechanism hypotheses with stable IDs like h1, h2, h3 - a primary_hypothesis_id naming the current best one - 1-4 search regions for the next experiments - confidence and done flag verbatim tcolorbox"
+            },
+            {
+              "value": "-4",
+              "context": "Return: - 2-5 natural-language mechanism hypotheses with stable IDs like h1, h2, h3 - a primary_hypothesis_id naming the current best one - 1-4 search regions for the next experiments - confidence and done flag verbatim tcolorbox"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p024",
+          "text": "tcolorbox [title=Single-Hypothesis Sampling (Graph Recovery),colback=gray!5,colframe=black] verbatim",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "tcolorbox [title=Single-Hypothesis Sampling (Graph Recovery),colback=gray!5,colframe=black] verbatim"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p025",
+          "text": "CURRENT BEST HYPOTHESIS: current_hypothesis",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p026",
+          "text": "Return exactly one plausible natural-language mechanism hypothesis, with a short rationale and confidence. Do not output graph edges or search regions. verbatim tcolorbox",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p027",
+          "text": "tcolorbox [title=Hypothesis-to-Structure Translation (Graph Recovery),colback=gray!5,colframe=black] verbatim Translate this single natural-language hypothesis into one signed graph.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "tcolorbox [title=Hypothesis-to-Structure Translation (Graph Recovery),colback=gray!5,colframe=black] verbatim Translate this single natural-language hypothesis into one signed graph."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p028",
+          "text": "hypothesis_id: hypothesis_id text: hypothesis_text",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p029",
+          "text": "Fill this schema exactly: \"translation\": \"hypothesis_id\": \" hypothesis_id \", \"rationale\": \"why this graph matches the hypothesis\", \"assumptions\": [\"optional assumption\"], \"edges\": [ \"src\": \"signal\", \"dst\": \"A\", \"sign\":1 , \"src\": \"A\", \"dst\": \"C\", \"sign\":1 ]",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Fill this schema exactly: \"translation\": \"hypothesis_id\": \" hypothesis_id \", \"rationale\": \"why this graph matches the hypothesis\", \"assumptions\": [\"optional assumption\"], \"edges\": [ \"src\": \"signal\", \"dst\": \"A\", \"sign\":1 , \"src\": \"A\", \"dst\": \"C\", \"sign\":1 ]"
+            },
+            {
+              "value": "1",
+              "context": "Fill this schema exactly: \"translation\": \"hypothesis_id\": \" hypothesis_id \", \"rationale\": \"why this graph matches the hypothesis\", \"assumptions\": [\"optional assumption\"], \"edges\": [ \"src\": \"signal\", \"dst\": \"A\", \"sign\":1 , \"src\": \"A\", \"dst\": \"C\", \"sign\":1 ]"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p030",
+          "text": "Requirements: - dst must be one of graphs_nodes . - The graph must contain a directed path from signal to final_node . - If the hypothesis does not mention final_node explicitly, add the minimal faithful chain needed so the signal reaches final_node . verbatim tcolorbox",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s004",
+    "s005",
+    "s006",
+    "s007",
+    "s008",
+    "s009",
+    "s018"
+  ],
+  "stats": {
+    "tex_file_count": 19,
+    "section_count": 19,
+    "result_section_count": 7,
+    "paragraph_count": 68,
+    "table_count": 0,
+    "equation_count": 0,
+    "number_mention_count": 121
+  }
+}

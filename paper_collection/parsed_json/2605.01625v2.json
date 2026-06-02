@@ -1,0 +1,1777 @@
+{
+  "paper_id": "2605.01625v2",
+  "metadata": {
+    "arxiv_id": "2605.01625v2",
+    "title": "PRIME: Protein Representation via Physics-Informed Multiscale Equivariant Hierarchies",
+    "authors": [
+      "Viet Thanh Duy Nguyen",
+      "John K. Johnstone",
+      "Truong-Son Hy"
+    ],
+    "published": "2026-05-02T22:31:50Z",
+    "updated": "2026-05-12T14:37:53Z",
+    "summary": "Proteins are inherently multiscale physical systems whose functional properties emerge from coordinated structural organization across multiple spatial resolutions, ranging from atomic interactions to global fold topology. However, existing protein representation learning methods typically operate at a single structural level or treat different sources of structural information as parallel modalities, without explicitly modeling their hierarchical relationships. We introduce PRIME (Protein Representation via Physics-Informed Multiscale Equivariant Hierarchies), a unified framework that models proteins as a nested family of five physically grounded structural graphs spanning surface, atomic, residue, secondary-structure, and protein levels. Adjacent levels are connected through deterministic, physics-informed assignment operators, enabling bidirectional information exchange via bottom-up aggregation and top-down contextual refinement. Experiments on standard protein representation learning benchmarks demonstrate strong and competitive performance across diverse tasks, with particularly notable gains on the Fold Classification benchmark, where PRIME outperforms the strongest geometric GNN baseline by margins of 13.80 and 18.30 points on the harder Superfamily and Fold splits, and achieves a state-of-the-art accuracy of 84.10\\% on Reaction Class prediction, surpassing all baseline methods, including ESM. Ablation studies confirm that each structural level contributes complementary and non-redundant information, and adaptive cross-attention analysis reveals that PRIME autonomously identifies the most task-relevant structural resolutions at prediction time. Our source code is publicly available at https://github.com/HySonLab/PRIME",
+    "categories": [
+      "cs.LG"
+    ],
+    "primary_category": "cs.LG",
+    "pdf_url": "https://arxiv.org/pdf/2605.01625v2",
+    "abs_url": "https://arxiv.org/abs/2605.01625v2",
+    "source_url": "https://arxiv.org/e-print/2605.01625",
+    "matched_query": "cat:cs.LG AND all:\"ablation study\"",
+    "candidate_score": 7,
+    "matched_keywords": [
+      "ablation",
+      "accuracy",
+      "experiments",
+      "table"
+    ]
+  },
+  "source_archive": "paper_collection/source/2605.01625v2.tar.gz",
+  "main_tex": "main.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Proteins are inherently hierarchical physical systems whose structural and functional properties emerge from coordinated organization across multiple scales, from atomic interactions and local surface geometry to secondary structure elements and global fold topology. Learning meaningful representations of such systems, therefore, requires modeling interactions that arise both within and across these structural scales. However, most existing protein representation learning methods operate at a single structural resolution, focusing on one level of description at a time, such as amino acid sequence , three-dimensional atomic or residue-level structure , or molecular surface structure . Recent work has sought to address this limitation by incorporating multiple sources of structural information within multimodal learning frameworks . However, these approaches typically model different structural representations as parallel modalities and integrate them through latent alignment or late-stage fusion. In doing so, distinctions between atomic geometry, residue organization, and surface morphology are treated as independent semantic views, rather than as nested levels within a shared physical hierarchy. As a result, existing multimodal methods do not explicitly account for the hierarchical organization of the protein structure, limiting their ability to capture interactions that emerge across structural resolutions.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "A more faithful approach is to explicitly model the hierarchical organization of the protein structure rather than collapsing distinct spatial resolutions through post hoc alignment. Recent work in graph representation learning has explored hierarchical graph constructions and multiresolution message passing as a means of capturing long-range dependencies and structured interactions . These approaches typically learn graph coarsenings directly from data and have shown promise in generic domains. However, in protein systems, the relevant hierarchy from atoms to residues to secondary-structure elements and global folds is explicitly defined by physical and biochemical principles. Leveraging this known organization provides a natural inductive bias for hierarchical graph representation learning over multiscale geometric systems.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "Motivated by these considerations, we introduce PRIME (Protein Representation via Physics-Informed Multiscale Equivariant Hierarchies), a hierarchical graph representation learning framework that models proteins through a nested family of physically grounded structural graphs spanning multiple spatial resolutions. PRIME enables information exchange across resolutions through deterministic assignment operators derived from protein structure, while leveraging pretrained equivariant encoders at the finest-grained levels to produce geometrically rich invariant features from 3D atomic and surface structure. By learning over this hierarchical graph structure, PRIME captures interactions both within and across structural scales in a coherent multiscale representation. This formulation provides a principled foundation for protein representation learning and complements existing unimodal and multimodal approaches by explicitly accounting for the hierarchical organization of protein structure.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "PRIME enables information exchange across resolutions through deterministic assignment operators derived from protein structure, while leveraging pretrained equivariant encoders at the finest-grained levels to produce geometrically rich invariant features from 3D atomic and surface structure."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "We propose PRIME (Protein Representation via Physics-Informed Multiscale Equivariant Hierarchies), a unified hierarchical graph representation learning framework that models proteins as a nested family of five physically grounded structural graphs, connected through deterministic, physics-informed assignment operators that enable bidirectional information exchange across resolutions via bottom-up aggregation and top-down contextual refinement.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "We evaluate PRIME on standard protein representation learning benchmarks, demonstrating strong and competitive performance across diverse tasks. Ablation studies and adaptive cross-attention analysis further confirm that each structural level contributes complementary information and that the model autonomously identifies the most task-relevant structural resolutions at prediction time.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Related Work",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "Protein Representation Learning Protein representation learning has been investigated across several structural resolutions, including sequence-based models that capture evolutionary patterns , structure-based methods operating on atomic or residue-level graphs , and surface-based approaches that encode molecular geometry and physicochemical properties relevant to molecular recognition . Given the complementary nature of these representations, recent work has explored multimodal frameworks that jointly incorporate sequence, structure, and surface information . However, these approaches typically treat different structural resolutions as parallel modalities and integrate them through latent alignment or late-stage fusion. As a result, existing multimodal methods do not explicitly model the hierarchical physical organization of the protein structure, operating over flat representations rather than nested structural levels.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p002",
+          "text": "Hierarchical Graph Representation Learning. Hierarchical graph representation learning methods aim to capture long-range dependencies and multiscale structure by constructing representations across multiple resolutions through graph pooling, clustering, or coarsening operations that aggregate nodes into higher-level abstractions . Such multiresolution schemes have demonstrated strong performance in capturing structured relationships across large-scale and complex graph domains. However, most existing frameworks rely on data-driven partitioning strategies to infer graph hierarchies during training, which may not align with the underlying physical organization of structured geometric systems. In proteins, hierarchical relationships between molecular surfaces, atoms, residues, secondary-structure elements, and global folds are explicitly defined by biochemical and geometric constraints, providing a natural and principled basis for physics-informed hierarchical graph construction without requiring uncertain data-driven clustering.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "section",
+      "title": "Preliminaries",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "A structured system can be modeled as a nested hierarchy of graphs capturing interactions across multiple spatial resolutions. Let G = \\ G^ (0) , , G^ (L) \\ denote a family of graphs ordered from fine ( =0 ) to coarse ( =L ) resolution, where each G^ ( ) = (V^ ( ) , E^ ( ) ) consists of a node set V^ ( ) and an edge set E^ ( ) encoding structural relationships at resolution . Node features at level are represented as a matrix Z^ ( ) R ^ |V^ ( ) | d_ .",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Let G = \\ G^ (0) , , G^ (L) \\ denote a family of graphs ordered from fine ( =0 ) to coarse ( =L ) resolution, where each G^ ( ) = (V^ ( ) , E^ ( ) ) consists of a node set V^ ( ) and an edge set E^ ( ) encoding structural relationships at resolution ."
+            },
+            {
+              "value": "0",
+              "context": "Let G = \\ G^ (0) , , G^ (L) \\ denote a family of graphs ordered from fine ( =0 ) to coarse ( =L ) resolution, where each G^ ( ) = (V^ ( ) , E^ ( ) ) consists of a node set V^ ( ) and an edge set E^ ( ) encoding structural relationships at resolution ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "The hierarchy is constructed such that each coarse-level unit corresponds to a collection of elements from the preceding finer level, formalized through assignment maps ^ ( ) : V^ ( -1) V^ ( ) for = 1, , L . Each assignment map is equivalently represented by a binary partition matrix ^ ( ) \\ 0,1\\ ^ |V^ ( -1) | |V^ ( ) | , where ^ ( ) _ ik = 1 if fine-scale node i V^ ( -1) is assigned to coarse node k V^ ( ) and 0 otherwise. Each matrix ^ ( ) induces a disjoint partition of fine-scale nodes into coarse structural units.",
+          "numbers": [
+            {
+              "value": "-1",
+              "context": "The hierarchy is constructed such that each coarse-level unit corresponds to a collection of elements from the preceding finer level, formalized through assignment maps ^ ( ) : V^ ( -1) V^ ( ) for = 1, , L ."
+            },
+            {
+              "value": "1",
+              "context": "The hierarchy is constructed such that each coarse-level unit corresponds to a collection of elements from the preceding finer level, formalized through assignment maps ^ ( ) : V^ ( -1) V^ ( ) for = 1, , L ."
+            },
+            {
+              "value": "0,1",
+              "context": "Each assignment map is equivalently represented by a binary partition matrix ^ ( ) \\ 0,1\\ ^ |V^ ( -1) | |V^ ( ) | , where ^ ( ) _ ik = 1 if fine-scale node i V^ ( -1) is assigned to coarse node k V^ ( ) and 0 otherwise."
+            },
+            {
+              "value": "-1",
+              "context": "Each assignment map is equivalently represented by a binary partition matrix ^ ( ) \\ 0,1\\ ^ |V^ ( -1) | |V^ ( ) | , where ^ ( ) _ ik = 1 if fine-scale node i V^ ( -1) is assigned to coarse node k V^ ( ) and 0 otherwise."
+            },
+            {
+              "value": "1",
+              "context": "Each assignment map is equivalently represented by a binary partition matrix ^ ( ) \\ 0,1\\ ^ |V^ ( -1) | |V^ ( ) | , where ^ ( ) _ ik = 1 if fine-scale node i V^ ( -1) is assigned to coarse node k V^ ( ) and 0 otherwise."
+            },
+            {
+              "value": "-1",
+              "context": "Each assignment map is equivalently represented by a binary partition matrix ^ ( ) \\ 0,1\\ ^ |V^ ( -1) | |V^ ( ) | , where ^ ( ) _ ik = 1 if fine-scale node i V^ ( -1) is assigned to coarse node k V^ ( ) and 0 otherwise."
+            },
+            {
+              "value": "0",
+              "context": "Each assignment map is equivalently represented by a binary partition matrix ^ ( ) \\ 0,1\\ ^ |V^ ( -1) | |V^ ( ) | , where ^ ( ) _ ik = 1 if fine-scale node i V^ ( -1) is assigned to coarse node k V^ ( ) and 0 otherwise."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p003",
+          "text": "The connectivity of G^ (0) is represented by a binary adjacency matrix A^ (0) \\ 0,1\\ ^ |V^ (0) | |V^ (0) | . Adjacency matrices at coarser levels are derived deterministically via: \\[ A^ ( ) = ( ^ ( ) )^ A^ ( -1) ^ ( ) , = 1, , L, \\] yielding weighted adjacency matrices where A^ ( ) _ ij reflects the number of fine-scale connections between the structural units of coarse nodes i and j . Together, \\ Z^ ( ) \\ , \\ A^ ( ) \\ , and \\ ^ ( ) \\ collectively define a multiresolution graph hierarchy over nested levels of structural organization.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "The connectivity of G^ (0) is represented by a binary adjacency matrix A^ (0) \\ 0,1\\ ^ |V^ (0) | |V^ (0) | ."
+            },
+            {
+              "value": "0",
+              "context": "The connectivity of G^ (0) is represented by a binary adjacency matrix A^ (0) \\ 0,1\\ ^ |V^ (0) | |V^ (0) | ."
+            },
+            {
+              "value": "0,1",
+              "context": "The connectivity of G^ (0) is represented by a binary adjacency matrix A^ (0) \\ 0,1\\ ^ |V^ (0) | |V^ (0) | ."
+            },
+            {
+              "value": "0",
+              "context": "The connectivity of G^ (0) is represented by a binary adjacency matrix A^ (0) \\ 0,1\\ ^ |V^ (0) | |V^ (0) | ."
+            },
+            {
+              "value": "0",
+              "context": "The connectivity of G^ (0) is represented by a binary adjacency matrix A^ (0) \\ 0,1\\ ^ |V^ (0) | |V^ (0) | ."
+            },
+            {
+              "value": "-1",
+              "context": "Adjacency matrices at coarser levels are derived deterministically via: \\[ A^ ( ) = ( ^ ( ) )^ A^ ( -1) ^ ( ) , = 1, , L, \\] yielding weighted adjacency matrices where A^ ( ) _ ij reflects the number of fine-scale connections between the structural units of coarse nodes i and j ."
+            },
+            {
+              "value": "1",
+              "context": "Adjacency matrices at coarser levels are derived deterministically via: \\[ A^ ( ) = ( ^ ( ) )^ A^ ( -1) ^ ( ) , = 1, , L, \\] yielding weighted adjacency matrices where A^ ( ) _ ij reflects the number of fine-scale connections between the structural units of coarse nodes i and j ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "section",
+      "title": "Methodology",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "PRIME, as illustrated in Figure [ref:fig:prime], represents each input protein as a nested hierarchy of five physically grounded graphs, spanning from fine-grained surface and atomic structure to coarser residue, secondary-structure, and protein-level organization. The framework proceeds in two stages. First, the protein is decomposed into a multiresolution graph hierarchy, where each level captures distinct structural and physicochemical information through modality-specific node features, and adjacent levels are connected through deterministic, physics-informed assignment matrices derived from known biochemical relationships (Section [ref:sec:graph_construction]). Second, representations are learned through a multiscale message-passing scheme that propagates information both within each level via intra-level graph convolutions and across levels via bidirectional cross-scale fusion, combining bottom-up aggregation of fine-grained detail with top-down contextual refinement from global structure (Section [ref:sec:message_passing]). The final representation at a designated readout level is passed to a task-specific head for downstream prediction. Full implementation details, including model architecture, optimization, and training infrastructure, are provided in Appendix [ref:app:implementation], and a formal analysis of the time and space complexity of PRIME is provided in Appendix [ref:app:complexity].",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Protein Hierarchical Graph Construction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "Building on the multiresolution graph framework introduced in Section [ref:sec:preliminaries], PRIME represents each protein as a nested hierarchy of graphs that explicitly reflects the multiscale physical organization of the protein structure. Formally, the hierarchy is defined as: \\[ G = \\ G^ (0) , G^ (1) , G^ (2) , G^ (3) , G^ (4) \\ , \\] spanning five physically grounded levels of structural organization ordered from fine to coarse resolution.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Formally, the hierarchy is defined as: \\[ G = \\ G^ (0) , G^ (1) , G^ (2) , G^ (3) , G^ (4) \\ , \\] spanning five physically grounded levels of structural organization ordered from fine to coarse resolution."
+            },
+            {
+              "value": "1",
+              "context": "Formally, the hierarchy is defined as: \\[ G = \\ G^ (0) , G^ (1) , G^ (2) , G^ (3) , G^ (4) \\ , \\] spanning five physically grounded levels of structural organization ordered from fine to coarse resolution."
+            },
+            {
+              "value": "2",
+              "context": "Formally, the hierarchy is defined as: \\[ G = \\ G^ (0) , G^ (1) , G^ (2) , G^ (3) , G^ (4) \\ , \\] spanning five physically grounded levels of structural organization ordered from fine to coarse resolution."
+            },
+            {
+              "value": "3",
+              "context": "Formally, the hierarchy is defined as: \\[ G = \\ G^ (0) , G^ (1) , G^ (2) , G^ (3) , G^ (4) \\ , \\] spanning five physically grounded levels of structural organization ordered from fine to coarse resolution."
+            },
+            {
+              "value": "4",
+              "context": "Formally, the hierarchy is defined as: \\[ G = \\ G^ (0) , G^ (1) , G^ (2) , G^ (3) , G^ (4) \\ , \\] spanning five physically grounded levels of structural organization ordered from fine to coarse resolution."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "Node sets. Each graph G^ ( ) is defined over a distinct set of structural units: V^ (0) consists of triangular faces of the molecular surface mesh; V^ (1) consists of heavy atoms representing fine-grained three-dimensional atomic structure; V^ (2) consists of amino acid residues encoding backbone geometry; V^ (3) consists of secondary-structure elements (SSEs) including helices, strands, and loops; and V^ (4) consists of a single node representing the entire protein.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Each graph G^ ( ) is defined over a distinct set of structural units: V^ (0) consists of triangular faces of the molecular surface mesh; V^ (1) consists of heavy atoms representing fine-grained three-dimensional atomic structure; V^ (2) consists of amino acid residues encoding backbone geometry; V^ (3) consists of secondary-structure elements (SSEs) including helices, strands, and loops; and V^ (4) consists of a single node representing the entire protein."
+            },
+            {
+              "value": "1",
+              "context": "Each graph G^ ( ) is defined over a distinct set of structural units: V^ (0) consists of triangular faces of the molecular surface mesh; V^ (1) consists of heavy atoms representing fine-grained three-dimensional atomic structure; V^ (2) consists of amino acid residues encoding backbone geometry; V^ (3) consists of secondary-structure elements (SSEs) including helices, strands, and loops; and V^ (4) consists of a single node representing the entire protein."
+            },
+            {
+              "value": "2",
+              "context": "Each graph G^ ( ) is defined over a distinct set of structural units: V^ (0) consists of triangular faces of the molecular surface mesh; V^ (1) consists of heavy atoms representing fine-grained three-dimensional atomic structure; V^ (2) consists of amino acid residues encoding backbone geometry; V^ (3) consists of secondary-structure elements (SSEs) including helices, strands, and loops; and V^ (4) consists of a single node representing the entire protein."
+            },
+            {
+              "value": "3",
+              "context": "Each graph G^ ( ) is defined over a distinct set of structural units: V^ (0) consists of triangular faces of the molecular surface mesh; V^ (1) consists of heavy atoms representing fine-grained three-dimensional atomic structure; V^ (2) consists of amino acid residues encoding backbone geometry; V^ (3) consists of secondary-structure elements (SSEs) including helices, strands, and loops; and V^ (4) consists of a single node representing the entire protein."
+            },
+            {
+              "value": "4",
+              "context": "Each graph G^ ( ) is defined over a distinct set of structural units: V^ (0) consists of triangular faces of the molecular surface mesh; V^ (1) consists of heavy atoms representing fine-grained three-dimensional atomic structure; V^ (2) consists of amino acid residues encoding backbone geometry; V^ (3) consists of secondary-structure elements (SSEs) including helices, strands, and loops; and V^ (4) consists of a single node representing the entire protein."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p003",
+          "text": "Edge sets. Edges at the finest level G^ (0) are constructed via k -nearest neighbors ( k=8 ) over face centroids, connecting each surface face to its spatially closest neighbors. Edges at coarser levels are derived deterministically from A^ (0) through successive application of the partition matrices: \\[ A^ ( ) = ( ^ ( ) )^ A^ ( -1) ^ ( ) , = 1, , 4, \\] yielding weighted adjacency matrices where each entry A^ ( ) _ ij reflects the number of fine-scale connections between the structural units of coarse nodes i and j . The resulting matrices are subsequently normalized using symmetric degree normalization: \\[ A ^ ( ) = D^ -1/2 A^ ( ) D^ -1/2 , \\] where D is the diagonal degree matrix with D_ ii = _j A^ ( ) _ ij , and rows with zero degree are left unchanged. This normalization prevents high-degree nodes from dominating message aggregation, bounds the eigenvalues of A ^ ( ) for training stability, and ensures consistent message scales across proteins of varying size, while preserving the symmetry of the adjacency matrix for undirected message passing. While common approaches construct independent graphs at each level using k -nearest neighbors or radius-based connectivity in 3D coordinate space, our coarsening-based approach derives edge weights that naturally encode spatial proximity; two coarse nodes with many fine-scale connections between their constituent elements are necessarily spatially close, providing a geometrically grounded connectivity structure without requiring explicit coordinate-based edge construction at each level.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Edges at the finest level G^ (0) are constructed via k -nearest neighbors ( k=8 ) over face centroids, connecting each surface face to its spatially closest neighbors."
+            },
+            {
+              "value": "8",
+              "context": "Edges at the finest level G^ (0) are constructed via k -nearest neighbors ( k=8 ) over face centroids, connecting each surface face to its spatially closest neighbors."
+            },
+            {
+              "value": "0",
+              "context": "Edges at coarser levels are derived deterministically from A^ (0) through successive application of the partition matrices: \\[ A^ ( ) = ( ^ ( ) )^ A^ ( -1) ^ ( ) , = 1, , 4, \\] yielding weighted adjacency matrices where each entry A^ ( ) _ ij reflects the number of fine-scale connections between the structural units of coarse nodes i and j ."
+            },
+            {
+              "value": "-1",
+              "context": "Edges at coarser levels are derived deterministically from A^ (0) through successive application of the partition matrices: \\[ A^ ( ) = ( ^ ( ) )^ A^ ( -1) ^ ( ) , = 1, , 4, \\] yielding weighted adjacency matrices where each entry A^ ( ) _ ij reflects the number of fine-scale connections between the structural units of coarse nodes i and j ."
+            },
+            {
+              "value": "1",
+              "context": "Edges at coarser levels are derived deterministically from A^ (0) through successive application of the partition matrices: \\[ A^ ( ) = ( ^ ( ) )^ A^ ( -1) ^ ( ) , = 1, , 4, \\] yielding weighted adjacency matrices where each entry A^ ( ) _ ij reflects the number of fine-scale connections between the structural units of coarse nodes i and j ."
+            },
+            {
+              "value": "4",
+              "context": "Edges at coarser levels are derived deterministically from A^ (0) through successive application of the partition matrices: \\[ A^ ( ) = ( ^ ( ) )^ A^ ( -1) ^ ( ) , = 1, , 4, \\] yielding weighted adjacency matrices where each entry A^ ( ) _ ij reflects the number of fine-scale connections between the structural units of coarse nodes i and j ."
+            },
+            {
+              "value": "-1",
+              "context": "The resulting matrices are subsequently normalized using symmetric degree normalization: \\[ A ^ ( ) = D^ -1/2 A^ ( ) D^ -1/2 , \\] where D is the diagonal degree matrix with D_ ii = _j A^ ( ) _ ij , and rows with zero degree are left unchanged."
+            },
+            {
+              "value": "2",
+              "context": "The resulting matrices are subsequently normalized using symmetric degree normalization: \\[ A ^ ( ) = D^ -1/2 A^ ( ) D^ -1/2 , \\] where D is the diagonal degree matrix with D_ ii = _j A^ ( ) _ ij , and rows with zero degree are left unchanged."
+            },
+            {
+              "value": "-1",
+              "context": "The resulting matrices are subsequently normalized using symmetric degree normalization: \\[ A ^ ( ) = D^ -1/2 A^ ( ) D^ -1/2 , \\] where D is the diagonal degree matrix with D_ ii = _j A^ ( ) _ ij , and rows with zero degree are left unchanged."
+            },
+            {
+              "value": "2",
+              "context": "The resulting matrices are subsequently normalized using symmetric degree normalization: \\[ A ^ ( ) = D^ -1/2 A^ ( ) D^ -1/2 , \\] where D is the diagonal degree matrix with D_ ii = _j A^ ( ) _ ij , and rows with zero degree are left unchanged."
+            },
+            {
+              "value": "3",
+              "context": "While common approaches construct independent graphs at each level using k -nearest neighbors or radius-based connectivity in 3D coordinate space, our coarsening-based approach derives edge weights that naturally encode spatial proximity; two coarse nodes with many fine-scale connections between their constituent elements are necessarily spatially close, providing a geometrically grounded connectivity structure without requiring explicit coordinate-based edge construction at each level."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p004",
+          "text": "Node Features. At each level , nodes are associated with modality-specific feature vectors Z^ ( ) R ^ |V^ ( ) | d_ . At the surface level, features comprise two handcrafted geometric descriptors (face area and distance to the protein centroid) concatenated with invariant scalar embeddings from a pretrained Equivariant Mesh Neural Network (EMNN) . At the atomic level, features are invariant scalar embeddings from a pretrained Equivariant Graph Neural Network (EGNN) , which takes element type and backbone membership as input. Both encoders are pretrained by us on protein structural data; full details are provided in Appendix [ref:app:pretraining]. At the residue level, features comprise a one-hot encoding of amino acid identity, one backbone bond angle, one local curvature estimate, and one torsional dihedral angle. At the secondary-structure level, each node is represented by a one-hot encoding of its structural type (helix, strand, or loop) and a normalized length scalar. At the protein level, a global representation is obtained from a pretrained ESM-2 650M model , encoding evolutionary and functional information for the entire sequence.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "At the protein level, a global representation is obtained from a pretrained ESM-2 650M model , encoding evolutionary and functional information for the entire sequence."
+            },
+            {
+              "value": "650",
+              "context": "At the protein level, a global representation is obtained from a pretrained ESM-2 650M model , encoding evolutionary and functional information for the entire sequence."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p005",
+          "text": "Assignment Maps. Adjacent levels are connected through deterministic, physics-informed assignment maps ^ ( ) : V^ ( -1) V^ ( ) , derived from known biochemical and geometric relationships rather than learned from data. Each surface face is assigned to its nearest atom by Euclidean distance from its centroid; atoms are mapped to their parent residue via the covalent bonding structure; each residue is assigned to the secondary-structure segment it belongs to; and secondary-structure elements are aggregated into a single protein-level node. Full implementation details of the partition matrix construction are provided in Appendix [ref:app:partition_matrix_construction].",
+          "numbers": [
+            {
+              "value": "-1",
+              "context": "Adjacent levels are connected through deterministic, physics-informed assignment maps ^ ( ) : V^ ( -1) V^ ( ) , derived from known biochemical and geometric relationships rather than learned from data."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Multiscale Message Passing",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "Given the hierarchical protein graph G , PRIME learns representations by propagating information both within and across structural levels through a stack of N hierarchical layers. Each layer performs three sequential operations, intra-level message passing, bottom-up aggregation, and top-down contextual refinement, as summarized in Algorithm [ref:alg:prime]. Node features at each level are first projected to a shared hidden dimension d via a level-specific linear transformation, followed by layer normalization and ReLU activation. Each hierarchical layer proceeds through three sequential operations. Intra-level message passing first refines representations at each level independently through a graph convolution block that applies pre-layer normalization, separate linear transformations for self and neighbor aggregation over A^ ( ) , dropout, a residual connection, and a two-layer feedforward network with GELU activation. Bottom-up aggregation then propagates fine-grained structural detail upward by aggregating fine-scale representations into coarse nodes via the transpose partition matrices ( ^ ( ) )^ , followed by a level-specific linear projection W^ ( ) _ and gated fusion into the coarse-level features. Top-down contextual refinement completes the layer by broadcasting coarse-level context back to finer levels via the forward partition matrices ^ ( ) , projected by a level-specific linear layer W^ ( ) _ and fused symmetrically through the same gating mechanism. A residual connection is applied across hierarchical layers: denoting the input to layer n at level as H^ ( ) _ n-1 and the output as H^ ( ) _n , the final representation is H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 , facilitating gradient flow during training.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "A residual connection is applied across hierarchical layers: denoting the input to layer n at level as H^ ( ) _ n-1 and the output as H^ ( ) _n , the final representation is H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 , facilitating gradient flow during training."
+            },
+            {
+              "value": "1",
+              "context": "A residual connection is applied across hierarchical layers: denoting the input to layer n at level as H^ ( ) _ n-1 and the output as H^ ( ) _n , the final representation is H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 , facilitating gradient flow during training."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "A key property of this bidirectional message passing scheme is that after N layers, the representation at every level encodes not only its own modality-specific information but also contextual signals from all other levels, fine-grained geometric detail propagated upward through bottom-up aggregation, and global structural context propagated downward through top-down refinement. This makes each level's representation a holistic summary of the protein at its corresponding structural resolution. At each cross-scale interaction, the gated fusion mechanism selectively incorporates context c from an adjacent level into the current representation z :",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p003",
+          "text": "where [ \\| ] denotes concatenation, denotes sigmoid activation, is element-wise multiplication, W_g R ^ d 2d and W_u R ^ d d are learnable weight matrices, and dropout is applied to the update u for regularization. After N layers, the representation H^ ( ^*) _N at a designated readout level ^* is passed to a task-specific prediction head for downstream prediction. A formal analysis of the SE(3) invariance properties of the final representations is provided in Appendix [ref:app:invariance].",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "where [ \\| ] denotes concatenation, denotes sigmoid activation, is element-wise multiplication, W_g R ^ d 2d and W_u R ^ d d are learnable weight matrices, and dropout is applied to the update u for regularization."
+            },
+            {
+              "value": "3",
+              "context": "A formal analysis of the SE(3) invariance properties of the final representations is provided in Appendix [ref:app:invariance]."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p004",
+          "text": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm"
+            },
+            {
+              "value": "0",
+              "context": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm"
+            },
+            {
+              "value": "4",
+              "context": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm"
+            },
+            {
+              "value": "1",
+              "context": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm"
+            },
+            {
+              "value": "4",
+              "context": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm"
+            },
+            {
+              "value": "0",
+              "context": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm"
+            },
+            {
+              "value": "4",
+              "context": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm"
+            },
+            {
+              "value": "0",
+              "context": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm"
+            },
+            {
+              "value": "1",
+              "context": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm"
+            },
+            {
+              "value": "0",
+              "context": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm"
+            },
+            {
+              "value": "4",
+              "context": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm"
+            },
+            {
+              "value": "1",
+              "context": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm"
+            },
+            {
+              "value": "1",
+              "context": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm"
+            },
+            {
+              "value": "1",
+              "context": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm"
+            },
+            {
+              "value": "1",
+              "context": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm"
+            },
+            {
+              "value": "4",
+              "context": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm"
+            },
+            {
+              "value": "-1",
+              "context": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm"
+            },
+            {
+              "value": "4",
+              "context": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm"
+            },
+            {
+              "value": "1",
+              "context": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm"
+            },
+            {
+              "value": "-1",
+              "context": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm"
+            },
+            {
+              "value": "-1",
+              "context": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm"
+            },
+            {
+              "value": "-1",
+              "context": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm"
+            },
+            {
+              "value": "-1",
+              "context": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm"
+            },
+            {
+              "value": "1",
+              "context": "algorithm [t] PRIME: Multiscale Message Passing alg:prime algorithmic [1] Hierarchical graph G = \\ G^ (0) , , G^ (4) \\ , partition matrices \\ ^ ( ) \\ _ =1 ^ 4 , number of layers N , readout level ^* Task representation H^ ( ^*) _N = 0 to 4 H^ ( ) _0 ReLU ( LayerNorm (W^ ( ) _ in Z^ ( ) )) Input projection n = 1 to N // Intra-Level Message Passing = 0 to 4 H^ ( ) _n H^ ( ) _ n-1 + W_ self H^ ( ) _ n-1 + W_ neigh A^ ( ) H^ ( ) _ n-1 Graph convolution H^ ( ) _n H^ ( ) _n + FFN (H^ ( ) _n) Feedforward block // Bottom-Up Aggregation = 1 to 4 H ^ ( ) _n W^ ( ) _ ( ( ^ ( ) )^ H^ ( -1) _n ) H^ ( ) _n GatedFusion (H^ ( ) _n,\\, H ^ ( ) _n) // Top-Down Contextual Refinement = 4 downto 1 H ^ ( -1) _n W^ ( ) _ ( ^ ( ) H^ ( ) _n ) H^ ( -1) _n GatedFusion (H^ ( -1) _n,\\, H ^ ( -1) _n) H^ ( ) _n H^ ( ) _n + H^ ( ) _ n-1 for all Inter-layer residual H^ ( ^*) _N Readout from designated level ^* algorithmic algorithm"
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s006_e001",
+          "raw_latex": "\\begin{align*}\ng = \\sigma(W_g \\, [z \\| c]), \\quad u = W_u \\, c, \\quad z \\leftarrow \\text{LayerNorm}(z + g \\odot u),\n\\end{align*}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s007",
+      "level": "section",
+      "title": "Experiments",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Benchmarks for Protein Representation Learning",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "We evaluate PRIME on four well-established protein representation learning benchmarks from ProteinWorkshop , covering both graph-level and node-level prediction tasks. We directly use the preprocessed datasets and standard splits provided by ProteinWorkshop. For graph-level tasks, we consider Fold Prediction , a multiclass classification task evaluated on three test splits of increasing difficulty (Family, Superfamily, and Fold); Reaction Class Prediction , a multiclass classification task predicting the enzyme commission class of a protein; and Gene Ontology Prediction , a multilabel classification task over three functional ontologies, Biological Process (BP), Molecular Function (MF), and Cellular Component (CC). For node-level tasks, we evaluate on Protein-Protein Interaction (PPI) Site Prediction , a binary residue-level classification task predicting interaction interface residues. We follow the standard evaluation metrics from ProteinWorkshop: accuracy for Fold and Reaction Class, F_ for Gene Ontology, and ROC-AUC for PPI Site Prediction. For each baseline, we report the best result across all featurisation schemes and auxiliary tasks from ProteinWorkshop , with the exception of ESM, for which we report results without structural feature augmentation to provide a pure sequence-based reference for comparison. Detailed descriptions of each task and dataset statistics are provided in Appendix [ref:app:datasets].",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsection",
+      "title": "PRIME Performance Evaluation",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "We evaluate PRIME across a diverse set of protein downstream tasks to assess the generality and effectiveness of its multiscale hierarchical representations. We fix the readout level to ^* = residue across all tasks to ensure a fair and consistent comparison with baseline methods that predominantly operate at residue resolution. This choice is further justified by PRIME's architectural design: the residue level occupies a natural middle position in the hierarchy, capturing both local geometric detail from finer levels and global structural context from coarser levels through bidirectional message passing, making it well-suited for the broad range of tasks considered. For the node-level PPI task, residue-level readout is the most natural choice; for graph-level tasks, residue features are mean-pooled to obtain a protein-level representation for prediction. As shown in Table [ref:tab:main_results], PRIME achieves strong and competitive performance across all benchmarks, demonstrating the effectiveness of explicitly modeling the hierarchical physical organization of protein structure for learning generalizable protein representations.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "On the Fold Classification benchmark, PRIME achieves the highest accuracy across all three test splits, outperforming EGNN, the strongest geometric GNN baseline, by substantial margins of 13.80 and 18.30 points on the Superfamily and Fold splits, respectively. This is particularly notable on the harder splits where sequence similarity to training proteins is low, suggesting that the multiscale hierarchy enables PRIME to capture structural features that generalize beyond sequence-level similarity. The complementary contributions of SSE-level topology and fine-grained atomic and residue-level geometry may be key to discriminating structurally similar folds at these harder generalization levels.",
+          "numbers": [
+            {
+              "value": "13.80",
+              "context": "On the Fold Classification benchmark, PRIME achieves the highest accuracy across all three test splits, outperforming EGNN, the strongest geometric GNN baseline, by substantial margins of 13.80 and 18.30 points on the Superfamily and Fold splits, respectively."
+            },
+            {
+              "value": "18.30",
+              "context": "On the Fold Classification benchmark, PRIME achieves the highest accuracy across all three test splits, outperforming EGNN, the strongest geometric GNN baseline, by substantial margins of 13.80 and 18.30 points on the Superfamily and Fold splits, respectively."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p003",
+          "text": "On the Reaction Class prediction benchmark, PRIME surpasses all baselines with an accuracy of 84.10, including ESM, which benefits from large-scale pretraining on hundreds of millions of protein sequences. This suggests that explicit structural hierarchy provides a complementary and in some cases superior signal to sequence-level representations for enzyme function prediction. Reaction class is governed by the active site, where catalytic properties emerge from the precise interplay of surface geometry, local atomic chemical environments, and backbone geometry, factors that span multiple structural resolutions and are most naturally captured jointly.",
+          "numbers": [
+            {
+              "value": "84.10",
+              "context": "On the Reaction Class prediction benchmark, PRIME surpasses all baselines with an accuracy of 84.10, including ESM, which benefits from large-scale pretraining on hundreds of millions of protein sequences."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p004",
+          "text": "On the Gene Ontology prediction benchmark, PRIME achieves the best performance on the MF and CC ontologies, while underperforming on the BP ontology. The strong performance on MF and CC, which are more directly tied to local structural motifs and global fold properties, respectively, suggests that multiscale structural representations are particularly beneficial for ontologies with strong structure-function coupling. The lower performance on BP likely reflects the broader and more heterogeneous nature of biological process annotations, which encode high-level cellular and metabolic processes that may depend more on evolutionary context and interaction partners than on intrinsic structural properties, where fine-grained structural signals may contribute limited discriminative information or even introduce noise.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p005",
+          "text": "On the PPI Site Prediction benchmark, PRIME achieves competitive but not top-ranked ROC-AUC on this node-level task. While interaction interfaces are shaped by the joint interplay of surface geometry, local atomic properties, and higher-order structural context, the relatively lower performance suggests that the precise local geometric characterization required for residue-level interface prediction may benefit from more specialized architectural choices. Nevertheless, the competitive performance demonstrates that PRIME's multiscale representations are broadly applicable to both graph-level and node-level prediction tasks.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s009_t001",
+          "caption": "Performance comparison on protein representation learning benchmarks. Metrics: accuracy for Fold and Reaction Class, F_",
+          "label": "tab:main_results",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\caption{Performance comparison on protein representation learning benchmarks. Metrics: accuracy for Fold and Reaction Class, $F_{\\max}$ for Gene Ontology (GO), and ROC-AUC for PPI. Best results are in \\textbf{bold}.}\n\\label{tab:main_results}\n\\resizebox{\\linewidth}{!}{\n\\begin{tabular}{lcccccccc}\n\\toprule\n\\multirow{2}{*}{Method} & \\multicolumn{3}{c}{Fold Classification} & \\multicolumn{3}{c}{Gene Ontology} & \\multirow{2}{*}{Reaction} & \\multirow{2}{*}{PPI} \\\\\n\\cmidrule(lr){2-4} \\cmidrule(lr){5-7}\n& Family & Superfamily & Fold & BP & MF & CC & & \\\\\n\\midrule\nESM \\cite{lin2023evolutionary} & 97.80 & 60.10 & 26.80 & \\textbf{0.462} & 0.546 & 0.394 & 83.10 & 0.955 \\\\\n\\midrule\nSchNet \\cite{schutt2018schnet}     & 90.31 & 37.66 & 29.48 & 0.343 & 0.417 & 0.429 & 73.83 & 0.956 \\\\\nGearNet \\cite{zhang2023protein}    & 95.48 & 48.39 & 34.63 & 0.404 & 0.483 & 0.453 & 80.03 & 0.962 \\\\\nEGNN \\cite{satorras2021n}          & 97.29 & 56.29 & 41.48 & 0.373 & 0.494 & 0.455 & 82.70 & 0.965 \\\\\nGCPNet \\cite{morehead2024geometry} & 96.55 & 51.85 & 38.86 & 0.371 & 0.470 & 0.442 & 77.71 & \\textbf{0.968} \\\\\nTFN \\cite{thomas2018tensor}        & 96.09 & 52.98 & 36.65 & 0.375 & 0.489 & 0.452 & 80.84 & 0.967 \\\\\nMACE \\cite{batatia2022mace}        & 95.94 & 48.27 & 37.05 & 0.350 & 0.457 & 0.411 & 76.10 & 0.965 \\\\\n\\midrule\nPRIME (Ours) & \\textbf{98.11} & \\textbf{70.09} & \\textbf{59.78} & 0.412 & \\textbf{0.578} & \\textbf{0.456} & \\textbf{84.10} & 0.957 \\\\\n\\bottomrule\n\\end{tabular}\n}\n\\end{table}",
+          "table_text": "caption: Performance comparison on protein representation learning benchmarks. Metrics: accuracy for Fold and Reaction Class, F_\nMethod | Fold Classification | Gene Ontology | Reaction | PPI\n(lr) 2-4 (lr) 5-7 | Family | Superfamily | Fold | BP | MF | CC\nESM | 97.80 | 60.10 | 26.80 | 0.462 | 0.546 | 0.394 | 83.10 | 0.955\nSchNet | 90.31 | 37.66 | 29.48 | 0.343 | 0.417 | 0.429 | 73.83 | 0.956\nGearNet | 95.48 | 48.39 | 34.63 | 0.404 | 0.483 | 0.453 | 80.03 | 0.962\nEGNN | 97.29 | 56.29 | 41.48 | 0.373 | 0.494 | 0.455 | 82.70 | 0.965\nGCPNet | 96.55 | 51.85 | 38.86 | 0.371 | 0.470 | 0.442 | 77.71 | 0.968\nTFN | 96.09 | 52.98 | 36.65 | 0.375 | 0.489 | 0.452 | 80.84 | 0.967\nMACE | 95.94 | 48.27 | 37.05 | 0.350 | 0.457 | 0.411 | 76.10 | 0.965\nPRIME (Ours) | 98.11 | 70.09 | 59.78 | 0.412 | 0.578 | 0.456 | 84.10 | 0.957",
+          "rows": [
+            [
+              "Method",
+              "Fold Classification",
+              "Gene Ontology",
+              "Reaction",
+              "PPI"
+            ],
+            [
+              "(lr) 2-4 (lr) 5-7",
+              "Family",
+              "Superfamily",
+              "Fold",
+              "BP",
+              "MF",
+              "CC"
+            ],
+            [
+              "ESM",
+              "97.80",
+              "60.10",
+              "26.80",
+              "0.462",
+              "0.546",
+              "0.394",
+              "83.10",
+              "0.955"
+            ],
+            [
+              "SchNet",
+              "90.31",
+              "37.66",
+              "29.48",
+              "0.343",
+              "0.417",
+              "0.429",
+              "73.83",
+              "0.956"
+            ],
+            [
+              "GearNet",
+              "95.48",
+              "48.39",
+              "34.63",
+              "0.404",
+              "0.483",
+              "0.453",
+              "80.03",
+              "0.962"
+            ],
+            [
+              "EGNN",
+              "97.29",
+              "56.29",
+              "41.48",
+              "0.373",
+              "0.494",
+              "0.455",
+              "82.70",
+              "0.965"
+            ],
+            [
+              "GCPNet",
+              "96.55",
+              "51.85",
+              "38.86",
+              "0.371",
+              "0.470",
+              "0.442",
+              "77.71",
+              "0.968"
+            ],
+            [
+              "TFN",
+              "96.09",
+              "52.98",
+              "36.65",
+              "0.375",
+              "0.489",
+              "0.452",
+              "80.84",
+              "0.967"
+            ],
+            [
+              "MACE",
+              "95.94",
+              "48.27",
+              "37.05",
+              "0.350",
+              "0.457",
+              "0.411",
+              "76.10",
+              "0.965"
+            ],
+            [
+              "PRIME (Ours)",
+              "98.11",
+              "70.09",
+              "59.78",
+              "0.412",
+              "0.578",
+              "0.456",
+              "84.10",
+              "0.957"
+            ]
+          ],
+          "numbers": [
+            "2",
+            "3",
+            "3",
+            "2",
+            "2",
+            "2",
+            "-4",
+            "5",
+            "-7",
+            "023",
+            "97.80",
+            "60.10",
+            "26.80",
+            "0.462",
+            "0.546",
+            "0.394",
+            "83.10",
+            "0.955",
+            "018",
+            "90.31",
+            "37.66",
+            "29.48",
+            "0.343",
+            "0.417",
+            "0.429",
+            "73.83",
+            "0.956",
+            "023",
+            "95.48",
+            "48.39",
+            "34.63",
+            "0.404",
+            "0.483",
+            "0.453",
+            "80.03",
+            "0.962",
+            "021",
+            "97.29",
+            "56.29",
+            "41.48",
+            "0.373",
+            "0.494",
+            "0.455",
+            "82.70",
+            "0.965",
+            "024",
+            "96.55",
+            "51.85",
+            "38.86",
+            "0.371",
+            "0.470",
+            "0.442",
+            "77.71",
+            "0.968",
+            "018",
+            "96.09",
+            "52.98",
+            "36.65",
+            "0.375",
+            "0.489",
+            "0.452",
+            "80.84",
+            "0.967",
+            "022",
+            "95.94",
+            "48.27",
+            "37.05",
+            "0.350",
+            "0.457",
+            "0.411",
+            "76.10",
+            "0.965",
+            "98.11",
+            "70.09",
+            "59.78",
+            "0.412",
+            "0.578",
+            "0.456",
+            "84.10",
+            "0.957"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Ablation Study: Effect of Hierarchical Levels",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "To understand the contribution of each structural level to PRIME's performance, we conduct an ablation study by systematically removing individual levels from the active hierarchy while keeping all other components fixed. Importantly, removing a level also removes its associated pretrained encoder: excluding the surface level removes the EMNN encoder, excluding the atomic level removes the EGNN encoder, and excluding the protein level removes the ESM-2 embedding. The ablation, therefore, simultaneously evaluates both the contribution of each structural resolution and its associated pretrained feature extractor. When a level is excluded, its intra-level GNN and all associated cross-scale transitions are bypassed, resulting in a disconnected computational graph at that level. This is intentional: rather than re-wiring conducted on the Fold Classification benchmark, ensure the strict contribution of each level by removing both its representations and its role as a communication bridge within the hierarchy. This design reflects the true cost of losing a structural level in PRIME, capturing not only the loss of its modality-specific features but also its topological role in enabling cross-scale information flow. The readout level is fixed to ^* = residue throughout so that observed performance changes can be attributed solely to the removal of each level, and ablations are performed on the Fold Classification benchmark due to computational constraints.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Importantly, removing a level also removes its associated pretrained encoder: excluding the surface level removes the EMNN encoder, excluding the atomic level removes the EGNN encoder, and excluding the protein level removes the ESM-2 embedding."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "As shown in Table [ref:tab:ablation_levels], removing any single level consistently degrades performance across all three splits, confirming that each structural resolution contributes complementary and non-redundant information. The most pronounced degradation occurs upon removal of the SSE level, with accuracy dropping from 59.78 to 16.61 on the hardest Fold split, underscoring the central role of secondary structure organization in fold discrimination. This is consistent with biological intuition, as fold identity is fundamentally defined by the global spatial arrangement of helices and strands, making SSE-level representations the most directly informative for distinguishing protein folds. The protein level shows the second largest drop, reflecting the importance of global sequence context from the ESM-2 embedding; however, this drop is considerably smaller than that from SSE removal, indicating that PRIME does not rely predominantly on sequence-level features. The significant degradation upon removing purely structural levels, namely surface, atom, and SSE, further demonstrates that PRIME's gains arise from joint multiscale structural modeling rather than from any single pretrained encoder alone. These results confirm that the full five-level hierarchy is necessary for strong performance and that no single level or its associated encoder is redundant. The relative contribution of each level is task-dependent, and this task-dependence motivates PRIME's unified multiscale design, in which all structural resolutions are jointly maintained and mutually reinforced through bidirectional message passing, ensuring that task-relevant information at any resolution is preserved without requiring manual level selection.",
+          "numbers": [
+            {
+              "value": "59.78",
+              "context": "The most pronounced degradation occurs upon removal of the SSE level, with accuracy dropping from 59.78 to 16.61 on the hardest Fold split, underscoring the central role of secondary structure organization in fold discrimination."
+            },
+            {
+              "value": "16.61",
+              "context": "The most pronounced degradation occurs upon removal of the SSE level, with accuracy dropping from 59.78 to 16.61 on the hardest Fold split, underscoring the central role of secondary structure organization in fold discrimination."
+            },
+            {
+              "value": "2",
+              "context": "The protein level shows the second largest drop, reflecting the importance of global sequence context from the ESM-2 embedding; however, this drop is considerably smaller than that from SSE removal, indicating that PRIME does not rely predominantly on sequence-level features."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s010_t001",
+          "caption": "Ablation on hierarchical levels on Fold Classification. Each column removes one structural level from the full PRIME hierarchy.",
+          "label": "tab:ablation_levels",
+          "raw_latex": "\\begin{table}[ht]\n\\centering\n\\caption{Ablation on hierarchical levels on Fold Classification. Each column removes one structural level from the full PRIME hierarchy.}\n\\label{tab:ablation_levels}\n\\resizebox{\\linewidth}{!}{\n\\begin{tabular}{lccccc}\n\\toprule\nSplit & PRIME (full) & w/o Surface & w/o Atom & w/o SSE & w/o Protein \\\\\n\\midrule\nFamily      & \\textbf{98.11} & 86.54 & 91.03 & 56.18 & 74.24 \\\\\nSuperfamily & \\textbf{70.09} & 55.07 & 62.55 & 31.33 & 52.92 \\\\\nFold        & \\textbf{59.78} & 40.73 & 51.70 & 16.61 & 36.14 \\\\\n\\bottomrule\n\\end{tabular}\n}\n\\end{table}",
+          "table_text": "caption: Ablation on hierarchical levels on Fold Classification. Each column removes one structural level from the full PRIME hierarchy.\nSplit | PRIME (full) | w/o Surface | w/o Atom | w/o SSE | w/o Protein\nFamily | 98.11 | 86.54 | 91.03 | 56.18 | 74.24\nSuperfamily | 70.09 | 55.07 | 62.55 | 31.33 | 52.92\nFold | 59.78 | 40.73 | 51.70 | 16.61 | 36.14",
+          "rows": [
+            [
+              "Split",
+              "PRIME (full)",
+              "w/o Surface",
+              "w/o Atom",
+              "w/o SSE",
+              "w/o Protein"
+            ],
+            [
+              "Family",
+              "98.11",
+              "86.54",
+              "91.03",
+              "56.18",
+              "74.24"
+            ],
+            [
+              "Superfamily",
+              "70.09",
+              "55.07",
+              "62.55",
+              "31.33",
+              "52.92"
+            ],
+            [
+              "Fold",
+              "59.78",
+              "40.73",
+              "51.70",
+              "16.61",
+              "36.14"
+            ]
+          ],
+          "numbers": [
+            "98.11",
+            "86.54",
+            "91.03",
+            "56.18",
+            "74.24",
+            "70.09",
+            "55.07",
+            "62.55",
+            "31.33",
+            "52.92",
+            "59.78",
+            "40.73",
+            "51.70",
+            "16.61",
+            "36.14"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Multiscale Readout via Cross-Attention",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "A key advantage of PRIME is that it simultaneously produces a rich representation at every structural level after message passing, rather than committing to a single resolution. While the ablation study examines level contributions through controlled removal, here we take a complementary internal perspective: we ask which levels the model itself chooses to rely on when given unconstrained access to all representations at the final prediction stage. To investigate this, we introduce an adaptive cross-attention readout in which a single learnable query vector attends over the mean-pooled representations from all five levels, producing a unified task embedding that dynamically weights each structural resolution. We evaluate this on the Fold Classification benchmark and analyze the learned attention weights to gain insight into the model's structural preferences at prediction time. To further examine whether level preferences vary across tasks, additional results on the Reaction Class benchmark are provided in Appendix [ref:app:additional_results].",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "The adaptive cross-attention readout achieves accuracy of 98.81, 70.73, and 60.22 on the Family, Superfamily, and Fold splits, respectively, slightly surpassing the fixed residue-level readout across all three splits, suggesting that aggregating representations across all hierarchical levels provides richer task-relevant information than relying on a single fixed resolution. As shown in Figure [ref:fig:attn_combined], the SSE level receives the highest attention weight, consistent with fold identity being fundamentally defined by the global spatial arrangement of helices and strands, while the atom level is suppressed well below the uniform baseline as individual atomic positions provide a limited discriminative signal for fold-level classification. Surface and residue representations receive moderate attention, and the protein-level embedding is underweighted, suggesting that intermediate structural resolutions are more informative than global sequence context for fold discrimination. The attention patterns are consistent across all three splits, while the violin plots reveal meaningful per-protein variance, suggesting the model dynamically adjusts its reliance on different levels. Notably, the ranking of level importance is consistent with the ablation findings, providing converging evidence from two independent perspectives that PRIME autonomously identifies the most task-relevant structural information at prediction time without requiring manual specification of the readout level. We note that attention weights reflect the model's preference at the readout stage and do not preclude indirect contributions of low-weight levels through inter-level message passing.",
+          "numbers": [
+            {
+              "value": "98.81",
+              "context": "The adaptive cross-attention readout achieves accuracy of 98.81, 70.73, and 60.22 on the Family, Superfamily, and Fold splits, respectively, slightly surpassing the fixed residue-level readout across all three splits, suggesting that aggregating representations across all hierarchical levels provides richer task-relevant information than relying on a single fixed resolution."
+            },
+            {
+              "value": "70.73",
+              "context": "The adaptive cross-attention readout achieves accuracy of 98.81, 70.73, and 60.22 on the Family, Superfamily, and Fold splits, respectively, slightly surpassing the fixed residue-level readout across all three splits, suggesting that aggregating representations across all hierarchical levels provides richer task-relevant information than relying on a single fixed resolution."
+            },
+            {
+              "value": "60.22",
+              "context": "The adaptive cross-attention readout achieves accuracy of 98.81, 70.73, and 60.22 on the Family, Superfamily, and Fold splits, respectively, slightly surpassing the fixed residue-level readout across all three splits, suggesting that aggregating representations across all hierarchical levels provides richer task-relevant information than relying on a single fixed resolution."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "We presented PRIME, a hierarchical graph representation learning framework that models proteins as a nested family of five physically grounded structural graphs spanning surface, atomic, residue, secondary-structure, and protein levels. By propagating information bidirectionally across levels through physics-informed assignment operators and gated cross-scale fusion, PRIME captures interactions both within and across structural resolutions within a unified multiscale representation. Experiments on standard protein representation learning benchmarks demonstrate strong and competitive performance across diverse tasks, confirming the effectiveness of explicitly modeling the hierarchical physical organization of protein structure for learning generalizable protein representations. Ablation studies confirm that each structural level contributes complementary and non-redundant information, with the full hierarchy outperforming any partial configuration. Furthermore, the adaptive cross-attention readout analysis reveals that PRIME autonomously identifies the most task-relevant structural resolutions at prediction time, with learned attention weights consistent with the ablation findings and aligned with biological intuition.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "Several limitations of the current work suggest promising directions for future investigation. First, PRIME currently employs deterministic, physics-informed assignment operators that are fixed during training; investigating soft, learnable assignment operators initialized from physical priors but refined during training could capture task-specific structural groupings beyond canonical biochemical definitions. Second, the framework currently models individual protein chains in isolation; extending it to protein complexes by introducing intermolecular interaction levels would broaden its applicability to tasks such as binding affinity prediction and docking. Third, coarser-level adjacency matrices are currently derived solely from the surface mesh; exploring hybrid adjacency constructions that combine surface-derived edges with canonical structural edges such as chemical bonds or radius-based proximity graphs could further enrich the connectivity structure of the hierarchy, providing complementary relational information beyond what is captured by the surface-coarsening approach alone. Fourth, the equivariant encoders are pretrained on a relatively modest dataset due to storage constraints from high-resolution surface meshes; scaling pretraining to larger structural corpora, or exploring more storage-efficient surface representations such as point clouds, remains an important direction. Finally, PRIME is currently trained end-to-end in a supervised manner for each downstream task; exploring self-supervised pretraining objectives across the full hierarchical graph, such as cross-scale contrastive learning or multiscale denoising, could enable it to learn rich multiscale representations from large unlabeled protein databases, reducing reliance on labeled data.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "section",
+      "title": "Implementation Details",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "Model Architecture. PRIME is implemented in PyTorch. All levels are projected to a shared hidden dimension of d = 128 via level-specific linear transformations, and the hierarchical GNN consists of N = 3 layers with dropout rate p = 0.3 applied throughout both the graph convolution blocks and the gated fusion modules. Input feature dimensionalities are determined by each level's representation: 130 for surface (128-dimensional EMNN encoder embeddings concatenated with 2 handcrafted geometric descriptors comprising face area and distance to centroid), 128 for atom (invariant scalar embeddings from the pretrained EGNN encoder), 23 for residue (20-dimensional one-hot amino acid identity, one backbone bond angle, one local curvature estimate, and one torsional dihedral angle), 4 for secondary-structure (3-dimensional one-hot structural type and one normalized length scalar), and 1280 for protein (ESM-2-650M CLS token). The task-specific prediction head is a three-layer MLP with hidden dimension 128 and dropout p = 0.3 , shared in architecture across all tasks.",
+          "numbers": [
+            {
+              "value": "128",
+              "context": "All levels are projected to a shared hidden dimension of d = 128 via level-specific linear transformations, and the hierarchical GNN consists of N = 3 layers with dropout rate p = 0.3 applied throughout both the graph convolution blocks and the gated fusion modules."
+            },
+            {
+              "value": "3",
+              "context": "All levels are projected to a shared hidden dimension of d = 128 via level-specific linear transformations, and the hierarchical GNN consists of N = 3 layers with dropout rate p = 0.3 applied throughout both the graph convolution blocks and the gated fusion modules."
+            },
+            {
+              "value": "0.3",
+              "context": "All levels are projected to a shared hidden dimension of d = 128 via level-specific linear transformations, and the hierarchical GNN consists of N = 3 layers with dropout rate p = 0.3 applied throughout both the graph convolution blocks and the gated fusion modules."
+            },
+            {
+              "value": "130",
+              "context": "Input feature dimensionalities are determined by each level's representation: 130 for surface (128-dimensional EMNN encoder embeddings concatenated with 2 handcrafted geometric descriptors comprising face area and distance to centroid), 128 for atom (invariant scalar embeddings from the pretrained EGNN encoder), 23 for residue (20-dimensional one-hot amino acid identity, one backbone bond angle, one local curvature estimate, and one torsional dihedral angle), 4 for secondary-structure (3-dimensional one-hot structural type and one normalized length scalar), and 1280 for protein (ESM-2-650M CLS token)."
+            },
+            {
+              "value": "128",
+              "context": "Input feature dimensionalities are determined by each level's representation: 130 for surface (128-dimensional EMNN encoder embeddings concatenated with 2 handcrafted geometric descriptors comprising face area and distance to centroid), 128 for atom (invariant scalar embeddings from the pretrained EGNN encoder), 23 for residue (20-dimensional one-hot amino acid identity, one backbone bond angle, one local curvature estimate, and one torsional dihedral angle), 4 for secondary-structure (3-dimensional one-hot structural type and one normalized length scalar), and 1280 for protein (ESM-2-650M CLS token)."
+            },
+            {
+              "value": "2",
+              "context": "Input feature dimensionalities are determined by each level's representation: 130 for surface (128-dimensional EMNN encoder embeddings concatenated with 2 handcrafted geometric descriptors comprising face area and distance to centroid), 128 for atom (invariant scalar embeddings from the pretrained EGNN encoder), 23 for residue (20-dimensional one-hot amino acid identity, one backbone bond angle, one local curvature estimate, and one torsional dihedral angle), 4 for secondary-structure (3-dimensional one-hot structural type and one normalized length scalar), and 1280 for protein (ESM-2-650M CLS token)."
+            },
+            {
+              "value": "128",
+              "context": "Input feature dimensionalities are determined by each level's representation: 130 for surface (128-dimensional EMNN encoder embeddings concatenated with 2 handcrafted geometric descriptors comprising face area and distance to centroid), 128 for atom (invariant scalar embeddings from the pretrained EGNN encoder), 23 for residue (20-dimensional one-hot amino acid identity, one backbone bond angle, one local curvature estimate, and one torsional dihedral angle), 4 for secondary-structure (3-dimensional one-hot structural type and one normalized length scalar), and 1280 for protein (ESM-2-650M CLS token)."
+            },
+            {
+              "value": "23",
+              "context": "Input feature dimensionalities are determined by each level's representation: 130 for surface (128-dimensional EMNN encoder embeddings concatenated with 2 handcrafted geometric descriptors comprising face area and distance to centroid), 128 for atom (invariant scalar embeddings from the pretrained EGNN encoder), 23 for residue (20-dimensional one-hot amino acid identity, one backbone bond angle, one local curvature estimate, and one torsional dihedral angle), 4 for secondary-structure (3-dimensional one-hot structural type and one normalized length scalar), and 1280 for protein (ESM-2-650M CLS token)."
+            },
+            {
+              "value": "20",
+              "context": "Input feature dimensionalities are determined by each level's representation: 130 for surface (128-dimensional EMNN encoder embeddings concatenated with 2 handcrafted geometric descriptors comprising face area and distance to centroid), 128 for atom (invariant scalar embeddings from the pretrained EGNN encoder), 23 for residue (20-dimensional one-hot amino acid identity, one backbone bond angle, one local curvature estimate, and one torsional dihedral angle), 4 for secondary-structure (3-dimensional one-hot structural type and one normalized length scalar), and 1280 for protein (ESM-2-650M CLS token)."
+            },
+            {
+              "value": "4",
+              "context": "Input feature dimensionalities are determined by each level's representation: 130 for surface (128-dimensional EMNN encoder embeddings concatenated with 2 handcrafted geometric descriptors comprising face area and distance to centroid), 128 for atom (invariant scalar embeddings from the pretrained EGNN encoder), 23 for residue (20-dimensional one-hot amino acid identity, one backbone bond angle, one local curvature estimate, and one torsional dihedral angle), 4 for secondary-structure (3-dimensional one-hot structural type and one normalized length scalar), and 1280 for protein (ESM-2-650M CLS token)."
+            },
+            {
+              "value": "3",
+              "context": "Input feature dimensionalities are determined by each level's representation: 130 for surface (128-dimensional EMNN encoder embeddings concatenated with 2 handcrafted geometric descriptors comprising face area and distance to centroid), 128 for atom (invariant scalar embeddings from the pretrained EGNN encoder), 23 for residue (20-dimensional one-hot amino acid identity, one backbone bond angle, one local curvature estimate, and one torsional dihedral angle), 4 for secondary-structure (3-dimensional one-hot structural type and one normalized length scalar), and 1280 for protein (ESM-2-650M CLS token)."
+            },
+            {
+              "value": "1280",
+              "context": "Input feature dimensionalities are determined by each level's representation: 130 for surface (128-dimensional EMNN encoder embeddings concatenated with 2 handcrafted geometric descriptors comprising face area and distance to centroid), 128 for atom (invariant scalar embeddings from the pretrained EGNN encoder), 23 for residue (20-dimensional one-hot amino acid identity, one backbone bond angle, one local curvature estimate, and one torsional dihedral angle), 4 for secondary-structure (3-dimensional one-hot structural type and one normalized length scalar), and 1280 for protein (ESM-2-650M CLS token)."
+            },
+            {
+              "value": "2",
+              "context": "Input feature dimensionalities are determined by each level's representation: 130 for surface (128-dimensional EMNN encoder embeddings concatenated with 2 handcrafted geometric descriptors comprising face area and distance to centroid), 128 for atom (invariant scalar embeddings from the pretrained EGNN encoder), 23 for residue (20-dimensional one-hot amino acid identity, one backbone bond angle, one local curvature estimate, and one torsional dihedral angle), 4 for secondary-structure (3-dimensional one-hot structural type and one normalized length scalar), and 1280 for protein (ESM-2-650M CLS token)."
+            },
+            {
+              "value": "-650",
+              "context": "Input feature dimensionalities are determined by each level's representation: 130 for surface (128-dimensional EMNN encoder embeddings concatenated with 2 handcrafted geometric descriptors comprising face area and distance to centroid), 128 for atom (invariant scalar embeddings from the pretrained EGNN encoder), 23 for residue (20-dimensional one-hot amino acid identity, one backbone bond angle, one local curvature estimate, and one torsional dihedral angle), 4 for secondary-structure (3-dimensional one-hot structural type and one normalized length scalar), and 1280 for protein (ESM-2-650M CLS token)."
+            },
+            {
+              "value": "128",
+              "context": "The task-specific prediction head is a three-layer MLP with hidden dimension 128 and dropout p = 0.3 , shared in architecture across all tasks."
+            },
+            {
+              "value": "0.3",
+              "context": "The task-specific prediction head is a three-layer MLP with hidden dimension 128 and dropout p = 0.3 , shared in architecture across all tasks."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "Optimization. All models are trained using the AdamW optimizer with a learning rate of = 10^ -3 and a weight decay of = 10^ -4 , with a batch size of 32. A linear warmup schedule is applied over the first 3 epochs, ramping the learning rate from 0.01 to . Following warmup, a ReduceLROnPlateau scheduler reduces the learning rate by a factor of 0.6 when the validation metric does not improve for 5 consecutive epochs. Gradient norms are clipped to a maximum of 5.0 to stabilize training. Models are trained for up to 100 epochs, with early stopping triggered after 10 epochs of no improvement in validation performance, and the best checkpoint is selected based on the highest validation metric.",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "All models are trained using the AdamW optimizer with a learning rate of = 10^ -3 and a weight decay of = 10^ -4 , with a batch size of 32."
+            },
+            {
+              "value": "-3",
+              "context": "All models are trained using the AdamW optimizer with a learning rate of = 10^ -3 and a weight decay of = 10^ -4 , with a batch size of 32."
+            },
+            {
+              "value": "10",
+              "context": "All models are trained using the AdamW optimizer with a learning rate of = 10^ -3 and a weight decay of = 10^ -4 , with a batch size of 32."
+            },
+            {
+              "value": "-4",
+              "context": "All models are trained using the AdamW optimizer with a learning rate of = 10^ -3 and a weight decay of = 10^ -4 , with a batch size of 32."
+            },
+            {
+              "value": "32",
+              "context": "All models are trained using the AdamW optimizer with a learning rate of = 10^ -3 and a weight decay of = 10^ -4 , with a batch size of 32."
+            },
+            {
+              "value": "3",
+              "context": "A linear warmup schedule is applied over the first 3 epochs, ramping the learning rate from 0.01 to ."
+            },
+            {
+              "value": "0.01",
+              "context": "A linear warmup schedule is applied over the first 3 epochs, ramping the learning rate from 0.01 to ."
+            },
+            {
+              "value": "0.6",
+              "context": "Following warmup, a ReduceLROnPlateau scheduler reduces the learning rate by a factor of 0.6 when the validation metric does not improve for 5 consecutive epochs."
+            },
+            {
+              "value": "5",
+              "context": "Following warmup, a ReduceLROnPlateau scheduler reduces the learning rate by a factor of 0.6 when the validation metric does not improve for 5 consecutive epochs."
+            },
+            {
+              "value": "5.0",
+              "context": "Gradient norms are clipped to a maximum of 5.0 to stabilize training."
+            },
+            {
+              "value": "100",
+              "context": "Models are trained for up to 100 epochs, with early stopping triggered after 10 epochs of no improvement in validation performance, and the best checkpoint is selected based on the highest validation metric."
+            },
+            {
+              "value": "10",
+              "context": "Models are trained for up to 100 epochs, with early stopping triggered after 10 epochs of no improvement in validation performance, and the best checkpoint is selected based on the highest validation metric."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "Loss Functions. For multi-label classification tasks (Gene Ontology prediction), binary cross-entropy with logits loss (BCEWithLogitsLoss) is used. For single-label classification tasks (Fold Classification and Reaction Class prediction), standard cross-entropy loss (CrossEntropyLoss) is used. For node-level tasks (PPI Site Prediction), binary cross-entropy with logits loss is used with sigmoid activation applied during evaluation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p004",
+          "text": "Training Infrastructure. All experiments are conducted on a single NVIDIA A100-SXM4 80GB GPU. Peak GPU memory usage varies by task, reaching up to approximately 56GB for the most memory-intensive benchmark, PPI Site Prediction, due to its large number of residue-level nodes.",
+          "numbers": [
+            {
+              "value": "00",
+              "context": "All experiments are conducted on a single NVIDIA A100-SXM4 80GB GPU."
+            },
+            {
+              "value": "80",
+              "context": "All experiments are conducted on a single NVIDIA A100-SXM4 80GB GPU."
+            },
+            {
+              "value": "56",
+              "context": "Peak GPU memory usage varies by task, reaching up to approximately 56GB for the most memory-intensive benchmark, PPI Site Prediction, due to its large number of residue-level nodes."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "section",
+      "title": "Complexity Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "Time Complexity. We analyze the time complexity of PRIME per forward pass, where d denotes the shared hidden dimension and N denotes the number of hierarchical layers. The complexity consists of three components. For intra-level message passing at level , each graph convolution involves both sparse message aggregation over A^ ( ) with complexity O (|E^ ( ) | d) and dense node-wise linear transformations ( W_ self , W_ neigh , and the two-layer feedforward network) with complexity O (|V^ ( ) | d^2) . The total intra-level complexity per layer at level is therefore O ((|E^ ( ) | + |V^ ( ) | d) d) , and summing over all five levels and N layers gives: \\[ O (N _ =0 ^ 4 ( |E^ ( ) | d + |V^ ( ) | d^2 ) ). \\]",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "For intra-level message passing at level , each graph convolution involves both sparse message aggregation over A^ ( ) with complexity O (|E^ ( ) | d) and dense node-wise linear transformations ( W_ self , W_ neigh , and the two-layer feedforward network) with complexity O (|V^ ( ) | d^2) ."
+            },
+            {
+              "value": "0",
+              "context": "The total intra-level complexity per layer at level is therefore O ((|E^ ( ) | + |V^ ( ) | d) d) , and summing over all five levels and N layers gives: \\[ O (N _ =0 ^ 4 ( |E^ ( ) | d + |V^ ( ) | d^2 ) )."
+            },
+            {
+              "value": "4",
+              "context": "The total intra-level complexity per layer at level is therefore O ((|E^ ( ) | + |V^ ( ) | d) d) , and summing over all five levels and N layers gives: \\[ O (N _ =0 ^ 4 ( |E^ ( ) | d + |V^ ( ) | d^2 ) )."
+            },
+            {
+              "value": "2",
+              "context": "The total intra-level complexity per layer at level is therefore O ((|E^ ( ) | + |V^ ( ) | d) d) , and summing over all five levels and N layers gives: \\[ O (N _ =0 ^ 4 ( |E^ ( ) | d + |V^ ( ) | d^2 ) )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p002",
+          "text": "For cross-scale message passing, bottom-up aggregation via ( ^ ( ) )^ H^ ( -1) has complexity O (|V^ ( -1) | d) per transition, since ^ ( ) is a sparse binary matrix with exactly |V^ ( -1) | non-zero entries, followed by a linear projection of complexity O (|V^ ( ) | d^2) . Similarly, top-down refinement has complexity O (|V^ ( -1) | d + |V^ ( -1) | d^2) per transition. The total cross-scale complexity per layer is therefore O ( _ =1 ^ 4 (|V^ ( -1) | + |V^ ( ) |) d^2) .",
+          "numbers": [
+            {
+              "value": "-1",
+              "context": "For cross-scale message passing, bottom-up aggregation via ( ^ ( ) )^ H^ ( -1) has complexity O (|V^ ( -1) | d) per transition, since ^ ( ) is a sparse binary matrix with exactly |V^ ( -1) | non-zero entries, followed by a linear projection of complexity O (|V^ ( ) | d^2) ."
+            },
+            {
+              "value": "-1",
+              "context": "For cross-scale message passing, bottom-up aggregation via ( ^ ( ) )^ H^ ( -1) has complexity O (|V^ ( -1) | d) per transition, since ^ ( ) is a sparse binary matrix with exactly |V^ ( -1) | non-zero entries, followed by a linear projection of complexity O (|V^ ( ) | d^2) ."
+            },
+            {
+              "value": "-1",
+              "context": "For cross-scale message passing, bottom-up aggregation via ( ^ ( ) )^ H^ ( -1) has complexity O (|V^ ( -1) | d) per transition, since ^ ( ) is a sparse binary matrix with exactly |V^ ( -1) | non-zero entries, followed by a linear projection of complexity O (|V^ ( ) | d^2) ."
+            },
+            {
+              "value": "2",
+              "context": "For cross-scale message passing, bottom-up aggregation via ( ^ ( ) )^ H^ ( -1) has complexity O (|V^ ( -1) | d) per transition, since ^ ( ) is a sparse binary matrix with exactly |V^ ( -1) | non-zero entries, followed by a linear projection of complexity O (|V^ ( ) | d^2) ."
+            },
+            {
+              "value": "-1",
+              "context": "Similarly, top-down refinement has complexity O (|V^ ( -1) | d + |V^ ( -1) | d^2) per transition."
+            },
+            {
+              "value": "-1",
+              "context": "Similarly, top-down refinement has complexity O (|V^ ( -1) | d + |V^ ( -1) | d^2) per transition."
+            },
+            {
+              "value": "2",
+              "context": "Similarly, top-down refinement has complexity O (|V^ ( -1) | d + |V^ ( -1) | d^2) per transition."
+            },
+            {
+              "value": "1",
+              "context": "The total cross-scale complexity per layer is therefore O ( _ =1 ^ 4 (|V^ ( -1) | + |V^ ( ) |) d^2) ."
+            },
+            {
+              "value": "4",
+              "context": "The total cross-scale complexity per layer is therefore O ( _ =1 ^ 4 (|V^ ( -1) | + |V^ ( ) |) d^2) ."
+            },
+            {
+              "value": "-1",
+              "context": "The total cross-scale complexity per layer is therefore O ( _ =1 ^ 4 (|V^ ( -1) | + |V^ ( ) |) d^2) ."
+            },
+            {
+              "value": "2",
+              "context": "The total cross-scale complexity per layer is therefore O ( _ =1 ^ 4 (|V^ ( -1) | + |V^ ( ) |) d^2) ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p003",
+          "text": "We note that the assumption |V^ (0) | |V^ (1) | |V^ (4) | holds in general by the hierarchical construction, where each coarse level aggregates multiple fine-scale nodes. However, in practice, the surface and atomic levels are subject to independent size caps: surface meshes are decimated to at most 1,024 faces, while atomic graphs are subsampled to at most 2,048 atoms. For large proteins that exceed both thresholds, it is therefore possible that |V^ (1) | > |V^ (0) | , which formally violates the monotonicity assumption. In such cases, the theoretical bound does not strictly hold, and the dominant term is O (|V^ (1) | d^2) rather than O (|V^ (0) | d^2) . Nevertheless, since both node counts are bounded by fixed constants in practice (1,024 and 2,048, respectively), the overall complexity remains bounded by: \\[ O (N ( |E^ (0) | d + C d^2 ) ), \\] where C = (|V^ (0) |, |V^ (1) |) 2048 is a fixed constant determined by the preprocessing caps, making PRIME computationally tractable regardless of protein size.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "We note that the assumption |V^ (0) | |V^ (1) | |V^ (4) | holds in general by the hierarchical construction, where each coarse level aggregates multiple fine-scale nodes."
+            },
+            {
+              "value": "1",
+              "context": "We note that the assumption |V^ (0) | |V^ (1) | |V^ (4) | holds in general by the hierarchical construction, where each coarse level aggregates multiple fine-scale nodes."
+            },
+            {
+              "value": "4",
+              "context": "We note that the assumption |V^ (0) | |V^ (1) | |V^ (4) | holds in general by the hierarchical construction, where each coarse level aggregates multiple fine-scale nodes."
+            },
+            {
+              "value": "1,024",
+              "context": "However, in practice, the surface and atomic levels are subject to independent size caps: surface meshes are decimated to at most 1,024 faces, while atomic graphs are subsampled to at most 2,048 atoms."
+            },
+            {
+              "value": "2,048",
+              "context": "However, in practice, the surface and atomic levels are subject to independent size caps: surface meshes are decimated to at most 1,024 faces, while atomic graphs are subsampled to at most 2,048 atoms."
+            },
+            {
+              "value": "1",
+              "context": "For large proteins that exceed both thresholds, it is therefore possible that |V^ (1) | > |V^ (0) | , which formally violates the monotonicity assumption."
+            },
+            {
+              "value": "0",
+              "context": "For large proteins that exceed both thresholds, it is therefore possible that |V^ (1) | > |V^ (0) | , which formally violates the monotonicity assumption."
+            },
+            {
+              "value": "1",
+              "context": "In such cases, the theoretical bound does not strictly hold, and the dominant term is O (|V^ (1) | d^2) rather than O (|V^ (0) | d^2) ."
+            },
+            {
+              "value": "2",
+              "context": "In such cases, the theoretical bound does not strictly hold, and the dominant term is O (|V^ (1) | d^2) rather than O (|V^ (0) | d^2) ."
+            },
+            {
+              "value": "0",
+              "context": "In such cases, the theoretical bound does not strictly hold, and the dominant term is O (|V^ (1) | d^2) rather than O (|V^ (0) | d^2) ."
+            },
+            {
+              "value": "2",
+              "context": "In such cases, the theoretical bound does not strictly hold, and the dominant term is O (|V^ (1) | d^2) rather than O (|V^ (0) | d^2) ."
+            },
+            {
+              "value": "1,024",
+              "context": "Nevertheless, since both node counts are bounded by fixed constants in practice (1,024 and 2,048, respectively), the overall complexity remains bounded by: \\[ O (N ( |E^ (0) | d + C d^2 ) ), \\] where C = (|V^ (0) |, |V^ (1) |) 2048 is a fixed constant determined by the preprocessing caps, making PRIME computationally tractable regardless of protein size."
+            },
+            {
+              "value": "2,048",
+              "context": "Nevertheless, since both node counts are bounded by fixed constants in practice (1,024 and 2,048, respectively), the overall complexity remains bounded by: \\[ O (N ( |E^ (0) | d + C d^2 ) ), \\] where C = (|V^ (0) |, |V^ (1) |) 2048 is a fixed constant determined by the preprocessing caps, making PRIME computationally tractable regardless of protein size."
+            },
+            {
+              "value": "0",
+              "context": "Nevertheless, since both node counts are bounded by fixed constants in practice (1,024 and 2,048, respectively), the overall complexity remains bounded by: \\[ O (N ( |E^ (0) | d + C d^2 ) ), \\] where C = (|V^ (0) |, |V^ (1) |) 2048 is a fixed constant determined by the preprocessing caps, making PRIME computationally tractable regardless of protein size."
+            },
+            {
+              "value": "2",
+              "context": "Nevertheless, since both node counts are bounded by fixed constants in practice (1,024 and 2,048, respectively), the overall complexity remains bounded by: \\[ O (N ( |E^ (0) | d + C d^2 ) ), \\] where C = (|V^ (0) |, |V^ (1) |) 2048 is a fixed constant determined by the preprocessing caps, making PRIME computationally tractable regardless of protein size."
+            },
+            {
+              "value": "0",
+              "context": "Nevertheless, since both node counts are bounded by fixed constants in practice (1,024 and 2,048, respectively), the overall complexity remains bounded by: \\[ O (N ( |E^ (0) | d + C d^2 ) ), \\] where C = (|V^ (0) |, |V^ (1) |) 2048 is a fixed constant determined by the preprocessing caps, making PRIME computationally tractable regardless of protein size."
+            },
+            {
+              "value": "1",
+              "context": "Nevertheless, since both node counts are bounded by fixed constants in practice (1,024 and 2,048, respectively), the overall complexity remains bounded by: \\[ O (N ( |E^ (0) | d + C d^2 ) ), \\] where C = (|V^ (0) |, |V^ (1) |) 2048 is a fixed constant determined by the preprocessing caps, making PRIME computationally tractable regardless of protein size."
+            },
+            {
+              "value": "2048",
+              "context": "Nevertheless, since both node counts are bounded by fixed constants in practice (1,024 and 2,048, respectively), the overall complexity remains bounded by: \\[ O (N ( |E^ (0) | d + C d^2 ) ), \\] where C = (|V^ (0) |, |V^ (1) |) 2048 is a fixed constant determined by the preprocessing caps, making PRIME computationally tractable regardless of protein size."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p004",
+          "text": "Space Complexity. The space complexity of PRIME consists of two components: model parameters and intermediate activations. The number of trainable parameters is O (N L d^2) , where N is the number of hierarchical layers and L = 5 is the number of levels, arising from the level-specific input projections, graph convolution weights, and gated fusion parameters at each level and layer. Since the parameters are not shared across layers, each of the N layers maintains its own set of O (L d^2) parameters, yielding a total parameter count that scales linearly with both the number of layers and levels. The memory required to store intermediate node representations across all levels is O ( _ =0 ^ 4 |V^ ( ) | d) , dominated by the finest levels. The partition matrices \\ ^ ( ) \\ are stored as sparse matrices with O ( _ =1 ^ 4 |V^ ( -1) |) non-zero entries in total, contributing negligible memory overhead. Since all node counts are bounded by fixed constants after preprocessing, the overall space complexity per protein is O (C d + N L d^2) , where C is the maximum node count across all levels.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "The number of trainable parameters is O (N L d^2) , where N is the number of hierarchical layers and L = 5 is the number of levels, arising from the level-specific input projections, graph convolution weights, and gated fusion parameters at each level and layer."
+            },
+            {
+              "value": "5",
+              "context": "The number of trainable parameters is O (N L d^2) , where N is the number of hierarchical layers and L = 5 is the number of levels, arising from the level-specific input projections, graph convolution weights, and gated fusion parameters at each level and layer."
+            },
+            {
+              "value": "2",
+              "context": "Since the parameters are not shared across layers, each of the N layers maintains its own set of O (L d^2) parameters, yielding a total parameter count that scales linearly with both the number of layers and levels."
+            },
+            {
+              "value": "0",
+              "context": "The memory required to store intermediate node representations across all levels is O ( _ =0 ^ 4 |V^ ( ) | d) , dominated by the finest levels."
+            },
+            {
+              "value": "4",
+              "context": "The memory required to store intermediate node representations across all levels is O ( _ =0 ^ 4 |V^ ( ) | d) , dominated by the finest levels."
+            },
+            {
+              "value": "1",
+              "context": "The partition matrices \\ ^ ( ) \\ are stored as sparse matrices with O ( _ =1 ^ 4 |V^ ( -1) |) non-zero entries in total, contributing negligible memory overhead."
+            },
+            {
+              "value": "4",
+              "context": "The partition matrices \\ ^ ( ) \\ are stored as sparse matrices with O ( _ =1 ^ 4 |V^ ( -1) |) non-zero entries in total, contributing negligible memory overhead."
+            },
+            {
+              "value": "-1",
+              "context": "The partition matrices \\ ^ ( ) \\ are stored as sparse matrices with O ( _ =1 ^ 4 |V^ ( -1) |) non-zero entries in total, contributing negligible memory overhead."
+            },
+            {
+              "value": "2",
+              "context": "Since all node counts are bounded by fixed constants after preprocessing, the overall space complexity per protein is O (C d + N L d^2) , where C is the maximum node count across all levels."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "section",
+      "title": "Equivariant Encoder Pretraining Details",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "Both equivariant encoders, the Equivariant Mesh Neural Network (EMNN) for surface-level features and the Equivariant Graph Neural Network (EGNN) for atomic-level features, are pretrained independently on protein structural data using a self-supervised denoising autoencoder objective. In both cases, only the encoder weights are retained after pretraining and used as fixed feature extractors within PRIME.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s015_p002",
+          "text": "Pretraining Dataset. Both encoders are pretrained on a curated dataset of 11,258 non-redundant protein structures with paired atomic coordinates and triangular surface meshes, originally curated for the MaSIF framework . Each entry consists of a PDB structure and its corresponding molecular surface mesh, enabling joint pretraining of both encoders on the same set of proteins. We note that the dataset size is primarily constrained by storage requirements, as storing high-resolution triangular surface meshes is considerably more expensive than storing atomic coordinates alone; scaling to larger pretraining corpora such as AlphaFoldDB remains an important direction for future work. We note that potential overlap between the pretraining corpus and benchmark test sets does not constitute data leakage for two reasons. First, the encoders are used as fixed feature extractors and are not fine-tuned during downstream training, meaning no task-specific information can be absorbed after pretraining. Second, the pretraining objective is purely self-supervised, predicting corrupted coordinates from noisy inputs, with no access to downstream task labels or benchmark splits, making it structurally incapable of encoding task-relevant information regardless of structural overlap. This setup is directly analogous to the use of pretrained ESM-2 embeddings, which have been exposed to the vast majority of known protein sequences including benchmark test proteins, yet are widely accepted as a fair baseline in the protein representation learning community.",
+          "numbers": [
+            {
+              "value": "11,258",
+              "context": "Both encoders are pretrained on a curated dataset of 11,258 non-redundant protein structures with paired atomic coordinates and triangular surface meshes, originally curated for the MaSIF framework ."
+            },
+            {
+              "value": "2",
+              "context": "This setup is directly analogous to the use of pretrained ESM-2 embeddings, which have been exposed to the vast majority of known protein sequences including benchmark test proteins, yet are widely accepted as a fair baseline in the protein representation learning community."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p003",
+          "text": "Pretraining Objective. Both encoders are trained under a denoising autoencoder framework. Given input 3D coordinates x , Gaussian noise is added to obtain corrupted coordinates x = x + , where N (0, ^2 I) and U (0.1, 0.5) is sampled uniformly per batch. The encoder maps the corrupted input to a latent representation z , and a lightweight three-layer MLP decoder with SiLU activations predicts the residual x - x from z . The training objective is a mean squared error loss over the predicted residual: \\[ L _ denoise = \\| f_ ( x ) - (x - x ) \\|^2, \\] augmented with a smoothness regularization term over the encoder's latent representations: \\[ L _ smooth = 1 |E| _ (i,j) E \\| f_ ( x )_i - f_ ( x )_j \\|^2. \\]",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "Given input 3D coordinates x , Gaussian noise is added to obtain corrupted coordinates x = x + , where N (0, ^2 I) and U (0.1, 0.5) is sampled uniformly per batch."
+            },
+            {
+              "value": "0",
+              "context": "Given input 3D coordinates x , Gaussian noise is added to obtain corrupted coordinates x = x + , where N (0, ^2 I) and U (0.1, 0.5) is sampled uniformly per batch."
+            },
+            {
+              "value": "2",
+              "context": "Given input 3D coordinates x , Gaussian noise is added to obtain corrupted coordinates x = x + , where N (0, ^2 I) and U (0.1, 0.5) is sampled uniformly per batch."
+            },
+            {
+              "value": "0.1",
+              "context": "Given input 3D coordinates x , Gaussian noise is added to obtain corrupted coordinates x = x + , where N (0, ^2 I) and U (0.1, 0.5) is sampled uniformly per batch."
+            },
+            {
+              "value": "0.5",
+              "context": "Given input 3D coordinates x , Gaussian noise is added to obtain corrupted coordinates x = x + , where N (0, ^2 I) and U (0.1, 0.5) is sampled uniformly per batch."
+            },
+            {
+              "value": "2",
+              "context": "The training objective is a mean squared error loss over the predicted residual: \\[ L _ denoise = \\| f_ ( x ) - (x - x ) \\|^2, \\] augmented with a smoothness regularization term over the encoder's latent representations: \\[ L _ smooth = 1 |E| _ (i,j) E \\| f_ ( x )_i - f_ ( x )_j \\|^2."
+            },
+            {
+              "value": "1",
+              "context": "The training objective is a mean squared error loss over the predicted residual: \\[ L _ denoise = \\| f_ ( x ) - (x - x ) \\|^2, \\] augmented with a smoothness regularization term over the encoder's latent representations: \\[ L _ smooth = 1 |E| _ (i,j) E \\| f_ ( x )_i - f_ ( x )_j \\|^2."
+            },
+            {
+              "value": "2",
+              "context": "The training objective is a mean squared error loss over the predicted residual: \\[ L _ denoise = \\| f_ ( x ) - (x - x ) \\|^2, \\] augmented with a smoothness regularization term over the encoder's latent representations: \\[ L _ smooth = 1 |E| _ (i,j) E \\| f_ ( x )_i - f_ ( x )_j \\|^2."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p004",
+          "text": "We note that this term does not model the noise targets directly, since the injected noise is sampled i.i.d. per node, encouraging smooth noise predictions would be mathematically inconsistent. Instead, L _ smooth serves as a regularizer on the encoder's latent space, encouraging geometrically consistent representations across neighboring nodes in the graph structure, independent of the denoising objective. The total training loss is: \\[ L = L _ denoise + 0.01 L _ smooth . \\]",
+          "numbers": [
+            {
+              "value": "0.01",
+              "context": "The total training loss is: \\[ L = L _ denoise + 0.01 L _ smooth ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p005",
+          "text": "Models are optimized using the Adam optimizer with a cosine annealing learning rate schedule and gradient clipping to a maximum norm of 1.0. The dataset is split 90/10 into training and validation sets, and the best encoder checkpoint is selected based on validation loss. After pretraining, the decoder is discarded, and only the encoder f_ is retained as a fixed feature extractor within PRIME.",
+          "numbers": [
+            {
+              "value": "1.0",
+              "context": "Models are optimized using the Adam optimizer with a cosine annealing learning rate schedule and gradient clipping to a maximum norm of 1.0."
+            },
+            {
+              "value": "90",
+              "context": "The dataset is split 90/10 into training and validation sets, and the best encoder checkpoint is selected based on validation loss."
+            },
+            {
+              "value": "10",
+              "context": "The dataset is split 90/10 into training and validation sets, and the best encoder checkpoint is selected based on validation loss."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p006",
+          "text": "EGNN Pretraining. The EGNN encoder is pretrained on atomic-level protein graphs constructed from PDB structures. Hydrogen atoms are excluded, and heavy atoms are represented by a six-dimensional one-hot encoding of their element type. Atomic coordinates are normalized prior to training, and edges are constructed via k -nearest neighbors ( k=8 ) in the 3D coordinate space with Euclidean distances as edge attributes. Proteins exceeding 2048 atoms are randomly subsampled to ensure tractable graph sizes, consistent with prior work on atomic protein graph learning .",
+          "numbers": [
+            {
+              "value": "8",
+              "context": "Atomic coordinates are normalized prior to training, and edges are constructed via k -nearest neighbors ( k=8 ) in the 3D coordinate space with Euclidean distances as edge attributes."
+            },
+            {
+              "value": "3",
+              "context": "Atomic coordinates are normalized prior to training, and edges are constructed via k -nearest neighbors ( k=8 ) in the 3D coordinate space with Euclidean distances as edge attributes."
+            },
+            {
+              "value": "2048",
+              "context": "Proteins exceeding 2048 atoms are randomly subsampled to ensure tractable graph sizes, consistent with prior work on atomic protein graph learning ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p007",
+          "text": "EMNN Pretraining. The EMNN encoder is pretrained on molecular surface graphs derived from triangular mesh representations of protein surfaces. Meshes exceeding 1024 faces are first simplified via quadric decimation to ensure uniform graph sizes, following established practice in mesh-based learning . Each triangular face is treated as a node, with its centroid serving as the node position, and edges are defined by mesh adjacency between neighboring faces.",
+          "numbers": [
+            {
+              "value": "1024",
+              "context": "Meshes exceeding 1024 faces are first simplified via quadric decimation to ensure uniform graph sizes, following established practice in mesh-based learning ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "section",
+      "title": "Partition Matrix Construction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "Molecular Surface Generation. Protein molecular surfaces are generated from PDB structures using PyMOL with a solvent radius of 1.4 , producing triangular mesh representations of the solvent-excluded molecular surface. This solvent radius corresponds to the approximate radius of a water molecule, making the generated surface physically meaningful as it represents the boundary accessible to solvent molecules and is therefore directly relevant to protein-ligand interactions, binding site geometry, and surface-mediated biological processes. Meshes are subsequently simplified to a maximum of 1,024 faces via quadric decimation implemented in Open3D , following established practice in mesh-based learning and ensuring memory-efficient graph sizes across proteins of varying length.",
+          "numbers": [
+            {
+              "value": "1.4",
+              "context": "Protein molecular surfaces are generated from PDB structures using PyMOL with a solvent radius of 1.4 , producing triangular mesh representations of the solvent-excluded molecular surface."
+            },
+            {
+              "value": "1,024",
+              "context": "Meshes are subsequently simplified to a maximum of 1,024 faces via quadric decimation implemented in Open3D , following established practice in mesh-based learning and ensuring memory-efficient graph sizes across proteins of varying length."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p002",
+          "text": "Surface-to-Atom Assignment. Each triangular face is assigned to its nearest heavy atom based on the Euclidean distance from the face centroid, computed efficiently using a k -d tree over heavy atom coordinates. Hydrogen atoms are excluded from consideration. This assignment is physically grounded in the fact that the molecular surface geometry is primarily determined by the positions of heavy atoms, which define the van der Waals envelope of the protein. Assigning each surface face to its nearest heavy atom, therefore, establishes a natural geometric correspondence between the continuous surface representation and the discrete atomic structure underlying it.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s016_p003",
+          "text": "Atom-to-Residue Assignment. Each heavy atom is assigned to its parent amino acid residue according to the covalent bonding structure of the protein. This assignment is unambiguous and physically exact, as every heavy atom in a protein belongs to exactly one amino acid residue by definition of the peptide chain topology. The resulting partition reflects the fundamental chemical unit of protein structure, where residues serve as the basic building blocks from which higher-order structural organization emerges.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s016_p004",
+          "text": "Residue-to-SSE Assignment. Secondary-structure element assignments are determined using the DSSP algorithm via the pydssp library, applied directly to the full set of residues from the protein structure prior to any atom subsampling. This ensures that backbone integrity is fully preserved during SSE assignment and that the resulting segmentation reflects the true secondary structure of the protein. Each maximal contiguous run of residues sharing the same DSSP label is treated as a single SSE node, yielding a deterministic segmentation of the protein chain into helices, strands, and loops. This grouping is physically motivated by the fact that secondary-structure elements represent cooperative hydrogen-bonding patterns along the backbone that give rise to structurally and functionally coherent units, making them a natural coarse-graining of the residue-level representation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s016_p005",
+          "text": "SSE-to-Protein Assignment. All SSE nodes are aggregated into a single protein-level node, representing the global structural context of the entire protein chain. This final aggregation captures the overall fold topology of the protein, encoding the collective arrangement of all secondary-structure elements into a single holistic representation. The single protein-level node serves as a global context vector that, through top-down refinement, propagates information about the overall structural organization back to finer levels of the hierarchy.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "section",
+      "title": "SE(3) Invariance Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "We analyze the SE(3) symmetry properties of PRIME and show that the full framework achieves SE(3) invariance end-to-end, meaning that rotating or translating the input protein structure produces identical final representations.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "We analyze the SE(3) symmetry properties of PRIME and show that the full framework achieves SE(3) invariance end-to-end, meaning that rotating or translating the input protein structure produces identical final representations."
+            },
+            {
+              "value": "3",
+              "context": "We analyze the SE(3) symmetry properties of PRIME and show that the full framework achieves SE(3) invariance end-to-end, meaning that rotating or translating the input protein structure produces identical final representations."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p002",
+          "text": "Node Feature Invariance. All input node features across all five hierarchical levels are SE(3)-invariant by construction. At the surface level, handcrafted features comprise face area and distance to the protein centroid, both scalar quantities invariant to rigid body transformations, concatenated with invariant scalar embeddings from the pretrained EMNN encoder. At the atomic level, node features are the invariant scalar embeddings produced by the pretrained EGNN encoder, which takes element type and backbone membership indicators as input but outputs only invariant scalar representations, discarding the equivariant coordinate outputs. At the residue level, features comprise a one-hot encoding of amino acid identity, one backbone bond angle, one local curvature estimate, and one torsional dihedral angle, all of which are scalar quantities invariant to rotation and translation. At the SSE level, features are a one-hot encoding of structural type and a scalar normalized length, both invariant. At the protein level, the ESM-2 embedding is derived purely from the amino acid sequence without any 3D coordinate information, and is therefore invariant.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "All input node features across all five hierarchical levels are SE(3)-invariant by construction."
+            },
+            {
+              "value": "2",
+              "context": "At the protein level, the ESM-2 embedding is derived purely from the amino acid sequence without any 3D coordinate information, and is therefore invariant."
+            },
+            {
+              "value": "3",
+              "context": "At the protein level, the ESM-2 embedding is derived purely from the amino acid sequence without any 3D coordinate information, and is therefore invariant."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p003",
+          "text": "Equivariant Encoders as Invariant Feature Extractors. The EMNN and EGNN encoders are E(3)-equivariant by construction, meaning their internal message passing exploits 3D coordinate information in a symmetry-respecting manner. However, each encoder produces two outputs: updated scalar node features h and updated 3D coordinates x . Only the scalar node features are retained as input to PRIME; the coordinate outputs are discarded. In EGNN, node features are updated via:",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "The EMNN and EGNN encoders are E(3)-equivariant by construction, meaning their internal message passing exploits 3D coordinate information in a symmetry-respecting manner."
+            },
+            {
+              "value": "3",
+              "context": "The EMNN and EGNN encoders are E(3)-equivariant by construction, meaning their internal message passing exploits 3D coordinate information in a symmetry-respecting manner."
+            },
+            {
+              "value": "3",
+              "context": "However, each encoder produces two outputs: updated scalar node features h and updated 3D coordinates x ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p004",
+          "text": "where \\| x _i - x _j\\|^2 is a rotation-invariant scalar squared distance and N (i) denotes the set of neighbors of node i . Since node features are updated solely through scalar quantities, h ^ out is invariant to rigid body transformations. The equivariant encoders are therefore used as invariant feature extractors: their internal equivariant message passing enables the computation of geometrically richer invariant scalar embeddings than standard invariant GNNs operating on scalar distances alone, while the retained outputs remain SE(3)-invariant.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "where \\| x _i - x _j\\|^2 is a rotation-invariant scalar squared distance and N (i) denotes the set of neighbors of node i ."
+            },
+            {
+              "value": "3",
+              "context": "The equivariant encoders are therefore used as invariant feature extractors: their internal equivariant message passing enables the computation of geometrically richer invariant scalar embeddings than standard invariant GNNs operating on scalar distances alone, while the retained outputs remain SE(3)-invariant."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p005",
+          "text": "Coordinate-Free Hierarchical GNN. The hierarchical message passing framework operates entirely on scalar node feature vectors without accessing or updating 3D coordinates at any stage. All operations, including graph convolution, gated fusion, bottom-up aggregation via ( ^ ( ) )^ , and top-down refinement via ^ ( ) , are coordinate-free linear transformations applied to scalar feature vectors. The hierarchical GNN is therefore SE(3)-invariant by construction.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "The hierarchical message passing framework operates entirely on scalar node feature vectors without accessing or updating 3D coordinates at any stage."
+            },
+            {
+              "value": "3",
+              "context": "The hierarchical GNN is therefore SE(3)-invariant by construction."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p006",
+          "text": "End-to-End Invariance. Since all input node features are SE(3)-invariant and the hierarchical GNN operates without 3D coordinates, the full PRIME framework achieves SE(3) invariance end-to-end. We note that the term ``Equivariant'' in PRIME refers to the use of equivariant encoders at the two finest-grained levels to extract geometrically expressive invariant features, rather than implying end-to-end equivariance of the full framework. SE(3) invariance is a desirable property for downstream protein function prediction, as protein function is independent of the arbitrary orientation of the protein in space.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "Since all input node features are SE(3)-invariant and the hierarchical GNN operates without 3D coordinates, the full PRIME framework achieves SE(3) invariance end-to-end."
+            },
+            {
+              "value": "3",
+              "context": "Since all input node features are SE(3)-invariant and the hierarchical GNN operates without 3D coordinates, the full PRIME framework achieves SE(3) invariance end-to-end."
+            },
+            {
+              "value": "3",
+              "context": "Since all input node features are SE(3)-invariant and the hierarchical GNN operates without 3D coordinates, the full PRIME framework achieves SE(3) invariance end-to-end."
+            },
+            {
+              "value": "3",
+              "context": "SE(3) invariance is a desirable property for downstream protein function prediction, as protein function is independent of the arbitrary orientation of the protein in space."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s017_e001",
+          "raw_latex": "\\begin{align*}\n\\mathbf{m}_{ij} &= \\phi_e(\\mathbf{h}_i, \\mathbf{h}_j, \\|\\mathbf{x}_i - \\mathbf{x}_j\\|^2, a_{ij}), \\\\\n\\mathbf{m}_i &= \\sum_{j \\in \\mathcal{N}(i)} \\mathbf{m}_{ij}, \\\\\n\\mathbf{h}_i^{\\text{out}} &= \\phi_h(\\mathbf{h}_i, \\mathbf{m}_i),\n\\end{align*}",
+          "numbers": [
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s018",
+      "level": "section",
+      "title": "Dataset Details",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "All datasets are sourced directly from ProteinWorkshop using their preprocessed structures and standard splits. Table [ref:tab:dataset_stats] summarizes the key statistics for each benchmark.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s018_p002",
+          "text": "Fold Classification. A multiclass graph classification task in which each protein is assigned to one of 1 , 195 fold classes derived from SCOP 1.75 . Protein fold defines the global three-dimensional structure of a protein and is closely related to its function and stability. Predicting fold class from structure, therefore, serves as a fundamental benchmark for evaluating a model’s ability to capture global structural organization. The dataset provides three test splits of increasing difficulty (Family, Superfamily, and Fold) constructed by progressively reducing sequence similarity between training and test proteins, enabling assessment of structural generalization beyond sequence-level homology.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "A multiclass graph classification task in which each protein is assigned to one of 1 , 195 fold classes derived from SCOP 1.75 ."
+            },
+            {
+              "value": "195",
+              "context": "A multiclass graph classification task in which each protein is assigned to one of 1 , 195 fold classes derived from SCOP 1.75 ."
+            },
+            {
+              "value": "1.75",
+              "context": "A multiclass graph classification task in which each protein is assigned to one of 1 , 195 fold classes derived from SCOP 1.75 ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p003",
+          "text": "Reaction Class Prediction. A multiclass graph classification task where each protein is assigned to one of 384 Enzyme Commission (EC) reaction classes, defined using all four levels of the EC hierarchy . The dataset consists of experimentally resolved protein structures from the PDB and is split according to 50\\% sequence identity, ensuring limited homology between training and test sets. Because enzyme function is governed by the geometry and physicochemical properties of catalytic sites, reaction class prediction evaluates a model’s ability to capture fine-grained functional information from protein structure.",
+          "numbers": [
+            {
+              "value": "384",
+              "context": "A multiclass graph classification task where each protein is assigned to one of 384 Enzyme Commission (EC) reaction classes, defined using all four levels of the EC hierarchy ."
+            },
+            {
+              "value": "50",
+              "context": "The dataset consists of experimentally resolved protein structures from the PDB and is split according to 50\\% sequence identity, ensuring limited homology between training and test sets."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p004",
+          "text": "Gene Ontology Prediction. A multilabel graph classification task in which each protein structure is annotated with Gene Ontology (GO) terms across three ontologies: Biological Process (BP), Molecular Function (MF), and Cellular Component (CC) . The dataset is curated from experimentally determined PDB structures, with dataset splits based on a 30\\% sequence similarity threshold. This task provides a comprehensive evaluation of protein function prediction, encompassing molecular activities, cellular localization, and high-level biological processes at varying levels of granularity.",
+          "numbers": [
+            {
+              "value": "30",
+              "context": "The dataset is curated from experimentally determined PDB structures, with dataset splits based on a 30\\% sequence similarity threshold."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p005",
+          "text": "PPI Site Prediction. A binary node-level classification task where individual residues are labeled according to whether they participate in a protein–protein interaction interface . The dataset is curated from experimental PDB structures, with interface residues defined based on inter-atomic distance criteria and standard train/validation/test splits preserved. In contrast to graph-level tasks, PPI site prediction requires accurate local structural representations at the residue level, directly assessing a model’s capacity to learn informative node embeddings for interaction-specific features.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s018_t001",
+          "caption": "Summary of benchmark datasets used for evaluation.",
+          "label": "tab:dataset_stats",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\caption{Summary of benchmark datasets used for evaluation.}\n\\label{tab:dataset_stats}\n\\resizebox{\\linewidth}{!}{\n\\begin{tabular}{llllcccc}\n\\toprule\nTask & Level & Task Type & \\#Train & \\#Val & \\#Test & \\#Classes & Metric \\\\\n\\midrule\nFold Classification    & Graph & Multiclass Classification       & 12.3K & 0.7K & 1.3K / 0.7K / 1.3K & 1,195 & Accuracy \\\\\nReaction Class         & Graph & Multiclass Classification      & 29.2K & 2.6K & 5.6K               & 384   & Accuracy \\\\\nGene Ontology (BP)     & Graph & Multilabel Classification       & 27.5K & 3.1K & 3.0K               & 1,943 & $F_{\\max}$ \\\\\nGene Ontology (MF)     & Graph & Multilabel Classification       & 27.5K & 3.1K & 3.0K               & 489   & $F_{\\max}$ \\\\\nGene Ontology (CC)     & Graph & Multilabel Classification        & 27.5K & 3.1K & 3.0K               & 320   & $F_{\\max}$ \\\\\nPPI Site Prediction    & Node  & Binary Classification          & 478K  & 53K  & 117K               & 2     & ROC-AUC \\\\\n\\bottomrule\n\\end{tabular}\n}\n\\end{table}",
+          "table_text": "caption: Summary of benchmark datasets used for evaluation.\nTask | Level | Task Type | \\#Train | \\#Val | \\#Test | \\#Classes | Metric\nFold Classification | Graph | Multiclass Classification | 12.3K | 0.7K | 1.3K / 0.7K / 1.3K | 1,195 | Accuracy\nReaction Class | Graph | Multiclass Classification | 29.2K | 2.6K | 5.6K | 384 | Accuracy\nGene Ontology (BP) | Graph | Multilabel Classification | 27.5K | 3.1K | 3.0K | 1,943 | F_\nGene Ontology (MF) | Graph | Multilabel Classification | 27.5K | 3.1K | 3.0K | 489 | F_\nGene Ontology (CC) | Graph | Multilabel Classification | 27.5K | 3.1K | 3.0K | 320 | F_\nPPI Site Prediction | Node | Binary Classification | 478K | 53K | 117K | 2 | ROC-AUC",
+          "rows": [
+            [
+              "Task",
+              "Level",
+              "Task Type",
+              "\\#Train",
+              "\\#Val",
+              "\\#Test",
+              "\\#Classes",
+              "Metric"
+            ],
+            [
+              "Fold Classification",
+              "Graph",
+              "Multiclass Classification",
+              "12.3K",
+              "0.7K",
+              "1.3K / 0.7K / 1.3K",
+              "1,195",
+              "Accuracy"
+            ],
+            [
+              "Reaction Class",
+              "Graph",
+              "Multiclass Classification",
+              "29.2K",
+              "2.6K",
+              "5.6K",
+              "384",
+              "Accuracy"
+            ],
+            [
+              "Gene Ontology (BP)",
+              "Graph",
+              "Multilabel Classification",
+              "27.5K",
+              "3.1K",
+              "3.0K",
+              "1,943",
+              "F_"
+            ],
+            [
+              "Gene Ontology (MF)",
+              "Graph",
+              "Multilabel Classification",
+              "27.5K",
+              "3.1K",
+              "3.0K",
+              "489",
+              "F_"
+            ],
+            [
+              "Gene Ontology (CC)",
+              "Graph",
+              "Multilabel Classification",
+              "27.5K",
+              "3.1K",
+              "3.0K",
+              "320",
+              "F_"
+            ],
+            [
+              "PPI Site Prediction",
+              "Node",
+              "Binary Classification",
+              "478K",
+              "53K",
+              "117K",
+              "2",
+              "ROC-AUC"
+            ]
+          ],
+          "numbers": [
+            "12.3",
+            "0.7",
+            "1.3",
+            "0.7",
+            "1.3",
+            "1,195",
+            "29.2",
+            "2.6",
+            "5.6",
+            "384",
+            "27.5",
+            "3.1",
+            "3.0",
+            "1,943",
+            "27.5",
+            "3.1",
+            "3.0",
+            "489",
+            "27.5",
+            "3.1",
+            "3.0",
+            "320",
+            "478",
+            "53",
+            "117",
+            "2"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "section",
+      "title": "Additional Results",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s020",
+      "level": "subsection",
+      "title": "Cross-Attention Readout on Reaction Class Prediction",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s020_p001",
+          "text": "Figure [ref:fig:attn_reaction] presents the learned attention weights from the adaptive cross-attention readout applied to the Reaction Class prediction benchmark. Comparing these results with the Fold Classification analysis in the main text reveals meaningful differences in the model's structural preferences across tasks, providing empirical support for the hypothesis that level importance is task-dependent.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s020_p002",
+          "text": "On the Reaction Class benchmark, the adaptive cross-attention readout achieves an accuracy of 85.02, and the SSE level again receives the highest attention weight, while the atomic and residue levels receive substantially higher weights than in Fold Classification, both above the uniform baseline. The protein level, by contrast, receives lower attention than in Fold Classification. This may reflect the fact that global sequence context is less discriminative for reaction class, as proteins with very different sequences can catalyze the same reaction if they share similar active site geometry, making sequence-level information potentially less informative than structural detail at finer resolutions. The continued dominance of SSE is consistent with the known correlation between enzyme reaction class and protein fold topology; many EC classes are associated with characteristic secondary-structure arrangements that define the shape and accessibility of the catalytic pocket. The relatively higher attention on atomic and residue levels compared to Fold Classification may further reflect the importance of local geometric and chemical detail for distinguishing enzyme function, as catalytic activity depends on the precise spatial arrangement of residues and atoms within the active site. Surprisingly, the surface level receives the lowest attention weight at the readout stage, contrasting with its relatively higher weight in Fold Classification. We note, however, that this does not necessarily imply that surface information is uninformative for reaction class prediction; surface-level geometric features may have already been propagated upward to the atomic and residue levels through bottom-up message passing, with the model integrating surface information indirectly through finer-level representations rather than attending to it directly at prediction time.",
+          "numbers": [
+            {
+              "value": "85.02",
+              "context": "On the Reaction Class benchmark, the adaptive cross-attention readout achieves an accuracy of 85.02, and the SSE level again receives the highest attention weight, while the atomic and residue levels receive substantially higher weights than in Fold Classification, both above the uniform baseline."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p003",
+          "text": "These results provide direct empirical evidence that PRIME autonomously adjusts its structural preferences depending on the task. The contrasting attention patterns across Fold Classification and Reaction Class prediction validate the design choice of maintaining all five structural levels jointly within a unified hierarchy, as no single fixed resolution would be optimal across both tasks.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s007",
+    "s008",
+    "s009",
+    "s010",
+    "s019",
+    "s020"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 20,
+    "result_section_count": 6,
+    "paragraph_count": 66,
+    "table_count": 3,
+    "equation_count": 2,
+    "number_mention_count": 195
+  }
+}

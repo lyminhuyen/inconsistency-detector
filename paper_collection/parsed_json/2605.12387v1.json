@@ -1,0 +1,3604 @@
+{
+  "paper_id": "2605.12387v1",
+  "metadata": {
+    "arxiv_id": "2605.12387v1",
+    "title": "A Semi-Supervised Framework for Speech Confidence Detection using Whisper",
+    "authors": [
+      "Adam Wynn",
+      "Jingyun Wang"
+    ],
+    "published": "2026-05-12T16:50:54Z",
+    "updated": "2026-05-12T16:50:54Z",
+    "summary": "Automatic detection of speaker confidence is critical for adaptive computing but remains constrained by limited labelled data and the subjectivity of paralinguistic annotations. This paper proposes a semi-supervised hybrid framework that fuses deep semantic embeddings from the Whisper encoder with an interpretable acoustic feature vector composed of eGeMAPS descriptors and auxiliary probability estimates of vocal stress and disfluency. To mitigate reliance on scarce ground truth data, we introduce an Uncertainty-Aware Pseudo-Labelling strategy where a model generates labels for unlabelled data, retaining only high-quality samples for training. Experimental results demonstrate that the proposed approach achieves a Macro-F1 score of 0.751, outperforming self-supervised baselines, including WavLM, HuBERT, and Wav2Vec 2.0. The hybrid architecture also surpasses the unimodal Whisper baseline, yielding a 3\\% improvement in the minority class, confirming that explicit prosodic and auxiliary features provide necessary corrective signals which are otherwise lost in deep semantic representations. Ablation studies further show that a curated set of high confidence pseudo-labels outperforms indiscriminate large scale augmentation, confirming that data quality outweighs quantity for perceived confidence detection.",
+    "categories": [
+      "cs.SD",
+      "cs.LG"
+    ],
+    "primary_category": "cs.SD",
+    "pdf_url": "https://arxiv.org/pdf/2605.12387v1",
+    "abs_url": "https://arxiv.org/abs/2605.12387v1",
+    "source_url": "https://arxiv.org/e-print/2605.12387",
+    "matched_query": "cat:cs.LG AND all:\"ablation study\"",
+    "candidate_score": 8,
+    "matched_keywords": [
+      "ablation",
+      "f1",
+      "map",
+      "results",
+      "table"
+    ]
+  },
+  "source_archive": "paper_collection/source/2605.12387v1.tar.gz",
+  "main_tex": "bare_jrnl_new_sample4.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "E ffective communication is fundamental to human social interaction, enabling us to share knowledge, emotion, and intent . Central to these interactions, speaker confidence serves as an important affective cue that directly influences listener perceptions of credibility, persuasiveness, and competence . Therefore, the automatic modelling of confidence presents significant opportunities within the field of affective computing. For example, agents capable of detecting confidence can provide adaptive scaffolding to support self-efficacy in learning environments . Furthermore, the implications of confidence detection extend to mental health monitoring and empathetic Human-Computer Interaction (HCI), as low confidence is a known precursor to anxiety and social withdrawal .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "Detecting confidence is a challenging task as it involves analysing both the semantic content and vocal delivery. A primary difficulty lies in resolving verbal and non-verbal discrepancies, situations where the text and audio features conflict. For example, a speaker may use assertive words, but their prosody indicates uncertainty through hesitation or pitch instability. Accurately identifying these discrepancies is essential for reliable confidence detection. Prior research has established that acoustic features such as pitch instability (jitter), intensity, dynamics, and speech rate vary with confidence levels . However, automating this detection remains an open challenge. Most existing approaches have relied on small, manually annotated datasets and handcrafted features , which limits scalability. Furthermore, modern end-to-end approaches using deep speech representations (e.g., Wav2Vec 2.0, HuBERT) often prioritise lexical or phonemic fidelity over subtle prosodic dynamics , potentially failing to capture the subtle nuances of features that correlate with a lack of confidence.",
+          "numbers": [
+            {
+              "value": "2.0",
+              "context": "Furthermore, modern end-to-end approaches using deep speech representations (e.g., Wav2Vec 2.0, HuBERT) often prioritise lexical or phonemic fidelity over subtle prosodic dynamics , potentially failing to capture the subtle nuances of features that correlate with a lack of confidence."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "This limitation is exacerbated by the scarcity of labelled data. Unlike basic discrete emotions, such as happiness, sadness and anger, which benefit from large-scale benchmarks, confidence datasets are small, subjective, and difficult to access. To address this, in this paper, a refined speech confidence dataset is constructed by re-annotating subsets of existing corpora including TED-LIUM , SEP-28K , CMU-MOSI and MLCommons People's Speech. This approach ensures coverage across diverse speaking styles and demographics whilst providing high-quality ground truth labels. However, since large-scale manual annotation is time-consuming, and to mitigate the reliance on a limited amount of annotated examples, a semi-supervised pseudo-labelling framework is employed. By leveraging a model to automatically label a larger unlabelled corpus, the training distribution is significantly expanded without incurring the cost of additional manual labelling.",
+          "numbers": [
+            {
+              "value": "28",
+              "context": "To address this, in this paper, a refined speech confidence dataset is constructed by re-annotating subsets of existing corpora including TED-LIUM , SEP-28K , CMU-MOSI and MLCommons People's Speech."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "This paper extends our preliminary work regarding semi-supervised confidence detection, where the integration of neural embeddings from the Whisper encoder with a set of handcrafted features was previously explored. Whisper was prioritised over acoustic self-supervised learning models such as Wav2Vec 2.0 due to its massive weakly-supervised pre-training, which yields representations that are semantically richer and more robust to speaker variability. Whilst the initial framework demonstrated the potential of pseudo-labelling to mitigate data scarcity, this paper more rigorously evaluates the necessity of both the architecture and the learning strategy, and introduces a more diverse and expanded ground-truth dataset with increased annotator reliability. Moreover, this work incorporates an expanded feature vector consisting of eGeMAPS functionals along with disfluency and stress auxiliary models to generate more robust pseudo-labels, and employs a Late Fusion strategy to integrate semantic and acoustic features without compromising the robustness of the semantic representation.",
+          "numbers": [
+            {
+              "value": "2.0",
+              "context": "Whisper was prioritised over acoustic self-supervised learning models such as Wav2Vec 2.0 due to its massive weakly-supervised pre-training, which yields representations that are semantically richer and more robust to speaker variability."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "Therefore, a robust hybrid framework is proposed which fuses deep semantic embeddings from Whisper with a set of interpretable acoustic descriptors. Furthermore, to address data scarcity, an uncertainty-aware pseudo-labelling strategy that expands the training set by filtering for samples with the highest model certainty is introduced. This approach ensures that only high-quality samples are seen by the model, demonstrating that a small, curated curriculum of augmented data is significantly more effective than indiscriminate large-scale supervision.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p006",
+          "text": "Through this work, we address the following research questions:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p007",
+          "text": "RQ1: To what extent does the augmentation of training data with pseudo-labels yield a significant improvement in performance compared to a baseline trained exclusively on ground truth data?",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p008",
+          "text": "RQ2: To what extent does prioritising data quality via uncertainty-aware filtering outweigh data quantity compared to standard pseudo-labelling in mitigating class imbalance and improving model robustness?",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p009",
+          "text": "RQ3: To what extent does fusing explicit paralinguistic cues with deep semantic embeddings (Whisper) improve the detection of uncertainty compared to Whisper-only baselines?",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p010",
+          "text": "In this paper, we advance the modelling of confidence through the following contributions. First, a hybrid framework is introduced which combines the semantic capabilities of Whisper embeddings with interpretable, handcrafted prosodic features. By employing a late-fusion strategy, this framework captures nuances of uncertainty often missed by deep encoders alone. Second, an Uncertainty-Aware Data Strategy is introduced to prioritise label quality over quantity. By filtering pseudo-labels based on labeller confidence, it is shown that the addition of a curated set of high-quality samples significantly improves generalisation compared to noisy large-scale augmentation. This research contributes to the broader field of speech processing by establishing one of the first dedicated frameworks for the automatic detection of speaker confidence.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Related Work",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "Confidence and Disfluency Detection",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "Confidence in speech is a complex paralinguistic construct perceived through a combination of vocal characteristics including pitch, dynamics, intensity, and articulation rate. Specifically, in this paper, confidence is defined as perceived speaker confidence rather than the speaker's internal state of self-efficacy or physiological stress. From a theoretical perspective, confidence maps closely to the Dominance dimension of the Valence-Arousal-Dominance (VAD) model . Whilst many basic emotions (e.g., happiness or sadness) are distinguished primarily by valence and arousal , confidence is fundamentally characterised by high Dominance and Control . This creates a significant ambiguity in the signal space as acoustic markers of dominance frequently overlap with those of emotions such as anger, making it difficult to distinguish confidence from other high-arousal states based on prosody alone.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "To identify these specific signals, Jiang and Pell mapped the primary vocal characteristics of confidence. Their research demonstrated that confident speech is characterised by a higher f_0 (pitch) range and mean amplitude, whilst unconfident speech exhibits a reduced speaking rate, lower mean f_0 , and frequent pauses.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Their research demonstrated that confident speech is characterised by a higher f_0 (pitch) range and mean amplitude, whilst unconfident speech exhibits a reduced speaking rate, lower mean f_0 , and frequent pauses."
+            },
+            {
+              "value": "0",
+              "context": "Their research demonstrated that confident speech is characterised by a higher f_0 (pitch) range and mean amplitude, whilst unconfident speech exhibits a reduced speaking rate, lower mean f_0 , and frequent pauses."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p003",
+          "text": "Despite this theoretical grounding, the transition to automated detection has been gradual. Early systems focused primarily on general public speaking skills rather than the specific affective state of confidence. For instance, Trinh et al. developed RoboCop, an automated coaching system that provides feedback on speech quality metrics such as pacing and volume. While effective for general performance scoring, such systems often rely on heuristic rules rather than learning the latent representations of confidence.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p004",
+          "text": "More recent approaches have adopted deep learning to model perceived confidence. Chanda et al. proposed a deep audiovisual framework using Bi-Directional LSTMs (Bi-LSTM) to classify confidence into three levels (High, Medium, Low) from interview recordings. Their work demonstrated that fusing audio and visual modalities yields measurable performance gains over unimodal baselines. However, their reliance on a small, specific dataset (34 candidates) and older recurrent architectures limits the generalisability of their findings to in-the-wild scenarios. Similarly, Nair et al. achieved 86.3\\% accuracy using a CNN trained on MFCCs, but the reliance on a small, private dataset further restricts scalability. Our work addresses these gaps by employing a semi-supervised framework anchored by the Whisper encoder which improves generalisability compared to previous methods, enabling robust confidence detection across different speakers despite the scarcity of labelled data.",
+          "numbers": [
+            {
+              "value": "34",
+              "context": "However, their reliance on a small, specific dataset (34 candidates) and older recurrent architectures limits the generalisability of their findings to in-the-wild scenarios."
+            },
+            {
+              "value": "86.3",
+              "context": "achieved 86.3\\% accuracy using a CNN trained on MFCCs, but the reliance on a small, private dataset further restricts scalability."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p005",
+          "text": "Confidence also heavily influences speech fluency. A lack of confidence is strongly correlated with an increase in disfluencies, such as interjections and prolongations . Consequently, disfluency detection serves as a critical auxiliary task. Current approaches to detecting speech disfluency heavily rely on annotated data, which is limited in availability. Among the existing datasets are SEP-28K , collected from online podcasts, and Fluencybank , a dataset for the study of fluency development of native and non-native adults and children. Several approaches for disfluency classification have emerged including passing spectrograms into residual networks followed by a bi-directional LSTM for stutter classification , or using Transcription Based Methods . Still, these approaches require large labelled datasets.",
+          "numbers": [
+            {
+              "value": "28",
+              "context": "Among the existing datasets are SEP-28K , collected from online podcasts, and Fluencybank , a dataset for the study of fluency development of native and non-native adults and children."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p006",
+          "text": "To address the challenge of limited data, Mohapatra et al. proposed DisfluencyNet, a Wav2Vec 2.0-based model with convolutional and fully connected layers, achieving over 5\\% improvement in disfluency detection compared to baselines with only a few minutes of data. Similarly, Liu et al. added a Transformer layer to enhance Wav2Vec 2.0's generalisation for detecting disfluencies across languages. Ameer et al. used the Whisper model for multi-class disfluency classification, introducing an encoder-freezing strategy and refining the SEP-28K dataset. They demonstrated that Whisper outperformed Wav2Vec 2.0 in multi-class disfluency tasks, achieving an average F1 of 0.81, offering better generalisation and faster inference. However, their approach struggled to accurately classify fluent speech (F1=0.23) suggesting that multi-class labels introduce significant noise. Therefore, in this paper, disfluency detection is treated as a binary-classification task using the Whisper encoder, providing a useful auxiliary signal for detecting reduced speaker confidence.",
+          "numbers": [
+            {
+              "value": "2.0",
+              "context": "proposed DisfluencyNet, a Wav2Vec 2.0-based model with convolutional and fully connected layers, achieving over 5\\% improvement in disfluency detection compared to baselines with only a few minutes of data."
+            },
+            {
+              "value": "5",
+              "context": "proposed DisfluencyNet, a Wav2Vec 2.0-based model with convolutional and fully connected layers, achieving over 5\\% improvement in disfluency detection compared to baselines with only a few minutes of data."
+            },
+            {
+              "value": "2.0",
+              "context": "added a Transformer layer to enhance Wav2Vec 2.0's generalisation for detecting disfluencies across languages."
+            },
+            {
+              "value": "28",
+              "context": "used the Whisper model for multi-class disfluency classification, introducing an encoder-freezing strategy and refining the SEP-28K dataset."
+            },
+            {
+              "value": "2.0",
+              "context": "They demonstrated that Whisper outperformed Wav2Vec 2.0 in multi-class disfluency tasks, achieving an average F1 of 0.81, offering better generalisation and faster inference."
+            },
+            {
+              "value": "0.81",
+              "context": "They demonstrated that Whisper outperformed Wav2Vec 2.0 in multi-class disfluency tasks, achieving an average F1 of 0.81, offering better generalisation and faster inference."
+            },
+            {
+              "value": "0.23",
+              "context": "However, their approach struggled to accurately classify fluent speech (F1=0.23) suggesting that multi-class labels introduce significant noise."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Speech Feature Extraction and Speech Emotion Recognition",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "Confidence detection shares significant methodological overlap with Speech Emotion Recognition (SER) as both tasks rely on disentangling prosodic affect from linguistic content. Traditional SER approaches use handcrafted features such as Mel Frequency Cepstral Coefficients (MFCCs) , which capture the spectral envelope but often fail to model long-term temporal dynamics .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "To capture these missing details, modern systems have adopted the eGeMAPS feature set. Unlike MFCCs, which only describe the general shape of the sound, eGeMAPS encodes specific, meaningful vocal patterns such as voice shakiness (jitter) and volume changes which are close to what listeners rely on to gauge a speaker's perceived confidence. Despite their interpretability, these features often struggle to generalise across diverse acoustic environments or capture the high-level semantic context of an utterance.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p003",
+          "text": "To address these limitations, the introduction of Self-Supervised Learning allows models to automatically extract rich, high-dimensional representations from audio. Pepino et al. demonstrated that Wav2Vec 2.0 embeddings, when fused with prosodic features, outperform handcrafted baselines in SER. However, Wagner et al. caution that transformer-based models can become over-reliant on linguistic information, potentially ignoring paralinguistic cues when the text is semantically dominant. This semantic bias is particularly relevant for confidence detection, where a speaker may say something with high semantic confidence but with an unconfident-sounding voice. To address this, recent studies have explored the weakly-supervised Whisper model for paralinguistic tasks. Goron et al. and Osman et al. found that Whisper embeddings generalise better to unseen speakers than Wav2Vec 2.0 or HuBERT, likely due to the massive diversity of its weak-supervision training data.",
+          "numbers": [
+            {
+              "value": "2.0",
+              "context": "demonstrated that Wav2Vec 2.0 embeddings, when fused with prosodic features, outperform handcrafted baselines in SER."
+            },
+            {
+              "value": "2.0",
+              "context": "found that Whisper embeddings generalise better to unseen speakers than Wav2Vec 2.0 or HuBERT, likely due to the massive diversity of its weak-supervision training data."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p004",
+          "text": "However, because ASR models like Whisper are optimised to minimise Word Error Rate, they naturally prioritise linguistic invariance over prosodic variability. Consequently, fine-grained cues like pitch instability may be treated as secondary to the lexical content. Our hybrid approach complements the strong semantic backbone of Whisper by explicitly reintroducing these paralinguistic signals by fusing explicit paralinguistic cues with the Whisper encoder embeddings.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Semi-Supervised Learning in Speech Processing",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "The scarcity of labelled data necessitates data-efficient learning strategies. Whilst Transfer Learning from large pre-trained models (e.g., Whisper, Wav2Vec 2.0) provides strong initial representations, adapting these models to specific downstream tasks typically requires fine-tuning on labelled data, which remains a bottleneck. To address this, semi-supervised learning techniques such as Pseudo-Labelling leverage a model to generate target labels for unlabelled data, expanding the overall amount of available data. However, standard pseudo-labelling is prone to confirmation bias, where the hybrid model overfits to the labellers' incorrect predictions . This risk is exacerbated in affective computing, where ground-truth labels are subjective and class boundaries are ambiguous.",
+          "numbers": [
+            {
+              "value": "2.0",
+              "context": "Whilst Transfer Learning from large pre-trained models (e.g., Whisper, Wav2Vec 2.0) provides strong initial representations, adapting these models to specific downstream tasks typically requires fine-tuning on labelled data, which remains a bottleneck."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "To mitigate this, recent literature emphasises uncertainty-aware filtering. Approaches such as FixMatch use strict confidence thresholds to ensure that only high-quality samples contribute to the model. In the speech domain, this approach is often extended via Cross-View Supervision, where models trained on different 'views' of the data supervise each other. We adopt this philosophy by using a separate pseudo-labeller model trained only on acoustic features such as eGeMAPS, rather than allowing the Whisper model to teach itself. This prevents the system from reinforcing its own semantic biases. By generating labels based on explicit vocal cues, we create a high-precision dataset that is robust to the noise often found in real-world audio.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "section",
+      "title": "Methodology",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "Motivated by recent progress in deep learning approaches to audio representation and classification, this study proposes a hybrid framework for speech confidence detection. As illustrated in Fig. [ref:fig:pipeline], the method integrates interpretable prosodic and spectral features with deep audio embeddings derived from the Whisper-base encoder. The entire training and evaluation protocol is executed via a robust 5-Fold Cross-Validation Pipeline which comprises five key stages: (A) Dataset Creation and Annotation, (B) Feature Vector Creation, (C) Auxiliary Disfluency and Stress Detection, (D) Model-based pseudo-label generation, and (E) Hybrid model training for confidence detection which incorporates information from both the feature vector and deep audio embeddings effectively to develop a robust system for classifying speaker confidence levels on limited annotated data.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "The entire training and evaluation protocol is executed via a robust 5-Fold Cross-Validation Pipeline which comprises five key stages: (A) Dataset Creation and Annotation, (B) Feature Vector Creation, (C) Auxiliary Disfluency and Stress Detection, (D) Model-based pseudo-label generation, and (E) Hybrid model training for confidence detection which incorporates information from both the feature vector and deep audio embeddings effectively to develop a robust system for classifying speaker confidence levels on limited annotated data."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "The pipeline begins with the creation of a small annotated dataset labelled by human raters. To address the challenge of limited available labelled data, a pseudo-labelling approach is used to expand the dataset sufficiently to train the model effectively.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Dataset and Audio Preprocessing",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "Due to the absence of publicly available datasets and standard benchmarks for perceived confidence, a manual confidence annotation process was conducted. A custom dataset ( D_ L ) comprising N=600 utterances between 5 and 12 seconds was curated by sampling from the TED-LIUM , CMU-MOSI , MLCommons People’s Speech , and SEP-28K datasets, supplemented with additional recordings of both native and non-native English speakers in beginner speech contests to ensure diversity.",
+          "numbers": [
+            {
+              "value": "600",
+              "context": "A custom dataset ( D_ L ) comprising N=600 utterances between 5 and 12 seconds was curated by sampling from the TED-LIUM , CMU-MOSI , MLCommons People’s Speech , and SEP-28K datasets, supplemented with additional recordings of both native and non-native English speakers in beginner speech contests to ensure diversity."
+            },
+            {
+              "value": "5",
+              "context": "A custom dataset ( D_ L ) comprising N=600 utterances between 5 and 12 seconds was curated by sampling from the TED-LIUM , CMU-MOSI , MLCommons People’s Speech , and SEP-28K datasets, supplemented with additional recordings of both native and non-native English speakers in beginner speech contests to ensure diversity."
+            },
+            {
+              "value": "12 sec",
+              "context": "A custom dataset ( D_ L ) comprising N=600 utterances between 5 and 12 seconds was curated by sampling from the TED-LIUM , CMU-MOSI , MLCommons People’s Speech , and SEP-28K datasets, supplemented with additional recordings of both native and non-native English speakers in beginner speech contests to ensure diversity."
+            },
+            {
+              "value": "28",
+              "context": "A custom dataset ( D_ L ) comprising N=600 utterances between 5 and 12 seconds was curated by sampling from the TED-LIUM , CMU-MOSI , MLCommons People’s Speech , and SEP-28K datasets, supplemented with additional recordings of both native and non-native English speakers in beginner speech contests to ensure diversity."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "As confidence in speech is subjective, to ensure robust labels, each clip was independently annotated by 7 English-fluent annotators (4 male, 3 female) using a three-level ordinal scale: low, medium, and high. We computed the Intraclass Correlation Coefficient (ICC) using a two-way random-effects model. Analysis was performed on N=576 samples. The remaining 24 samples were excluded from this specific calculation because one or more raters flagged the audio as 'Not Clear', resulting in incomplete ordinal data for those instances. However, these samples were retained in the final dataset ( N=600 ) as a clear consensus label could still be derived from the remaining valid annotations. Whilst single-rater agreement was moderate ( ICC=0.48 ), reflecting individual subjectivity, the average-measures reliability was excellent ( ICC=0.87 ), confirming that the collective consensus provides a stable training signal. Individual labels were aggregated using the Dawid-Skene (DS) probabilistic model , which further refines the ground truth by weighting annotators based on their consistency. The final curated dataset comprises 300 high, 210 medium, and 90 low-confidence clips.",
+          "numbers": [
+            {
+              "value": "7",
+              "context": "As confidence in speech is subjective, to ensure robust labels, each clip was independently annotated by 7 English-fluent annotators (4 male, 3 female) using a three-level ordinal scale: low, medium, and high."
+            },
+            {
+              "value": "4",
+              "context": "As confidence in speech is subjective, to ensure robust labels, each clip was independently annotated by 7 English-fluent annotators (4 male, 3 female) using a three-level ordinal scale: low, medium, and high."
+            },
+            {
+              "value": "3",
+              "context": "As confidence in speech is subjective, to ensure robust labels, each clip was independently annotated by 7 English-fluent annotators (4 male, 3 female) using a three-level ordinal scale: low, medium, and high."
+            },
+            {
+              "value": "576",
+              "context": "Analysis was performed on N=576 samples."
+            },
+            {
+              "value": "24",
+              "context": "The remaining 24 samples were excluded from this specific calculation because one or more raters flagged the audio as 'Not Clear', resulting in incomplete ordinal data for those instances."
+            },
+            {
+              "value": "600",
+              "context": "However, these samples were retained in the final dataset ( N=600 ) as a clear consensus label could still be derived from the remaining valid annotations."
+            },
+            {
+              "value": "0.48",
+              "context": "Whilst single-rater agreement was moderate ( ICC=0.48 ), reflecting individual subjectivity, the average-measures reliability was excellent ( ICC=0.87 ), confirming that the collective consensus provides a stable training signal."
+            },
+            {
+              "value": "0.87",
+              "context": "Whilst single-rater agreement was moderate ( ICC=0.48 ), reflecting individual subjectivity, the average-measures reliability was excellent ( ICC=0.87 ), confirming that the collective consensus provides a stable training signal."
+            },
+            {
+              "value": "300",
+              "context": "The final curated dataset comprises 300 high, 210 medium, and 90 low-confidence clips."
+            },
+            {
+              "value": "210",
+              "context": "The final curated dataset comprises 300 high, 210 medium, and 90 low-confidence clips."
+            },
+            {
+              "value": "90",
+              "context": "The final curated dataset comprises 300 high, 210 medium, and 90 low-confidence clips."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "To overcome the limitation of the dataset’s small size and inherent class imbalance, a model-based pseudo-labelling approach is applied to expand it. The augmented dataset, sampled from the same corpora as D_L , with all segments appearing in D_L excluded, is then used for both training and validation (development). Further details on this technique are provided in Section [ref:sec:pseudolabel]. All audio files are converted to WAV format, resampled to 16 kHz, and converted to mono. Background noise is removed from each clip using the noisereduce Python library .",
+          "numbers": [
+            {
+              "value": "16",
+              "context": "All audio files are converted to WAV format, resampled to 16 kHz, and converted to mono."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p004",
+          "text": "As previously mentioned, to ensure rigorous evaluation without data leakage, the entire pipeline operates under a consistent stratified 5-fold cross-validation framework. The dataset D_ L is partitioned into 5 folds once and these splits remain fixed throughout the experiment. The training folds used to build the pseudo-label model ( D_ L\\_TrainVal ^ (k) ) are the exact same folds used to train the final hybrid model, and the held-out test sets ( D_ L\\_Test ^ (k) ) are identical for both evaluations. Importantly, for any given fold k , the held-out test set D_ L\\_Test ^ (k) is never seen by either model during training.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "As previously mentioned, to ensure rigorous evaluation without data leakage, the entire pipeline operates under a consistent stratified 5-fold cross-validation framework."
+            },
+            {
+              "value": "5",
+              "context": "The dataset D_ L is partitioned into 5 folds once and these splits remain fixed throughout the experiment."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s007_t001",
+          "caption": "Inter-Rater Reliability Analysis ( N=576 , k=7 raters)",
+          "label": "tab:icc",
+          "raw_latex": "\\begin{table}[h]\n\\caption{Inter-Rater Reliability Analysis ($N=576$, $k=7$ raters)}\n\n\\label{tab:icc}\n\\centering\n\\setlength{\\tabcolsep}{2.5pt}\n\\begin{tabular}{l c c c c c c}\n\\hline\n\n\\textbf{Measure} & \\textbf{ICC} & \\textbf{95\\% CI} & \\textbf{F} & \\textbf{df1} & \\textbf{df2} & \\textbf{p-value} \\\\\n\\hline\nSingle Rater & $0.48$ & $[0.44, 0.53]$ & $8.21$ & $575$ & $3450$ & $< 0.001$ \\\\\n\\textbf{Average (Consensus)} & $\\mathbf{0.87}$ & $[0.85, 0.89]$ & $8.21$ & $575$ & $3450$ & $\\mathbf{< 0.001}$ \\\\\n\\hline\n\\multicolumn{7}{l}{\\footnotesize \\textit{Model: Two-way random effects, absolute agreement (ICC 2,k).}}\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Inter-Rater Reliability Analysis ( N=576 , k=7 raters)\nMeasure | ICC | 95\\% CI | F | df1 | df2 | p-value\nSingle Rater | 0.48 | [0.44, 0.53] | 8.21 | 575 | 3450 | < 0.001\nAverage (Consensus) | 0.87 | [0.85, 0.89] | 8.21 | 575 | 3450 | < 0.001\n7 l Model: Two-way random effects, absolute agreement (ICC 2,k).",
+          "rows": [
+            [
+              "Measure",
+              "ICC",
+              "95\\% CI",
+              "F",
+              "df1",
+              "df2",
+              "p-value"
+            ],
+            [
+              "Single Rater",
+              "0.48",
+              "[0.44, 0.53]",
+              "8.21",
+              "575",
+              "3450",
+              "< 0.001"
+            ],
+            [
+              "Average (Consensus)",
+              "0.87",
+              "[0.85, 0.89]",
+              "8.21",
+              "575",
+              "3450",
+              "< 0.001"
+            ],
+            [
+              "7 l Model: Two-way random effects, absolute agreement (ICC 2,k)."
+            ]
+          ],
+          "numbers": [
+            "576",
+            "7",
+            "2.5",
+            "95",
+            "0.48",
+            "0.44",
+            "0.53",
+            "8.21",
+            "575",
+            "3450",
+            "0.001",
+            "0.87",
+            "0.85",
+            "0.89",
+            "8.21",
+            "575",
+            "3450",
+            "0.001",
+            "7",
+            "2"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Feature Vector Creation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "For every input audio x_i , two distinct modalities are extracted. (1) Whisper Base Encoder: The Whisper Base encoder is used to extract 512-dimensional semantic embeddings. The first three encoder layers are frozen to preserve linguistic representations. (2) Feature Vector: We construct a 94-dimensional acoustic vector f _i containing eGeMAPS prosodic features (88 dim) and Auxiliary Scores (6 dim) for Disfluency and Stress.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "(1) Whisper Base Encoder: The Whisper Base encoder is used to extract 512-dimensional semantic embeddings."
+            },
+            {
+              "value": "512",
+              "context": "(1) Whisper Base Encoder: The Whisper Base encoder is used to extract 512-dimensional semantic embeddings."
+            },
+            {
+              "value": "2",
+              "context": "(2) Feature Vector: We construct a 94-dimensional acoustic vector f _i containing eGeMAPS prosodic features (88 dim) and Auxiliary Scores (6 dim) for Disfluency and Stress."
+            },
+            {
+              "value": "94",
+              "context": "(2) Feature Vector: We construct a 94-dimensional acoustic vector f _i containing eGeMAPS prosodic features (88 dim) and Auxiliary Scores (6 dim) for Disfluency and Stress."
+            },
+            {
+              "value": "88",
+              "context": "(2) Feature Vector: We construct a 94-dimensional acoustic vector f _i containing eGeMAPS prosodic features (88 dim) and Auxiliary Scores (6 dim) for Disfluency and Stress."
+            },
+            {
+              "value": "6",
+              "context": "(2) Feature Vector: We construct a 94-dimensional acoustic vector f _i containing eGeMAPS prosodic features (88 dim) and Auxiliary Scores (6 dim) for Disfluency and Stress."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsubsection",
+      "title": "Acoustic and Prosodic Features (OpenSMILE)",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "To capture paralinguistic cues, we used the OpenSMILE toolkit to extract the eGeMAPSv02 (extended Geneva Minimalistic Acoustic Parameter Set) . This standardised feature set consists of 88 functionals derived from low-level descriptors across frequency, energy, spectral and temporal domains.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "To capture paralinguistic cues, we used the OpenSMILE toolkit to extract the eGeMAPSv02 (extended Geneva Minimalistic Acoustic Parameter Set) ."
+            },
+            {
+              "value": "88",
+              "context": "This standardised feature set consists of 88 functionals derived from low-level descriptors across frequency, energy, spectral and temporal domains."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "These features provide a robust, interpretable baseline for detecting perceived confidence, and are used as inputs for the pseudo-labelling models.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsubsection",
+      "title": "Auxiliary High-Level Features",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "To augment the low-level acoustic descriptors, we append 6 high-level probability scores derived from auxiliary Whisper-based classifiers (Section III-C): f _ aux = [ d _i, s_i] R ^6 where: d _i R ^5 represents the calibrated probabilities for five distinct disfluency types: Block, Prolongation, Interjection, Word Repetition, and Sound Repetition. s_i R ^1 represents the calibrated probability of perceived vocal stress.The final feature vector f _i = [ eGeMAPS _i; d _i; s_i] is z-score normalised using statistics from the training partition to ensure numerical stability during training.",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "To augment the low-level acoustic descriptors, we append 6 high-level probability scores derived from auxiliary Whisper-based classifiers (Section III-C): f _ aux = [ d _i, s_i] R ^6 where: d _i R ^5 represents the calibrated probabilities for five distinct disfluency types: Block, Prolongation, Interjection, Word Repetition, and Sound Repetition."
+            },
+            {
+              "value": "6",
+              "context": "To augment the low-level acoustic descriptors, we append 6 high-level probability scores derived from auxiliary Whisper-based classifiers (Section III-C): f _ aux = [ d _i, s_i] R ^6 where: d _i R ^5 represents the calibrated probabilities for five distinct disfluency types: Block, Prolongation, Interjection, Word Repetition, and Sound Repetition."
+            },
+            {
+              "value": "5",
+              "context": "To augment the low-level acoustic descriptors, we append 6 high-level probability scores derived from auxiliary Whisper-based classifiers (Section III-C): f _ aux = [ d _i, s_i] R ^6 where: d _i R ^5 represents the calibrated probabilities for five distinct disfluency types: Block, Prolongation, Interjection, Word Repetition, and Sound Repetition."
+            },
+            {
+              "value": "1",
+              "context": "s_i R ^1 represents the calibrated probability of perceived vocal stress.The final feature vector f _i = [ eGeMAPS _i; d _i; s_i] is z-score normalised using statistics from the training partition to ensure numerical stability during training."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Auxiliary Disfluency and Stress Detection",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsubsection",
+      "title": "Disfluency Detection",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "Confidence can also influence the frequency of speech disfluencies, as speakers who feel less confident often exhibit more pauses, repetitions, and filler words . Therefore, as disfluency patterns can serve as an indicator of confidence, detecting these disfluencies is an essential step in confidence detection.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "Dataset Among existing English-language resources for disfluency detection, two primary datasets are widely used: SEP-28K , which consists of 28,000 three-second clips extracted from eight podcasts, and FluencyBank , which contains approximately 4,000 instances designed for the study of fluency development in native and non-native adults and children. Each sample in these datasets was annotated for the presence of the disfluency types in table [ref:tab:disfluency_types].",
+          "numbers": [
+            {
+              "value": "28",
+              "context": "Dataset Among existing English-language resources for disfluency detection, two primary datasets are widely used: SEP-28K , which consists of 28,000 three-second clips extracted from eight podcasts, and FluencyBank , which contains approximately 4,000 instances designed for the study of fluency development in native and non-native adults and children."
+            },
+            {
+              "value": "28,000",
+              "context": "Dataset Among existing English-language resources for disfluency detection, two primary datasets are widely used: SEP-28K , which consists of 28,000 three-second clips extracted from eight podcasts, and FluencyBank , which contains approximately 4,000 instances designed for the study of fluency development in native and non-native adults and children."
+            },
+            {
+              "value": "4,000",
+              "context": "Dataset Among existing English-language resources for disfluency detection, two primary datasets are widely used: SEP-28K , which consists of 28,000 three-second clips extracted from eight podcasts, and FluencyBank , which contains approximately 4,000 instances designed for the study of fluency development in native and non-native adults and children."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p003",
+          "text": "The SEP-28K-Extended (SEP-28K-E) variant was introduced to mitigate speaker imbalance in the original dataset, which was dominated by four main podcast hosts. It separates training and evaluation speakers to improve cross-speaker generalisation. The SEP-28K-E-Merged version further integrates FluencyBank data for testing, enabling cross-corpus evaluation and improved robustness to differences in recording conditions and speaking styles. This merged dataset has therefore become a benchmark for disfluency detection due to its size, diversity, and well-defined splits. Therefore, in this study, we employ the SEP-28K-E-Merged dataset .",
+          "numbers": [
+            {
+              "value": "28",
+              "context": "The SEP-28K-Extended (SEP-28K-E) variant was introduced to mitigate speaker imbalance in the original dataset, which was dominated by four main podcast hosts."
+            },
+            {
+              "value": "28",
+              "context": "The SEP-28K-Extended (SEP-28K-E) variant was introduced to mitigate speaker imbalance in the original dataset, which was dominated by four main podcast hosts."
+            },
+            {
+              "value": "28",
+              "context": "The SEP-28K-E-Merged version further integrates FluencyBank data for testing, enabling cross-corpus evaluation and improved robustness to differences in recording conditions and speaking styles."
+            },
+            {
+              "value": "28",
+              "context": "Therefore, in this study, we employ the SEP-28K-E-Merged dataset ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p004",
+          "text": "Data Preprocessing Each three-second audio clip in SEP-28K-E-Merged was labelled independently by three annotators so only the audio clips where the majority of raters agreed were used and data was excluded if any rater indicated they were unsure. Additionally, data was excluded which had poor audio quality, was difficult to understand, or contained music or non-speech content.",
+          "numbers": [
+            {
+              "value": "28",
+              "context": "Data Preprocessing Each three-second audio clip in SEP-28K-E-Merged was labelled independently by three annotators so only the audio clips where the majority of raters agreed were used and data was excluded if any rater indicated they were unsure."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p005",
+          "text": "To examine the effect of class imbalance on disfluency detection, we train models using two fluent:disfluent sampling ratios: 0.8 and 1.0. Whilst the training set was balanced to prevent bias toward the fluent majority class, the validation and test sets retain their natural class distributions to enable realistic performance evaluation",
+          "numbers": [
+            {
+              "value": "0.8",
+              "context": "To examine the effect of class imbalance on disfluency detection, we train models using two fluent:disfluent sampling ratios: 0.8 and 1.0."
+            },
+            {
+              "value": "1.0",
+              "context": "To examine the effect of class imbalance on disfluency detection, we train models using two fluent:disfluent sampling ratios: 0.8 and 1.0."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p006",
+          "text": "The model architecture (Fig. [ref:fig:disfluency]) uses HuggingFace's WhisperForAudioClassification implementation with the Whisper-base encoder for binary disfluency detection. The Whisper-base encoder processes 80-dimensional log-mel spectrograms to produce contextualised acoustic representations. The first three encoder layers were frozen to preserve pre-trained linguistic representations. The classification head performs pooling over the encoder outputs and applies a linear transformation to produce two output logits for binary classification. Cross-entropy loss is used for optimisation during training with the AdamW optimiser (learning rate 2.5 10^ -5 ; weight decay 1 10^ -5 ), and early stopping based on validation loss.",
+          "numbers": [
+            {
+              "value": "80",
+              "context": "The Whisper-base encoder processes 80-dimensional log-mel spectrograms to produce contextualised acoustic representations."
+            },
+            {
+              "value": "2.5",
+              "context": "Cross-entropy loss is used for optimisation during training with the AdamW optimiser (learning rate 2.5 10^ -5 ; weight decay 1 10^ -5 ), and early stopping based on validation loss."
+            },
+            {
+              "value": "10",
+              "context": "Cross-entropy loss is used for optimisation during training with the AdamW optimiser (learning rate 2.5 10^ -5 ; weight decay 1 10^ -5 ), and early stopping based on validation loss."
+            },
+            {
+              "value": "-5",
+              "context": "Cross-entropy loss is used for optimisation during training with the AdamW optimiser (learning rate 2.5 10^ -5 ; weight decay 1 10^ -5 ), and early stopping based on validation loss."
+            },
+            {
+              "value": "1",
+              "context": "Cross-entropy loss is used for optimisation during training with the AdamW optimiser (learning rate 2.5 10^ -5 ; weight decay 1 10^ -5 ), and early stopping based on validation loss."
+            },
+            {
+              "value": "10",
+              "context": "Cross-entropy loss is used for optimisation during training with the AdamW optimiser (learning rate 2.5 10^ -5 ; weight decay 1 10^ -5 ), and early stopping based on validation loss."
+            },
+            {
+              "value": "-5",
+              "context": "Cross-entropy loss is used for optimisation during training with the AdamW optimiser (learning rate 2.5 10^ -5 ; weight decay 1 10^ -5 ), and early stopping based on validation loss."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s012_t001",
+          "caption": "Disfluency types included in SEP-28K and FluencyBank.",
+          "label": "tab:disfluency_types",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\caption{Disfluency types included in  SEP-28K and FluencyBank.}\n\\label{tab:disfluency_types}\n\\begin{tabular}{p{1.5cm}p{4cm}p{2cm}}\n\\toprule\n\\textbf{Type} & \\textbf{Definition} & \\textbf{Example} \\\\\n\\midrule\nProlongations & Elongation of speech sounds, often reflecting hesitation or planning. & ``ssssso'' \\\\[3pt]\nBlocks & Temporary stoppage of airflow, producing audible silence before the next phoneme. & (pause) \\\\[3pt]\nSound Repetitions & Repetition of individual phonemes or syllables. & ``b-b-but'' \\\\[3pt]\nWord Repetitions & Repetition of entire words, indicating hesitation or correction. & ``I I think'' \\\\[3pt]\nInterjections & Filler or non-lexical utterances that signal hesitation or low confidence. & ``uh,'' ``um,'' ``like'' \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Disfluency types included in SEP-28K and FluencyBank.",
+          "rows": [],
+          "numbers": [
+            "28",
+            "1.5",
+            "4",
+            "2",
+            "3",
+            "3",
+            "3",
+            "3"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsubsection",
+      "title": "Stress Detection",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "To train and evaluate the stress classification model, three publicly available emotional speech corpora were combined: RAVDESS , SAVEE , and TESS . Each dataset contains recordings of actors expressing a range of emotions, which were re-labelled into low stress and high stress, to better align with the goals of confidence detection.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "Following the affective mapping protocols established in prior work , in the RAVDESS dataset, emotions such as neutral, calm, and happy were labelled as low stress, while sad, angry, and surprised were labelled as high stress. The SAVEE dataset followed a similar mapping, with angry and sad labelled as high stress, and neutral and happy as low stress. In TESS, neutral and happy were considered low stress, and sad, angry, and surprised as high stress. After balancing, this results in 1460 low stress and 1460 high stress labels.",
+          "numbers": [
+            {
+              "value": "1460",
+              "context": "After balancing, this results in 1460 low stress and 1460 high stress labels."
+            },
+            {
+              "value": "1460",
+              "context": "After balancing, this results in 1460 low stress and 1460 high stress labels."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "All audio samples were converted into 16 kHz, single-channel waveforms and normalised prior to Mel-spectrogram extraction. The combined dataset provided a diverse set of emotional speech instances across multiple speakers and recording conditions, enhancing the model’s robustness.",
+          "numbers": [
+            {
+              "value": "16",
+              "context": "All audio samples were converted into 16 kHz, single-channel waveforms and normalised prior to Mel-spectrogram extraction."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p004",
+          "text": "The stress classification model follows a similar architecture to the disfluency model, using HuggingFace's WhisperForAudioClassification implementation to distinguish between low and high stress levels from 80-dimensional log-mel spectrograms.",
+          "numbers": [
+            {
+              "value": "80",
+              "context": "The stress classification model follows a similar architecture to the disfluency model, using HuggingFace's WhisperForAudioClassification implementation to distinguish between low and high stress levels from 80-dimensional log-mel spectrograms."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p005",
+          "text": "However, due to the smaller number of samples per stress category compared to large disfluency corpora, the use of stratified 10-fold cross-validation with early stopping (patience of 10 epochs) was employed with 20\\% data left out for testing, to ensure robust performance evaluation across the binary classification problem.",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "However, due to the smaller number of samples per stress category compared to large disfluency corpora, the use of stratified 10-fold cross-validation with early stopping (patience of 10 epochs) was employed with 20\\% data left out for testing, to ensure robust performance evaluation across the binary classification problem."
+            },
+            {
+              "value": "10",
+              "context": "However, due to the smaller number of samples per stress category compared to large disfluency corpora, the use of stratified 10-fold cross-validation with early stopping (patience of 10 epochs) was employed with 20\\% data left out for testing, to ensure robust performance evaluation across the binary classification problem."
+            },
+            {
+              "value": "20",
+              "context": "However, due to the smaller number of samples per stress category compared to large disfluency corpora, the use of stratified 10-fold cross-validation with early stopping (patience of 10 epochs) was employed with 20\\% data left out for testing, to ensure robust performance evaluation across the binary classification problem."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "subsubsection",
+      "title": "Probability Calibration",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "To ensure the reliability of these features for the downstream task post-hoc temperature scaling was applied. This involved dividing the logits z by a scalar parameter T before the softmax activation. This parameter T is optimised to minimise negative log-likelihood on the validation set, ensuring the output probabilities accurately reflect the model's true confidence.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "subsection",
+      "title": "Model-Based pseudo-Label Generation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "To address the limitation of a small ground truth dataset ( N_ GT =600 ), a model-based pseudo-labelling approach was used to generate additional labelled data by propagating labels from the ground truth to a larger unlabelled corpus. After the feature vectors ( f _ i ) were created, a multi-layer perceptron (MLP) was trained on the ground truth dataset feature vectors to classify speech confidence into three levels: low, medium, and high, as shown in Figure [ref:fig:labeller]. The model was trained with Adam optimiser , cross-entropy loss, and a learning rate of 0.001. This process did not involve the audio or the Whisper embeddings directly but instead relied only on the feature vector representations ( f _ i ) of each sample in an attempt to prevent data leakage.",
+          "numbers": [
+            {
+              "value": "600",
+              "context": "To address the limitation of a small ground truth dataset ( N_ GT =600 ), a model-based pseudo-labelling approach was used to generate additional labelled data by propagating labels from the ground truth to a larger unlabelled corpus."
+            },
+            {
+              "value": "0.001",
+              "context": "The model was trained with Adam optimiser , cross-entropy loss, and a learning rate of 0.001."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p002",
+          "text": "The trained MLP was then applied to the unlabelled corpus to generate probability distributions over the three confidence classes. To mitigate the risk of confirmation bias, where the main hybrid model learns the labeller's mistakes, we applied a strict confidence thresholding filter ( ). Only samples where the model's prediction confidence exceeded the threshold were retained as pseudo-labels. Based on empirical ablation studies, we initially set = 0.8 . This filtering removes the ambiguous confidence samples where the MLP was uncertain, curating a high-precision dataset with on average N 1194 345 audio samples across each fold from an initial pool of 10589 unlabelled segments.",
+          "numbers": [
+            {
+              "value": "0.8",
+              "context": "Based on empirical ablation studies, we initially set = 0.8 ."
+            },
+            {
+              "value": "1194",
+              "context": "This filtering removes the ambiguous confidence samples where the MLP was uncertain, curating a high-precision dataset with on average N 1194 345 audio samples across each fold from an initial pool of 10589 unlabelled segments."
+            },
+            {
+              "value": "345",
+              "context": "This filtering removes the ambiguous confidence samples where the MLP was uncertain, curating a high-precision dataset with on average N 1194 345 audio samples across each fold from an initial pool of 10589 unlabelled segments."
+            },
+            {
+              "value": "10589",
+              "context": "This filtering removes the ambiguous confidence samples where the MLP was uncertain, curating a high-precision dataset with on average N 1194 345 audio samples across each fold from an initial pool of 10589 unlabelled segments."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p003",
+          "text": "However, the filtering process naturally skews the distribution and low confidence samples were less frequent than High. To avoid physical downsampling in order to preserve the full diversity of the pseudo-labeled corpus, we used a Weighted Random Sampler that oversamples the minority classes ensuring that every training batch contains a uniform class distribution. The resulting pseudo-labelled dataset, combined with the original ground truth samples, provided a significantly larger dataset for subsequent stages of the model development pipeline, enabling improved generalisation and performance of the final confidence classification system.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "subsection",
+      "title": "Hybrid Model Training",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "The final stage of the pipeline involves training the hybrid model. As illustrated in Fig. [ref:fig:hybrid], this model integrates the deep semantic capabilities of Whisper with the interpretable acoustic signals from the feature vector.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "subsubsection",
+      "title": "Architecture",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "The model operates via two parallel processing streams:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p002",
+          "text": "Whisper Stream: The pre-processed audio is input into the Huggingface implementation of the Whisper-base encoder. The resulting 512-dimensional embeddings are passed through a linear projection head to generate semantic logits. To prevent overfitting and preserve pre-trained linguistic knowledge, the first three encoder layers are frozen. Feature Vector Stream: The 94-dimensional feature vector f _i is passed through a Feature Gating Layer which applies a learnable sigmoid mask to suppress irrelevant features before the vector is further processed by the MLP. As shown in Figure [ref:fig:hybrid], the first two fully connected layers of the MLP are each followed by Batch Normalisation and GELU activation to stabilise training dynamics, along with a Dropout layer ( p=0.3 ) to prevent overfitting on the limited ground truth data.",
+          "numbers": [
+            {
+              "value": "512",
+              "context": "The resulting 512-dimensional embeddings are passed through a linear projection head to generate semantic logits."
+            },
+            {
+              "value": "94",
+              "context": "Feature Vector Stream: The 94-dimensional feature vector f _i is passed through a Feature Gating Layer which applies a learnable sigmoid mask to suppress irrelevant features before the vector is further processed by the MLP."
+            },
+            {
+              "value": "0.3",
+              "context": "As shown in Figure [ref:fig:hybrid], the first two fully connected layers of the MLP are each followed by Batch Normalisation and GELU activation to stabilise training dynamics, along with a Dropout layer ( p=0.3 ) to prevent overfitting on the limited ground truth data."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p003",
+          "text": "To combine the two modalities, a late fusion strategy is used, where the final prediction is derived from a weighted sum of the logits. A scaling factor of =0.3 is assigned to the feature vector so that Whisper provides the base confidence estimate, whilst the Feature Vector acts as a corrective signal.",
+          "numbers": [
+            {
+              "value": "0.3",
+              "context": "A scaling factor of =0.3 is assigned to the feature vector so that Whisper provides the base confidence estimate, whilst the Feature Vector acts as a corrective signal."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "subsubsection",
+      "title": "Training Strategy",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "The model is trained on the union of the fold-specific ground truth and the pseudo-labelled dataset ( D_ L\\_TrainVal ^ (k) D_ U ^ (k) ). To ensure the model prioritises verified human annotations despite the volume of pseudo-labels, we employ a Source-Boosted Loss Function:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s018_p002",
+          "text": "where the ground truth loss is scaled by a factor of 18. This scaling factor was determined empirically to normalise the gradient contribution of the two datasets. Additionally, a class weight _ med =1.2 ( _ low,high =1.0 ) is applied to the minority Medium class to improve boundary separation. Optimisation is performed using AdamW with a cosine annealing scheduler. A differential learning rate strategy is employed where the pre-trained Whisper stream is fine-tuned with a lower rate of 2.5 10^ -5 whilst the MLP feature stream is trained with a rate of 1 10^ -3 .",
+          "numbers": [
+            {
+              "value": "18",
+              "context": "where the ground truth loss is scaled by a factor of 18."
+            },
+            {
+              "value": "1.2",
+              "context": "Additionally, a class weight _ med =1.2 ( _ low,high =1.0 ) is applied to the minority Medium class to improve boundary separation."
+            },
+            {
+              "value": "1.0",
+              "context": "Additionally, a class weight _ med =1.2 ( _ low,high =1.0 ) is applied to the minority Medium class to improve boundary separation."
+            },
+            {
+              "value": "2.5",
+              "context": "A differential learning rate strategy is employed where the pre-trained Whisper stream is fine-tuned with a lower rate of 2.5 10^ -5 whilst the MLP feature stream is trained with a rate of 1 10^ -3 ."
+            },
+            {
+              "value": "10",
+              "context": "A differential learning rate strategy is employed where the pre-trained Whisper stream is fine-tuned with a lower rate of 2.5 10^ -5 whilst the MLP feature stream is trained with a rate of 1 10^ -3 ."
+            },
+            {
+              "value": "-5",
+              "context": "A differential learning rate strategy is employed where the pre-trained Whisper stream is fine-tuned with a lower rate of 2.5 10^ -5 whilst the MLP feature stream is trained with a rate of 1 10^ -3 ."
+            },
+            {
+              "value": "1",
+              "context": "A differential learning rate strategy is employed where the pre-trained Whisper stream is fine-tuned with a lower rate of 2.5 10^ -5 whilst the MLP feature stream is trained with a rate of 1 10^ -3 ."
+            },
+            {
+              "value": "10",
+              "context": "A differential learning rate strategy is employed where the pre-trained Whisper stream is fine-tuned with a lower rate of 2.5 10^ -5 whilst the MLP feature stream is trained with a rate of 1 10^ -3 ."
+            },
+            {
+              "value": "-3",
+              "context": "A differential learning rate strategy is employed where the pre-trained Whisper stream is fine-tuned with a lower rate of 2.5 10^ -5 whilst the MLP feature stream is trained with a rate of 1 10^ -3 ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p003",
+          "text": "In our preliminary work , we additionally employed a complex downstream sequence model. However, this study demonstrates that pre-trained semantic features are sufficient for direct mapping. This simplification reduces trainable parameters while improving F1 score, highlighting the efficiency of the proposed model.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s018_e001",
+          "raw_latex": "\\begin{equation}\n\\mathcal{L} = \\omega_{class} \\cdot (\\mathcal{L}_{CE}(y_{L}, \\hat{y}) \\cdot 18.0 + \\mathcal{L}_{CE}(y_{U}, \\hat{y}))\n\\end{equation}",
+          "numbers": [
+            "18.0"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s019",
+      "level": "section",
+      "title": "Results",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s020",
+      "level": "subsection",
+      "title": "MLP Labeller",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s020_p001",
+          "text": "To generate pseudo-labels for the final hybrid model, a Multi-Layer Perceptron (MLP) was first trained on the engineered feature vector ( f_i ) only. For each outer fold k, the MLP was trained on the training partition of the ground truth dataset ( D^ (k) _ L\\_TrainVal ) using an internal 5-fold cross-validation and its performance is reported on the held-out Test Set ( D^ (k) _ L\\_Test ).",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "For each outer fold k, the MLP was trained on the training partition of the ground truth dataset ( D^ (k) _ L\\_TrainVal ) using an internal 5-fold cross-validation and its performance is reported on the held-out Test Set ( D^ (k) _ L\\_Test )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p002",
+          "text": "On the test sets ( D^ (k) _ L\\_Test ) the MLP labeller achieved a mean macro F1-score of 0.746. The MLP demonstrated stronger capability in distinguishing low (F1=78.2) and high confidence (F1=81.8) but struggled more with the middle confidence class (F1=64.4), where misclassifications were primarily concentrated between adjacent classes (e.g., Medium misclassified as High, rather than Low misclassified as High). Therefore, as mentioned in section [ref:sec:pseudolabel] a confidence threshold ( ) is applied to filter out the ambiguous labels where the MLP was less confident in its predictions, creating a high-precision dataset to supervise the downstream hybrid model.",
+          "numbers": [
+            {
+              "value": "0.746",
+              "context": "On the test sets ( D^ (k) _ L\\_Test ) the MLP labeller achieved a mean macro F1-score of 0.746."
+            },
+            {
+              "value": "78.2",
+              "context": "The MLP demonstrated stronger capability in distinguishing low (F1=78.2) and high confidence (F1=81.8) but struggled more with the middle confidence class (F1=64.4), where misclassifications were primarily concentrated between adjacent classes (e.g., Medium misclassified as High, rather than Low misclassified as High)."
+            },
+            {
+              "value": "81.8",
+              "context": "The MLP demonstrated stronger capability in distinguishing low (F1=78.2) and high confidence (F1=81.8) but struggled more with the middle confidence class (F1=64.4), where misclassifications were primarily concentrated between adjacent classes (e.g., Medium misclassified as High, rather than Low misclassified as High)."
+            },
+            {
+              "value": "64.4",
+              "context": "The MLP demonstrated stronger capability in distinguishing low (F1=78.2) and high confidence (F1=81.8) but struggled more with the middle confidence class (F1=64.4), where misclassifications were primarily concentrated between adjacent classes (e.g., Medium misclassified as High, rather than Low misclassified as High)."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s021",
+      "level": "subsection",
+      "title": "Auxiliary Disfluency and Stress Detection Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s021_p001",
+          "text": "To validate the quality of the auxiliary features fed into the hybrid model, the performance of the disfluency and stress detectors are evaluated in this section.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s022",
+      "level": "subsubsection",
+      "title": "Disfluency Detection Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s022_p001",
+          "text": "To evaluate the effectiveness of different design choices in the disfluency detection component, an ablation study optimising model capacity (Whisper-Base vs. Tiny), fine-tuning strategy (Frozen vs. Unfrozen encoder), and class balancing was conducted. All studies were conducted on the SEP-28-K-E-Merged Test Set.",
+          "numbers": [
+            {
+              "value": "28",
+              "context": "All studies were conducted on the SEP-28-K-E-Merged Test Set."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p002",
+          "text": "As shown in Table [ref:tab:disfluency_ablation], the best-performing result was using the Whisper-Base model with frozen encoder layers and a balance ratio of 0.8. Among the five disfluency categories, interjections achieved the highest performance (F1 = 0.90), followed by sound repetitions (F1 = 0.81) and prolongations (F1 = 0.73). In contrast, blocks and word repetitions were more difficult to classify, reaching F1-scores below 0.65. This pattern aligns with prior findings that such disfluencies are often acoustically subtle or context-dependent, making them harder to detect automatically . Moreover, regarding class balance, the 0.8 ratio (mild imbalance) achieved the highest F1 (0.77), outperforming the strictly balanced (1.0) setup, suggesting that moderate balancing better preserves natural speech variability and improves robustness.",
+          "numbers": [
+            {
+              "value": "0.8",
+              "context": "As shown in Table [ref:tab:disfluency_ablation], the best-performing result was using the Whisper-Base model with frozen encoder layers and a balance ratio of 0.8."
+            },
+            {
+              "value": "0.90",
+              "context": "Among the five disfluency categories, interjections achieved the highest performance (F1 = 0.90), followed by sound repetitions (F1 = 0.81) and prolongations (F1 = 0.73)."
+            },
+            {
+              "value": "0.81",
+              "context": "Among the five disfluency categories, interjections achieved the highest performance (F1 = 0.90), followed by sound repetitions (F1 = 0.81) and prolongations (F1 = 0.73)."
+            },
+            {
+              "value": "0.73",
+              "context": "Among the five disfluency categories, interjections achieved the highest performance (F1 = 0.90), followed by sound repetitions (F1 = 0.81) and prolongations (F1 = 0.73)."
+            },
+            {
+              "value": "0.65",
+              "context": "In contrast, blocks and word repetitions were more difficult to classify, reaching F1-scores below 0.65."
+            },
+            {
+              "value": "0.8",
+              "context": "Moreover, regarding class balance, the 0.8 ratio (mild imbalance) achieved the highest F1 (0.77), outperforming the strictly balanced (1.0) setup, suggesting that moderate balancing better preserves natural speech variability and improves robustness."
+            },
+            {
+              "value": "0.77",
+              "context": "Moreover, regarding class balance, the 0.8 ratio (mild imbalance) achieved the highest F1 (0.77), outperforming the strictly balanced (1.0) setup, suggesting that moderate balancing better preserves natural speech variability and improves robustness."
+            },
+            {
+              "value": "1.0",
+              "context": "Moreover, regarding class balance, the 0.8 ratio (mild imbalance) achieved the highest F1 (0.77), outperforming the strictly balanced (1.0) setup, suggesting that moderate balancing better preserves natural speech variability and improves robustness."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p003",
+          "text": "Across all disfluency types and balance ratios, as shown in table [ref:tab:agreement_full_f1], the best performing model uses labels where 2+ raters agree yields higher F1-scores than when all 3 raters agree. Whilst some prior work on SEP-28K suggests that unanimous labels yield higher annotation quality, our results show that the reduction in dataset size associated with this harms model generalisation, particularly for low-frequency disfluencies such as blocks and prolongations.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Across all disfluency types and balance ratios, as shown in table [ref:tab:agreement_full_f1], the best performing model uses labels where 2+ raters agree yields higher F1-scores than when all 3 raters agree."
+            },
+            {
+              "value": "3",
+              "context": "Across all disfluency types and balance ratios, as shown in table [ref:tab:agreement_full_f1], the best performing model uses labels where 2+ raters agree yields higher F1-scores than when all 3 raters agree."
+            },
+            {
+              "value": "28",
+              "context": "Whilst some prior work on SEP-28K suggests that unanimous labels yield higher annotation quality, our results show that the reduction in dataset size associated with this harms model generalisation, particularly for low-frequency disfluencies such as blocks and prolongations."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s022_t001",
+          "caption": "F1-scores for each disfluency type under different model configurations and balance ratios.",
+          "label": "tab:disfluency_ablation",
+          "raw_latex": "\\begin{table*}[!ht]\n\\centering\n\\caption{F1-scores for each disfluency type under different model configurations and balance ratios.}\n\n\\label{tab:disfluency_ablation}\n\\begin{tabular}{lcccccccc}\n\\toprule\n\\multirow{2}{*}{\\textbf{Type}} & \n\\multicolumn{2}{c}{\\textbf{Base Frozen}} &\n\\multicolumn{2}{c}{\\textbf{Base Unfrozen}} &\n\\multicolumn{2}{c}{\\textbf{Tiny Frozen}} &\n\\multicolumn{2}{c}{\\textbf{Tiny Unfrozen}} \\\\ \n\\cmidrule(lr){2-3}\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}\\cmidrule(lr){8-9}\n & 0.8 & 1.0 & 0.8 & 1.0 & 0.8 & 1.0 & 0.8 & 1.0 \\\\\n\\midrule\nBlocks & 0.642 & \\textbf{0.664} & 0.591 & 0.582 & 0.554 & 0.536 & 0.562 & 0.533 \\\\\nInterjections & \\textbf{0.900} & \\textbf{0.900} & 0.892 & 0.884 & 0.883 & 0.881 & 0.873 & 0.862 \\\\\nProlongations & \\textbf{0.730} & 0.685 & 0.657 & 0.690 & 0.672 & 0.638 & 0.617 & 0.652 \\\\\nSound Repetitions & \\textbf{0.813} & 0.793 & 0.795 & 0.763 & 0.724 & 0.642 & 0.701 & 0.670 \\\\\nWord Repetitions & 0.743 & \\textbf{0.760} & 0.729 & 0.709 & 0.644 & 0.631 & 0.591 & 0.577 \\\\\n\\midrule\n\\textbf{Mean} & \\textbf{0.766} & 0.760 & 0.733 & 0.726 & 0.695 & 0.666 & 0.669 & 0.659 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: F1-scores for each disfluency type under different model configurations and balance ratios.\n2 * Type | 2 c Base Frozen | 2 c Base Unfrozen | 2 c Tiny Frozen | 2 c Tiny Unfrozen\n(lr) 2-3 (lr) 4-5 (lr) 6-7 (lr) 8-9 | 0.8 | 1.0 | 0.8 | 1.0 | 0.8 | 1.0 | 0.8 | 1.0\nBlocks | 0.642 | 0.664 | 0.591 | 0.582 | 0.554 | 0.536 | 0.562 | 0.533\nInterjections | 0.900 | 0.900 | 0.892 | 0.884 | 0.883 | 0.881 | 0.873 | 0.862\nProlongations | 0.730 | 0.685 | 0.657 | 0.690 | 0.672 | 0.638 | 0.617 | 0.652\nSound Repetitions | 0.813 | 0.793 | 0.795 | 0.763 | 0.724 | 0.642 | 0.701 | 0.670\nWord Repetitions | 0.743 | 0.760 | 0.729 | 0.709 | 0.644 | 0.631 | 0.591 | 0.577\nMean | 0.766 | 0.760 | 0.733 | 0.726 | 0.695 | 0.666 | 0.669 | 0.659",
+          "rows": [
+            [
+              "2 * Type",
+              "2 c Base Frozen",
+              "2 c Base Unfrozen",
+              "2 c Tiny Frozen",
+              "2 c Tiny Unfrozen"
+            ],
+            [
+              "(lr) 2-3 (lr) 4-5 (lr) 6-7 (lr) 8-9",
+              "0.8",
+              "1.0",
+              "0.8",
+              "1.0",
+              "0.8",
+              "1.0",
+              "0.8",
+              "1.0"
+            ],
+            [
+              "Blocks",
+              "0.642",
+              "0.664",
+              "0.591",
+              "0.582",
+              "0.554",
+              "0.536",
+              "0.562",
+              "0.533"
+            ],
+            [
+              "Interjections",
+              "0.900",
+              "0.900",
+              "0.892",
+              "0.884",
+              "0.883",
+              "0.881",
+              "0.873",
+              "0.862"
+            ],
+            [
+              "Prolongations",
+              "0.730",
+              "0.685",
+              "0.657",
+              "0.690",
+              "0.672",
+              "0.638",
+              "0.617",
+              "0.652"
+            ],
+            [
+              "Sound Repetitions",
+              "0.813",
+              "0.793",
+              "0.795",
+              "0.763",
+              "0.724",
+              "0.642",
+              "0.701",
+              "0.670"
+            ],
+            [
+              "Word Repetitions",
+              "0.743",
+              "0.760",
+              "0.729",
+              "0.709",
+              "0.644",
+              "0.631",
+              "0.591",
+              "0.577"
+            ],
+            [
+              "Mean",
+              "0.766",
+              "0.760",
+              "0.733",
+              "0.726",
+              "0.695",
+              "0.666",
+              "0.669",
+              "0.659"
+            ]
+          ],
+          "numbers": [
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "-3",
+            "4",
+            "-5",
+            "6",
+            "-7",
+            "8",
+            "-9",
+            "0.8",
+            "1.0",
+            "0.8",
+            "1.0",
+            "0.8",
+            "1.0",
+            "0.8",
+            "1.0",
+            "0.642",
+            "0.664",
+            "0.591",
+            "0.582",
+            "0.554",
+            "0.536",
+            "0.562",
+            "0.533",
+            "0.900",
+            "0.900",
+            "0.892",
+            "0.884",
+            "0.883",
+            "0.881",
+            "0.873",
+            "0.862",
+            "0.730",
+            "0.685",
+            "0.657",
+            "0.690",
+            "0.672",
+            "0.638",
+            "0.617",
+            "0.652",
+            "0.813",
+            "0.793",
+            "0.795",
+            "0.763",
+            "0.724",
+            "0.642",
+            "0.701",
+            "0.670",
+            "0.743",
+            "0.760",
+            "0.729",
+            "0.709",
+            "0.644",
+            "0.631",
+            "0.591",
+            "0.577",
+            "0.766",
+            "0.760",
+            "0.733",
+            "0.726",
+            "0.695",
+            "0.666",
+            "0.669",
+            "0.659"
+          ]
+        },
+        {
+          "table_id": "s022_t002",
+          "caption": "F1-scores for Whisper-Base disfluency detection under different annotation agreement conditions.",
+          "label": "tab:agreement_full_f1",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\caption{F1-scores for Whisper-Base disfluency detection under different annotation agreement conditions.}\n\\label{tab:agreement_full_f1}\n\\begin{tabular}{lcccc}\n\\toprule\n& \\multicolumn{2}{c}{\\textbf{2+ Raters Agree}} & \\multicolumn{2}{c}{\\textbf{All 3 Raters Agree}} \\\\\n\\cmidrule(lr){2-3} \\cmidrule(lr){4-5}\n\\textbf{Disfluency Type} & \\multicolumn{2}{c}{Base Frozen} & \\multicolumn{2}{c}{Base Frozen} \\\\\n& 0.8 & 1.0 & 0.8 & 1.0 \\\\\n\\midrule\nBlock & 0.642 & \\textbf{0.664} & 0.289 & 0.274 \\\\\nInterjection & \\textbf{0.900} & 0.900 & 0.823 & 0.830 \\\\\nProlongation & \\textbf{0.730} & 0.685 & 0.643 & 0.681 \\\\\nSound Repetition & \\textbf{0.813} & 0.793 & 0.664 & 0.734 \\\\\nWord Repetition & 0.743 & \\textbf{0.760} & 0.717 & 0.740 \\\\\n\\midrule\n\\textbf{Mean F1} & \\textbf{0.766} & 0.760 & 0.627 & 0.652 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: F1-scores for Whisper-Base disfluency detection under different annotation agreement conditions.\n2 c 2+ Raters Agree | 2 c All 3 Raters Agree\n(lr) 2-3 (lr) 4-5 Disfluency Type | Base Frozen | Base Frozen\n0.8 | 1.0 | 0.8 | 1.0\nBlock | 0.642 | 0.664 | 0.289 | 0.274\nInterjection | 0.900 | 0.900 | 0.823 | 0.830\nProlongation | 0.730 | 0.685 | 0.643 | 0.681\nSound Repetition | 0.813 | 0.793 | 0.664 | 0.734\nWord Repetition | 0.743 | 0.760 | 0.717 | 0.740\nMean F1 | 0.766 | 0.760 | 0.627 | 0.652",
+          "rows": [
+            [
+              "2 c 2+ Raters Agree",
+              "2 c All 3 Raters Agree"
+            ],
+            [
+              "(lr) 2-3 (lr) 4-5 Disfluency Type",
+              "Base Frozen",
+              "Base Frozen"
+            ],
+            [
+              "0.8",
+              "1.0",
+              "0.8",
+              "1.0"
+            ],
+            [
+              "Block",
+              "0.642",
+              "0.664",
+              "0.289",
+              "0.274"
+            ],
+            [
+              "Interjection",
+              "0.900",
+              "0.900",
+              "0.823",
+              "0.830"
+            ],
+            [
+              "Prolongation",
+              "0.730",
+              "0.685",
+              "0.643",
+              "0.681"
+            ],
+            [
+              "Sound Repetition",
+              "0.813",
+              "0.793",
+              "0.664",
+              "0.734"
+            ],
+            [
+              "Word Repetition",
+              "0.743",
+              "0.760",
+              "0.717",
+              "0.740"
+            ],
+            [
+              "Mean F1",
+              "0.766",
+              "0.760",
+              "0.627",
+              "0.652"
+            ]
+          ],
+          "numbers": [
+            "2",
+            "2",
+            "2",
+            "3",
+            "2",
+            "-3",
+            "4",
+            "-5",
+            "2",
+            "2",
+            "0.8",
+            "1.0",
+            "0.8",
+            "1.0",
+            "0.642",
+            "0.664",
+            "0.289",
+            "0.274",
+            "0.900",
+            "0.900",
+            "0.823",
+            "0.830",
+            "0.730",
+            "0.685",
+            "0.643",
+            "0.681",
+            "0.813",
+            "0.793",
+            "0.664",
+            "0.734",
+            "0.743",
+            "0.760",
+            "0.717",
+            "0.740",
+            "0.766",
+            "0.760",
+            "0.627",
+            "0.652"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s023",
+      "level": "subsubsection",
+      "title": "Stress Detection Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s023_p001",
+          "text": "Table [ref:tab:stress_results] presents the mean 10-fold cross-validation performance of the four Whisper-based stress classifiers using stratified 10-fold cross-validation. Results are reported strictly on the held-out test set. All configurations achieve similarly strong results, with F1-scores ranging from 0.936 to 0.942.",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "Table [ref:tab:stress_results] presents the mean 10-fold cross-validation performance of the four Whisper-based stress classifiers using stratified 10-fold cross-validation."
+            },
+            {
+              "value": "10",
+              "context": "Table [ref:tab:stress_results] presents the mean 10-fold cross-validation performance of the four Whisper-based stress classifiers using stratified 10-fold cross-validation."
+            },
+            {
+              "value": "0.936",
+              "context": "All configurations achieve similarly strong results, with F1-scores ranging from 0.936 to 0.942."
+            },
+            {
+              "value": "0.942",
+              "context": "All configurations achieve similarly strong results, with F1-scores ranging from 0.936 to 0.942."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s023_p002",
+          "text": "Given the negligible performance gap, we adopt Whisper-Base with frozen lower layers for the remainder of the experiments to ensure architectural consistency with the disfluency detector and reduce computational cost during deployment by avoiding unnecessary fine-tuning.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s023_t001",
+          "caption": "Stress detection performance across Whisper variants.",
+          "label": "tab:stress_results",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\caption{Stress detection performance across Whisper variants.}\n\\label{tab:stress_results}\n\\begin{tabular}{lcc}\n\\toprule\n\\textbf{Model} & \\textbf{Frozen} & \\textbf{F1-Score} \\\\\n\\midrule\nWhisper Base  & Yes & 0.9385 \\\\\nWhisper Base  & No  & \\textbf{0.9423} \\\\\nWhisper Tiny  & Yes & 0.9413 \\\\\nWhisper Tiny  & No  & 0.9357 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Stress detection performance across Whisper variants.\nModel | Frozen | F1-Score\nWhisper Base | Yes | 0.9385\nWhisper Base | No | 0.9423\nWhisper Tiny | Yes | 0.9413\nWhisper Tiny | No | 0.9357",
+          "rows": [
+            [
+              "Model",
+              "Frozen",
+              "F1-Score"
+            ],
+            [
+              "Whisper Base",
+              "Yes",
+              "0.9385"
+            ],
+            [
+              "Whisper Base",
+              "No",
+              "0.9423"
+            ],
+            [
+              "Whisper Tiny",
+              "Yes",
+              "0.9413"
+            ],
+            [
+              "Whisper Tiny",
+              "No",
+              "0.9357"
+            ]
+          ],
+          "numbers": [
+            "0.9385",
+            "0.9423",
+            "0.9413",
+            "0.9357"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s024",
+      "level": "subsection",
+      "title": "Hybrid Model Results",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s025",
+      "level": "subsubsection",
+      "title": "Experimental Setup",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s025_p001",
+          "text": "To ensure a robust evaluation of the proposed hybrid model, as explained in section III, a stratified 5-Fold Cross-Validation scheme was used. In each fold, the model was trained on a combination of the ground truth dataset ( D_ L\\_TrainVal ^ (k) ), and the pseudo-labelled augmented data ( D_ U ^ (k) ) with evaluation restricted strictly to the held-out test partition ( D_ L\\_test ^ (k) ) for each fold k . Model selection was performed using the Validation Macro-F1 score, ensuring that the reported test metrics correspond to the epoch with the highest performance on the validation set.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "To ensure a robust evaluation of the proposed hybrid model, as explained in section III, a stratified 5-Fold Cross-Validation scheme was used."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s026",
+      "level": "subsubsection",
+      "title": "Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s026_p001",
+          "text": "The proposed architecture is compared against two unimodal baselines: Feature Vector Only, Whisper Encoder Only and the Proposed hyrbid architecture combining the Whisper encoder embeddings with the feature vector.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s026_p002",
+          "text": "As shown in Table [ref:tab:ablationFV], the Whisper-only baseline outperforms the Feature Vector Only model ( 0.736 vs. 0.665 Macro-F1). This performance gap is likely due to the fundamental difference in capacity. The feature vector model is restricted to a limited set of 94 handcrafted descriptors whereas the Whisper encoder leverages deep, high-dimensional representations learned from 680k hours of diverse audio. Consequently, the Whisper embeddings likely capture a complex interplay of both phonetic and prosodic cues that simple feature engineering misses. Moreover, the feature vector model struggles most especially with the Medium Confidence class ( 0.532 ). This highlights the limitations of low-dimensional feature sets, which fail to capture the subtle dynamics required to distinguish confident from uncertain speech.",
+          "numbers": [
+            {
+              "value": "0.736",
+              "context": "As shown in Table [ref:tab:ablationFV], the Whisper-only baseline outperforms the Feature Vector Only model ( 0.736 vs."
+            },
+            {
+              "value": "0.665",
+              "context": "0.665 Macro-F1)."
+            },
+            {
+              "value": "94",
+              "context": "The feature vector model is restricted to a limited set of 94 handcrafted descriptors whereas the Whisper encoder leverages deep, high-dimensional representations learned from 680k hours of diverse audio."
+            },
+            {
+              "value": "680",
+              "context": "The feature vector model is restricted to a limited set of 94 handcrafted descriptors whereas the Whisper encoder leverages deep, high-dimensional representations learned from 680k hours of diverse audio."
+            },
+            {
+              "value": "0.532",
+              "context": "Moreover, the feature vector model struggles most especially with the Medium Confidence class ( 0.532 )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s026_p003",
+          "text": "Despite the strong performance of the Whisper-Only baseline, the proposed hybrid architecture achieves the highest overall performance ( 0.751 Macro-F1), confirming that explicit acoustic supervision remains beneficial. Specifically, the hybrid model improves the minority class detection (low and medium confidence) compared to the Whisper baseline. This suggests that while Whisper implicitly captures prosody, it may miss subtle uncertainty markers (like jitter or hesitation) in favor of dominant linguistic patterns. The feature vector resolves this by emphasising these specific signals that the Whisper-Only baseline missed.",
+          "numbers": [
+            {
+              "value": "0.751",
+              "context": "Despite the strong performance of the Whisper-Only baseline, the proposed hybrid architecture achieves the highest overall performance ( 0.751 Macro-F1), confirming that explicit acoustic supervision remains beneficial."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s026_p004",
+          "text": "Fig. [ref:fig:conf_matrix] presents the confusion matrix for the proposed hybrid model. The results demonstrate that the model is highly robust against catastrophic errors. Specifically, the misclassification of Low confidence samples as High confidence is non-existent ( 0.00 ) on the test set, and less than 1\\% of High confidence samples are misclassified as Low confidence. Moreover, errors concentrate around the Medium confidence boundary, with 27\\% of Low confidence samples predicted as Medium. This confirms the model has learned the ordinal nature of confidence, restricting misclassifications to neighbouring classes rather than making random predictions.",
+          "numbers": [
+            {
+              "value": "0.00",
+              "context": "Specifically, the misclassification of Low confidence samples as High confidence is non-existent ( 0.00 ) on the test set, and less than 1\\% of High confidence samples are misclassified as Low confidence."
+            },
+            {
+              "value": "1",
+              "context": "Specifically, the misclassification of Low confidence samples as High confidence is non-existent ( 0.00 ) on the test set, and less than 1\\% of High confidence samples are misclassified as Low confidence."
+            },
+            {
+              "value": "27",
+              "context": "Moreover, errors concentrate around the Medium confidence boundary, with 27\\% of Low confidence samples predicted as Medium."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s026_p005",
+          "text": "To further analyse the model's decision-making, a t-SNE projection of the embeddings for the ground truth data was plotted using the ensemble model, which also confirms that the model has learned a meaningful ordinal manifold. As seen in the t-SNE plot (Fig. [ref:fig:tsne]), the Low Confidence (Red) and High Confidence (Green) clusters occupy distinct regions of the latent space with minimal overlap. The Medium Confidence class (Yellow) acts as a transition between low and high confidence, validating its role as an ambiguous boundary class where linguistic and paralinguistic cues naturally overlap.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s026_p006",
+          "text": "Moreover, to understand the specific acoustic drivers behind this clustering, the contribution of the features in the feature vector were analysed using SHAP (SHapley Additive exPlanations) . As shown in figure [ref:fig:shap], the Low Confidence predictions are driven heavily by spectral characteristics and vocal instability. Specifically, MFCC 3 Mean emerges as the top predictor, where low values strongly correlate with low confidence. MFCC 3 often relates to the quality of the vocal tract, where lower values result in a flatter shape often heard in mumbled speech. Jitter Standard Deviation and Jitter Mean, which are measures of pitch perturbation, are also amongst the most influential features, indicating that vocal tremor is a dominant signal for low confidence. Furthermore, disfluency types such as Prolongation and Block appear as strong positive predictors.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "Specifically, MFCC 3 Mean emerges as the top predictor, where low values strongly correlate with low confidence."
+            },
+            {
+              "value": "3",
+              "context": "MFCC 3 often relates to the quality of the vocal tract, where lower values result in a flatter shape often heard in mumbled speech."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s026_p007",
+          "text": "For the Medium Confidence class, stress is the top feature for this class, with distinct clustering suggesting that specific stress patterns likely serve as key differentiators for this ambiguous middle ground, where lower stress values make the model more likely to classify speech as medium. Interjection and Word Repetition also appear as top positive predictors, suggesting that the model identifies Medium confidence through indicators of hesitation rather than vocal quality (e.g. MFCC Mean and Jitter) that characterise Low confidence.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s026_p008",
+          "text": "Finally, for the High Confidence class, the model primarily looks for the absence of disfluencies. The plot shows a strong negative relationship between disfluencies (eg. Word Repetition and Interjection) and high confidence where the presence of disfluencies makes the model less likely to predict high confidence. Consistent with the Low Confidence analysis, Jitter remains a top predictor, but exhibits an inverse relationship where the model strongly associates low jitter values with high confidence. Additionally, Pitch Range shows a positive correlation, where a wider pitch range, commonly associated with more confident speech , contributes to a high confidence classification, and in contrast, a higher pitch range makes a sample less likely to be classified as Medium confidence. However, the correlation between Stress and High Confidence could be because stress labels are generated by mapping emotions to stress, and the resulting features capture acoustic traits that overlap with confident speech.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s026_t001",
+          "caption": "Mean Macro-F1 scores of the Hybrid Confidence Model",
+          "label": "tab:ablationFV",
+          "raw_latex": "\\begin{table}[htbp]\n\\caption{ Mean Macro-F1 scores of the Hybrid Confidence Model}\n\\begin{center}\n\n\\begin{tabular}{l|c|c|c}\n\\toprule\n\\textbf{Confidence} & \\textbf{FV Only} & \\textbf{Whisper Only} & \\textbf{Proposed} \\\\\n\\midrule\nLow  & $0.666\\pm 0.098$ & $0.714\\pm 0.086$ & $\\mathbf{0.744\\pm 0.068}$ \\\\\nMedium  & $0.532\\pm 0.032$ & $0.656\\pm 0.080$ & $\\mathbf{0.672\\pm 0.052}$\\\\\nHigh  & $0.796\\pm 0.032$ & $\\mathbf{0.838\\pm 0.041}$ & $0.836\\pm 0.036$ \\\\\n\\midrule\n\\textbf{ Macro-F1} & $0.665\\pm 0.041$ & $0.736\\pm 0.049$ & $\\mathbf{0.751\\pm 0.041}$ \\\\\n\\bottomrule\n\\end{tabular}\n\\label{tab:ablationFV}\n\\end{center}\n\\end{table}",
+          "table_text": "caption: Mean Macro-F1 scores of the Hybrid Confidence Model\nConfidence | FV Only | Whisper Only | Proposed\nLow | 0.666 0.098 | 0.714 0.086 | 0.744 0.068\nMedium | 0.532 0.032 | 0.656 0.080 | 0.672 0.052\nHigh | 0.796 0.032 | 0.838 0.041 | 0.836 0.036\nMacro-F1 | 0.665 0.041 | 0.736 0.049 | 0.751 0.041",
+          "rows": [
+            [
+              "Confidence",
+              "FV Only",
+              "Whisper Only",
+              "Proposed"
+            ],
+            [
+              "Low",
+              "0.666 0.098",
+              "0.714 0.086",
+              "0.744 0.068"
+            ],
+            [
+              "Medium",
+              "0.532 0.032",
+              "0.656 0.080",
+              "0.672 0.052"
+            ],
+            [
+              "High",
+              "0.796 0.032",
+              "0.838 0.041",
+              "0.836 0.036"
+            ],
+            [
+              "Macro-F1",
+              "0.665 0.041",
+              "0.736 0.049",
+              "0.751 0.041"
+            ]
+          ],
+          "numbers": [
+            "0.666",
+            "0.098",
+            "0.714",
+            "0.086",
+            "0.744",
+            "0.068",
+            "0.532",
+            "0.032",
+            "0.656",
+            "0.080",
+            "0.672",
+            "0.052",
+            "0.796",
+            "0.032",
+            "0.838",
+            "0.041",
+            "0.836",
+            "0.036",
+            "0.665",
+            "0.041",
+            "0.736",
+            "0.049",
+            "0.751",
+            "0.041"
+          ]
+        },
+        {
+          "table_id": "s026_t002",
+          "caption": "Comparison of Different Model Architectures.",
+          "label": "tab:ablationModel",
+          "raw_latex": "\\begin{table*}[htbp]\n\\caption{Comparison of Different Model Architectures.}\n\\begin{center}\n\n\\begin{tabular}{l|c|c|c|c|c|c}\n\\toprule\n\\textbf{Architecture} & \\textbf{Wav2Vec 2.0} & \\textbf{HuBERT} & \\textbf{WavLM} & \\textbf{Whisper-Tiny} & \\textbf{Wynn et al, 2025 \\cite{WynnAIED2025}} & \\textbf{Whisper-Base (Proposed)} \\\\\n\\midrule\nLow  & $0.604\\pm 0.129$ & $0.704\\pm 0.068$ & $0.726\\pm 0.083$ \n& $0.717\\pm 0.089$ & $0.628\\pm 0.185$ & $\\mathbf{0.744\\pm 0.068}$ \\\\\nMedium  & $0.592\\pm 0.088$ & $0.636\\pm 0.030$ &$0.672\\pm 0.025$ \n& $0.648\\pm 0.057$ & $0.582\\pm 0.100$ & $\\mathbf{0.672\\pm 0.052}$\\\\\nHigh  & $0.788\\pm 0.033$ & $0.806\\pm 0.040$ & $0.814\\pm 0.024$ \n& $0.818\\pm 0.011$ & $0.732\\pm 0.081$ & $\\mathbf{0.836\\pm 0.036}$ \\\\\n\\midrule\n\\textbf{Macro-F1} & $0.661\\pm 0.062$ & $0.715\\pm 0.032$ & $0.737\\pm 0.019$ \n& $0.728\\pm 0.033$ & $0.647\\pm 0.053$ & $\\mathbf{0.751\\pm 0.041}$ \\\\\n\\bottomrule\n\\end{tabular}\n\\label{tab:ablationModel}\n\\end{center}\n\\end{table*}",
+          "table_text": "caption: Comparison of Different Model Architectures.\nArchitecture | Wav2Vec 2.0 | HuBERT | WavLM | Whisper-Tiny | Wynn et al, 2025 | Whisper-Base (Proposed)\nLow | 0.604 0.129 | 0.704 0.068 | 0.726 0.083 | 0.717 0.089 | 0.628 0.185 | 0.744 0.068\nMedium | 0.592 0.088 | 0.636 0.030 | 0.672 0.025 | 0.648 0.057 | 0.582 0.100 | 0.672 0.052\nHigh | 0.788 0.033 | 0.806 0.040 | 0.814 0.024 | 0.818 0.011 | 0.732 0.081 | 0.836 0.036\nMacro-F1 | 0.661 0.062 | 0.715 0.032 | 0.737 0.019 | 0.728 0.033 | 0.647 0.053 | 0.751 0.041",
+          "rows": [
+            [
+              "Architecture",
+              "Wav2Vec 2.0",
+              "HuBERT",
+              "WavLM",
+              "Whisper-Tiny",
+              "Wynn et al, 2025",
+              "Whisper-Base (Proposed)"
+            ],
+            [
+              "Low",
+              "0.604 0.129",
+              "0.704 0.068",
+              "0.726 0.083",
+              "0.717 0.089",
+              "0.628 0.185",
+              "0.744 0.068"
+            ],
+            [
+              "Medium",
+              "0.592 0.088",
+              "0.636 0.030",
+              "0.672 0.025",
+              "0.648 0.057",
+              "0.582 0.100",
+              "0.672 0.052"
+            ],
+            [
+              "High",
+              "0.788 0.033",
+              "0.806 0.040",
+              "0.814 0.024",
+              "0.818 0.011",
+              "0.732 0.081",
+              "0.836 0.036"
+            ],
+            [
+              "Macro-F1",
+              "0.661 0.062",
+              "0.715 0.032",
+              "0.737 0.019",
+              "0.728 0.033",
+              "0.647 0.053",
+              "0.751 0.041"
+            ]
+          ],
+          "numbers": [
+            "2.0",
+            "2025",
+            "025",
+            "0.604",
+            "0.129",
+            "0.704",
+            "0.068",
+            "0.726",
+            "0.083",
+            "0.717",
+            "0.089",
+            "0.628",
+            "0.185",
+            "0.744",
+            "0.068",
+            "0.592",
+            "0.088",
+            "0.636",
+            "0.030",
+            "0.672",
+            "0.025",
+            "0.648",
+            "0.057",
+            "0.582",
+            "0.100",
+            "0.672",
+            "0.052",
+            "0.788",
+            "0.033",
+            "0.806",
+            "0.040",
+            "0.814",
+            "0.024",
+            "0.818",
+            "0.011",
+            "0.732",
+            "0.081",
+            "0.836",
+            "0.036",
+            "0.661",
+            "0.062",
+            "0.715",
+            "0.032",
+            "0.737",
+            "0.019",
+            "0.728",
+            "0.033",
+            "0.647",
+            "0.053",
+            "0.751",
+            "0.041"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s027",
+      "level": "subsection",
+      "title": "Impact of Training Strategies",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s027_p001",
+          "text": "To assess the robustness of the semi-supervised pipeline, we conducted a series of studies regarding encoder adaptability and data filtering.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s028",
+      "level": "subsubsection",
+      "title": "Impact of Unfreezing Whisper Encoder Blocks",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s028_p001",
+          "text": "Unfreezing all encoder blocks of Whisper-base resulted in a Macro-F1 of 0.742 with class-wise scores of 0.739 (Low), 0.658 (Medium), and 0.830 (High). Therefore, freezing the first 3 layers offered the optimal balance, achieving Macro-F1 of 0.751 . This suggests that the initial layers contain fundamental acoustic filters that are best left preserved, whilst the higher-level layers require adaptation to capture the semantic nuances of confidence.",
+          "numbers": [
+            {
+              "value": "0.742",
+              "context": "Unfreezing all encoder blocks of Whisper-base resulted in a Macro-F1 of 0.742 with class-wise scores of 0.739 (Low), 0.658 (Medium), and 0.830 (High)."
+            },
+            {
+              "value": "0.739",
+              "context": "Unfreezing all encoder blocks of Whisper-base resulted in a Macro-F1 of 0.742 with class-wise scores of 0.739 (Low), 0.658 (Medium), and 0.830 (High)."
+            },
+            {
+              "value": "0.658",
+              "context": "Unfreezing all encoder blocks of Whisper-base resulted in a Macro-F1 of 0.742 with class-wise scores of 0.739 (Low), 0.658 (Medium), and 0.830 (High)."
+            },
+            {
+              "value": "0.830",
+              "context": "Unfreezing all encoder blocks of Whisper-base resulted in a Macro-F1 of 0.742 with class-wise scores of 0.739 (Low), 0.658 (Medium), and 0.830 (High)."
+            },
+            {
+              "value": "3",
+              "context": "Therefore, freezing the first 3 layers offered the optimal balance, achieving Macro-F1 of 0.751 ."
+            },
+            {
+              "value": "0.751",
+              "context": "Therefore, freezing the first 3 layers offered the optimal balance, achieving Macro-F1 of 0.751 ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s029",
+      "level": "subsubsection",
+      "title": "Impact of Semi-Supervised Data Strategy",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s029_p001",
+          "text": "To validate the semi-supervised learning framework, the impact of pseudo-label quality versus quantity is examined. The proposed uncertainty filtering approach ( > 0.8 ; N 1194 ) is compared against two ablations: (1) training on ground truth data only ( N = 480 ), and (2) using all generated pseudo-labels without filtering ( N = 11069 ).",
+          "numbers": [
+            {
+              "value": "0.8",
+              "context": "The proposed uncertainty filtering approach ( > 0.8 ; N 1194 ) is compared against two ablations: (1) training on ground truth data only ( N = 480 ), and (2) using all generated pseudo-labels without filtering ( N = 11069 )."
+            },
+            {
+              "value": "1194",
+              "context": "The proposed uncertainty filtering approach ( > 0.8 ; N 1194 ) is compared against two ablations: (1) training on ground truth data only ( N = 480 ), and (2) using all generated pseudo-labels without filtering ( N = 11069 )."
+            },
+            {
+              "value": "1",
+              "context": "The proposed uncertainty filtering approach ( > 0.8 ; N 1194 ) is compared against two ablations: (1) training on ground truth data only ( N = 480 ), and (2) using all generated pseudo-labels without filtering ( N = 11069 )."
+            },
+            {
+              "value": "480",
+              "context": "The proposed uncertainty filtering approach ( > 0.8 ; N 1194 ) is compared against two ablations: (1) training on ground truth data only ( N = 480 ), and (2) using all generated pseudo-labels without filtering ( N = 11069 )."
+            },
+            {
+              "value": "2",
+              "context": "The proposed uncertainty filtering approach ( > 0.8 ; N 1194 ) is compared against two ablations: (1) training on ground truth data only ( N = 480 ), and (2) using all generated pseudo-labels without filtering ( N = 11069 )."
+            },
+            {
+              "value": "11069",
+              "context": "The proposed uncertainty filtering approach ( > 0.8 ; N 1194 ) is compared against two ablations: (1) training on ground truth data only ( N = 480 ), and (2) using all generated pseudo-labels without filtering ( N = 11069 )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s029_p002",
+          "text": "As shown in Fig. [ref:fig:ablation_chart], training on the full, unfiltered pseudo-labelled (PL) dataset D_U caused performance to fall to a Macro-F1 of 0.685. This could suggest that the noise and bias from the pseudo-labeller outweighs the benefits of additional labelled data, highlighting that high data quality is more important than simply increasing the amount of data available. On the other hand, relying exclusively on the ground truth (GT) data yielded a Macro-F1 of 0.726. This suggests that the model might have overfitted to the limited ground truth data, limiting its capacity to generalise to unseen speakers.",
+          "numbers": [
+            {
+              "value": "0.685",
+              "context": "[ref:fig:ablation_chart], training on the full, unfiltered pseudo-labelled (PL) dataset D_U caused performance to fall to a Macro-F1 of 0.685."
+            },
+            {
+              "value": "0.726",
+              "context": "On the other hand, relying exclusively on the ground truth (GT) data yielded a Macro-F1 of 0.726."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s029_p003",
+          "text": "The proposed uncertainty filtering approach achieves the optimal F1 ( 0.751 by leveraging the scale of pseudo-labels while maintaining quality through strict filtering. This strategy proves effective especially for the minority classes (Low Confidence and Medium Confidence detection), demonstrating that high-quality, diverse data is essential for capturing the subtle acoustic variations of uncertainty that are underrepresented in the small ground truth set.",
+          "numbers": [
+            {
+              "value": "0.751",
+              "context": "The proposed uncertainty filtering approach achieves the optimal F1 ( 0.751 by leveraging the scale of pseudo-labels while maintaining quality through strict filtering."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s030",
+      "level": "subsubsection",
+      "title": "Impact of Model Architecture",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s030_p001",
+          "text": "To isolate the contribution of the underlying representation, the proposed Whisper-Base encoder was benchmarked against three state-of-the-art Self-Supervised Learning models (Wav2Vec 2.0 , HuBERT , WavLM ) and a smaller architectural variant (Whisper-Tiny). Table [ref:tab:ablationModel] summarises the results. Wav2Vec 2.0 yields the lowest performance ( 0.661 Macro-F1), but HuBERT and WavLM show notable gains, with WavLM achieving a strong score of 0.737 . Notably, WavLM matches the proposed model in the Medium confidence class ( 0.672 ).",
+          "numbers": [
+            {
+              "value": "2.0",
+              "context": "To isolate the contribution of the underlying representation, the proposed Whisper-Base encoder was benchmarked against three state-of-the-art Self-Supervised Learning models (Wav2Vec 2.0 , HuBERT , WavLM ) and a smaller architectural variant (Whisper-Tiny)."
+            },
+            {
+              "value": "2.0",
+              "context": "Wav2Vec 2.0 yields the lowest performance ( 0.661 Macro-F1), but HuBERT and WavLM show notable gains, with WavLM achieving a strong score of 0.737 ."
+            },
+            {
+              "value": "0.661",
+              "context": "Wav2Vec 2.0 yields the lowest performance ( 0.661 Macro-F1), but HuBERT and WavLM show notable gains, with WavLM achieving a strong score of 0.737 ."
+            },
+            {
+              "value": "0.737",
+              "context": "Wav2Vec 2.0 yields the lowest performance ( 0.661 Macro-F1), but HuBERT and WavLM show notable gains, with WavLM achieving a strong score of 0.737 ."
+            },
+            {
+              "value": "0.672",
+              "context": "Notably, WavLM matches the proposed model in the Medium confidence class ( 0.672 )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s030_p002",
+          "text": "However, the proposed Whisper-Base architecture achieves the highest overall stability and performance ( 0.751 Macro-F1). Specifically in the Low Confidence class, Whisper-Base outperforms WavLM. This superior generalisation on the minority class could suggest that the massive pre-training is beneficial. WavLM is trained on approximately 94k hours of unlabelled data , whereas Whisper leverages 680k hours of weakly supervised audio, allowing the encoder to learn a far more robust feature space for difficult, ambiguous examples. Furthermore, increasing model capacity from Tiny ( 0.728 ) to Base ( 0.751 ) yields a consistent improvement across all metrics, confirming that both data scale and parameter count are necessary to capture the nuances of confidence.",
+          "numbers": [
+            {
+              "value": "0.751",
+              "context": "However, the proposed Whisper-Base architecture achieves the highest overall stability and performance ( 0.751 Macro-F1)."
+            },
+            {
+              "value": "94",
+              "context": "WavLM is trained on approximately 94k hours of unlabelled data , whereas Whisper leverages 680k hours of weakly supervised audio, allowing the encoder to learn a far more robust feature space for difficult, ambiguous examples."
+            },
+            {
+              "value": "680",
+              "context": "WavLM is trained on approximately 94k hours of unlabelled data , whereas Whisper leverages 680k hours of weakly supervised audio, allowing the encoder to learn a far more robust feature space for difficult, ambiguous examples."
+            },
+            {
+              "value": "0.728",
+              "context": "Furthermore, increasing model capacity from Tiny ( 0.728 ) to Base ( 0.751 ) yields a consistent improvement across all metrics, confirming that both data scale and parameter count are necessary to capture the nuances of confidence."
+            },
+            {
+              "value": "0.751",
+              "context": "Furthermore, increasing model capacity from Tiny ( 0.728 ) to Base ( 0.751 ) yields a consistent improvement across all metrics, confirming that both data scale and parameter count are necessary to capture the nuances of confidence."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s030_p003",
+          "text": "Furthermore, the proposed architecture is compared against our preliminary work which used a co-attention mechanism to fuse the acoustic feature vector with the Whisper embeddings prior to a downstream sequence model. However, as shown in Table [ref:tab:ablationModel], the framework proposed in this paper achieves a higher Macro-F1 score despite being architecturally simpler indicating that the previous co-attention mechanism unnecessarily increased model complexity and the proposed method achieves superior performance with greater efficiency.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s031",
+      "level": "section",
+      "title": "Discussion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s031_p001",
+          "text": "The analysis results in Section IV suggest that the superior performance of Whisper-Base over purely acoustic self-supervised learning models such as WavLM could be due to the scale of pre-training. However, it could also be due to the nature of the training objective for these models. Unlike masked acoustic prediction, Whisper's ASR objective inherently aligns audio with linguistic semantics. This likely enables the model to learn implicit lexical information that correlates with confidence, which models trained on acoustic reconstruction will not see.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s031_p002",
+          "text": "However, relying on these implicit linguistic cues creates a vulnerability when the spoken words contradict the speaker's tone. For example, a declarative statement could be misclassified as High Confidence by the baseline if it relies too heavily on the confident phrasing. The improved performance of the Hybrid model implies that the added acoustic features likely provide a corrective signal in these ambiguous instances.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s031_p003",
+          "text": "To answer RQ1, we demonstrated that pseudo-labelling is an effective strategy for upscaling small labelled datasets. The proposed framework achieved a Macro-F1 of 0.751, outperforming the ground-truth baseline of 0.726. Moreover regarding RQ2, our ablation studies confirm that data quality supersedes quantity. We found that indiscriminate pseudo-labelling degraded performance compared to the baseline. This aligns with findings in regarding confirmation bias where without filtering, the model reinforces its own errors on noisy samples and the Uncertainty-Aware strategy ( > 0.8 ) demonstrates that data quality supersedes quantity. By restricting the training set to high-confidence samples, the model was more able to learn robust decision boundaries without overfitting to the small ground truth dataset ( N=600 ).",
+          "numbers": [
+            {
+              "value": "0.751",
+              "context": "The proposed framework achieved a Macro-F1 of 0.751, outperforming the ground-truth baseline of 0.726."
+            },
+            {
+              "value": "0.726",
+              "context": "The proposed framework achieved a Macro-F1 of 0.751, outperforming the ground-truth baseline of 0.726."
+            },
+            {
+              "value": "0.8",
+              "context": "This aligns with findings in regarding confirmation bias where without filtering, the model reinforces its own errors on noisy samples and the Uncertainty-Aware strategy ( > 0.8 ) demonstrates that data quality supersedes quantity."
+            },
+            {
+              "value": "600",
+              "context": "By restricting the training set to high-confidence samples, the model was more able to learn robust decision boundaries without overfitting to the small ground truth dataset ( N=600 )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s031_p004",
+          "text": "Addressing RQ3, we established that fusing explicit paralinguistic features with Whisper embeddings yields a measurable performance gain over unimodal baselines. Our analysis shows that whilst Whisper provides a robust foundation, the explicit acoustic features act as a necessary corrective mechanism, allowing the model to distinguish between levels of confidence. For example, the SHAP plot (Fig. [ref:fig:shap]) suggests that the model actively uses Jitter and the presence of Word repetitions to distinguish Medium from High confidence. This confirms that the feature vector acts as a corrective mechanism, preventing the semantic bias observed in the Whisper-only baseline.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s031_p005",
+          "text": "Whilst the proposed architecture demonstrates strong performance in confidence estimation, several limitations exist. The primary constraint is the size of the ground truth dataset ( N=600 ). Although we mitigated this scarcity through semi-supervised learning, uncertainty filtering and pseudo-labelling, the core validation remains bound to a relatively small set of annotations on English-speaking audio meaning that the model may not generalise to speakers outside this distribution. Future work must validate these findings on larger, more diverse corpora to ensure cross-demographic fairness.",
+          "numbers": [
+            {
+              "value": "600",
+              "context": "The primary constraint is the size of the ground truth dataset ( N=600 )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s031_p006",
+          "text": "Furthermore, our model processes short, isolated audio clips between 5 and 12 seconds. Therefore, the model lacks the context needed to distinguish genuine confidence from more performative behaviours such as sarcasm. It also misses important cues from earlier in the dialogue and struggles with instances where confidence fluctuates within a single clip. Moreover, without demographic context, the model may misinterpret cultural differences in pacing or hesitation as signs of a lack of confidence rather than differences in how confidence is portrayed and received.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "Furthermore, our model processes short, isolated audio clips between 5 and 12 seconds."
+            },
+            {
+              "value": "12 sec",
+              "context": "Furthermore, our model processes short, isolated audio clips between 5 and 12 seconds."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s031_p007",
+          "text": "Finally, in this study we only focus on audio but confidence is an inherently multimodal phenomenon. Research indicates that non-verbal visual cues such as eye contact, posture, and facial micro-expressions are often stronger predictors of confidence than voice alone . By relying exclusively on the audio modality, our system is blind to scenarios where the voice is steady but the body language signals doubt. Integrating visual features would likely resolve many of the ambiguities particularly observed in the Medium confidence class where acoustic cues are subtle or conflicting.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s032",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s032_p001",
+          "text": "In conclusion, this paper proposed a robust semi-supervised framework for the automatic detection of speaker confidence, addressing the dual challenges of data scarcity and label subjectivity. By introducing an uncertainty-aware pseudo-labelling mechanism, we demonstrated that it is possible to leverage unlabelled data to train reliable classifiers, provided that the training data is filtered using only high-quality data.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s032_p002",
+          "text": "The analysis identifies Whisper-Base as a superior foundation compared to acoustic-only baselines like WavLM, likely due to its massive pre-training scale and implicit semantic alignment. Furthermore, our hybrid approach uses the feature vector to correct Whisper’s understanding. By adding these specific details, the model can adjust its prediction, ensuring that subtle cues in the voice are not overlooked by Whisper. The ablation studies reveal that data quality supersedes quantity, and that strictly filtering pseudo-labels ( > 0.8 ) outperformed training on the full, noisy dataset. This confirms that for subjective tasks, training data quality is more important than indiscriminate large-scale augmentation. .",
+          "numbers": [
+            {
+              "value": "0.8",
+              "context": "The ablation studies reveal that data quality supersedes quantity, and that strictly filtering pseudo-labels ( > 0.8 ) outperformed training on the full, noisy dataset."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s032_p003",
+          "text": "Future work will focus on the three main limitations in Section V. First, to address demographic biases, we will validate the framework on multilingual datasets and investigate how confidence markers differ across cultural groups. Moreover, we aim to integrate visual modalities (e.g., facial expressions and eye contact) to resolve the ambiguity of the Medium confidence class, we aim to move beyond analysing short, isolated clips by incorporating temporal context to measure how a speaker's confidence evolves over time.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s033",
+      "level": "section",
+      "title": "Acknowledgments",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s033_p001",
+          "text": "The authors sincerely thank the seven annotators for their contribution to the dataset curation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s033_p002",
+          "text": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'. Using the pattern for ** the default language instead. = l@#1 #2",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "1",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "1",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "2",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "2",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "0",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "4",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "2",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "3",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "4",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "2",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "1",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "1",
+              "context": "thebibliography 10 [1] #1 url@samestyle [2] #2 =0pt 4 = 2 plus 3 minus 4 [2] l@#1 ** WARNING: IEEEtran.bst: No hyphenation pattern has been ** loaded for the language `#1'."
+            },
+            {
+              "value": "1",
+              "context": "= l@#1 #2"
+            },
+            {
+              "value": "2",
+              "context": "= l@#1 #2"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p003",
+          "text": "Krauss1996 R. M. Krauss and S. R. Fussell, ``Social psychological models of interpersonal communication,'' in Social psychology: Handbook of basic principles, E. T. Higgins and A. W. Kruglanski, Eds. 1em plus 0.5em minus 0.4em New York, NY: Guilford Press, 1996, pp. 655--701.",
+          "numbers": [
+            {
+              "value": "996",
+              "context": "Krauss1996 R."
+            },
+            {
+              "value": "1",
+              "context": "1em plus 0.5em minus 0.4em New York, NY: Guilford Press, 1996, pp."
+            },
+            {
+              "value": "0.5",
+              "context": "1em plus 0.5em minus 0.4em New York, NY: Guilford Press, 1996, pp."
+            },
+            {
+              "value": "0.4",
+              "context": "1em plus 0.5em minus 0.4em New York, NY: Guilford Press, 1996, pp."
+            },
+            {
+              "value": "1996",
+              "context": "1em plus 0.5em minus 0.4em New York, NY: Guilford Press, 1996, pp."
+            },
+            {
+              "value": "655",
+              "context": "655--701."
+            },
+            {
+              "value": "-701",
+              "context": "655--701."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p004",
+          "text": "Mardiana2024 M. Mardiana, B. Laksmana, and S. Sukardi, ``Effects of self-confidence and diction on speaking skills in junior high school students,'' Indo-Fintech Intellectuals: Journal of Economics and Business, vol. 4, no. 4, pp. 1333--1344, Aug. 2024.",
+          "numbers": [
+            {
+              "value": "024",
+              "context": "Mardiana2024 M."
+            },
+            {
+              "value": "4",
+              "context": "4, no."
+            },
+            {
+              "value": "4",
+              "context": "4, pp."
+            },
+            {
+              "value": "1333",
+              "context": "1333--1344, Aug."
+            },
+            {
+              "value": "-1344",
+              "context": "1333--1344, Aug."
+            },
+            {
+              "value": "2024",
+              "context": "2024."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p005",
+          "text": "Guyer2019 J. J. Guyer, L. R. Fabrigar, and T. I. Vaughan-Johnston, ``Speech rate, intonation, and pitch: Investigating the bias and cue effects of vocal confidence on persuasion,'' Personality and Social Psychology Bulletin, vol. 45, no. 3, pp. 389--405, 2019.",
+          "numbers": [
+            {
+              "value": "019",
+              "context": "Guyer2019 J."
+            },
+            {
+              "value": "45",
+              "context": "45, no."
+            },
+            {
+              "value": "3",
+              "context": "3, pp."
+            },
+            {
+              "value": "389",
+              "context": "389--405, 2019."
+            },
+            {
+              "value": "-405",
+              "context": "389--405, 2019."
+            },
+            {
+              "value": "2019",
+              "context": "389--405, 2019."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p006",
+          "text": "Cavalcanti2021 A. P. Cavalcanti, A. Barbosa, R. Carvalho, F. Freitas, Y.-S. Tsai, D. Gašević, and R. F. Mello, ``Automatic feedback in online learning environments: A systematic literature review,'' Computers and Education: Artificial Intelligence, vol. 2, p. 100027, 2021.",
+          "numbers": [
+            {
+              "value": "021",
+              "context": "Cavalcanti2021 A."
+            },
+            {
+              "value": "2",
+              "context": "2, p."
+            },
+            {
+              "value": "100027",
+              "context": "100027, 2021."
+            },
+            {
+              "value": "2021",
+              "context": "100027, 2021."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p007",
+          "text": "Clark1995 D. M. Clark and A. Wells, ``A cognitive model of social phobia,'' in Social phobia: Diagnosis, assessment, and treatment, R. G. Heimberg and M. R. Liebowitz, Eds. 1em plus 0.5em minus 0.4em New York: Guilford Press, 1995, pp. 69--93.",
+          "numbers": [
+            {
+              "value": "995",
+              "context": "Clark1995 D."
+            },
+            {
+              "value": "1",
+              "context": "1em plus 0.5em minus 0.4em New York: Guilford Press, 1995, pp."
+            },
+            {
+              "value": "0.5",
+              "context": "1em plus 0.5em minus 0.4em New York: Guilford Press, 1995, pp."
+            },
+            {
+              "value": "0.4",
+              "context": "1em plus 0.5em minus 0.4em New York: Guilford Press, 1995, pp."
+            },
+            {
+              "value": "1995",
+              "context": "1em plus 0.5em minus 0.4em New York: Guilford Press, 1995, pp."
+            },
+            {
+              "value": "69",
+              "context": "69--93."
+            },
+            {
+              "value": "-93",
+              "context": "69--93."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p008",
+          "text": "Jiang2014 X. Jiang and M. Pell, `` Encoding and decoding confidence information in speech ,'' in Proc. Speech Prosody 2014, 2014, pp. 573--576.",
+          "numbers": [
+            {
+              "value": "014 X",
+              "context": "Jiang2014 X."
+            },
+            {
+              "value": "2014",
+              "context": "Speech Prosody 2014, 2014, pp."
+            },
+            {
+              "value": "2014",
+              "context": "Speech Prosody 2014, 2014, pp."
+            },
+            {
+              "value": "573",
+              "context": "573--576."
+            },
+            {
+              "value": "-576",
+              "context": "573--576."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p009",
+          "text": "Pon2011 H. Pon-Barry and S. M. Shieber, ``Recognizing uncertainty in speech,'' EURASIP Journal on Advances in Signal Processing, vol. 2011, no. 1, Dec. 2010.",
+          "numbers": [
+            {
+              "value": "011",
+              "context": "Pon2011 H."
+            },
+            {
+              "value": "2011",
+              "context": "2011, no."
+            },
+            {
+              "value": "1",
+              "context": "1, Dec."
+            },
+            {
+              "value": "2010",
+              "context": "2010."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p010",
+          "text": "Nair2020 S. Nair, M. Mohan, J. Rajesh, and P. Chandran, ``On finding the best learning model for assessing confidence in speech,'' in 2020 The 3rd International Conference on Machine Learning and Machine Intelligence, ser. MLMI '20. 1em plus 0.5em minus 0.4em New York, NY, USA: Association for Computing Machinery, 2020, p. 58–64.",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "Nair2020 S."
+            },
+            {
+              "value": "2020",
+              "context": "Chandran, ``On finding the best learning model for assessing confidence in speech,'' in 2020 The 3rd International Conference on Machine Learning and Machine Intelligence, ser."
+            },
+            {
+              "value": "3",
+              "context": "Chandran, ``On finding the best learning model for assessing confidence in speech,'' in 2020 The 3rd International Conference on Machine Learning and Machine Intelligence, ser."
+            },
+            {
+              "value": "20",
+              "context": "MLMI '20."
+            },
+            {
+              "value": "1",
+              "context": "1em plus 0.5em minus 0.4em New York, NY, USA: Association for Computing Machinery, 2020, p."
+            },
+            {
+              "value": "0.5",
+              "context": "1em plus 0.5em minus 0.4em New York, NY, USA: Association for Computing Machinery, 2020, p."
+            },
+            {
+              "value": "0.4",
+              "context": "1em plus 0.5em minus 0.4em New York, NY, USA: Association for Computing Machinery, 2020, p."
+            },
+            {
+              "value": "2020",
+              "context": "1em plus 0.5em minus 0.4em New York, NY, USA: Association for Computing Machinery, 2020, p."
+            },
+            {
+              "value": "58",
+              "context": "58–64."
+            },
+            {
+              "value": "64",
+              "context": "58–64."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p011",
+          "text": "Tedlium F. Hernandez, V. Nguyen, S. Ghannay, N. Tomashenko, and Y. Esteve, ``Ted-lium 3: Twice as much data and corpus repartition for experiments on speaker adaptation,'' in Speech and Computer: 20th International Conference, SPECOM 2018, Leipzig, Germany, September 18--22, 2018, Proceedings 20. 1em plus 0.5em minus 0.4em Springer, 2018, pp. 198--208.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "Esteve, ``Ted-lium 3: Twice as much data and corpus repartition for experiments on speaker adaptation,'' in Speech and Computer: 20th International Conference, SPECOM 2018, Leipzig, Germany, September 18--22, 2018, Proceedings 20."
+            },
+            {
+              "value": "20",
+              "context": "Esteve, ``Ted-lium 3: Twice as much data and corpus repartition for experiments on speaker adaptation,'' in Speech and Computer: 20th International Conference, SPECOM 2018, Leipzig, Germany, September 18--22, 2018, Proceedings 20."
+            },
+            {
+              "value": "2018",
+              "context": "Esteve, ``Ted-lium 3: Twice as much data and corpus repartition for experiments on speaker adaptation,'' in Speech and Computer: 20th International Conference, SPECOM 2018, Leipzig, Germany, September 18--22, 2018, Proceedings 20."
+            },
+            {
+              "value": "18",
+              "context": "Esteve, ``Ted-lium 3: Twice as much data and corpus repartition for experiments on speaker adaptation,'' in Speech and Computer: 20th International Conference, SPECOM 2018, Leipzig, Germany, September 18--22, 2018, Proceedings 20."
+            },
+            {
+              "value": "-22",
+              "context": "Esteve, ``Ted-lium 3: Twice as much data and corpus repartition for experiments on speaker adaptation,'' in Speech and Computer: 20th International Conference, SPECOM 2018, Leipzig, Germany, September 18--22, 2018, Proceedings 20."
+            },
+            {
+              "value": "2018",
+              "context": "Esteve, ``Ted-lium 3: Twice as much data and corpus repartition for experiments on speaker adaptation,'' in Speech and Computer: 20th International Conference, SPECOM 2018, Leipzig, Germany, September 18--22, 2018, Proceedings 20."
+            },
+            {
+              "value": "20",
+              "context": "Esteve, ``Ted-lium 3: Twice as much data and corpus repartition for experiments on speaker adaptation,'' in Speech and Computer: 20th International Conference, SPECOM 2018, Leipzig, Germany, September 18--22, 2018, Proceedings 20."
+            },
+            {
+              "value": "1",
+              "context": "1em plus 0.5em minus 0.4em Springer, 2018, pp."
+            },
+            {
+              "value": "0.5",
+              "context": "1em plus 0.5em minus 0.4em Springer, 2018, pp."
+            },
+            {
+              "value": "0.4",
+              "context": "1em plus 0.5em minus 0.4em Springer, 2018, pp."
+            },
+            {
+              "value": "2018",
+              "context": "1em plus 0.5em minus 0.4em Springer, 2018, pp."
+            },
+            {
+              "value": "198",
+              "context": "198--208."
+            },
+            {
+              "value": "-208",
+              "context": "198--208."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p012",
+          "text": "SEP28K C. Lea, V. Mitra, A. Joshi, S. Kajarekar, and J. Bigham, ``Sep-28k: A dataset for stuttering event detection from podcasts with people who stutter,'' in ICASSP, 2021. [Online]. Available: https://arxiv.org/pdf/2102.12394.pdf",
+          "numbers": [
+            {
+              "value": "8",
+              "context": "SEP28K C."
+            },
+            {
+              "value": "28",
+              "context": "Bigham, ``Sep-28k: A dataset for stuttering event detection from podcasts with people who stutter,'' in ICASSP, 2021."
+            },
+            {
+              "value": "2021",
+              "context": "Bigham, ``Sep-28k: A dataset for stuttering event detection from podcasts with people who stutter,'' in ICASSP, 2021."
+            },
+            {
+              "value": "2102.12394",
+              "context": "Available: https://arxiv.org/pdf/2102.12394.pdf"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p013",
+          "text": "CMUMOSI A. Zadeh, R. Zellers, E. Pincus, and L.-P. Morency, ``Multimodal sentiment intensity analysis in videos: Facial gestures and verbal messages,'' IEEE Intelligent Systems, vol. 31, no. 6, pp. 82--88, 2016.",
+          "numbers": [
+            {
+              "value": "31",
+              "context": "31, no."
+            },
+            {
+              "value": "6",
+              "context": "6, pp."
+            },
+            {
+              "value": "82",
+              "context": "82--88, 2016."
+            },
+            {
+              "value": "-88",
+              "context": "82--88, 2016."
+            },
+            {
+              "value": "2016",
+              "context": "82--88, 2016."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p014",
+          "text": "PeoplesSpeech D. Galvez, G. Diamos, J. Ciro, J. F. Cer \\' o n, K. Achorn, A. Gopi, D. Kanter, M. Lam, M. Mazumder, and V. J. Reddi, ``The people's speech: A large-scale diverse english speech recognition dataset for commercial usage,'' CoRR, 2021. [Online]. Available: https://arxiv.org/abs/2111.09344",
+          "numbers": [
+            {
+              "value": "2021",
+              "context": "Reddi, ``The people's speech: A large-scale diverse english speech recognition dataset for commercial usage,'' CoRR, 2021."
+            },
+            {
+              "value": "2111.09344",
+              "context": "Available: https://arxiv.org/abs/2111.09344"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p015",
+          "text": "WynnAIED2025 A. Wynn, J. Wang, and X. Tan, ``Semi-supervised speech confidence detection using pseudo-labelling and whisper embeddings,'' in Artificial Intelligence in Education. 1em plus 0.5em minus 0.4em Cham: Springer Nature Switzerland, 2025, pp. 266--274.",
+          "numbers": [
+            {
+              "value": "025",
+              "context": "WynnAIED2025 A."
+            },
+            {
+              "value": "1",
+              "context": "1em plus 0.5em minus 0.4em Cham: Springer Nature Switzerland, 2025, pp."
+            },
+            {
+              "value": "0.5",
+              "context": "1em plus 0.5em minus 0.4em Cham: Springer Nature Switzerland, 2025, pp."
+            },
+            {
+              "value": "0.4",
+              "context": "1em plus 0.5em minus 0.4em Cham: Springer Nature Switzerland, 2025, pp."
+            },
+            {
+              "value": "2025",
+              "context": "1em plus 0.5em minus 0.4em Cham: Springer Nature Switzerland, 2025, pp."
+            },
+            {
+              "value": "266",
+              "context": "266--274."
+            },
+            {
+              "value": "-274",
+              "context": "266--274."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p016",
+          "text": "Whisper A. Radford, J. W. Kim, T. Xu, G. Brockman, C. McLeavey, and I. Sutskever, ``Robust speech recognition via large-scale weak supervision,'' 2022. [Online]. Available: https://arxiv.org/abs/2212.04356",
+          "numbers": [
+            {
+              "value": "2022",
+              "context": "Sutskever, ``Robust speech recognition via large-scale weak supervision,'' 2022."
+            },
+            {
+              "value": "2212.04356",
+              "context": "Available: https://arxiv.org/abs/2212.04356"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p017",
+          "text": "wav2vec2.0 A. Baevski, H. Zhou, A. Mohamed, and M. Auli, ``Wav2vec 2.0: A framework for self-supervised learning of speech representations,'' in Proceedings of the 34th International Conference on Neural Information Processing Systems, ser. NIPS'20. 1em plus 0.5em minus 0.4em Red Hook, NY, USA: Curran Associates Inc., 2020.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "wav2vec2.0 A."
+            },
+            {
+              "value": "2.0",
+              "context": "Auli, ``Wav2vec 2.0: A framework for self-supervised learning of speech representations,'' in Proceedings of the 34th International Conference on Neural Information Processing Systems, ser."
+            },
+            {
+              "value": "34",
+              "context": "Auli, ``Wav2vec 2.0: A framework for self-supervised learning of speech representations,'' in Proceedings of the 34th International Conference on Neural Information Processing Systems, ser."
+            },
+            {
+              "value": "20",
+              "context": "NIPS'20."
+            },
+            {
+              "value": "1",
+              "context": "1em plus 0.5em minus 0.4em Red Hook, NY, USA: Curran Associates Inc., 2020."
+            },
+            {
+              "value": "0.5",
+              "context": "1em plus 0.5em minus 0.4em Red Hook, NY, USA: Curran Associates Inc., 2020."
+            },
+            {
+              "value": "0.4",
+              "context": "1em plus 0.5em minus 0.4em Red Hook, NY, USA: Curran Associates Inc., 2020."
+            },
+            {
+              "value": "2020",
+              "context": "1em plus 0.5em minus 0.4em Red Hook, NY, USA: Curran Associates Inc., 2020."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p018",
+          "text": "psuedolabel D.-H. Lee, ``Pseudo-label : The simple and efficient semi-supervised learning method for deep neural networks,'' ICML 2013 Workshop : Challenges in Representation Learning (WREPL), 07 2013.",
+          "numbers": [
+            {
+              "value": "2013",
+              "context": "Lee, ``Pseudo-label : The simple and efficient semi-supervised learning method for deep neural networks,'' ICML 2013 Workshop : Challenges in Representation Learning (WREPL), 07 2013."
+            },
+            {
+              "value": "07",
+              "context": "Lee, ``Pseudo-label : The simple and efficient semi-supervised learning method for deep neural networks,'' ICML 2013 Workshop : Challenges in Representation Learning (WREPL), 07 2013."
+            },
+            {
+              "value": "2013",
+              "context": "Lee, ``Pseudo-label : The simple and efficient semi-supervised learning method for deep neural networks,'' ICML 2013 Workshop : Challenges in Representation Learning (WREPL), 07 2013."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p019",
+          "text": "eGeMaps F. Eyben, K. R. Scherer, B. W. Schuller, J. Sundberg, E. Andre, C. Busso, L. Y. Devillers, J. Epps, P. Laukka, S. S. Narayanan, and K. P. Truong, ``The geneva minimalistic acoustic parameter set ( GeMAPS ) for voice research and affective computing,'' IEEE Transactions on Affective Computing , vol. 7, no. 2, pp. 190--202, Apr. 2016. [Online]. Available: https://doi.org/10.1109/taffc.2015.2457417",
+          "numbers": [
+            {
+              "value": "7",
+              "context": "7, no."
+            },
+            {
+              "value": "2",
+              "context": "2, pp."
+            },
+            {
+              "value": "190",
+              "context": "190--202, Apr."
+            },
+            {
+              "value": "-202",
+              "context": "190--202, Apr."
+            },
+            {
+              "value": "2016",
+              "context": "2016."
+            },
+            {
+              "value": "10.1109",
+              "context": "Available: https://doi.org/10.1109/taffc.2015.2457417"
+            },
+            {
+              "value": "2015.2457417",
+              "context": "Available: https://doi.org/10.1109/taffc.2015.2457417"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p020",
+          "text": "Mehrabian1996 A. Mehrabian, ``Pleasure-arousal-dominance: A general framework for describing and measuring individual differences in temperament,'' Current Psychology, vol. 14, no. 4, p. 261–292, Dec. 1996. [Online]. Available: http://dx.doi.org/10.1007/BF02686918",
+          "numbers": [
+            {
+              "value": "996",
+              "context": "Mehrabian1996 A."
+            },
+            {
+              "value": "14",
+              "context": "14, no."
+            },
+            {
+              "value": "4",
+              "context": "4, p."
+            },
+            {
+              "value": "261",
+              "context": "261–292, Dec."
+            },
+            {
+              "value": "292",
+              "context": "261–292, Dec."
+            },
+            {
+              "value": "1996",
+              "context": "1996."
+            },
+            {
+              "value": "10.1007",
+              "context": "Available: http://dx.doi.org/10.1007/BF02686918"
+            },
+            {
+              "value": "2686918",
+              "context": "Available: http://dx.doi.org/10.1007/BF02686918"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p021",
+          "text": "Russell1997 J. A. Russell and A. Mehrabian, ``Evidence for a three-factor theory of emotions,'' Journal of research in Personality, vol. 11, no. 3, pp. 273--294, 1977.",
+          "numbers": [
+            {
+              "value": "997",
+              "context": "Russell1997 J."
+            },
+            {
+              "value": "11",
+              "context": "11, no."
+            },
+            {
+              "value": "3",
+              "context": "3, pp."
+            },
+            {
+              "value": "273",
+              "context": "273--294, 1977."
+            },
+            {
+              "value": "-294",
+              "context": "273--294, 1977."
+            },
+            {
+              "value": "1977",
+              "context": "273--294, 1977."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p022",
+          "text": "Chappuis2022 C. Chappuis and D. Grandjean, ``Set the tone: Trustworthy and dominant novel voices classification using explicit judgement and machine learning techniques,'' PLOS ONE, vol. 17, no. 6, p. e0267432, Jun. 2022. [Online]. Available: http://dx.doi.org/10.1371/journal.pone.0267432",
+          "numbers": [
+            {
+              "value": "022",
+              "context": "Chappuis2022 C."
+            },
+            {
+              "value": "17",
+              "context": "17, no."
+            },
+            {
+              "value": "6",
+              "context": "6, p."
+            },
+            {
+              "value": "267432",
+              "context": "e0267432, Jun."
+            },
+            {
+              "value": "2022",
+              "context": "2022."
+            },
+            {
+              "value": "10.1371",
+              "context": "Available: http://dx.doi.org/10.1371/journal.pone.0267432"
+            },
+            {
+              "value": "0267432",
+              "context": "Available: http://dx.doi.org/10.1371/journal.pone.0267432"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p023",
+          "text": "JIANG2017106 X. Jiang and M. D. Pell, ``The sound of confidence and doubt,'' Speech Communication, vol. 88, pp. 106--126, 2017.",
+          "numbers": [
+            {
+              "value": "017106 X",
+              "context": "JIANG2017106 X."
+            },
+            {
+              "value": "88",
+              "context": "88, pp."
+            },
+            {
+              "value": "106",
+              "context": "106--126, 2017."
+            },
+            {
+              "value": "-126",
+              "context": "106--126, 2017."
+            },
+            {
+              "value": "2017",
+              "context": "106--126, 2017."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p024",
+          "text": "Trinh2017 H. Trinh, R. Asadi, D. Edge, and T. Bickmore, ``Robocop: A robotic coach for oral presentations,'' Proc. ACM Interact. Mob. Wearable Ubiquitous Technol., vol. 1, no. 2, jun 2017.",
+          "numbers": [
+            {
+              "value": "017",
+              "context": "Trinh2017 H."
+            },
+            {
+              "value": "1",
+              "context": "1, no."
+            },
+            {
+              "value": "2",
+              "context": "2, jun 2017."
+            },
+            {
+              "value": "2017",
+              "context": "2, jun 2017."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p025",
+          "text": "Chanda2021 S. Chanda, K. Fitwe, G. Deshpande, B. W. Schuller, and S. Patel, ``A deep audiovisual approach for human confidence classification,'' Frontiers in Computer Science, vol. 3, 2021. [Online]. Available: https://www.frontiersin.org/articles/10.3389/fcomp.2021.674533",
+          "numbers": [
+            {
+              "value": "021",
+              "context": "Chanda2021 S."
+            },
+            {
+              "value": "3",
+              "context": "3, 2021."
+            },
+            {
+              "value": "2021",
+              "context": "3, 2021."
+            },
+            {
+              "value": "10.3389",
+              "context": "Available: https://www.frontiersin.org/articles/10.3389/fcomp.2021.674533"
+            },
+            {
+              "value": "2021.674533",
+              "context": "Available: https://www.frontiersin.org/articles/10.3389/fcomp.2021.674533"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p026",
+          "text": "Astuti2024 N. L. E. Astuti, N. N. Padmadewi, and I. N. A. J. Putra, ``Speech disfluency and gestures production in undergraduate students'confidence level of speaking,'' Media Bina Ilmiah, vol. 19, no. 4, p. 4453, 2024.",
+          "numbers": [
+            {
+              "value": "024",
+              "context": "Astuti2024 N."
+            },
+            {
+              "value": "19",
+              "context": "19, no."
+            },
+            {
+              "value": "4",
+              "context": "4, p."
+            },
+            {
+              "value": "4453",
+              "context": "4453, 2024."
+            },
+            {
+              "value": "2024",
+              "context": "4453, 2024."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p027",
+          "text": "FluencyBank N. Bernstein Ratner and B. MacWhinney, ``Fluency bank: A new resource for fluency research and practice,'' Journal of Fluency Disorders, vol. 56, pp. 69--80, 2018.",
+          "numbers": [
+            {
+              "value": "56",
+              "context": "56, pp."
+            },
+            {
+              "value": "69",
+              "context": "69--80, 2018."
+            },
+            {
+              "value": "-80",
+              "context": "69--80, 2018."
+            },
+            {
+              "value": "2018",
+              "context": "69--80, 2018."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p028",
+          "text": "Kourkounakis20 T. Kourkounakis, A. Hajavi, and A. Etemad, ``Detecting multiple speech disfluencies using a deep residual network with bidirectional long short-term memory,'' in IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP), 2020, pp. 6089--6093.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Kourkounakis20 T."
+            },
+            {
+              "value": "2020",
+              "context": "Etemad, ``Detecting multiple speech disfluencies using a deep residual network with bidirectional long short-term memory,'' in IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP), 2020, pp."
+            },
+            {
+              "value": "6089",
+              "context": "6089--6093."
+            },
+            {
+              "value": "-6093",
+              "context": "6089--6093."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p029",
+          "text": "Boughariou2024 E. Boughariou, Y. Bahou, and L. H. Belguith, ``Detecting speech disorders using a machine-learning guided method in spontaneous tunisian dialect speech,'' SN Computer Science, vol. 5, no. 5, Apr. 2024.",
+          "numbers": [
+            {
+              "value": "024",
+              "context": "Boughariou2024 E."
+            },
+            {
+              "value": "5",
+              "context": "5, no."
+            },
+            {
+              "value": "5",
+              "context": "5, Apr."
+            },
+            {
+              "value": "2024",
+              "context": "2024."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p030",
+          "text": "Mohapatra2022 P. Mohapatra, A. Pandey, B. Islam, and Q. Zhu, ``Speech disfluency detection with contextual representation and data distillation,'' in Proceedings of the 1st ACM International Workshop on Intelligent Acoustic Systems and Applications, ser. IASA '22. 1em plus 0.5em minus 0.4em New York, NY, USA: Association for Computing Machinery, 2022, p. 19–24.",
+          "numbers": [
+            {
+              "value": "022",
+              "context": "Mohapatra2022 P."
+            },
+            {
+              "value": "1",
+              "context": "Zhu, ``Speech disfluency detection with contextual representation and data distillation,'' in Proceedings of the 1st ACM International Workshop on Intelligent Acoustic Systems and Applications, ser."
+            },
+            {
+              "value": "22",
+              "context": "IASA '22."
+            },
+            {
+              "value": "1",
+              "context": "1em plus 0.5em minus 0.4em New York, NY, USA: Association for Computing Machinery, 2022, p."
+            },
+            {
+              "value": "0.5",
+              "context": "1em plus 0.5em minus 0.4em New York, NY, USA: Association for Computing Machinery, 2022, p."
+            },
+            {
+              "value": "0.4",
+              "context": "1em plus 0.5em minus 0.4em New York, NY, USA: Association for Computing Machinery, 2022, p."
+            },
+            {
+              "value": "2022",
+              "context": "1em plus 0.5em minus 0.4em New York, NY, USA: Association for Computing Machinery, 2022, p."
+            },
+            {
+              "value": "19",
+              "context": "19–24."
+            },
+            {
+              "value": "24",
+              "context": "19–24."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p031",
+          "text": "Liu2023Disfluency J. Liu, A. Wumaier, D. Wei, and S. Guo, ``Automatic speech disfluency detection using wav2vec2.0 for different languages with variable lengths,'' Applied Sciences, vol. 13, no. 13, 2023. [Online]. Available: https://www.mdpi.com/2076-3417/13/13/7579",
+          "numbers": [
+            {
+              "value": "023",
+              "context": "Liu2023Disfluency J."
+            },
+            {
+              "value": "0",
+              "context": "Guo, ``Automatic speech disfluency detection using wav2vec2.0 for different languages with variable lengths,'' Applied Sciences, vol."
+            },
+            {
+              "value": "13",
+              "context": "13, no."
+            },
+            {
+              "value": "13",
+              "context": "13, 2023."
+            },
+            {
+              "value": "2023",
+              "context": "13, 2023."
+            },
+            {
+              "value": "2076",
+              "context": "Available: https://www.mdpi.com/2076-3417/13/13/7579"
+            },
+            {
+              "value": "-3417",
+              "context": "Available: https://www.mdpi.com/2076-3417/13/13/7579"
+            },
+            {
+              "value": "13",
+              "context": "Available: https://www.mdpi.com/2076-3417/13/13/7579"
+            },
+            {
+              "value": "13",
+              "context": "Available: https://www.mdpi.com/2076-3417/13/13/7579"
+            },
+            {
+              "value": "7579",
+              "context": "Available: https://www.mdpi.com/2076-3417/13/13/7579"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p032",
+          "text": "WhisperDisfluency H. Ameer, S. Latif, R. Latif, and S. Mukhtar, ``Whisper in focus: Enhancing stuttered speech classification with encoder layer optimization,'' 2023.",
+          "numbers": [
+            {
+              "value": "2023",
+              "context": "Mukhtar, ``Whisper in focus: Enhancing stuttered speech classification with encoder layer optimization,'' 2023."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p033",
+          "text": "tiwari2010mfcc V. Tiwari, ``Mfcc and its applications in speaker recognition,'' 2010. [Online]. Available: https://api.semanticscholar.org/CorpusID:212584631",
+          "numbers": [
+            {
+              "value": "010",
+              "context": "tiwari2010mfcc V."
+            },
+            {
+              "value": "2010",
+              "context": "Tiwari, ``Mfcc and its applications in speaker recognition,'' 2010."
+            },
+            {
+              "value": "212584631",
+              "context": "Available: https://api.semanticscholar.org/CorpusID:212584631"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p034",
+          "text": "Sidhu2024-ed M. S. Sidhu, N. A. A. Latib, and K. K. Sidhu, `` en MFCC in audio signal processing for voice disorder: a review ,'' en Multimed. Tools Appl. , 2024.",
+          "numbers": [
+            {
+              "value": "024",
+              "context": "Sidhu2024-ed M."
+            },
+            {
+              "value": "2024",
+              "context": ", 2024."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p035",
+          "text": "Chen2021 J. Chen, J. Ye, F. Tang, and J. Zhou, ``Automatic detection of alzheimers disease using spontaneous speech only,'' in Interspeech 2021. 1em plus 0.5em minus 0.4em ISCA, Aug. 2021.",
+          "numbers": [
+            {
+              "value": "021",
+              "context": "Chen2021 J."
+            },
+            {
+              "value": "2021",
+              "context": "Zhou, ``Automatic detection of alzheimers disease using spontaneous speech only,'' in Interspeech 2021."
+            },
+            {
+              "value": "1",
+              "context": "1em plus 0.5em minus 0.4em ISCA, Aug."
+            },
+            {
+              "value": "0.5",
+              "context": "1em plus 0.5em minus 0.4em ISCA, Aug."
+            },
+            {
+              "value": "0.4",
+              "context": "1em plus 0.5em minus 0.4em ISCA, Aug."
+            },
+            {
+              "value": "2021",
+              "context": "2021."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p036",
+          "text": "Pepino2021 L. Pepino, P. Riera, and L. Ferrer, `` Emotion Recognition from Speech Using wav2vec 2.0 Embeddings ,'' in Proc. Interspeech 2021, 2021, pp. 3400--3404.",
+          "numbers": [
+            {
+              "value": "021",
+              "context": "Pepino2021 L."
+            },
+            {
+              "value": "2.0",
+              "context": "Ferrer, `` Emotion Recognition from Speech Using wav2vec 2.0 Embeddings ,'' in Proc."
+            },
+            {
+              "value": "2021",
+              "context": "Interspeech 2021, 2021, pp."
+            },
+            {
+              "value": "2021",
+              "context": "Interspeech 2021, 2021, pp."
+            },
+            {
+              "value": "3400",
+              "context": "3400--3404."
+            },
+            {
+              "value": "-3404",
+              "context": "3400--3404."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p037",
+          "text": "wagner2022 J. Wagner, A. Triantafyllopoulos, H. Wierstorf, M. Schmitt, F. Burkhardt, F. Eyben, and B. W. Schuller, ``Dawn of the transformer era in speech emotion recognition: closing the valence gap,'' 2022. [Online]. Available: https://arxiv.org/abs/2203.07378",
+          "numbers": [
+            {
+              "value": "022",
+              "context": "wagner2022 J."
+            },
+            {
+              "value": "2022",
+              "context": "Schuller, ``Dawn of the transformer era in speech emotion recognition: closing the valence gap,'' 2022."
+            },
+            {
+              "value": "2203.07378",
+              "context": "Available: https://arxiv.org/abs/2203.07378"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p038",
+          "text": "Goron2024 E. Goron, L. Asai, E. Rut, and M. Dinov, ``Improving domain generalization in speech emotion recognition with whisper,'' in ICASSP 2024 - 2024 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP), 2024, pp. 11\\,631--11\\,635.",
+          "numbers": [
+            {
+              "value": "024",
+              "context": "Goron2024 E."
+            },
+            {
+              "value": "2024",
+              "context": "Dinov, ``Improving domain generalization in speech emotion recognition with whisper,'' in ICASSP 2024 - 2024 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP), 2024, pp."
+            },
+            {
+              "value": "2024",
+              "context": "Dinov, ``Improving domain generalization in speech emotion recognition with whisper,'' in ICASSP 2024 - 2024 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP), 2024, pp."
+            },
+            {
+              "value": "2024",
+              "context": "Dinov, ``Improving domain generalization in speech emotion recognition with whisper,'' in ICASSP 2024 - 2024 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP), 2024, pp."
+            },
+            {
+              "value": "11",
+              "context": "11\\,631--11\\,635."
+            },
+            {
+              "value": "631",
+              "context": "11\\,631--11\\,635."
+            },
+            {
+              "value": "-11",
+              "context": "11\\,631--11\\,635."
+            },
+            {
+              "value": "635",
+              "context": "11\\,631--11\\,635."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p039",
+          "text": "osman2024 M. Osman, D. Z. Kaplan, and T. Nadeem, ``Ser evals: In-domain and out-of-domain benchmarking for speech emotion recognition,'' 2024. [Online]. Available: https://arxiv.org/abs/2408.07851",
+          "numbers": [
+            {
+              "value": "024",
+              "context": "osman2024 M."
+            },
+            {
+              "value": "2024",
+              "context": "Nadeem, ``Ser evals: In-domain and out-of-domain benchmarking for speech emotion recognition,'' 2024."
+            },
+            {
+              "value": "2408.07851",
+              "context": "Available: https://arxiv.org/abs/2408.07851"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p040",
+          "text": "arazo2020pseudo E. Arazo, D. Ortego, P. Albert, N. E. O'Connor, and K. McGuinness, ``Pseudo-labeling and confirmation bias in deep semi-supervised learning,'' 2020. [Online]. Available: https://arxiv.org/abs/1908.02983",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "arazo2020pseudo E."
+            },
+            {
+              "value": "2020",
+              "context": "McGuinness, ``Pseudo-labeling and confirmation bias in deep semi-supervised learning,'' 2020."
+            },
+            {
+              "value": "1908.02983",
+              "context": "Available: https://arxiv.org/abs/1908.02983"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p041",
+          "text": "sohn2020fixmatch K. Sohn, D. Berthelot, C.-L. Li, Z. Zhang, N. Carlini, E. D. Cubuk, A. Kurakin, H. Zhang, and C. Raffel, ``Fixmatch: Simplifying semi-supervised learning with consistency and confidence,'' 2020. [Online]. Available: https://arxiv.org/abs/2001.07685",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "sohn2020fixmatch K."
+            },
+            {
+              "value": "2020",
+              "context": "Raffel, ``Fixmatch: Simplifying semi-supervised learning with consistency and confidence,'' 2020."
+            },
+            {
+              "value": "2001.07685",
+              "context": "Available: https://arxiv.org/abs/2001.07685"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p042",
+          "text": "DawidSkene A. P. Dawid and A. M. Skene, ``Maximum likelihood estimation of observer error-rates using the em algorithm,'' Journal of the Royal Statistical Society: Series C (Applied Statistics), vol. 28, no. 1, pp. 20--28, 1979.",
+          "numbers": [
+            {
+              "value": "28",
+              "context": "28, no."
+            },
+            {
+              "value": "1",
+              "context": "1, pp."
+            },
+            {
+              "value": "20",
+              "context": "20--28, 1979."
+            },
+            {
+              "value": "-28",
+              "context": "20--28, 1979."
+            },
+            {
+              "value": "1979",
+              "context": "20--28, 1979."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p043",
+          "text": "nrtim_sainburg_2019_3243139 T. Sainburg, ``timsainb/noisereduce: v1.0,'' Jun. 2019. [Online]. Available: https://doi.org/10.5281/zenodo.3243139",
+          "numbers": [
+            {
+              "value": "2019",
+              "context": "nrtim_sainburg_2019_3243139 T."
+            },
+            {
+              "value": "3243139",
+              "context": "nrtim_sainburg_2019_3243139 T."
+            },
+            {
+              "value": "0",
+              "context": "Sainburg, ``timsainb/noisereduce: v1.0,'' Jun."
+            },
+            {
+              "value": "2019",
+              "context": "2019."
+            },
+            {
+              "value": "10.5281",
+              "context": "Available: https://doi.org/10.5281/zenodo.3243139"
+            },
+            {
+              "value": "3243139",
+              "context": "Available: https://doi.org/10.5281/zenodo.3243139"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p044",
+          "text": "Opensmile F. Eyben, M. W\\\" o llmer, and B. Schuller, ``Opensmile: the munich versatile and fast open-source audio feature extractor,'' in Proceedings of the 18th ACM International Conference on Multimedia, ser. MM '10. 1em plus 0.5em minus 0.4em NY, USA: Association for Computing Machinery, 2010, p. 1459–1462.",
+          "numbers": [
+            {
+              "value": "18",
+              "context": "Schuller, ``Opensmile: the munich versatile and fast open-source audio feature extractor,'' in Proceedings of the 18th ACM International Conference on Multimedia, ser."
+            },
+            {
+              "value": "10",
+              "context": "MM '10."
+            },
+            {
+              "value": "1",
+              "context": "1em plus 0.5em minus 0.4em NY, USA: Association for Computing Machinery, 2010, p."
+            },
+            {
+              "value": "0.5",
+              "context": "1em plus 0.5em minus 0.4em NY, USA: Association for Computing Machinery, 2010, p."
+            },
+            {
+              "value": "0.4",
+              "context": "1em plus 0.5em minus 0.4em NY, USA: Association for Computing Machinery, 2010, p."
+            },
+            {
+              "value": "2010",
+              "context": "1em plus 0.5em minus 0.4em NY, USA: Association for Computing Machinery, 2010, p."
+            },
+            {
+              "value": "1459",
+              "context": "1459–1462."
+            },
+            {
+              "value": "1462",
+              "context": "1459–1462."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p045",
+          "text": "SEP28KE S. P. Bayerl, D. Wagner, E. N \\\"o th, T. Bocklet, and K. Riedhammer, ``The influence of dataset partitioning on dysfluency detection systems,'' in Text, Speech, and Dialogue, P. Sojka, A. Hor \\'a k, I. Kope c ek, and K. Pala, Eds. 1em plus 0.5em minus 0.4em Springer International Publishing, 2022, pp. 423--436.",
+          "numbers": [
+            {
+              "value": "8",
+              "context": "SEP28KE S."
+            },
+            {
+              "value": "1",
+              "context": "1em plus 0.5em minus 0.4em Springer International Publishing, 2022, pp."
+            },
+            {
+              "value": "0.5",
+              "context": "1em plus 0.5em minus 0.4em Springer International Publishing, 2022, pp."
+            },
+            {
+              "value": "0.4",
+              "context": "1em plus 0.5em minus 0.4em Springer International Publishing, 2022, pp."
+            },
+            {
+              "value": "2022",
+              "context": "1em plus 0.5em minus 0.4em Springer International Publishing, 2022, pp."
+            },
+            {
+              "value": "423",
+              "context": "423--436."
+            },
+            {
+              "value": "-436",
+              "context": "423--436."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p046",
+          "text": "AdamWOpt I. Loshchilov and F. Hutter, ``Decoupled weight decay regularization,'' 2019. [Online]. Available: https://arxiv.org/abs/1711.05101",
+          "numbers": [
+            {
+              "value": "2019",
+              "context": "Hutter, ``Decoupled weight decay regularization,'' 2019."
+            },
+            {
+              "value": "1711.05101",
+              "context": "Available: https://arxiv.org/abs/1711.05101"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p047",
+          "text": "RAVDESS S. R. Livingstone and F. A. Russo, ``The ryerson audio-visual database of emotional speech and song (ravdess): A dynamic, multimodal set of facial and vocal expressions in north american english,'' PLOS ONE, vol. 13, no. 5, 2018.",
+          "numbers": [
+            {
+              "value": "13",
+              "context": "13, no."
+            },
+            {
+              "value": "5",
+              "context": "5, 2018."
+            },
+            {
+              "value": "2018",
+              "context": "5, 2018."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p048",
+          "text": "SAVEE P. Jackson and S. Haq, `` S urrey A udio- V isual E xpressed E motion ( S A V E E ) D atabase,'' http://kahlan.eps.surrey.ac.uk/savee/Database.html .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s033_p049",
+          "text": "TESS M. K. Pichora-Fuller and K. Dupuis, ``Toronto emotional speech set ( TESS ),'' 2020.",
+          "numbers": [
+            {
+              "value": "2020",
+              "context": "Dupuis, ``Toronto emotional speech set ( TESS ),'' 2020."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p050",
+          "text": "StressA Arushi, R. Dillon, and A. N. Teoh, ``Real-time stress detection model and voice analysis: An integrated vr-based game for training public speaking skills,'' in 2021 IEEE Conference on Games (CoG), 2021, pp. 1--4.",
+          "numbers": [
+            {
+              "value": "2021",
+              "context": "Teoh, ``Real-time stress detection model and voice analysis: An integrated vr-based game for training public speaking skills,'' in 2021 IEEE Conference on Games (CoG), 2021, pp."
+            },
+            {
+              "value": "2021",
+              "context": "Teoh, ``Real-time stress detection model and voice analysis: An integrated vr-based game for training public speaking skills,'' in 2021 IEEE Conference on Games (CoG), 2021, pp."
+            },
+            {
+              "value": "1",
+              "context": "1--4."
+            },
+            {
+              "value": "-4",
+              "context": "1--4."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p051",
+          "text": "StressB J. Staš, S. Ondáš, and J. Juhár, ``Performance evaluation of different speech-based emotional stress level detection approaches,'' IEEE Access, vol. 13, p. 112880–112904, 2025. [Online]. Available: http://dx.doi.org/10.1109/ACCESS.2025.3584534",
+          "numbers": [
+            {
+              "value": "13",
+              "context": "13, p."
+            },
+            {
+              "value": "112880",
+              "context": "112880–112904, 2025."
+            },
+            {
+              "value": "112904",
+              "context": "112880–112904, 2025."
+            },
+            {
+              "value": "2025",
+              "context": "112880–112904, 2025."
+            },
+            {
+              "value": "10.1109",
+              "context": "Available: http://dx.doi.org/10.1109/ACCESS.2025.3584534"
+            },
+            {
+              "value": "2025.3584534",
+              "context": "Available: http://dx.doi.org/10.1109/ACCESS.2025.3584534"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p052",
+          "text": "guo2017 C. Guo, G. Pleiss, Y. Sun, and K. Q. Weinberger, ``On calibration of modern neural networks,'' 2017.",
+          "numbers": [
+            {
+              "value": "017",
+              "context": "guo2017 C."
+            },
+            {
+              "value": "2017",
+              "context": "Weinberger, ``On calibration of modern neural networks,'' 2017."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p053",
+          "text": "AdamOpt D. P. Kingma and J. Ba, ``Adam: A method for stochastic optimization,'' 2017. [Online]. Available: https://arxiv.org/abs/1412.6980",
+          "numbers": [
+            {
+              "value": "2017",
+              "context": "Ba, ``Adam: A method for stochastic optimization,'' 2017."
+            },
+            {
+              "value": "1412.6980",
+              "context": "Available: https://arxiv.org/abs/1412.6980"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p054",
+          "text": "SHAP S. M. Lundberg and S.-I. Lee, ``A unified approach to interpreting model predictions,'' in Advances in Neural Information Processing Systems 30, I. Guyon, U. V. Luxburg, S. Bengio, H. Wallach, R. Fergus, S. Vishwanathan, and R. Garnett, Eds. 1em plus 0.5em minus 0.4em Curran Associates, Inc., 2017, pp. 4765--4774.",
+          "numbers": [
+            {
+              "value": "30",
+              "context": "Lee, ``A unified approach to interpreting model predictions,'' in Advances in Neural Information Processing Systems 30, I."
+            },
+            {
+              "value": "1",
+              "context": "1em plus 0.5em minus 0.4em Curran Associates, Inc., 2017, pp."
+            },
+            {
+              "value": "0.5",
+              "context": "1em plus 0.5em minus 0.4em Curran Associates, Inc., 2017, pp."
+            },
+            {
+              "value": "0.4",
+              "context": "1em plus 0.5em minus 0.4em Curran Associates, Inc., 2017, pp."
+            },
+            {
+              "value": "2017",
+              "context": "1em plus 0.5em minus 0.4em Curran Associates, Inc., 2017, pp."
+            },
+            {
+              "value": "4765",
+              "context": "4765--4774."
+            },
+            {
+              "value": "-4774",
+              "context": "4765--4774."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p055",
+          "text": "HuBERT W.-N. Hsu, B. Bolte, Y.-H. H. Tsai, K. Lakhotia, R. Salakhutdinov, and A. Mohamed, ``Hubert: Self-supervised speech representation learning by masked prediction of hidden units,'' IEEE/ACM Transactions on Audio, Speech, and Language Processing, vol. 29, pp. 3451--3460, 2021.",
+          "numbers": [
+            {
+              "value": "29",
+              "context": "29, pp."
+            },
+            {
+              "value": "3451",
+              "context": "3451--3460, 2021."
+            },
+            {
+              "value": "-3460",
+              "context": "3451--3460, 2021."
+            },
+            {
+              "value": "2021",
+              "context": "3451--3460, 2021."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p056",
+          "text": "WavLM S. Chen, C. Wang, Z. Chen, Y. Wu, S. Liu, Z. Chen, J. Li, N. Kanda, T. Yoshioka, X. Xiao, J. Wu, L. Zhou, S. Ren, Y. Qian, Y. Qian, J. Wu, M. Zeng, X. Yu, and F. Wei, ``Wavlm: Large-scale self-supervised pre-training for full stack speech processing,'' IEEE Journal of Selected Topics in Signal Processing, vol. 16, no. 6, p. 1505–1518, Oct. 2022.",
+          "numbers": [
+            {
+              "value": "16",
+              "context": "16, no."
+            },
+            {
+              "value": "6",
+              "context": "6, p."
+            },
+            {
+              "value": "1505",
+              "context": "1505–1518, Oct."
+            },
+            {
+              "value": "1518",
+              "context": "1505–1518, Oct."
+            },
+            {
+              "value": "2022",
+              "context": "2022."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p057",
+          "text": "Mori2019 Y. Mori and M. D. Pell, ``The look of (un)confidence: Visual markers for inferring speaker confidence in speech,'' Frontiers in Communication, vol. 4, Nov. 2019.",
+          "numbers": [
+            {
+              "value": "019",
+              "context": "Mori2019 Y."
+            },
+            {
+              "value": "4",
+              "context": "4, Nov."
+            },
+            {
+              "value": "2019",
+              "context": "2019."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s034",
+      "level": "section",
+      "title": "Biography Section",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s034_p001",
+          "text": "-1.2cm IEEEbiographynophoto Adam Wynn is a PhD student in the Department of Computer Science at Durham University. He is interested in AI in education, automatic feedback, adaptive learning and educational technology. IEEEbiographynophoto",
+          "numbers": [
+            {
+              "value": "-1.2",
+              "context": "-1.2cm IEEEbiographynophoto Adam Wynn is a PhD student in the Department of Computer Science at Durham University."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s034_p002",
+          "text": "IEEEbiographynophoto Jingyun Wang is an assistant professor in the Department of Computer Science at Durham University. Her research focuses on harnessing the power of AI and HCI to drive innovation in the fields of education and digital health. IEEEbiographynophoto",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s019",
+    "s020",
+    "s021",
+    "s022",
+    "s023",
+    "s024",
+    "s025",
+    "s026"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 34,
+    "result_section_count": 8,
+    "paragraph_count": 148,
+    "table_count": 7,
+    "equation_count": 1,
+    "number_mention_count": 448
+  }
+}

@@ -1,0 +1,2554 @@
+{
+  "paper_id": "2211.02483v1",
+  "metadata": {
+    "arxiv_id": "2211.02483v1",
+    "title": "Continuous Prompt Tuning Based Textual Entailment Model for E-commerce Entity Typing",
+    "authors": [
+      "Yibo Wang",
+      "Congying Xia",
+      "Guan Wang",
+      "Philip Yu"
+    ],
+    "published": "2022-11-04T14:20:40Z",
+    "updated": "2022-11-04T14:20:40Z",
+    "summary": "The explosion of e-commerce has caused the need for processing and analysis of product titles, like entity typing in product titles. However, the rapid activity in e-commerce has led to the rapid emergence of new entities, which is difficult to be solved by general entity typing. Besides, product titles in e-commerce have very different language styles from text data in general domain. In order to handle new entities in product titles and address the special language styles problem of product titles in e-commerce domain, we propose our textual entailment model with continuous prompt tuning based hypotheses and fusion embeddings for e-commerce entity typing. First, we reformulate the entity typing task into a textual entailment problem to handle new entities that are not present during training. Second, we design a model to automatically generate textual entailment hypotheses using a continuous prompt tuning method, which can generate better textual entailment hypotheses without manual design. Third, we utilize the fusion embeddings of BERT embedding and CharacterBERT embedding with a two-layer MLP classifier to solve the problem that the language styles of product titles in e-commerce are different from that of general domain. To analyze the effect of each contribution, we compare the performance of entity typing and textual entailment model, and conduct ablation studies on continuous prompt tuning and fusion embeddings. We also evaluate the impact of different prompt template initialization for the continuous prompt tuning. We show our proposed model improves the average F1 score by around 2% compared to the baseline BERT entity typing model.",
+    "categories": [
+      "cs.CL"
+    ],
+    "primary_category": "cs.CL",
+    "pdf_url": "https://arxiv.org/pdf/2211.02483v1",
+    "abs_url": "https://arxiv.org/abs/2211.02483v1",
+    "source_url": "https://arxiv.org/e-print/2211.02483",
+    "matched_query": "cat:cs.CL AND all:\"F1\" AND all:\"ablation study\"",
+    "candidate_score": 7,
+    "matched_keywords": [
+      "ablation",
+      "f1",
+      "percentage_pattern"
+    ]
+  },
+  "source_archive": "paper_collection/source/2211.02483v1.tar.gz",
+  "main_tex": "conference_101719.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Nowadays, the boom of e-commerce has led to an increasing preference for online shopping. E-commerce platforms offer a wide variety of products. In order to better manage products and provide services to customers, such as classifying products and recommending products to customers, e-commerce platforms need to understand entities in the product titles, such as brand names (Apple, Nike, etc.), product names (iPhone, shoes, etc.) and other features (colors, sizes, etc.). This task is usually formulated as entity typing, which is to classify the entity types given the entity and context. For example, a product title `NAGANO Set of 2 Chairs' in Table [ref:tab:example data] has `NAGANO' as a brand name and `Chairs' as a product name. Thus the entity typing task is to classify `NAGANO' and `Chairs' into `brand name', `product name' or `feature' based on the entire product title.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "For example, a product title `NAGANO Set of 2 Chairs' in Table [ref:tab:example data] has `NAGANO' as a brand name and `Chairs' as a product name."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "Traditional approaches treat entity typing as a text classification problem with a pre-defined label set. However, new brands, products and features are emerging all the time on e-commerce platforms. For example, `iPhone 13 Pro Max' was released in September 2021 so the entity name `iPhone 13 Pro Max' will not appear in product titles before September 2021. Previous entity typing methods lack the flexibility to welcome new entities and require a large amount of training data to obtain decent performance.",
+          "numbers": [
+            {
+              "value": "13",
+              "context": "For example, `iPhone 13 Pro Max' was released in September 2021 so the entity name `iPhone 13 Pro Max' will not appear in product titles before September 2021."
+            },
+            {
+              "value": "2021",
+              "context": "For example, `iPhone 13 Pro Max' was released in September 2021 so the entity name `iPhone 13 Pro Max' will not appear in product titles before September 2021."
+            },
+            {
+              "value": "13",
+              "context": "For example, `iPhone 13 Pro Max' was released in September 2021 so the entity name `iPhone 13 Pro Max' will not appear in product titles before September 2021."
+            },
+            {
+              "value": "2021",
+              "context": "For example, `iPhone 13 Pro Max' was released in September 2021 so the entity name `iPhone 13 Pro Max' will not appear in product titles before September 2021."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "Thus, in this paper we propose a novel approach to formulate entity typing as a textual entailment problem. This textual entailment formulation gives our model the ability to easily adapt to new entities . A textual entailment model is to determine whether two text fragments have a relationship in a sense that one fragment implies the other, that is, whether the two text fragments are entailment or not . In our work, we formulate the textual entailment model by using the product title as one fragment of text and hypotheses with unfilled slots for entities to be classified as the other fragment of text. So the textual entailment task is to determine whether the product title and the hypotheses with entities to be classified are entailment or not. For example, when the product title is `Nike Mens Sportswear Aimoji Hoodie', the entity to be classified is `Hoodie' and entity labels are directly used as hypotheses, the textual entailment model input will be `Nike Mens Sportswear Aimoji Hoodie [SEP] Hoodie is a brand name/ product/ feature', where `is a brand name/ product/ feature' is the hypotheses.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "Designing the hypotheses is the most essential thing in the textual entailment task . Normally people will manually design multiple templates for experiments, and then choose the templates with best experimental performance. Previous works usually convert labels or dictionary explanations into hypotheses with human-designed templates as shown in Table [ref:tab:example hypotheses]. However, the model performance cannot be guaranteed to be satisfactory using human designed hypotheses. Not to mention that it requires a lot of human effort and domain knowledge to design and test these templates. Therefore, we propose a special continuous prompt tuning method on BERT to automatically find the best hypotheses for textual entailment models. Prompt tuning is the process of creating prompt templates (hypotheses in our case) that result in the most effective performance on the downstream tasks, and continuous prompt tuning is to directly create prompt templates in the embedding space rather than creating prompt templates that human can understand . To the best of our knowledge, our work is the first to utilize continuous prompt tuning to design textual entailment hypotheses for entity typing.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "Besides, product title data has its own language styles which are different from text data in general domain. Most product titles are not complete sentences, but phrases or a bunch of keywords which summarize and describe products. For example, `Trendy Apple Sports iWatch Band' is a phrase and `Zebra Sarasa Retractable Gel Pen | Blue | Medium 0.7 mm' is a set of keywords. Also, many special abbreviations like `Pcs' in `INGCO 142 Pcs combination tools set', self-made words like `Fashern' in `Fashern snake skin print rebecca set' and translated words like `GaGaZui' in `GaGaZui Green Bean Sweet Spicy Flavor 33g * 30 bags 990g' are in product titles. In order to adjust to these e-commerce domain special language styles, we utilize fusion embeddings of BERT and CharacterBERT , which is a character-level language model that includes a Character-CNN module to represent entire words by deliberating their characters rather than using predefined word-piece vocabularies from general domain as in BERT . By using fusion embeddings of BERT embedding and CharacterBERT embedding, the special language styles of product titles and the tokens that do not appear in the predefined word-piece vocabularies can be handled better.",
+          "numbers": [
+            {
+              "value": "0.7",
+              "context": "For example, `Trendy Apple Sports iWatch Band' is a phrase and `Zebra Sarasa Retractable Gel Pen | Blue | Medium 0.7 mm' is a set of keywords."
+            },
+            {
+              "value": "142",
+              "context": "Also, many special abbreviations like `Pcs' in `INGCO 142 Pcs combination tools set', self-made words like `Fashern' in `Fashern snake skin print rebecca set' and translated words like `GaGaZui' in `GaGaZui Green Bean Sweet Spicy Flavor 33g * 30 bags 990g' are in product titles."
+            },
+            {
+              "value": "33",
+              "context": "Also, many special abbreviations like `Pcs' in `INGCO 142 Pcs combination tools set', self-made words like `Fashern' in `Fashern snake skin print rebecca set' and translated words like `GaGaZui' in `GaGaZui Green Bean Sweet Spicy Flavor 33g * 30 bags 990g' are in product titles."
+            },
+            {
+              "value": "30",
+              "context": "Also, many special abbreviations like `Pcs' in `INGCO 142 Pcs combination tools set', self-made words like `Fashern' in `Fashern snake skin print rebecca set' and translated words like `GaGaZui' in `GaGaZui Green Bean Sweet Spicy Flavor 33g * 30 bags 990g' are in product titles."
+            },
+            {
+              "value": "990",
+              "context": "Also, many special abbreviations like `Pcs' in `INGCO 142 Pcs combination tools set', self-made words like `Fashern' in `Fashern snake skin print rebecca set' and translated words like `GaGaZui' in `GaGaZui Green Bean Sweet Spicy Flavor 33g * 30 bags 990g' are in product titles."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p006",
+          "text": "In this paper, we propose Continuous Prompt Tuning based Textual Entailment Model (CTM) to handle new entities in product titles, automatically generate optimized textual entailment hypotheses and address the special language styles problem of e-commerce domain. Our primary contributions include:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p007",
+          "text": "Formulating entity typing in product titles into a novel textual entailment problem and building the textual entailment model hypotheses using continuous prompt tuning methods: The textual entailment formulation provides model with the ability to handle new entities that are not present in training set. Building a continuous prompt tuning model for BERT and characterBERT: The continuous prompt tuning model saves human effort to design textual entailment hypotheses and is able to automatically build better hypotheses. Utilizing the fusion embeddings of BERT embedding and CharacterBERT embedding: The fusion embeddings of BERT embedding and CharacterBERT embedding allow our proposed CTM model to handle the special language styles of e-commerce product titles.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p008",
+          "text": "The paper is structured as follows: in Section [ref:sec:2] we introduce recent works on applications of textual entailment model, different types of prompt tuning methods and character-level language models; in Section [ref:sec:3] we describe our proposed CTM model in detail; in Section [ref:sec:4] we illustrate our dataset and experimental details and analyze the experimental results; in Section [ref:sec:5] we summarize the contents of our paper.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "The paper is structured as follows: in Section [ref:sec:2] we introduce recent works on applications of textual entailment model, different types of prompt tuning methods and character-level language models; in Section [ref:sec:3] we describe our proposed CTM model in detail; in Section [ref:sec:4] we illustrate our dataset and experimental details and analyze the experimental results; in Section [ref:sec:5] we summarize the contents of our paper."
+            },
+            {
+              "value": "3",
+              "context": "The paper is structured as follows: in Section [ref:sec:2] we introduce recent works on applications of textual entailment model, different types of prompt tuning methods and character-level language models; in Section [ref:sec:3] we describe our proposed CTM model in detail; in Section [ref:sec:4] we illustrate our dataset and experimental details and analyze the experimental results; in Section [ref:sec:5] we summarize the contents of our paper."
+            },
+            {
+              "value": "4",
+              "context": "The paper is structured as follows: in Section [ref:sec:2] we introduce recent works on applications of textual entailment model, different types of prompt tuning methods and character-level language models; in Section [ref:sec:3] we describe our proposed CTM model in detail; in Section [ref:sec:4] we illustrate our dataset and experimental details and analyze the experimental results; in Section [ref:sec:5] we summarize the contents of our paper."
+            },
+            {
+              "value": "5",
+              "context": "The paper is structured as follows: in Section [ref:sec:2] we introduce recent works on applications of textual entailment model, different types of prompt tuning methods and character-level language models; in Section [ref:sec:3] we describe our proposed CTM model in detail; in Section [ref:sec:4] we illustrate our dataset and experimental details and analyze the experimental results; in Section [ref:sec:5] we summarize the contents of our paper."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p009",
+          "text": "Our codes are available at https://github.com/YiboWANG214/CTM GitHub link .",
+          "numbers": [
+            {
+              "value": "14",
+              "context": "Our codes are available at https://github.com/YiboWANG214/CTM GitHub link ."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s001_t001",
+          "caption": "Sample data.",
+          "label": "tab:example data",
+          "raw_latex": "\\begin{table}\n\\caption{Sample data.}\n\\centering\n\n\\begin{tabular}{l}\n\\hline \nProduct Titles$^{\\mathrm{a}}$ \\\\\n\\hline\n\\textit{NAGANO} Set of 2 \\textbf{Chairs} \\\\\n\\hline\n\\textit{Maison Louis Marie} \\textbf{Perfume Oil Discovery Set} \\\\\n\\hline\n\\textit{Hugo Boss} (Dark Blue for Men 2.5 Oz) \\textbf{EDT}\\\\\n\\hline\n(100\\% Cotton) Unpaper \\textbf{Towels} - \\textit{Cheeks Ahoy}\\\\\n\\hline\n\\multicolumn{1}{l}{$^{\\mathrm{a}}$Italics indicates brand; Bold indicates product; Bracket indicates feature.}\n\\end{tabular}\n\\label{tab:example data}\n\\end{table}",
+          "table_text": "caption: Sample data.\nProduct Titles ^ a\nNAGANO Set of 2 Chairs\nMaison Louis Marie Perfume Oil Discovery Set\nHugo Boss (Dark Blue for Men 2.5 Oz) EDT\n(100\\% Cotton) Unpaper Towels - Cheeks Ahoy\n1 l ^ a Italics indicates brand; Bold indicates product; Bracket indicates feature.",
+          "rows": [
+            [
+              "Product Titles ^ a"
+            ],
+            [
+              "NAGANO Set of 2 Chairs"
+            ],
+            [
+              "Maison Louis Marie Perfume Oil Discovery Set"
+            ],
+            [
+              "Hugo Boss (Dark Blue for Men 2.5 Oz) EDT"
+            ],
+            [
+              "(100\\% Cotton) Unpaper Towels - Cheeks Ahoy"
+            ],
+            [
+              "1 l ^ a Italics indicates brand; Bold indicates product; Bracket indicates feature."
+            ]
+          ],
+          "numbers": [
+            "2",
+            "2.5",
+            "100",
+            "1"
+          ]
+        },
+        {
+          "table_id": "s001_t002",
+          "caption": "Examples of human designed hypotheses for our textual entailment models.",
+          "label": "tab:example hypotheses",
+          "raw_latex": "\\begin{table*}[h]\n\\caption{Examples of human designed hypotheses for our textual entailment models.}\n\\centering\n\\begin{tabular}{lll}\n\\hline \nLabels & \\makecell[l]{Example Hypotheses \\\\Using Label Names} & \\makecell[l]{Example Hypotheses Using\\\\ Label Dictionary Explanations}\\\\\n\n\\hline\nBrand & `entity' is a brand name & \\makecell[l]{`entity' is a band name, which is a type of things\\\\ manufactured by a particular company under a\\\\ particular name}\\\\\nProduct & `entity' is a product & \\makecell[l]{`entity' is a product, which is an article or substance\\\\ that is manufactured or refined for sale} \\\\\nFeature & `entity' is a feature & \\makecell[l]{`entity' is a feature, which is a distinctive attribute \\\\or aspect of something}\\\\ \n\\hline\n\\end{tabular}\n\\label{tab:example hypotheses}\n\\end{table*}",
+          "table_text": "caption: Examples of human designed hypotheses for our textual entailment models.\nLabels | Example Hypotheses\nUsing Label Names | Example Hypotheses Using\nLabel Dictionary Explanations\nBrand | `entity' is a brand name | `entity' is a band name, which is a type of things\nmanufactured by a particular company under a\nparticular name\nProduct | `entity' is a product | `entity' is a product, which is an article or substance\nthat is manufactured or refined for sale\nFeature | `entity' is a feature | `entity' is a feature, which is a distinctive attribute\nor aspect of something",
+          "rows": [
+            [
+              "Labels",
+              "Example Hypotheses"
+            ],
+            [
+              "Using Label Names",
+              "Example Hypotheses Using"
+            ],
+            [
+              "Label Dictionary Explanations"
+            ],
+            [
+              "Brand",
+              "`entity' is a brand name",
+              "`entity' is a band name, which is a type of things"
+            ],
+            [
+              "manufactured by a particular company under a"
+            ],
+            [
+              "particular name"
+            ],
+            [
+              "Product",
+              "`entity' is a product",
+              "`entity' is a product, which is an article or substance"
+            ],
+            [
+              "that is manufactured or refined for sale"
+            ],
+            [
+              "Feature",
+              "`entity' is a feature",
+              "`entity' is a feature, which is a distinctive attribute"
+            ],
+            [
+              "or aspect of something"
+            ]
+          ],
+          "numbers": []
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Related Work",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "sec:2 Textual entailment problem is a frequently studied task, and both prompt learning and character-level language models are very popular in recent years.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "sec:2 Textual entailment problem is a frequently studied task, and both prompt learning and character-level language models are very popular in recent years."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p002",
+          "text": "Textual entailment model was first proposed as a natural language processing task by in 2005. Recently, lots of work has been studied for converting a classification task into a textual entailment problem. For example, converts a relation classification task into a textual entailment problem, where the hypotheses are relation descriptions. treats the zero shot text classification task as a textual entailment problem, so that their model can achieve knowledge from other entailment datasets. frames the fine-grained classification of socio-political events into a textual entailment problem, whose task is that given a text and a event class, the model should decide whether the text describes the event of the given class. The textual entailment problem has great potential because the changes and design of hypotheses can bring about many model modifications and improvements. In our work, we convert an entity typing task into a textual entailment problem to deal with new entities that are not present in training data and better exploit contextual information and textual entailment hypotheses.",
+          "numbers": [
+            {
+              "value": "2005",
+              "context": "Textual entailment model was first proposed as a natural language processing task by in 2005."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p003",
+          "text": "Since the publication and popularity of GPT-3 , prompt learning has been payed great attention to. As mentioned in , prompt tuning is the phase of creating effective prompt templates for downstream tasks, which is one of the most important phases of prompt learning. Prompt tuning can be classified into hand-crafted prompt tuning and automated prompt tuning. Many famous work has exploited hand-crafted prompt tuning, like GPT-3 , T5 , LAMA , CTRL , etc. Manually designed prompt templates do not require computational resources and work well in many cases. However, exploring optimal prompt templates via hand-crafted prompt tuning is hard and requires time and domain knowledge. Thus, automated prompt tuning is proposed to solve these problems. Automated prompt tuning can be further classified into discrete prompt tuning and continuous prompt tuning. Discrete prompt tuning is to automatically design prompt templates in discrete space that are natural languages human can understand. For example, AutoPrompt and AdvTrigger are methods based on a gradient-guided search to automatically create discrete prompt templates; proposes mining-based and paraphrasing-based methods to automatically generate discrete prompt templates. Continuous prompt tuning (also known as soft-prompt tuning) is to create prompt templates in embedding space. For example, WARP is a method based on adversarial reprogramming to learn task-specific word embeddings and create continuous prompt templates; prefix-tuning builds continuous prompts by tuning a small continuous task-specific vector and keeping language model parameters frozen; soft-prompt tuning is a simplification of prefix-tuning which directly tunes the embeddings of the prepended tokens. There are many other excellent prompt tuning works, such as and so on. Prompt learning has an effect comparable to or even better than fine-tuning on large language models such as GPT-3 and T5 and smaller language models like . The success of prompt learning inspires us to apply the idea of continuous prompt tuning to design textual entailment hypotheses for entity typing task. It should be noted that most of the previous research on prompt learning investigate for zero-shot/few-shot experiments, while only a few studies focus on generating templates using prompt tuning for other tasks. CONAN uses continuous patterns for textual entailment model by using a set of fresh tokens to separate the two text fragments in textual entailment models. In CONAN, the fresh tokens are randomly initialized without any further training or tuning, while in our work our hypotheses are tuned to optimal. applies prompt learning to entity typing, but they use a more typical prompt learning pipeline, which includes label words construction and prompt templates design. In , they use confidence scores of all the label words to construct the final score of the particular entity type in mask language modeling.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "Since the publication and popularity of GPT-3 , prompt learning has been payed great attention to."
+            },
+            {
+              "value": "3",
+              "context": "Many famous work has exploited hand-crafted prompt tuning, like GPT-3 , T5 , LAMA , CTRL , etc."
+            },
+            {
+              "value": "3",
+              "context": "Prompt learning has an effect comparable to or even better than fine-tuning on large language models such as GPT-3 and T5 and smaller language models like ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p004",
+          "text": "In our work, we first use continuous prompt tuning to design optimal textual entailment hypotheses. After obtaining the optimized textual entailment hypotheses, we apply these hypotheses to a textual entailment model, which is reformulated from entity typing task, using a fine-tuning paradigm.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p005",
+          "text": "Many character-level language models based on different methods have been proposed to tackle the problem caused by subword-level models. introduces a hierarchical RNN based character-level language model. proposes a model to apply a CNN and a highway network over characters, whose output is sent to a LSTM lanaguage model. CharacterBERT utilizes a Character-CNN module to represent tokens by their characters; CharBERT uses context string embeddings and a heterogeneous interaction module to obtain character representations; CharFormer use a soft gradient-based subword tokenization module to learn subword representation from characters. Canine is a neural encoder that operates directly on character sequences without subword tokenization or vocabulary. We utilize the fusion embedding of BERT embedding and CharacterBERT embedding to address the special language styles of e-commerce product titles.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "section",
+      "title": "Methods",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "sec:3 In this work, we reformulate the entity typing task in product titles into a textual entailment problem. To save human effort and improve model performance, we utilize continuous prompt tuning to automatically create optimized hypotheses for the textual entailment model. Additionally, we fuse embeddings of BERT embedding and characterBERT embedding to acclimate to special language styles of product titles.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "sec:3 In this work, we reformulate the entity typing task in product titles into a textual entailment problem."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "In this section, we first give a problem formulation of the entity typing task and the textual entailment task ([ref:subsec:1]), followed by details of our model architecture, including textual entailment model ([ref:subsec:2]), continuous prompt tuning ([ref:subsec:3]) and fusion embedding ([ref:subsec:4]). The model architecture is shown in Fig. [ref:fig:1].",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "In this section, we first give a problem formulation of the entity typing task and the textual entailment task ([ref:subsec:1]), followed by details of our model architecture, including textual entailment model ([ref:subsec:2]), continuous prompt tuning ([ref:subsec:3]) and fusion embedding ([ref:subsec:4])."
+            },
+            {
+              "value": "2",
+              "context": "In this section, we first give a problem formulation of the entity typing task and the textual entailment task ([ref:subsec:1]), followed by details of our model architecture, including textual entailment model ([ref:subsec:2]), continuous prompt tuning ([ref:subsec:3]) and fusion embedding ([ref:subsec:4])."
+            },
+            {
+              "value": "3",
+              "context": "In this section, we first give a problem formulation of the entity typing task and the textual entailment task ([ref:subsec:1]), followed by details of our model architecture, including textual entailment model ([ref:subsec:2]), continuous prompt tuning ([ref:subsec:3]) and fusion embedding ([ref:subsec:4])."
+            },
+            {
+              "value": "4",
+              "context": "In this section, we first give a problem formulation of the entity typing task and the textual entailment task ([ref:subsec:1]), followed by details of our model architecture, including textual entailment model ([ref:subsec:2]), continuous prompt tuning ([ref:subsec:3]) and fusion embedding ([ref:subsec:4])."
+            },
+            {
+              "value": "1",
+              "context": "[ref:fig:1]."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Problem Formulation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "subsec:1 Given a product title x and an entity e which is a substring of x , the original entity typing task is to classify the entity e into an entity type y \\ `brand', `product', `feature' \\ for each input product title x . For example, in the product title 'Nike Mens Sportswear Aimoji Hoodie', the entity 'Hoodie' should be classified as product rather than brand name or features.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "subsec:1 Given a product title x and an entity e which is a substring of x , the original entity typing task is to classify the entity e into an entity type y \\ `brand', `product', `feature' \\ for each input product title x ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "In order to format the entity typing task into a textual entailment problem, we concatenate the product title x , the entity e and the hypothesis h for different classes together and send them into the textual entailment model.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p003",
+          "text": "The new input to the textual entailment model is formulated as follows:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p004",
+          "text": "H is the hypotheses set with one hypothesis for each class. The objective of the textual entailment model is to predict whether the two text fragments of the concatenated new input is entailment or not, which is to classify the new input x_ new into a binary class y_ new \\ `entailment', `non-entailment' \\ .",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s004_e001",
+          "raw_latex": "\\begin{equation}\n\n    x_{new} = [CLS], x, [SEP], e, h, \\label{eq:model_input}\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Textual Entailment model",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "subsec:2 In order to train a textual entailment model, we need to construct positive/negative entailment pairs. For the positive pairs, we concatenate the sentence-entity pair and the hypothesis from its ground truth label as the positive entailment example.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "subsec:2 In order to train a textual entailment model, we need to construct positive/negative entailment pairs."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "For negative pairs, we randomly select one hypothesis from negative labels to construct `non-entailment' example.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p003",
+          "text": "For example, `Nike Mens Sportswear Aimoji Hoodie [SEP] Hoodie is a product’ is an entailment example, while `Nike Mens Sportswear Aimoji Hoodie [SEP] Hoodie is a brand name’ and `Nike Mens Sportswear Aimoji Hoodie [SEP] Hoodie is a feature’ are non-entailment examples.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p004",
+          "text": "During training, we train the textual entailment model with the cross entropy loss on the constructed positive and negative entailment pairs. For the inference, we concatenate each test example with hypothesis from different classes and we choose the class with the highest probability as the predicted entity type.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Continuous Prompt Tuning",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "subsec:3 Inspired by soft prompt tuning ,",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "subsec:3 Inspired by soft prompt tuning ,"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "we design a novel continuous prompt tuning method to obtain optimized hypotheses for the textual entailment task.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p003",
+          "text": "Given a product title with n tokens x=\\ x_1, , x_n\\ and the corresponding entity with m tokens e = \\ e_1, , e_m\\ , the embedding matrix X_e = [X;E] R ^ (n+m) d is obtained by the language model, where X R ^ n d is the embedding matrix of the product title x , E R ^ m d is the embedding matrix of the entity e and d is the dimension of the embedding space. The continuous prompt template (hypothesis) h is represented as H R ^ p d , where p is the length of the prompt tokens. Then the embedding matrix X_e and the prompt matrix H are concatenated as [X_e; H] R ^ (n+m+p) d to be the input embedding of the language model. The prompt tuning phase is then modeled as a masked language modeling. During the fine-tuning of the masked language modeling, the parameters of the language model are frozen, and the only tunable parameters are the embedding matrix H of the hypothesis. For each class, the optimized embedding matrix H_ new R ^ p d of one hypothesis is generated by using all training data in this class. Later these embedding matrices will be used as the optimized hypotheses in the textual entailment model.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Given a product title with n tokens x=\\ x_1, , x_n\\ and the corresponding entity with m tokens e = \\ e_1, , e_m\\ , the embedding matrix X_e = [X;E] R ^ (n+m) d is obtained by the language model, where X R ^ n d is the embedding matrix of the product title x , E R ^ m d is the embedding matrix of the entity e and d is the dimension of the embedding space."
+            },
+            {
+              "value": "1",
+              "context": "Given a product title with n tokens x=\\ x_1, , x_n\\ and the corresponding entity with m tokens e = \\ e_1, , e_m\\ , the embedding matrix X_e = [X;E] R ^ (n+m) d is obtained by the language model, where X R ^ n d is the embedding matrix of the product title x , E R ^ m d is the embedding matrix of the entity e and d is the dimension of the embedding space."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p004",
+          "text": "The initialization of the hypotheses is critical to the continuous prompt tuning and the textual entailment model performance. We use different lengths and different types of the hypotheses initialization. The first type of hypotheses is directly using class labels to formulate the initialized hypotheses. The length of the hypotheses is 3 and the hypotheses are `is a brand/ is a product/ is a feature'. The second type of hypotheses is converted from dictionary explanations of the class labels. The length of the hypotheses is 14 and the initialized hypotheses are `is a brand, which is a type of things manufactured by a particular company/ is a product, which is an article or substance manufactured or refined for sale/ is a feature, which is a distinctive attribute or a special aspect of something'. Different initialization of the hypotheses leads to different model performance.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "The length of the hypotheses is 3 and the hypotheses are `is a brand/ is a product/ is a feature'."
+            },
+            {
+              "value": "14",
+              "context": "The length of the hypotheses is 14 and the initialized hypotheses are `is a brand, which is a type of things manufactured by a particular company/ is a product, which is an article or substance manufactured or refined for sale/ is a feature, which is a distinctive attribute or a special aspect of something'."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Fusion Embeddings",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "subsec:4 For CharacterBERT, each token is converted into a sequence of characters and then represented as a 50-dimension input tensor. This 50-dimension input tensor can be considered similar to input id in BERT framework. Then a Character-CNN module will be used to project the 50-dimension input tensor into a 768-dimension CharacterBERT embedding representation which is selected to be dimensionally aligned with BERT.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "subsec:4 For CharacterBERT, each token is converted into a sequence of characters and then represented as a 50-dimension input tensor."
+            },
+            {
+              "value": "50",
+              "context": "subsec:4 For CharacterBERT, each token is converted into a sequence of characters and then represented as a 50-dimension input tensor."
+            },
+            {
+              "value": "50",
+              "context": "This 50-dimension input tensor can be considered similar to input id in BERT framework."
+            },
+            {
+              "value": "50",
+              "context": "Then a Character-CNN module will be used to project the 50-dimension input tensor into a 768-dimension CharacterBERT embedding representation which is selected to be dimensionally aligned with BERT."
+            },
+            {
+              "value": "768",
+              "context": "Then a Character-CNN module will be used to project the 50-dimension input tensor into a 768-dimension CharacterBERT embedding representation which is selected to be dimensionally aligned with BERT."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "Although BERT and CharacterBERT use different ways to process input, they can handle the same input in their own way and obtain output of the same dimension. Thus, the optimized hypothesis using BERT embedding H_ new_ BERT and the optimized hypothesis using CharacterBERT embedding H_ new_ CharacterBERT for each class can be obtained by applying continuous prompt tuning separately on BERT model and CharacterBERT model. Then H_ new_ BERT should be concatenated to the BERT embedding of the product title and the entity, and the concatenated new BERT embedding should be fed into the BERT model for a better contextual embedding. Similarly, H_ new_ CharacterBERT should be concatenated to the CharacterBERT embedding of the product title and the entity, and the concatenated new CharacterBERT embedding should be fed into the CharacterBERT model.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "After obtaining the better contextual BERT embedding and CharacterBERT embedding, we use different fusion methods to obtain the fusion embedding of BERT embedding and CharacterBERT embedding. The same embedding dimension of CharacterBERT and BERT allows diverse fusion methods to be tried. We tried two simple but effective fusion methods: 1). concatenating `[CLS]' BERT embedding ( V_ BERT ) and weighted `[CLS]' CharacterBERT embedding ( V_ CharacterBERT ), and 2). adding `[CLS]' BERT embedding ( V_ BERT ) to weighed `[CLS]' CharacterBERT embedding ( V_ CharacterBERT ). We use `[CLS]' embedding because `[CLS]' embedding is considered to accommodate sentence information.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We tried two simple but effective fusion methods: 1)."
+            },
+            {
+              "value": "2",
+              "context": "concatenating `[CLS]' BERT embedding ( V_ BERT ) and weighted `[CLS]' CharacterBERT embedding ( V_ CharacterBERT ), and 2)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p004",
+          "text": "For the first fusion method, the fusion embedding for one sample is",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p005",
+          "text": "where V_ BERT is `[CLS]' BERT embedding, V_ CharacterBERT is `[CLS]' CharacterBERT embedding and is a tunable weight parameter. The fusion embedding shape for a batch is [batch size, 2*hidden\\_size]. For the second method, the fusion embedding for one sample is",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "The fusion embedding shape for a batch is [batch size, 2*hidden\\_size]."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p006",
+          "text": "The fusion embedding shape for a batch is [batch size, hidden\\_size]. The fusion embeddings of input are then fed into two-layer MLPs for textual entailment classification.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p007",
+          "text": "In summary, as in Fig. [ref:fig:1], the input of STEP 1 is x_ new in ([ref:eq:model_input]), which is the new input for the textual entailment formulation and the output of STEP 1 is the optimized hypothesis using BERT embedding H_ new_ BERT and the optimized hypothesis using CharacterBERT embedding H_ new_ CharacterBERT . The input of STEP 2 is x , e , H_ new_ BERT and H_ new_ CharacterBERT , and the output of STEP 2 is the probability of the input to be entailment.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "[ref:fig:1], the input of STEP 1 is x_ new in ([ref:eq:model_input]), which is the new input for the textual entailment formulation and the output of STEP 1 is the optimized hypothesis using BERT embedding H_ new_ BERT and the optimized hypothesis using CharacterBERT embedding H_ new_ CharacterBERT ."
+            },
+            {
+              "value": "1",
+              "context": "[ref:fig:1], the input of STEP 1 is x_ new in ([ref:eq:model_input]), which is the new input for the textual entailment formulation and the output of STEP 1 is the optimized hypothesis using BERT embedding H_ new_ BERT and the optimized hypothesis using CharacterBERT embedding H_ new_ CharacterBERT ."
+            },
+            {
+              "value": "1",
+              "context": "[ref:fig:1], the input of STEP 1 is x_ new in ([ref:eq:model_input]), which is the new input for the textual entailment formulation and the output of STEP 1 is the optimized hypothesis using BERT embedding H_ new_ BERT and the optimized hypothesis using CharacterBERT embedding H_ new_ CharacterBERT ."
+            },
+            {
+              "value": "2",
+              "context": "The input of STEP 2 is x , e , H_ new_ BERT and H_ new_ CharacterBERT , and the output of STEP 2 is the probability of the input to be entailment."
+            },
+            {
+              "value": "2",
+              "context": "The input of STEP 2 is x , e , H_ new_ BERT and H_ new_ CharacterBERT , and the output of STEP 2 is the probability of the input to be entailment."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s007_t001",
+          "caption": "Hyperparameters for entity typing models.",
+          "label": "tab: hyperparameters1",
+          "raw_latex": "\\begin{table*}[h]\n\\caption{Hyperparameters for entity typing models.}\n\\centering\n\\begin{tabular}{llllllll}\n\\hline \nModel & Dataset & max\\_seq & batch\\_size & learning\\_rate & epoch & $\\alpha$\\\\\n\\hline\nEntity Typing & test & 64 & 32 & 5e-6 & 7 & -\\\\\nEntity Typing & novel entity & 64 & 32 & 5e-6 & 10 & -\\\\\n\\hline\n\\end{tabular}\n\\label{tab: hyperparameters1}\n\\end{table*}",
+          "table_text": "caption: Hyperparameters for entity typing models.\nModel | Dataset | max\\_seq | batch\\_size | learning\\_rate | epoch\nEntity Typing | test | 64 | 32 | 5e-6 | 7 | -\nEntity Typing | novel entity | 64 | 32 | 5e-6 | 10 | -",
+          "rows": [
+            [
+              "Model",
+              "Dataset",
+              "max\\_seq",
+              "batch\\_size",
+              "learning\\_rate",
+              "epoch"
+            ],
+            [
+              "Entity Typing",
+              "test",
+              "64",
+              "32",
+              "5e-6",
+              "7",
+              "-"
+            ],
+            [
+              "Entity Typing",
+              "novel entity",
+              "64",
+              "32",
+              "5e-6",
+              "10",
+              "-"
+            ]
+          ],
+          "numbers": [
+            "64",
+            "32",
+            "5",
+            "6",
+            "7",
+            "64",
+            "32",
+            "5",
+            "6",
+            "10"
+          ]
+        },
+        {
+          "table_id": "s007_t002",
+          "caption": "Hyperparameters for models using labels as hypotheses or prompt initialization.",
+          "label": "tab: hyperparameters2",
+          "raw_latex": "\\begin{table*}\n\\caption{Hyperparameters for models using labels as hypotheses or prompt initialization.}\n\\centering\n\\begin{tabular}{llllllll}\n\\hline \nModel & Dataset & max\\_seq & batch\\_size & learning\\_rate & epoch & $\\alpha$\\\\\n\\hline\nTextual Entailment & test & 64 & 16 & 5e-6 & 6 & -\\\\\nTextual Entailment & novel entity & 64 & 16 & 3e-6 & 7 & -\\\\\n\\hline\nCTM (add) & test & 64 & 64 & 1e-5 & 4 & 1.0072\\\\\n\\ (w/o) prompt tuning & test & 64 & 16 & 1e-5 & 10 & 1.0099\\\\\nCTM (concate) & test & 32 & 32 & 1e-5 & 7 & 10068\\\\\n\\ (w/o) prompt tuning & test & 64 & 32 & 3e-6 & 10 & 1.0044\\\\\nCTM (CharacterBERT only) & test & 64 & 16 & 8e-6 & 9 & -\\\\\nCTM (BERT only) & test &  64 & 16 & 8e-6 & 10 & -\\\\\n\\hline\n\\end{tabular}\n\\label{tab: hyperparameters2}\n\\end{table*}",
+          "table_text": "caption: Hyperparameters for models using labels as hypotheses or prompt initialization.\nModel | Dataset | max\\_seq | batch\\_size | learning\\_rate | epoch\nTextual Entailment | test | 64 | 16 | 5e-6 | 6 | -\nTextual Entailment | novel entity | 64 | 16 | 3e-6 | 7 | -\nCTM (add) | test | 64 | 64 | 1e-5 | 4 | 1.0072\n\\ (w/o) prompt tuning | test | 64 | 16 | 1e-5 | 10 | 1.0099\nCTM (concate) | test | 32 | 32 | 1e-5 | 7 | 10068\n\\ (w/o) prompt tuning | test | 64 | 32 | 3e-6 | 10 | 1.0044\nCTM (CharacterBERT only) | test | 64 | 16 | 8e-6 | 9 | -\nCTM (BERT only) | test | 64 | 16 | 8e-6 | 10 | -",
+          "rows": [
+            [
+              "Model",
+              "Dataset",
+              "max\\_seq",
+              "batch\\_size",
+              "learning\\_rate",
+              "epoch"
+            ],
+            [
+              "Textual Entailment",
+              "test",
+              "64",
+              "16",
+              "5e-6",
+              "6",
+              "-"
+            ],
+            [
+              "Textual Entailment",
+              "novel entity",
+              "64",
+              "16",
+              "3e-6",
+              "7",
+              "-"
+            ],
+            [
+              "CTM (add)",
+              "test",
+              "64",
+              "64",
+              "1e-5",
+              "4",
+              "1.0072"
+            ],
+            [
+              "\\ (w/o) prompt tuning",
+              "test",
+              "64",
+              "16",
+              "1e-5",
+              "10",
+              "1.0099"
+            ],
+            [
+              "CTM (concate)",
+              "test",
+              "32",
+              "32",
+              "1e-5",
+              "7",
+              "10068"
+            ],
+            [
+              "\\ (w/o) prompt tuning",
+              "test",
+              "64",
+              "32",
+              "3e-6",
+              "10",
+              "1.0044"
+            ],
+            [
+              "CTM (CharacterBERT only)",
+              "test",
+              "64",
+              "16",
+              "8e-6",
+              "9",
+              "-"
+            ],
+            [
+              "CTM (BERT only)",
+              "test",
+              "64",
+              "16",
+              "8e-6",
+              "10",
+              "-"
+            ]
+          ],
+          "numbers": [
+            "64",
+            "16",
+            "5",
+            "6",
+            "6",
+            "64",
+            "16",
+            "3",
+            "6",
+            "7",
+            "64",
+            "64",
+            "1",
+            "5",
+            "4",
+            "1.0072",
+            "64",
+            "16",
+            "1",
+            "5",
+            "10",
+            "1.0099",
+            "32",
+            "32",
+            "1",
+            "5",
+            "7",
+            "10068",
+            "64",
+            "32",
+            "3",
+            "6",
+            "10",
+            "1.0044",
+            "64",
+            "16",
+            "8",
+            "6",
+            "9",
+            "64",
+            "16",
+            "8",
+            "6",
+            "10"
+          ]
+        },
+        {
+          "table_id": "s007_t003",
+          "caption": "Hyperparameters for models using dictionary explanations as hypotheses or prompt initialization.",
+          "label": "tab: hyperparameters3",
+          "raw_latex": "\\begin{table*}\n\\caption{Hyperparameters for models using dictionary explanations as hypotheses or prompt initialization.}\n\\centering\n\\begin{tabular}{llllllll}\n\\hline \nModel & Dataset & max\\_seq & batch\\_size & learning\\_rate & epoch & $\\alpha$\\\\\n\\hline\nTextual Entailment & test & 64 & 16 & 3e-6 & 8 & -\\\\\nTextual Entailment & novel entity & 64 & 16 & 3e-6 & 9 & -\\\\\n\\hline\nCTM (add) & test & 64 & 4 & 1e-5 & 10 & 1.0083\\\\\n\\ (w/o) prompt tuning & test & 64 & 16 & 1e-5 & 3 & 1.0047\\\\\nCTM (concate) & test & 64 & 8 & 1e-5 & 5 & 1.0063\\\\\n\\ (w/o) prompt tuning & test & 64 & 16 & 5e-6 & 3 & 1.0039\\\\\nCTM (CharacterBERT only) & test & 32 & 16 & 5e-6 & 6 & -\\\\\nCTM (BERT only) & test & 64 & 16 & 8e-6 & 10 & -\\\\\n\\hline\n\\end{tabular}\n\\label{tab: hyperparameters3}\n\\end{table*}",
+          "table_text": "caption: Hyperparameters for models using dictionary explanations as hypotheses or prompt initialization.\nModel | Dataset | max\\_seq | batch\\_size | learning\\_rate | epoch\nTextual Entailment | test | 64 | 16 | 3e-6 | 8 | -\nTextual Entailment | novel entity | 64 | 16 | 3e-6 | 9 | -\nCTM (add) | test | 64 | 4 | 1e-5 | 10 | 1.0083\n\\ (w/o) prompt tuning | test | 64 | 16 | 1e-5 | 3 | 1.0047\nCTM (concate) | test | 64 | 8 | 1e-5 | 5 | 1.0063\n\\ (w/o) prompt tuning | test | 64 | 16 | 5e-6 | 3 | 1.0039\nCTM (CharacterBERT only) | test | 32 | 16 | 5e-6 | 6 | -\nCTM (BERT only) | test | 64 | 16 | 8e-6 | 10 | -",
+          "rows": [
+            [
+              "Model",
+              "Dataset",
+              "max\\_seq",
+              "batch\\_size",
+              "learning\\_rate",
+              "epoch"
+            ],
+            [
+              "Textual Entailment",
+              "test",
+              "64",
+              "16",
+              "3e-6",
+              "8",
+              "-"
+            ],
+            [
+              "Textual Entailment",
+              "novel entity",
+              "64",
+              "16",
+              "3e-6",
+              "9",
+              "-"
+            ],
+            [
+              "CTM (add)",
+              "test",
+              "64",
+              "4",
+              "1e-5",
+              "10",
+              "1.0083"
+            ],
+            [
+              "\\ (w/o) prompt tuning",
+              "test",
+              "64",
+              "16",
+              "1e-5",
+              "3",
+              "1.0047"
+            ],
+            [
+              "CTM (concate)",
+              "test",
+              "64",
+              "8",
+              "1e-5",
+              "5",
+              "1.0063"
+            ],
+            [
+              "\\ (w/o) prompt tuning",
+              "test",
+              "64",
+              "16",
+              "5e-6",
+              "3",
+              "1.0039"
+            ],
+            [
+              "CTM (CharacterBERT only)",
+              "test",
+              "32",
+              "16",
+              "5e-6",
+              "6",
+              "-"
+            ],
+            [
+              "CTM (BERT only)",
+              "test",
+              "64",
+              "16",
+              "8e-6",
+              "10",
+              "-"
+            ]
+          ],
+          "numbers": [
+            "64",
+            "16",
+            "3",
+            "6",
+            "8",
+            "64",
+            "16",
+            "3",
+            "6",
+            "9",
+            "64",
+            "4",
+            "1",
+            "5",
+            "10",
+            "1.0083",
+            "64",
+            "16",
+            "1",
+            "5",
+            "3",
+            "1.0047",
+            "64",
+            "8",
+            "1",
+            "5",
+            "5",
+            "1.0063",
+            "64",
+            "16",
+            "5",
+            "6",
+            "3",
+            "1.0039",
+            "32",
+            "16",
+            "5",
+            "6",
+            "6",
+            "64",
+            "16",
+            "8",
+            "6",
+            "10"
+          ]
+        }
+      ],
+      "equations": [
+        {
+          "equation_id": "s007_e001",
+          "raw_latex": "\\begin{equation}\n    [V_{BERT}\\quad \\alpha * V_{CharacterBERT}],\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s007_e002",
+          "raw_latex": "\\begin{equation}\n    V_{BERT} + \\alpha * V_{CharacterBERT}.\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s008",
+      "level": "section",
+      "title": "Experiments and Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "sec:4 In this section, we compare the performance of our proposed CTM model and the baseline models on a product title dataset. Then we compare model performance of entity typing and textual entailment model on test set and novel entity set and conduct a series of ablation studies to investigate the effect of each contribution. Through the experiments and performance comparison, we aim to answer the following research questions regarding our proposed continuous prompt tuning based textual entailment model:",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "sec:4 In this section, we compare the performance of our proposed CTM model and the baseline models on a product title dataset."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "RQ1. Does the textual entailment formulation have better ability to handle new entities compared with the original entity typing task? RQ2. Does the different hypotheses selection affect the performance of the textual entailment model? RQ3. Does the hypotheses obtained by prompt tuning work better than hand-crafted hypotheses? Do different initialized hypotheses for prompt tuning have different effect on model performance? RQ4. Does using the fusion embedding work better than using BERT embedding alone or using CharacterBERT embedding alone?",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsection",
+      "title": "Dataset",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "sec:4.1 The raw data is provided by Huski.ai https://huski.ai . We randomly select 10,000 English product titles from the raw data, and hire three workers to label each token in product titles as one of the brand name, product/ product name, feature or others. We then filter the data by following steps: 1) reformulate data into a `entity type, entity, product title' format for each annotator; 2) preserve samples that at least two annotators agree with and discard other samples; 3) manually double check whether the annotations of the preserved samples conform to common sense and discard clearly mislabeled data. After filtering, the training set has 2324 samples in total with 797 `brand', 700 `product' and 827 `feature', and the test set has 1317 samples in total with 360 `brand', 437 `product' and 520 `feature'. We also create a novel entity set, which is filtered from the test set, only with new entities that are not present in training set. The novel entity set has 572 samples in total with 267 `brand', 135 `product' and 170 `feature'. This novel entity set is used to compare the ability to handle new entities between the entity typing task and the textual entailment formulation. Sample data is shown in Table [ref:tab:example data].",
+          "numbers": [
+            {
+              "value": "4.1",
+              "context": "sec:4.1 The raw data is provided by Huski.ai https://huski.ai ."
+            },
+            {
+              "value": "10,000",
+              "context": "We randomly select 10,000 English product titles from the raw data, and hire three workers to label each token in product titles as one of the brand name, product/ product name, feature or others."
+            },
+            {
+              "value": "1",
+              "context": "We then filter the data by following steps: 1) reformulate data into a `entity type, entity, product title' format for each annotator; 2) preserve samples that at least two annotators agree with and discard other samples; 3) manually double check whether the annotations of the preserved samples conform to common sense and discard clearly mislabeled data."
+            },
+            {
+              "value": "2",
+              "context": "We then filter the data by following steps: 1) reformulate data into a `entity type, entity, product title' format for each annotator; 2) preserve samples that at least two annotators agree with and discard other samples; 3) manually double check whether the annotations of the preserved samples conform to common sense and discard clearly mislabeled data."
+            },
+            {
+              "value": "3",
+              "context": "We then filter the data by following steps: 1) reformulate data into a `entity type, entity, product title' format for each annotator; 2) preserve samples that at least two annotators agree with and discard other samples; 3) manually double check whether the annotations of the preserved samples conform to common sense and discard clearly mislabeled data."
+            },
+            {
+              "value": "2324",
+              "context": "After filtering, the training set has 2324 samples in total with 797 `brand', 700 `product' and 827 `feature', and the test set has 1317 samples in total with 360 `brand', 437 `product' and 520 `feature'."
+            },
+            {
+              "value": "797",
+              "context": "After filtering, the training set has 2324 samples in total with 797 `brand', 700 `product' and 827 `feature', and the test set has 1317 samples in total with 360 `brand', 437 `product' and 520 `feature'."
+            },
+            {
+              "value": "700",
+              "context": "After filtering, the training set has 2324 samples in total with 797 `brand', 700 `product' and 827 `feature', and the test set has 1317 samples in total with 360 `brand', 437 `product' and 520 `feature'."
+            },
+            {
+              "value": "827",
+              "context": "After filtering, the training set has 2324 samples in total with 797 `brand', 700 `product' and 827 `feature', and the test set has 1317 samples in total with 360 `brand', 437 `product' and 520 `feature'."
+            },
+            {
+              "value": "1317",
+              "context": "After filtering, the training set has 2324 samples in total with 797 `brand', 700 `product' and 827 `feature', and the test set has 1317 samples in total with 360 `brand', 437 `product' and 520 `feature'."
+            },
+            {
+              "value": "360",
+              "context": "After filtering, the training set has 2324 samples in total with 797 `brand', 700 `product' and 827 `feature', and the test set has 1317 samples in total with 360 `brand', 437 `product' and 520 `feature'."
+            },
+            {
+              "value": "437",
+              "context": "After filtering, the training set has 2324 samples in total with 797 `brand', 700 `product' and 827 `feature', and the test set has 1317 samples in total with 360 `brand', 437 `product' and 520 `feature'."
+            },
+            {
+              "value": "520",
+              "context": "After filtering, the training set has 2324 samples in total with 797 `brand', 700 `product' and 827 `feature', and the test set has 1317 samples in total with 360 `brand', 437 `product' and 520 `feature'."
+            },
+            {
+              "value": "572",
+              "context": "The novel entity set has 572 samples in total with 267 `brand', 135 `product' and 170 `feature'."
+            },
+            {
+              "value": "267",
+              "context": "The novel entity set has 572 samples in total with 267 `brand', 135 `product' and 170 `feature'."
+            },
+            {
+              "value": "135",
+              "context": "The novel entity set has 572 samples in total with 267 `brand', 135 `product' and 170 `feature'."
+            },
+            {
+              "value": "170",
+              "context": "The novel entity set has 572 samples in total with 267 `brand', 135 `product' and 170 `feature'."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Experimental Setup",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "sec:4.2 All the experiments are conducted on one Tesla P100 GPU. The models are based on BERT or CharacterBERT, whose hidden\\_size is 768.",
+          "numbers": [
+            {
+              "value": "4.2",
+              "context": "sec:4.2 All the experiments are conducted on one Tesla P100 GPU."
+            },
+            {
+              "value": "00",
+              "context": "sec:4.2 All the experiments are conducted on one Tesla P100 GPU."
+            },
+            {
+              "value": "768",
+              "context": "The models are based on BERT or CharacterBERT, whose hidden\\_size is 768."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "We use two-layer MLPs for classification, with ReLU activation functions and the size of each hidden layer being 100 and 50. For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 . Hyperparameters for all the models are reported in Table [ref:tab: hyperparameters1], Table [ref:tab: hyperparameters2] and Table [ref:tab: hyperparameters3].",
+          "numbers": [
+            {
+              "value": "100",
+              "context": "We use two-layer MLPs for classification, with ReLU activation functions and the size of each hidden layer being 100 and 50."
+            },
+            {
+              "value": "50",
+              "context": "We use two-layer MLPs for classification, with ReLU activation functions and the size of each hidden layer being 100 and 50."
+            },
+            {
+              "value": "1.0072",
+              "context": "For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 ."
+            },
+            {
+              "value": "64",
+              "context": "For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 ."
+            },
+            {
+              "value": "64",
+              "context": "For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 ."
+            },
+            {
+              "value": "1",
+              "context": "For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 ."
+            },
+            {
+              "value": "5",
+              "context": "For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 ."
+            },
+            {
+              "value": "4",
+              "context": "For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 ."
+            },
+            {
+              "value": "1.0068",
+              "context": "For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 ."
+            },
+            {
+              "value": "32",
+              "context": "For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 ."
+            },
+            {
+              "value": "32",
+              "context": "For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 ."
+            },
+            {
+              "value": "1",
+              "context": "For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 ."
+            },
+            {
+              "value": "5",
+              "context": "For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 ."
+            },
+            {
+              "value": "7",
+              "context": "For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 ."
+            },
+            {
+              "value": "1.0083",
+              "context": "For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 ."
+            },
+            {
+              "value": "64",
+              "context": "For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 ."
+            },
+            {
+              "value": "4",
+              "context": "For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 ."
+            },
+            {
+              "value": "1",
+              "context": "For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 ."
+            },
+            {
+              "value": "5",
+              "context": "For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 ."
+            },
+            {
+              "value": "10",
+              "context": "For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 ."
+            },
+            {
+              "value": "1.0063",
+              "context": "For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 ."
+            },
+            {
+              "value": "64",
+              "context": "For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 ."
+            },
+            {
+              "value": "8",
+              "context": "For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 ."
+            },
+            {
+              "value": "1",
+              "context": "For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 ."
+            },
+            {
+              "value": "5",
+              "context": "For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 ."
+            },
+            {
+              "value": "5",
+              "context": "For our proposed CTM model, when prompt initialization is converted from class labels and using addition for fusion embeddings, = 1.0072 , max\\_seq=64 , batch\\_size=64 , learning\\_rate=1e-5 , epoch=4 ; when prompt initialization is converted from class labels and using concatenation for fusion embeddings, = 1.0068 , max\\_seq=32 , batch\\_size=32 , learning\\_rate=1e-5 , epoch=7 ; when prompt initialization is converted from dictionary explanations and using addition for fusion embeddings, = 1.0083 , max\\_seq=64 , batch\\_size=4 , learning\\_rate=1e-5 , epoch=10 ; when prompt initialization is converted from dictionary explanations and using concatenation for fusion embeddings, = 1.0063 , max\\_seq=64 , batch\\_size=8 , learning\\_rate=1e-5 , epoch=5 ."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s010_t001",
+          "caption": "F1 score comparison between our proposed CTM models and the baseline model.",
+          "label": "tab:general",
+          "raw_latex": "\\begin{table*}\n\\caption{F1 score comparison between our proposed CTM models and the baseline model.}\n\\centering\n\\begin{tabular}{llllll}\n\\hline \nHypotheses / Initialization & Model & Brand & Product & Feature & Average \\\\\n\\hline \n- & Entity Typing & 0.8602 & 0.8391 & 0.8754 & 0.8595\\\\\n\\hline\n\\multirow{2}*{Class Labels} & CTM (add) & \\textbf{0.8809} & 0.8555 & 0.8931 & 0.8770 \\\\\n~ & CTM (concate) & 0.8776 & 0.8587 & 0.8871 & 0.8747\\\\\n\\hline\n\\multirow{2}*{Dictionary Explanations} & CTM (add) & 0.8760 & 0.8636 & 0.8906 & \\textbf{0.8778}\\\\\n~ & CTM (concate) & 0.8679 & \\textbf{0.8666} & \\textbf{0.8946} & \\textbf{0.8778} \\\\\n\\hline\n\\end{tabular}\n\\label{tab:general}\n\\end{table*}",
+          "table_text": "caption: F1 score comparison between our proposed CTM models and the baseline model.\nHypotheses / Initialization | Model | Brand | Product | Feature | Average\n- | Entity Typing | 0.8602 | 0.8391 | 0.8754 | 0.8595\n2 * Class Labels | CTM (add) | 0.8809 | 0.8555 | 0.8931 | 0.8770\nCTM (concate) | 0.8776 | 0.8587 | 0.8871 | 0.8747\n2 * Dictionary Explanations | CTM (add) | 0.8760 | 0.8636 | 0.8906 | 0.8778\nCTM (concate) | 0.8679 | 0.8666 | 0.8946 | 0.8778",
+          "rows": [
+            [
+              "Hypotheses / Initialization",
+              "Model",
+              "Brand",
+              "Product",
+              "Feature",
+              "Average"
+            ],
+            [
+              "-",
+              "Entity Typing",
+              "0.8602",
+              "0.8391",
+              "0.8754",
+              "0.8595"
+            ],
+            [
+              "2 * Class Labels",
+              "CTM (add)",
+              "0.8809",
+              "0.8555",
+              "0.8931",
+              "0.8770"
+            ],
+            [
+              "CTM (concate)",
+              "0.8776",
+              "0.8587",
+              "0.8871",
+              "0.8747"
+            ],
+            [
+              "2 * Dictionary Explanations",
+              "CTM (add)",
+              "0.8760",
+              "0.8636",
+              "0.8906",
+              "0.8778"
+            ],
+            [
+              "CTM (concate)",
+              "0.8679",
+              "0.8666",
+              "0.8946",
+              "0.8778"
+            ]
+          ],
+          "numbers": [
+            "0.8602",
+            "0.8391",
+            "0.8754",
+            "0.8595",
+            "2",
+            "0.8809",
+            "0.8555",
+            "0.8931",
+            "0.8770",
+            "0.8776",
+            "0.8587",
+            "0.8871",
+            "0.8747",
+            "2",
+            "0.8760",
+            "0.8636",
+            "0.8906",
+            "0.8778",
+            "0.8679",
+            "0.8666",
+            "0.8946",
+            "0.8778"
+          ]
+        },
+        {
+          "table_id": "s010_t002",
+          "caption": "Class F1 scores and Average F1 scores for entity typing and textual entailment model with labels / dictionary explanations as hypotheses on test set and novel entity set.",
+          "label": "tab:experimental results entailment",
+          "raw_latex": "\\begin{table*}\n\\caption{Class F1 scores and Average F1 scores for entity typing and textual entailment model with labels / dictionary explanations as hypotheses on test set and novel entity set.}\n\\centering\n\\begin{tabular}{llllll}\n\\hline \nDataset & Model & Brand & Product & Feature & Average \\\\\n\\hline\n\\multirow{3}*{Test Set} & Entity Typing & 0.8602 & 0.8391 & \\textbf{0.8754} & 0.8595\\\\\n~ & Textual Entailment (label) & 0.8568 & 0.8395 & 0.8605 & 0.8572\\\\\n~ & Textual Entailment (dictionary) & \\textbf{0.8776} & \\textbf{0.8451} & 0.8727 & \\textbf{0.8648}\\\\\n\\hline\n\\multirow{3}*{\\makecell[c]{Novel Entity Set}} & Entity Typing & 0.8925 & 0.7860 & 0.8632 & 0.8601 \\\\\n~ & Textual Entailment (label) & 0.9094 & 0.7833 & 0.8693 & 0.8689\\\\\n~ & Textual Entailment (dictionary) & \\textbf{0.9139} & \\textbf{0.7985} & \\textbf{0.8772} & \\textbf{0.8759}\\\\\n\\hline\n\\end{tabular}\n\\label{tab:experimental results entailment}\n\\end{table*}",
+          "table_text": "caption: Class F1 scores and Average F1 scores for entity typing and textual entailment model with labels / dictionary explanations as hypotheses on test set and novel entity set.\nDataset | Model | Brand | Product | Feature | Average\n3 * Test Set | Entity Typing | 0.8602 | 0.8391 | 0.8754 | 0.8595\nTextual Entailment (label) | 0.8568 | 0.8395 | 0.8605 | 0.8572\nTextual Entailment (dictionary) | 0.8776 | 0.8451 | 0.8727 | 0.8648\n3 * Novel Entity Set | Entity Typing | 0.8925 | 0.7860 | 0.8632 | 0.8601\nTextual Entailment (label) | 0.9094 | 0.7833 | 0.8693 | 0.8689\nTextual Entailment (dictionary) | 0.9139 | 0.7985 | 0.8772 | 0.8759",
+          "rows": [
+            [
+              "Dataset",
+              "Model",
+              "Brand",
+              "Product",
+              "Feature",
+              "Average"
+            ],
+            [
+              "3 * Test Set",
+              "Entity Typing",
+              "0.8602",
+              "0.8391",
+              "0.8754",
+              "0.8595"
+            ],
+            [
+              "Textual Entailment (label)",
+              "0.8568",
+              "0.8395",
+              "0.8605",
+              "0.8572"
+            ],
+            [
+              "Textual Entailment (dictionary)",
+              "0.8776",
+              "0.8451",
+              "0.8727",
+              "0.8648"
+            ],
+            [
+              "3 * Novel Entity Set",
+              "Entity Typing",
+              "0.8925",
+              "0.7860",
+              "0.8632",
+              "0.8601"
+            ],
+            [
+              "Textual Entailment (label)",
+              "0.9094",
+              "0.7833",
+              "0.8693",
+              "0.8689"
+            ],
+            [
+              "Textual Entailment (dictionary)",
+              "0.9139",
+              "0.7985",
+              "0.8772",
+              "0.8759"
+            ]
+          ],
+          "numbers": [
+            "3",
+            "0.8602",
+            "0.8391",
+            "0.8754",
+            "0.8595",
+            "0.8568",
+            "0.8395",
+            "0.8605",
+            "0.8572",
+            "0.8776",
+            "0.8451",
+            "0.8727",
+            "0.8648",
+            "3",
+            "0.8925",
+            "0.7860",
+            "0.8632",
+            "0.8601",
+            "0.9094",
+            "0.7833",
+            "0.8693",
+            "0.8689",
+            "0.9139",
+            "0.7985",
+            "0.8772",
+            "0.8759"
+          ]
+        },
+        {
+          "table_id": "s010_t003",
+          "caption": "Class F1 scores and Average F1 scores for CTM and CTM without prompt tuning to evaluate the contribution of prompt tuning. All the results are evaluated on the test set.",
+          "label": "tab:experimental results",
+          "raw_latex": "\\begin{table*}\n\\caption{Class F1 scores and Average F1 scores for CTM and CTM without prompt tuning to evaluate the contribution of prompt tuning. All the results are evaluated on the test set.}\n\\centering\n\\begin{tabular}{llllll}\n\\hline \nHypotheses / Initialization & Model & Brand & Product & Feature & Average \\\\\n\\hline\n\\multirow{4}*{Class Labels} & CTM (add) & \\textbf{0.8809} & 0.8555 & \\textbf{0.8931} & \\textbf{0.8770} \\\\\n~ & \\ (w/o) prompt tuning & 0.8808 & \\textbf{0.8575} & 0.8836 & 0.8740\\\\\n\n~ & CTM (concate) & 0.8776 & \\textbf{0.8587} & \\textbf{0.8871} & \\textbf{0.8747}\\\\\n~ & \\ (w/o) prompt tuning & \\textbf{0.8862} & 0.8532 & 0.8749 & 0.8709\\\\\n\\hline\n\\multirow{4}*{Dictionary Explanations} & CTM (add) & \\textbf{0.8760} & \\textbf{0.8636} & \\textbf{0.8906} & \\textbf{0.8778}\\\\\n~ & \\ (w/o) prompt tuning & 0.8717 & 0.8523 & 0.8787 & 0.8679\\\\\n\n~ & CTM (concate) & \\textbf{0.8679} & \\textbf{0.8666} & \\textbf{0.8946} & \\textbf{0.8778} \\\\\n~ & \\ (w/o) prompt tuning & 0.8668 & 0.8477 & 0.8784 & 0.8648\\\\\n\\hline\n\\end{tabular}\n\\label{tab:experimental results}\n\\end{table*}",
+          "table_text": "caption: Class F1 scores and Average F1 scores for CTM and CTM without prompt tuning to evaluate the contribution of prompt tuning. All the results are evaluated on the test set.\nHypotheses / Initialization | Model | Brand | Product | Feature | Average\n4 * Class Labels | CTM (add) | 0.8809 | 0.8555 | 0.8931 | 0.8770\n\\ (w/o) prompt tuning | 0.8808 | 0.8575 | 0.8836 | 0.8740\nCTM (concate) | 0.8776 | 0.8587 | 0.8871 | 0.8747\n\\ (w/o) prompt tuning | 0.8862 | 0.8532 | 0.8749 | 0.8709\n4 * Dictionary Explanations | CTM (add) | 0.8760 | 0.8636 | 0.8906 | 0.8778\n\\ (w/o) prompt tuning | 0.8717 | 0.8523 | 0.8787 | 0.8679\nCTM (concate) | 0.8679 | 0.8666 | 0.8946 | 0.8778\n\\ (w/o) prompt tuning | 0.8668 | 0.8477 | 0.8784 | 0.8648",
+          "rows": [
+            [
+              "Hypotheses / Initialization",
+              "Model",
+              "Brand",
+              "Product",
+              "Feature",
+              "Average"
+            ],
+            [
+              "4 * Class Labels",
+              "CTM (add)",
+              "0.8809",
+              "0.8555",
+              "0.8931",
+              "0.8770"
+            ],
+            [
+              "\\ (w/o) prompt tuning",
+              "0.8808",
+              "0.8575",
+              "0.8836",
+              "0.8740"
+            ],
+            [
+              "CTM (concate)",
+              "0.8776",
+              "0.8587",
+              "0.8871",
+              "0.8747"
+            ],
+            [
+              "\\ (w/o) prompt tuning",
+              "0.8862",
+              "0.8532",
+              "0.8749",
+              "0.8709"
+            ],
+            [
+              "4 * Dictionary Explanations",
+              "CTM (add)",
+              "0.8760",
+              "0.8636",
+              "0.8906",
+              "0.8778"
+            ],
+            [
+              "\\ (w/o) prompt tuning",
+              "0.8717",
+              "0.8523",
+              "0.8787",
+              "0.8679"
+            ],
+            [
+              "CTM (concate)",
+              "0.8679",
+              "0.8666",
+              "0.8946",
+              "0.8778"
+            ],
+            [
+              "\\ (w/o) prompt tuning",
+              "0.8668",
+              "0.8477",
+              "0.8784",
+              "0.8648"
+            ]
+          ],
+          "numbers": [
+            "4",
+            "0.8809",
+            "0.8555",
+            "0.8931",
+            "0.8770",
+            "0.8808",
+            "0.8575",
+            "0.8836",
+            "0.8740",
+            "0.8776",
+            "0.8587",
+            "0.8871",
+            "0.8747",
+            "0.8862",
+            "0.8532",
+            "0.8749",
+            "0.8709",
+            "4",
+            "0.8760",
+            "0.8636",
+            "0.8906",
+            "0.8778",
+            "0.8717",
+            "0.8523",
+            "0.8787",
+            "0.8679",
+            "0.8679",
+            "0.8666",
+            "0.8946",
+            "0.8778",
+            "0.8668",
+            "0.8477",
+            "0.8784",
+            "0.8648"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Experimental Results and Analysis",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "sec:4.3 Table [ref:tab:general] exhibits the F1 score performance comparison between our proposed CTM models with different fusion methods and prompt initialization and the baseline entity typing model. Any version of our CTM model has better model performance compared to the entity typing model, and CTM with concatenation as fusion method and dictionary explanations as prompt initialization has the best performance in general.",
+          "numbers": [
+            {
+              "value": "4.3",
+              "context": "sec:4.3 Table [ref:tab:general] exhibits the F1 score performance comparison between our proposed CTM models with different fusion methods and prompt initialization and the baseline entity typing model."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "To analyze the contributions of different components in our proposed CTM model, we compare model performance of entity typing and textual entailment model on test set and novel entity set, and perform ablation studies on prompt tuning and fusion embedding on test set. We show class F1 scores and average F1 scores of the models in Tables [ref:tab:general], [ref:tab:experimental results entailment], [ref:tab:experimental results] and [ref:tab:experimental results fusion embedding].",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p003",
+          "text": "Entailment Formulation (RQ1, RQ2) In order to compare the ability to handle new entities between entity typing formulation and textual entailment formulation, we conduct comparative experiments between entity typing formulation and textual entailment formulation on both test set and novel entity set. Besides, we also conduct experiments on textual entailment model with different hand-crafted hypotheses to verify the different impact of different hypotheses. The regular entity typing model is used as a baseline model, and BERT is used as a backbone model for both entity typing and textual entailment model.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p004",
+          "text": "As in Table [ref:tab:experimental results entailment], on test set the average F1 score of the textual entailment reformulation with labels as hypotheses is 0.23\\% lower than the average F1 score of the general entity typing task and the average F1 score of the textual entailment model with dictionary explanations as hypotheses is 0.53\\% higher than that of the general entity typing; on the novel entity set the average F1 score of the textual entailment models with labels as hypotheses is 0.88\\% higher than the average F1 score of the general entity typing task and the average F1 score of the textual entailment model with dictionary explanations as hypotheses is 1.58\\% higher than that of the general entity typing. For test set, the difference of model performance between entity typing and textual entailment is relatively small and the average F1 score of entity typing is even slightly better than textual entailment model with labels as hypotheses. For novel entity set, the model performance improvement obtained by textual entailment formulation is more significant for hypotheses converted from both labels and dictionary explanations. For both sets, the average F1 scores of the textual entailment model with dictionary explanations as hypotheses are higher than that of the textual entailment model with labels as hypotheses.",
+          "numbers": [
+            {
+              "value": "0.23",
+              "context": "As in Table [ref:tab:experimental results entailment], on test set the average F1 score of the textual entailment reformulation with labels as hypotheses is 0.23\\% lower than the average F1 score of the general entity typing task and the average F1 score of the textual entailment model with dictionary explanations as hypotheses is 0.53\\% higher than that of the general entity typing; on the novel entity set the average F1 score of the textual entailment models with labels as hypotheses is 0.88\\% higher than the average F1 score of the general entity typing task and the average F1 score of the textual entailment model with dictionary explanations as hypotheses is 1.58\\% higher than that of the general entity typing."
+            },
+            {
+              "value": "0.53",
+              "context": "As in Table [ref:tab:experimental results entailment], on test set the average F1 score of the textual entailment reformulation with labels as hypotheses is 0.23\\% lower than the average F1 score of the general entity typing task and the average F1 score of the textual entailment model with dictionary explanations as hypotheses is 0.53\\% higher than that of the general entity typing; on the novel entity set the average F1 score of the textual entailment models with labels as hypotheses is 0.88\\% higher than the average F1 score of the general entity typing task and the average F1 score of the textual entailment model with dictionary explanations as hypotheses is 1.58\\% higher than that of the general entity typing."
+            },
+            {
+              "value": "0.88",
+              "context": "As in Table [ref:tab:experimental results entailment], on test set the average F1 score of the textual entailment reformulation with labels as hypotheses is 0.23\\% lower than the average F1 score of the general entity typing task and the average F1 score of the textual entailment model with dictionary explanations as hypotheses is 0.53\\% higher than that of the general entity typing; on the novel entity set the average F1 score of the textual entailment models with labels as hypotheses is 0.88\\% higher than the average F1 score of the general entity typing task and the average F1 score of the textual entailment model with dictionary explanations as hypotheses is 1.58\\% higher than that of the general entity typing."
+            },
+            {
+              "value": "1.58",
+              "context": "As in Table [ref:tab:experimental results entailment], on test set the average F1 score of the textual entailment reformulation with labels as hypotheses is 0.23\\% lower than the average F1 score of the general entity typing task and the average F1 score of the textual entailment model with dictionary explanations as hypotheses is 0.53\\% higher than that of the general entity typing; on the novel entity set the average F1 score of the textual entailment models with labels as hypotheses is 0.88\\% higher than the average F1 score of the general entity typing task and the average F1 score of the textual entailment model with dictionary explanations as hypotheses is 1.58\\% higher than that of the general entity typing."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p005",
+          "text": "The more obvious improvement of textual entailment model on novel entity set compared to the improvement of textual entailment model on test set shows that the textual entailment formulation provides model with the ability to better handle new entities. Beside, the format of textual entailment model provides more possibilities for model performance improvement, like the selection of hypotheses. The model performance difference between two hypotheses indicates that different textual entailment hypotheses lead to different model performance, which confirms our previous thinking that model performance cannot always be guaranteed by human-designed hypotheses and indicates the importance of the selection of hypotheses. The textual entailment formulation makes it possible to apply prompt tuning techniques to automatically create optimized hypotheses to improve model performance.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p006",
+          "text": "Tuning (RQ3) In order to evaluate the contribution of prompt tuning and find out whether the hypotheses obtained by prompt tuning work better than hand-crafted hypotheses, we compare the model performance between our proposed CTM models and the similar models without prompt tuning based hypotheses. Besides, to explore the effect of different prompt initialization for prompt tuning, the experiments are performed on hypotheses and prompt initialization converted from both labels and dictionary explanations.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p007",
+          "text": "For prompt tuning, as in Table [ref:tab:experimental results] when class labels are used for textual entailment hypotheses and prompt initialization, prompt tuning helps increase average F1 score by 0.30\\% using addition as fusion method and increase average F1 score by 0.38\\% using concatenation as fusion method; as in Table [ref:tab:experimental results] when dictionary explanations are used for textual entailment hypotheses and prompt initialization, prompt tuning helps increase average F1 score by 0.99\\% using addition as fusion method and increase average F1 score by 1.30\\% using concatenation as fusion method.",
+          "numbers": [
+            {
+              "value": "0.30",
+              "context": "For prompt tuning, as in Table [ref:tab:experimental results] when class labels are used for textual entailment hypotheses and prompt initialization, prompt tuning helps increase average F1 score by 0.30\\% using addition as fusion method and increase average F1 score by 0.38\\% using concatenation as fusion method; as in Table [ref:tab:experimental results] when dictionary explanations are used for textual entailment hypotheses and prompt initialization, prompt tuning helps increase average F1 score by 0.99\\% using addition as fusion method and increase average F1 score by 1.30\\% using concatenation as fusion method."
+            },
+            {
+              "value": "0.38",
+              "context": "For prompt tuning, as in Table [ref:tab:experimental results] when class labels are used for textual entailment hypotheses and prompt initialization, prompt tuning helps increase average F1 score by 0.30\\% using addition as fusion method and increase average F1 score by 0.38\\% using concatenation as fusion method; as in Table [ref:tab:experimental results] when dictionary explanations are used for textual entailment hypotheses and prompt initialization, prompt tuning helps increase average F1 score by 0.99\\% using addition as fusion method and increase average F1 score by 1.30\\% using concatenation as fusion method."
+            },
+            {
+              "value": "0.99",
+              "context": "For prompt tuning, as in Table [ref:tab:experimental results] when class labels are used for textual entailment hypotheses and prompt initialization, prompt tuning helps increase average F1 score by 0.30\\% using addition as fusion method and increase average F1 score by 0.38\\% using concatenation as fusion method; as in Table [ref:tab:experimental results] when dictionary explanations are used for textual entailment hypotheses and prompt initialization, prompt tuning helps increase average F1 score by 0.99\\% using addition as fusion method and increase average F1 score by 1.30\\% using concatenation as fusion method."
+            },
+            {
+              "value": "1.30",
+              "context": "For prompt tuning, as in Table [ref:tab:experimental results] when class labels are used for textual entailment hypotheses and prompt initialization, prompt tuning helps increase average F1 score by 0.30\\% using addition as fusion method and increase average F1 score by 0.38\\% using concatenation as fusion method; as in Table [ref:tab:experimental results] when dictionary explanations are used for textual entailment hypotheses and prompt initialization, prompt tuning helps increase average F1 score by 0.99\\% using addition as fusion method and increase average F1 score by 1.30\\% using concatenation as fusion method."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p008",
+          "text": "Whether using class labels or using dictionary explanations as prompt initialization, the hypotheses obtained by prompt tuning performs better than the hypotheses converted directly from class labels or dictionary explanations by human design, which implies that prompt tuning is effective for model improvement. When applying hypotheses converted from class labels, the model improvement obtained by using prompt tuning is small; when applying hypotheses converted from dictionary explanations, the model improvement achieved by using prompt tuning is greater. One possible explanation is that the dictionary explanations induce longer hypotheses, allowing more parameters to be tuned during the prompt tuning phase. A good prompt template initialization can lead to better model performance.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p009",
+          "text": "Embedding (RQ4) In order to compare the model performance between fusion embedding and BERT / CharacterBERT embedding, we conduct experiments on our proposed CTM models and the similar models using BERT embeddings or CharacterBERT embeddings alone on hypotheses and prompt initialization converted from both labels and dictionary explanations. In addition, we build the same architecture for BERT embedding and CharacterBERT embedding, which is using a two-layer MLP classifier for embedding classification, for better comparison.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p010",
+          "text": "For fusion embedding, as in Table [ref:tab:experimental results fusion embedding] when class labels are used for hypotheses and prompt initialization, fusion embedding using addition/concatenation helps improve average F1 score by 1.37\\%/1.14\\% compared to model without BERT and improve average F1 score by 1.60\\%/1.37\\% compared to model without CharacterBERT; as in Table [ref:tab:experimental results fusion embedding] when dictionary explanations are used for hypotheses and prompt initialization, fusion embedding using addition/concatenation helps improve average F1 score by 1.60\\% compared to model without BERT and improve average F1 score by 0.61\\% compared to model without CharacterBERT.",
+          "numbers": [
+            {
+              "value": "1.37",
+              "context": "For fusion embedding, as in Table [ref:tab:experimental results fusion embedding] when class labels are used for hypotheses and prompt initialization, fusion embedding using addition/concatenation helps improve average F1 score by 1.37\\%/1.14\\% compared to model without BERT and improve average F1 score by 1.60\\%/1.37\\% compared to model without CharacterBERT; as in Table [ref:tab:experimental results fusion embedding] when dictionary explanations are used for hypotheses and prompt initialization, fusion embedding using addition/concatenation helps improve average F1 score by 1.60\\% compared to model without BERT and improve average F1 score by 0.61\\% compared to model without CharacterBERT."
+            },
+            {
+              "value": "1.14",
+              "context": "For fusion embedding, as in Table [ref:tab:experimental results fusion embedding] when class labels are used for hypotheses and prompt initialization, fusion embedding using addition/concatenation helps improve average F1 score by 1.37\\%/1.14\\% compared to model without BERT and improve average F1 score by 1.60\\%/1.37\\% compared to model without CharacterBERT; as in Table [ref:tab:experimental results fusion embedding] when dictionary explanations are used for hypotheses and prompt initialization, fusion embedding using addition/concatenation helps improve average F1 score by 1.60\\% compared to model without BERT and improve average F1 score by 0.61\\% compared to model without CharacterBERT."
+            },
+            {
+              "value": "1.60",
+              "context": "For fusion embedding, as in Table [ref:tab:experimental results fusion embedding] when class labels are used for hypotheses and prompt initialization, fusion embedding using addition/concatenation helps improve average F1 score by 1.37\\%/1.14\\% compared to model without BERT and improve average F1 score by 1.60\\%/1.37\\% compared to model without CharacterBERT; as in Table [ref:tab:experimental results fusion embedding] when dictionary explanations are used for hypotheses and prompt initialization, fusion embedding using addition/concatenation helps improve average F1 score by 1.60\\% compared to model without BERT and improve average F1 score by 0.61\\% compared to model without CharacterBERT."
+            },
+            {
+              "value": "1.37",
+              "context": "For fusion embedding, as in Table [ref:tab:experimental results fusion embedding] when class labels are used for hypotheses and prompt initialization, fusion embedding using addition/concatenation helps improve average F1 score by 1.37\\%/1.14\\% compared to model without BERT and improve average F1 score by 1.60\\%/1.37\\% compared to model without CharacterBERT; as in Table [ref:tab:experimental results fusion embedding] when dictionary explanations are used for hypotheses and prompt initialization, fusion embedding using addition/concatenation helps improve average F1 score by 1.60\\% compared to model without BERT and improve average F1 score by 0.61\\% compared to model without CharacterBERT."
+            },
+            {
+              "value": "1.60",
+              "context": "For fusion embedding, as in Table [ref:tab:experimental results fusion embedding] when class labels are used for hypotheses and prompt initialization, fusion embedding using addition/concatenation helps improve average F1 score by 1.37\\%/1.14\\% compared to model without BERT and improve average F1 score by 1.60\\%/1.37\\% compared to model without CharacterBERT; as in Table [ref:tab:experimental results fusion embedding] when dictionary explanations are used for hypotheses and prompt initialization, fusion embedding using addition/concatenation helps improve average F1 score by 1.60\\% compared to model without BERT and improve average F1 score by 0.61\\% compared to model without CharacterBERT."
+            },
+            {
+              "value": "0.61",
+              "context": "For fusion embedding, as in Table [ref:tab:experimental results fusion embedding] when class labels are used for hypotheses and prompt initialization, fusion embedding using addition/concatenation helps improve average F1 score by 1.37\\%/1.14\\% compared to model without BERT and improve average F1 score by 1.60\\%/1.37\\% compared to model without CharacterBERT; as in Table [ref:tab:experimental results fusion embedding] when dictionary explanations are used for hypotheses and prompt initialization, fusion embedding using addition/concatenation helps improve average F1 score by 1.60\\% compared to model without BERT and improve average F1 score by 0.61\\% compared to model without CharacterBERT."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p011",
+          "text": "Fusion embedding works much better than BERT embedding or CharacterBERT embedding either using class labels or dictionary explanations as hypotheses and prompt initialization. This is expected because by using fusion embedding, we cover both word-piece-level information and character-level information, which makes the model more adaptable to product title language style and special e-commerce product title vocabulary.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p012",
+          "text": "The comparison between the entity typing and the textual entailment formulation on test set and novel entity set shows that the textual entailment model is more flexible to new entities that are not present in training set. And the different model performance achieved by applying different hypotheses to the textual entailment model confirms that the selection of hypotheses is essential to textual entailment model performance. Hypotheses obtained using prompt tuning work better than hand-crafted hypotheses, and the proposed models with dictionary explanations as prompt initialization work better than the proposed models with class labels as prompt initialization. Fusion embedding has positive effects on model performance compared to BERT embedding alone and CharacterBERT embedding alone. Fig. [ref:fig:label] and Fig. [ref:fig:dict] illustrate performance comparison of ablation studies, showing the F1 score improvement of CTM compared to other models using class labels and dictionary explanations respectively. The figures emphasize that our proposed CTM models with different initialization and fusion methods outperform almost all other models on test set.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s011_t001",
+          "caption": "Class F1 scores and Average F1 scores for CTM and CTM without fusion embedding to evaluate the contribution of fusion embedding. All the results are evaluated on the test set.",
+          "label": "tab:experimental results fusion embedding",
+          "raw_latex": "\\begin{table*}\n\\caption{Class F1 scores and Average F1 scores for CTM and CTM without fusion embedding to evaluate the contribution of fusion embedding. All the results are evaluated on the test set.}\n\\centering\n\\begin{tabular}{llllll}\n\\hline \nHypotheses / Initialization & Model & Brand & Product & Feature & Average \\\\\n\\hline\n\\multirow{4}*{Class Labels} & CTM (add) & \\textbf{0.8809} & 0.8555 & \\textbf{0.8931}  & \\textbf{0.8770}\\\\\n~ & CTM (concate) & 0.8776 & \\textbf{0.8587} & 0.8871 & 0.8747\\\\\n~ & CTM (CharacterBERT only) & 0.8683 & 0.8459 & 0.8751 & 0.8633\\\\\n~ & CTM (BERT only) & 0.8607 & 0.8368 & 0.8799 & 0.8610\\\\\n\\hline\n\\multirow{4}*{Dictionary Explanations} & CTM (add)  & 0.8760 & 0.8636 & 0.8906 & \\textbf{0.8778}\\\\\n~ & CTM (concate)  & 0.8679 & \\textbf{0.8666} & \\textbf{0.8946} & \\textbf{0.8778}\\\\\n~ & CTM (CharacterBERT only)& 0.8667 & 0.8389 & 0.8776 & 0.8618 \\\\\n~ & CTM (BERT only)& \\textbf{0.8850} & 0.8492 & 0.8809 & 0.8717 \\\\\n\\hline\n\\end{tabular}\n\\label{tab:experimental results fusion embedding}\n\\end{table*}",
+          "table_text": "caption: Class F1 scores and Average F1 scores for CTM and CTM without fusion embedding to evaluate the contribution of fusion embedding. All the results are evaluated on the test set.\nHypotheses / Initialization | Model | Brand | Product | Feature | Average\n4 * Class Labels | CTM (add) | 0.8809 | 0.8555 | 0.8931 | 0.8770\nCTM (concate) | 0.8776 | 0.8587 | 0.8871 | 0.8747\nCTM (CharacterBERT only) | 0.8683 | 0.8459 | 0.8751 | 0.8633\nCTM (BERT only) | 0.8607 | 0.8368 | 0.8799 | 0.8610\n4 * Dictionary Explanations | CTM (add) | 0.8760 | 0.8636 | 0.8906 | 0.8778\nCTM (concate) | 0.8679 | 0.8666 | 0.8946 | 0.8778\nCTM (CharacterBERT only) | 0.8667 | 0.8389 | 0.8776 | 0.8618\nCTM (BERT only) | 0.8850 | 0.8492 | 0.8809 | 0.8717",
+          "rows": [
+            [
+              "Hypotheses / Initialization",
+              "Model",
+              "Brand",
+              "Product",
+              "Feature",
+              "Average"
+            ],
+            [
+              "4 * Class Labels",
+              "CTM (add)",
+              "0.8809",
+              "0.8555",
+              "0.8931",
+              "0.8770"
+            ],
+            [
+              "CTM (concate)",
+              "0.8776",
+              "0.8587",
+              "0.8871",
+              "0.8747"
+            ],
+            [
+              "CTM (CharacterBERT only)",
+              "0.8683",
+              "0.8459",
+              "0.8751",
+              "0.8633"
+            ],
+            [
+              "CTM (BERT only)",
+              "0.8607",
+              "0.8368",
+              "0.8799",
+              "0.8610"
+            ],
+            [
+              "4 * Dictionary Explanations",
+              "CTM (add)",
+              "0.8760",
+              "0.8636",
+              "0.8906",
+              "0.8778"
+            ],
+            [
+              "CTM (concate)",
+              "0.8679",
+              "0.8666",
+              "0.8946",
+              "0.8778"
+            ],
+            [
+              "CTM (CharacterBERT only)",
+              "0.8667",
+              "0.8389",
+              "0.8776",
+              "0.8618"
+            ],
+            [
+              "CTM (BERT only)",
+              "0.8850",
+              "0.8492",
+              "0.8809",
+              "0.8717"
+            ]
+          ],
+          "numbers": [
+            "4",
+            "0.8809",
+            "0.8555",
+            "0.8931",
+            "0.8770",
+            "0.8776",
+            "0.8587",
+            "0.8871",
+            "0.8747",
+            "0.8683",
+            "0.8459",
+            "0.8751",
+            "0.8633",
+            "0.8607",
+            "0.8368",
+            "0.8799",
+            "0.8610",
+            "4",
+            "0.8760",
+            "0.8636",
+            "0.8906",
+            "0.8778",
+            "0.8679",
+            "0.8666",
+            "0.8946",
+            "0.8778",
+            "0.8667",
+            "0.8389",
+            "0.8776",
+            "0.8618",
+            "0.8850",
+            "0.8492",
+            "0.8809",
+            "0.8717"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "section",
+      "title": "Conclusions",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "sec:5 We reformulate an entity typing task in product titles into a novel textual entailment model and utilize the continuous prompt tuning method to automatically create entailment hypotheses. The textual entailment formulation provides model with the ability to better handle new entities that are not present in the training set. And the use of the continuous prompt tuning eliminates the trouble of manually designing hypotheses and creates better hypotheses to increase the model performance. We try different types of prompt templates to initialize the continuous prompt tuning method and analyze the different results obtained. Besides, we apply the fusion embedding of BERT embedding and CharacterBERT embedding to address the different language styles of product titles and special vocabularies in e-commerce. We also implement experiments to compare model performance between entity typing and textual entailment model, and conduct ablation studies on continuous prompt tuning and fusion embedding to analyze the effect of each contribution. The results show that the textual entailment formulation is more flexible to new entities than entity typing task and both continuous prompt tuning and fusion embedding have a positive effect to our model. In conclusion, our proposed CTM model has the ability to deal with new entities and the special language styles of product titles.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "sec:5 We reformulate an entity typing task in product titles into a novel textual entailment model and utilize the continuous prompt tuning method to automatically create entailment hypotheses."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "section",
+      "title": "Acknowledgment",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "This work is supported in part by NSF under grants III-1763325, III-1909323, III-2106758, and SaTC-1930941.",
+          "numbers": [
+            {
+              "value": "1763325",
+              "context": "This work is supported in part by NSF under grants III-1763325, III-1909323, III-2106758, and SaTC-1930941."
+            },
+            {
+              "value": "1909323",
+              "context": "This work is supported in part by NSF under grants III-1763325, III-1909323, III-2106758, and SaTC-1930941."
+            },
+            {
+              "value": "2106758",
+              "context": "This work is supported in part by NSF under grants III-1763325, III-1909323, III-2106758, and SaTC-1930941."
+            },
+            {
+              "value": "1930941",
+              "context": "This work is supported in part by NSF under grants III-1763325, III-1909323, III-2106758, and SaTC-1930941."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "Thank Huski.ai https://huski.ai for sponsorship and data support.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "thebibliography 00 b1 Yin, Wenpeng, Jamaal Hay, and Dan Roth. \"Benchmarking zero-shot text classification: Datasets, evaluation and entailment approach.\" arXiv preprint arXiv:1909.00161 (2019). b2 Korman, Daniel Z., et al. \"Defining textual entailment.\" Journal of the Association for Information Science and Technology 69.6 (2018): 763-772. b3 Liu, Pengfei, et al. \"Pre-train, prompt, and predict: A systematic survey of prompting methods in natural language processing.\" arXiv preprint arXiv:2107.13586 (2021), unpublished b4 Hicham El Boukkouri, Olivier Ferret, Thomas Lavergne, Hiroshi Noji, Pierre Zweigenbaum, and Jun’ichi Tsujii. 2020. CharacterBERT: Reconciling ELMo and BERT for Word-Level Open-Vocabulary Representations From Characters. In Proceedings of the 28th International Conference on Computational Linguistics, pages 6903–6915, Barcelona, Spain (Online). International Committee on Computational Linguistics. b5 Jacob Devlin, Ming-Wei Chang, Kenton Lee, and Kristina Toutanova. 2019. BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding. In Proceedings of the 2019 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies, Volume 1 (Long and Short Papers), pages 4171–4186, Minneapolis, Minnesota. Association for Computational Linguistics. b6 Ido Dagan, Oren Glickman, and Bernardo Magnini. 2005. The PASCAL recognising textual entailment challenge. In Proceedings of the First international conference on Machine Learning Challenges: evaluating Predictive Uncertainty Visual Object Classification, and Recognizing Textual Entailment (MLCW'05). Springer-Verlag, Berlin, Heidelberg, 177–190. https://doi.org/10.1007/11736790\\_9 b7 Abiola Obamuyide and Andreas Vlachos. 2018. Zero-shot Relation Classification as Textual Entailment. In Proceedings of the First Workshop on Fact Extraction and VERification (FEVER), pages 72–78, Brussels, Belgium. Association for Computational Linguistics. b8 Benjamin J. Radford. 2021. CASE 2021 Task 2: Zero-Shot Classification of Fine-Grained Sociopolitical Events with Transformer Models. In Proceedings of the 4th Workshop on Challenges and Applications of Automated Extraction of Socio-political Events from Text (CASE 2021), pages 203–207, Online. Association for Computational Linguistics. b9 Tom B. Brown, Benjamin Mann, Nick Ryder, Melanie Subbiah, Jared Kaplan, Prafulla Dhariwal, Arvind Neelakantan, Pranav Shyam, Girish Sastry, Amanda Askell, Sandhini Agarwal, Ariel Herbert-Voss, Gretchen Krueger, Tom Henighan, Rewon Child, Aditya Ramesh, Daniel M. Ziegler, Jeffrey Wu, Clemens Winter, Christopher Hesse, Mark Chen, Eric Sigler, Mateusz Litwin, Scott Gray, Benjamin Chess, Jack Clark, Christopher Berner, Sam McCandlish, Alec Radford, Ilya Sutskever, and Dario Amodei. 2020. Language models are few-shot learners. In Proceedings of the 34th International Conference on Neural Information Processing Systems (NIPS'20). Curran Associates Inc., Red Hook, NY, USA, Article 159, 1877–1901. b10 Colin Raffel, Noam Shazeer, Adam Roberts, Katherine Lee, Sharan Narang, Michael Matena, Yanqi Zhou, Wei Li, and Peter J. Liu. 2020. Exploring the limits of transfer learning with a unified text-to-text transformer. J. Mach. Learn. Res. 21, 1, Article 140 (January 2020), 67 pages. b11 Benjamin Heinzerling and Kentaro Inui. 2021. Language Models as Knowledge Bases: On Entity Representations, Storage Capacity, and Paraphrased Queries. In Proceedings of the 16th Conference of the European Chapter of the Association for Computational Linguistics: Main Volume, pages 1772–1791, Online. Association for Computational Linguistics. b12 Keskar, Nitish Shirish, et al. \"Ctrl: A conditional transformer language model for controllable generation.\" arXiv preprint arXiv:1909.05858 (2019), unpublished b13 Taylor Shin, Yasaman Razeghi, Robert L. Logan IV, Eric Wallace, and Sameer Singh. 2020. AutoPrompt: Eliciting Knowledge from Language Models with Automatically Generated Prompts. In Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing (EMNLP), pages 4222–4235, Online. Association for Computational Linguistics. b14 Eric Wallace, Shi Feng, Nikhil Kandpal, Matt Gardner, and Sameer Singh. 2019. Universal Adversarial Triggers for Attacking and Analyzing NLP. In Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing and the 9th International Joint Conference on Natural Language Processing (EMNLP-IJCNLP), pages 2153–2162, Hong Kong, China. Association for Computational Linguistics. b15 Zhengbao Jiang, Jun Araki, Haibo Ding, and Graham Neubig. 2021. How Can We Know When Language Models Know? On the Calibration of Language Models for Question Answering. Transactions of the Association for Computational Linguistics, 9:962–977. b16 Karen Hambardzumyan, Hrant Khachatrian, and Jonathan May. 2021. WARP: Word-level Adversarial ReProgramming. In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers), pages 4921–4933, Online. Association for Computational Linguistics. b17 Xiang Lisa Li and Percy Liang. 2021. Prefix-Tuning: Optimizing Continuous Prompts for Generation. In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers), pages 4582–4597, Online. Association for Computational Linguistics. b18 Brian Lester, Rami Al-Rfou, and Noah Constant. 2021. The Power of Scale for Parameter-Efficient Prompt Tuning. In Proceedings of the 2021 Conference on Empirical Methods in Natural Language Processing, pages 3045–3059, Online and Punta Cana, Dominican Republic. Association for Computational Linguistics. b19 Nora Kassner and Hinrich Schütze. 2020. Negated and Misprimed Probes for Pretrained Language Models: Birds Can Talk, But Cannot Fly. In Proceedings of the 58th Annual Meeting of the Association for Computational Linguistics, pages 7811–7818, Online. Association for Computational Linguistics. b20 Joe Davison, Joshua Feldman, and Alexander Rush. 2019. Commonsense Knowledge Mining from Pretrained Models. In Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing and the 9th International Joint Conference on Natural Language Processing (EMNLP-IJCNLP), pages 1173–1178, Hong Kong, China. Association for Computational Linguistics. b21 Timo Schick and Hinrich Schütze. 2021. Exploiting Cloze-Questions for Few-Shot Text Classification and Natural Language Inference. In Proceedings of the 16th Conference of the European Chapter of the Association for Computational Linguistics: Main Volume, pages 255–269, Online. Association for Computational Linguistics. b22 Patrick Lewis, Ethan Perez, Aleksandra Piktus, Fabio Petroni, Vladimir Karpukhin, Naman Goyal, Heinrich Küttler, Mike Lewis, Wen-tau Yih, Tim Rocktäschel, Sebastian Riedel, and Douwe Kiela. 2020. Retrieval-augmented generation for knowledge-intensive NLP tasks. In Proceedings of the 34th International Conference on Neural Information Processing Systems (NIPS'20). Curran Associates Inc., Red Hook, NY, USA, Article 793, 9459–9474. b23 Tianyu Gao, Adam Fisch, and Danqi Chen. 2021. Making Pre-trained Language Models Better Few-shot Learners. In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers), pages 3816–3830, Online. Association for Computational Linguistics. b24 Zexuan Zhong, Dan Friedman, and Danqi Chen. 2021. Factual Probing Is [MASK]: Learning vs. Learning to Recall. In Proceedings of the 2021 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies, pages 5017–5033, Online. Association for Computational Linguistics. b25 Maria Tsimpoukelli, Jacob L Menick, Serkan Cabi,SM Eslami, Oriol Vinyals, and Felix Hill. 2021. Multimodal few-shot learning with frozen language models. Advances in Neural Information Processing Systems, 34:200–212.",
+          "numbers": [
+            {
+              "value": "00",
+              "context": "thebibliography 00 b1 Yin, Wenpeng, Jamaal Hay, and Dan Roth."
+            },
+            {
+              "value": "1909.00161",
+              "context": "\"Benchmarking zero-shot text classification: Datasets, evaluation and entailment approach.\" arXiv preprint arXiv:1909.00161 (2019)."
+            },
+            {
+              "value": "2019",
+              "context": "\"Benchmarking zero-shot text classification: Datasets, evaluation and entailment approach.\" arXiv preprint arXiv:1909.00161 (2019)."
+            },
+            {
+              "value": "69.6",
+              "context": "\"Defining textual entailment.\" Journal of the Association for Information Science and Technology 69.6 (2018): 763-772."
+            },
+            {
+              "value": "2018",
+              "context": "\"Defining textual entailment.\" Journal of the Association for Information Science and Technology 69.6 (2018): 763-772."
+            },
+            {
+              "value": "763",
+              "context": "\"Defining textual entailment.\" Journal of the Association for Information Science and Technology 69.6 (2018): 763-772."
+            },
+            {
+              "value": "-772",
+              "context": "\"Defining textual entailment.\" Journal of the Association for Information Science and Technology 69.6 (2018): 763-772."
+            },
+            {
+              "value": "2107.13586",
+              "context": "\"Pre-train, prompt, and predict: A systematic survey of prompting methods in natural language processing.\" arXiv preprint arXiv:2107.13586 (2021), unpublished b4 Hicham El Boukkouri, Olivier Ferret, Thomas Lavergne, Hiroshi Noji, Pierre Zweigenbaum, and Jun’ichi Tsujii."
+            },
+            {
+              "value": "2021",
+              "context": "\"Pre-train, prompt, and predict: A systematic survey of prompting methods in natural language processing.\" arXiv preprint arXiv:2107.13586 (2021), unpublished b4 Hicham El Boukkouri, Olivier Ferret, Thomas Lavergne, Hiroshi Noji, Pierre Zweigenbaum, and Jun’ichi Tsujii."
+            },
+            {
+              "value": "2020",
+              "context": "2020."
+            },
+            {
+              "value": "28",
+              "context": "In Proceedings of the 28th International Conference on Computational Linguistics, pages 6903–6915, Barcelona, Spain (Online)."
+            },
+            {
+              "value": "6903",
+              "context": "In Proceedings of the 28th International Conference on Computational Linguistics, pages 6903–6915, Barcelona, Spain (Online)."
+            },
+            {
+              "value": "6915",
+              "context": "In Proceedings of the 28th International Conference on Computational Linguistics, pages 6903–6915, Barcelona, Spain (Online)."
+            },
+            {
+              "value": "2019",
+              "context": "2019."
+            },
+            {
+              "value": "2019",
+              "context": "In Proceedings of the 2019 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies, Volume 1 (Long and Short Papers), pages 4171–4186, Minneapolis, Minnesota."
+            },
+            {
+              "value": "1",
+              "context": "In Proceedings of the 2019 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies, Volume 1 (Long and Short Papers), pages 4171–4186, Minneapolis, Minnesota."
+            },
+            {
+              "value": "4171",
+              "context": "In Proceedings of the 2019 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies, Volume 1 (Long and Short Papers), pages 4171–4186, Minneapolis, Minnesota."
+            },
+            {
+              "value": "4186",
+              "context": "In Proceedings of the 2019 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies, Volume 1 (Long and Short Papers), pages 4171–4186, Minneapolis, Minnesota."
+            },
+            {
+              "value": "2005",
+              "context": "2005."
+            },
+            {
+              "value": "05",
+              "context": "In Proceedings of the First international conference on Machine Learning Challenges: evaluating Predictive Uncertainty Visual Object Classification, and Recognizing Textual Entailment (MLCW'05)."
+            },
+            {
+              "value": "177",
+              "context": "Springer-Verlag, Berlin, Heidelberg, 177–190."
+            },
+            {
+              "value": "190",
+              "context": "Springer-Verlag, Berlin, Heidelberg, 177–190."
+            },
+            {
+              "value": "10.1007",
+              "context": "https://doi.org/10.1007/11736790\\_9 b7 Abiola Obamuyide and Andreas Vlachos."
+            },
+            {
+              "value": "11736790",
+              "context": "https://doi.org/10.1007/11736790\\_9 b7 Abiola Obamuyide and Andreas Vlachos."
+            },
+            {
+              "value": "9",
+              "context": "https://doi.org/10.1007/11736790\\_9 b7 Abiola Obamuyide and Andreas Vlachos."
+            },
+            {
+              "value": "2018",
+              "context": "2018."
+            },
+            {
+              "value": "72",
+              "context": "In Proceedings of the First Workshop on Fact Extraction and VERification (FEVER), pages 72–78, Brussels, Belgium."
+            },
+            {
+              "value": "78",
+              "context": "In Proceedings of the First Workshop on Fact Extraction and VERification (FEVER), pages 72–78, Brussels, Belgium."
+            },
+            {
+              "value": "2021",
+              "context": "2021."
+            },
+            {
+              "value": "2021",
+              "context": "CASE 2021 Task 2: Zero-Shot Classification of Fine-Grained Sociopolitical Events with Transformer Models."
+            },
+            {
+              "value": "2",
+              "context": "CASE 2021 Task 2: Zero-Shot Classification of Fine-Grained Sociopolitical Events with Transformer Models."
+            },
+            {
+              "value": "4",
+              "context": "In Proceedings of the 4th Workshop on Challenges and Applications of Automated Extraction of Socio-political Events from Text (CASE 2021), pages 203–207, Online."
+            },
+            {
+              "value": "2021",
+              "context": "In Proceedings of the 4th Workshop on Challenges and Applications of Automated Extraction of Socio-political Events from Text (CASE 2021), pages 203–207, Online."
+            },
+            {
+              "value": "203",
+              "context": "In Proceedings of the 4th Workshop on Challenges and Applications of Automated Extraction of Socio-political Events from Text (CASE 2021), pages 203–207, Online."
+            },
+            {
+              "value": "207",
+              "context": "In Proceedings of the 4th Workshop on Challenges and Applications of Automated Extraction of Socio-political Events from Text (CASE 2021), pages 203–207, Online."
+            },
+            {
+              "value": "2020",
+              "context": "2020."
+            },
+            {
+              "value": "34",
+              "context": "In Proceedings of the 34th International Conference on Neural Information Processing Systems (NIPS'20)."
+            },
+            {
+              "value": "20",
+              "context": "In Proceedings of the 34th International Conference on Neural Information Processing Systems (NIPS'20)."
+            },
+            {
+              "value": "159",
+              "context": "Curran Associates Inc., Red Hook, NY, USA, Article 159, 1877–1901."
+            },
+            {
+              "value": "1877",
+              "context": "Curran Associates Inc., Red Hook, NY, USA, Article 159, 1877–1901."
+            },
+            {
+              "value": "1901",
+              "context": "Curran Associates Inc., Red Hook, NY, USA, Article 159, 1877–1901."
+            },
+            {
+              "value": "0",
+              "context": "b10 Colin Raffel, Noam Shazeer, Adam Roberts, Katherine Lee, Sharan Narang, Michael Matena, Yanqi Zhou, Wei Li, and Peter J."
+            },
+            {
+              "value": "2020",
+              "context": "2020."
+            },
+            {
+              "value": "21",
+              "context": "21, 1, Article 140 (January 2020), 67 pages."
+            },
+            {
+              "value": "1",
+              "context": "21, 1, Article 140 (January 2020), 67 pages."
+            },
+            {
+              "value": "140",
+              "context": "21, 1, Article 140 (January 2020), 67 pages."
+            },
+            {
+              "value": "2020",
+              "context": "21, 1, Article 140 (January 2020), 67 pages."
+            },
+            {
+              "value": "67",
+              "context": "21, 1, Article 140 (January 2020), 67 pages."
+            },
+            {
+              "value": "1",
+              "context": "b11 Benjamin Heinzerling and Kentaro Inui."
+            },
+            {
+              "value": "2021",
+              "context": "2021."
+            },
+            {
+              "value": "16",
+              "context": "In Proceedings of the 16th Conference of the European Chapter of the Association for Computational Linguistics: Main Volume, pages 1772–1791, Online."
+            },
+            {
+              "value": "1772",
+              "context": "In Proceedings of the 16th Conference of the European Chapter of the Association for Computational Linguistics: Main Volume, pages 1772–1791, Online."
+            },
+            {
+              "value": "1791",
+              "context": "In Proceedings of the 16th Conference of the European Chapter of the Association for Computational Linguistics: Main Volume, pages 1772–1791, Online."
+            },
+            {
+              "value": "2",
+              "context": "b12 Keskar, Nitish Shirish, et al."
+            },
+            {
+              "value": "1909.05858",
+              "context": "\"Ctrl: A conditional transformer language model for controllable generation.\" arXiv preprint arXiv:1909.05858 (2019), unpublished b13 Taylor Shin, Yasaman Razeghi, Robert L."
+            },
+            {
+              "value": "2019",
+              "context": "\"Ctrl: A conditional transformer language model for controllable generation.\" arXiv preprint arXiv:1909.05858 (2019), unpublished b13 Taylor Shin, Yasaman Razeghi, Robert L."
+            },
+            {
+              "value": "3",
+              "context": "\"Ctrl: A conditional transformer language model for controllable generation.\" arXiv preprint arXiv:1909.05858 (2019), unpublished b13 Taylor Shin, Yasaman Razeghi, Robert L."
+            },
+            {
+              "value": "2020",
+              "context": "2020."
+            },
+            {
+              "value": "2020",
+              "context": "In Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing (EMNLP), pages 4222–4235, Online."
+            },
+            {
+              "value": "4222",
+              "context": "In Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing (EMNLP), pages 4222–4235, Online."
+            },
+            {
+              "value": "4235",
+              "context": "In Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing (EMNLP), pages 4222–4235, Online."
+            },
+            {
+              "value": "4",
+              "context": "b14 Eric Wallace, Shi Feng, Nikhil Kandpal, Matt Gardner, and Sameer Singh."
+            },
+            {
+              "value": "2019",
+              "context": "2019."
+            },
+            {
+              "value": "2019",
+              "context": "In Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing and the 9th International Joint Conference on Natural Language Processing (EMNLP-IJCNLP), pages 2153–2162, Hong Kong, China."
+            },
+            {
+              "value": "9",
+              "context": "In Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing and the 9th International Joint Conference on Natural Language Processing (EMNLP-IJCNLP), pages 2153–2162, Hong Kong, China."
+            },
+            {
+              "value": "2153",
+              "context": "In Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing and the 9th International Joint Conference on Natural Language Processing (EMNLP-IJCNLP), pages 2153–2162, Hong Kong, China."
+            },
+            {
+              "value": "2162",
+              "context": "In Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing and the 9th International Joint Conference on Natural Language Processing (EMNLP-IJCNLP), pages 2153–2162, Hong Kong, China."
+            },
+            {
+              "value": "5",
+              "context": "b15 Zhengbao Jiang, Jun Araki, Haibo Ding, and Graham Neubig."
+            },
+            {
+              "value": "2021",
+              "context": "2021."
+            },
+            {
+              "value": "9",
+              "context": "Transactions of the Association for Computational Linguistics, 9:962–977."
+            },
+            {
+              "value": "962",
+              "context": "Transactions of the Association for Computational Linguistics, 9:962–977."
+            },
+            {
+              "value": "977",
+              "context": "Transactions of the Association for Computational Linguistics, 9:962–977."
+            },
+            {
+              "value": "6",
+              "context": "b16 Karen Hambardzumyan, Hrant Khachatrian, and Jonathan May."
+            },
+            {
+              "value": "2021",
+              "context": "2021."
+            },
+            {
+              "value": "59",
+              "context": "In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers), pages 4921–4933, Online."
+            },
+            {
+              "value": "11",
+              "context": "In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers), pages 4921–4933, Online."
+            },
+            {
+              "value": "1",
+              "context": "In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers), pages 4921–4933, Online."
+            },
+            {
+              "value": "4921",
+              "context": "In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers), pages 4921–4933, Online."
+            },
+            {
+              "value": "4933",
+              "context": "In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers), pages 4921–4933, Online."
+            },
+            {
+              "value": "7 X",
+              "context": "b17 Xiang Lisa Li and Percy Liang."
+            },
+            {
+              "value": "2021",
+              "context": "2021."
+            },
+            {
+              "value": "59",
+              "context": "In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers), pages 4582–4597, Online."
+            },
+            {
+              "value": "11",
+              "context": "In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers), pages 4582–4597, Online."
+            },
+            {
+              "value": "1",
+              "context": "In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers), pages 4582–4597, Online."
+            },
+            {
+              "value": "4582",
+              "context": "In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers), pages 4582–4597, Online."
+            },
+            {
+              "value": "4597",
+              "context": "In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers), pages 4582–4597, Online."
+            },
+            {
+              "value": "8",
+              "context": "b18 Brian Lester, Rami Al-Rfou, and Noah Constant."
+            },
+            {
+              "value": "2021",
+              "context": "2021."
+            },
+            {
+              "value": "2021",
+              "context": "In Proceedings of the 2021 Conference on Empirical Methods in Natural Language Processing, pages 3045–3059, Online and Punta Cana, Dominican Republic."
+            },
+            {
+              "value": "3045",
+              "context": "In Proceedings of the 2021 Conference on Empirical Methods in Natural Language Processing, pages 3045–3059, Online and Punta Cana, Dominican Republic."
+            },
+            {
+              "value": "3059",
+              "context": "In Proceedings of the 2021 Conference on Empirical Methods in Natural Language Processing, pages 3045–3059, Online and Punta Cana, Dominican Republic."
+            },
+            {
+              "value": "9",
+              "context": "b19 Nora Kassner and Hinrich Schütze."
+            },
+            {
+              "value": "2020",
+              "context": "2020."
+            },
+            {
+              "value": "58",
+              "context": "In Proceedings of the 58th Annual Meeting of the Association for Computational Linguistics, pages 7811–7818, Online."
+            },
+            {
+              "value": "7811",
+              "context": "In Proceedings of the 58th Annual Meeting of the Association for Computational Linguistics, pages 7811–7818, Online."
+            },
+            {
+              "value": "7818",
+              "context": "In Proceedings of the 58th Annual Meeting of the Association for Computational Linguistics, pages 7811–7818, Online."
+            },
+            {
+              "value": "0",
+              "context": "b20 Joe Davison, Joshua Feldman, and Alexander Rush."
+            },
+            {
+              "value": "2019",
+              "context": "2019."
+            },
+            {
+              "value": "2019",
+              "context": "In Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing and the 9th International Joint Conference on Natural Language Processing (EMNLP-IJCNLP), pages 1173–1178, Hong Kong, China."
+            },
+            {
+              "value": "9",
+              "context": "In Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing and the 9th International Joint Conference on Natural Language Processing (EMNLP-IJCNLP), pages 1173–1178, Hong Kong, China."
+            },
+            {
+              "value": "1173",
+              "context": "In Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing and the 9th International Joint Conference on Natural Language Processing (EMNLP-IJCNLP), pages 1173–1178, Hong Kong, China."
+            },
+            {
+              "value": "1178",
+              "context": "In Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing and the 9th International Joint Conference on Natural Language Processing (EMNLP-IJCNLP), pages 1173–1178, Hong Kong, China."
+            },
+            {
+              "value": "1",
+              "context": "b21 Timo Schick and Hinrich Schütze."
+            },
+            {
+              "value": "2021",
+              "context": "2021."
+            },
+            {
+              "value": "16",
+              "context": "In Proceedings of the 16th Conference of the European Chapter of the Association for Computational Linguistics: Main Volume, pages 255–269, Online."
+            },
+            {
+              "value": "255",
+              "context": "In Proceedings of the 16th Conference of the European Chapter of the Association for Computational Linguistics: Main Volume, pages 255–269, Online."
+            },
+            {
+              "value": "269",
+              "context": "In Proceedings of the 16th Conference of the European Chapter of the Association for Computational Linguistics: Main Volume, pages 255–269, Online."
+            },
+            {
+              "value": "2",
+              "context": "b22 Patrick Lewis, Ethan Perez, Aleksandra Piktus, Fabio Petroni, Vladimir Karpukhin, Naman Goyal, Heinrich Küttler, Mike Lewis, Wen-tau Yih, Tim Rocktäschel, Sebastian Riedel, and Douwe Kiela."
+            },
+            {
+              "value": "2020",
+              "context": "2020."
+            },
+            {
+              "value": "34",
+              "context": "In Proceedings of the 34th International Conference on Neural Information Processing Systems (NIPS'20)."
+            },
+            {
+              "value": "20",
+              "context": "In Proceedings of the 34th International Conference on Neural Information Processing Systems (NIPS'20)."
+            },
+            {
+              "value": "793",
+              "context": "Curran Associates Inc., Red Hook, NY, USA, Article 793, 9459–9474."
+            },
+            {
+              "value": "9459",
+              "context": "Curran Associates Inc., Red Hook, NY, USA, Article 793, 9459–9474."
+            },
+            {
+              "value": "9474",
+              "context": "Curran Associates Inc., Red Hook, NY, USA, Article 793, 9459–9474."
+            },
+            {
+              "value": "3",
+              "context": "b23 Tianyu Gao, Adam Fisch, and Danqi Chen."
+            },
+            {
+              "value": "2021",
+              "context": "2021."
+            },
+            {
+              "value": "59",
+              "context": "In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers), pages 3816–3830, Online."
+            },
+            {
+              "value": "11",
+              "context": "In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers), pages 3816–3830, Online."
+            },
+            {
+              "value": "1",
+              "context": "In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers), pages 3816–3830, Online."
+            },
+            {
+              "value": "3816",
+              "context": "In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers), pages 3816–3830, Online."
+            },
+            {
+              "value": "3830",
+              "context": "In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers), pages 3816–3830, Online."
+            },
+            {
+              "value": "4",
+              "context": "b24 Zexuan Zhong, Dan Friedman, and Danqi Chen."
+            },
+            {
+              "value": "2021",
+              "context": "2021."
+            },
+            {
+              "value": "2021",
+              "context": "In Proceedings of the 2021 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies, pages 5017–5033, Online."
+            },
+            {
+              "value": "5017",
+              "context": "In Proceedings of the 2021 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies, pages 5017–5033, Online."
+            },
+            {
+              "value": "5033",
+              "context": "In Proceedings of the 2021 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies, pages 5017–5033, Online."
+            },
+            {
+              "value": "5",
+              "context": "b25 Maria Tsimpoukelli, Jacob L Menick, Serkan Cabi,SM Eslami, Oriol Vinyals, and Felix Hill."
+            },
+            {
+              "value": "2021",
+              "context": "2021."
+            },
+            {
+              "value": "34",
+              "context": "Advances in Neural Information Processing Systems, 34:200–212."
+            },
+            {
+              "value": "200",
+              "context": "Advances in Neural Information Processing Systems, 34:200–212."
+            },
+            {
+              "value": "212",
+              "context": "Advances in Neural Information Processing Systems, 34:200–212."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p004",
+          "text": "b26 Yuan Yao, Bowen Dong, Ao Zhang, Zhengyan Zhang, Ruobing Xie, Zhiyuan Liu, Leyu Lin, Maosong Sun, and Jianyong Wang. 2022. Prompt Tuning for Discriminative Pre-trained Language Models. In Findings of the Association for Computational Linguistics: ACL 2022, pages 3468–3473, Dublin, Ireland. Association for Computational Linguistics. b27 Qi Zhu, Bing Li, Fei Mi, Xiaoyan Zhu, and Minlie Huang. 2022. Continual Prompt Tuning for Dialog State Tracking. In Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pages 1124–1137, Dublin, Ireland. Association for Computational Linguistics. b28 Kunxun Qi, Hai Wan, Jianfeng Du, and Haolan Chen. 2022. Enhancing Cross-lingual Natural Language Inference by Prompt-learning from Cross-lingual Templates. In Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pages 1910–1923, Dublin, Ireland. Association for Computational Linguistics. b29 Pride Kavumba, Ryo Takahashi, and Yusuke Oda. 2022. Are Prompt-based Models Clueless?. In Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pages 2333–2352, Dublin, Ireland. Association for Computational Linguistics.",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "b26 Yuan Yao, Bowen Dong, Ao Zhang, Zhengyan Zhang, Ruobing Xie, Zhiyuan Liu, Leyu Lin, Maosong Sun, and Jianyong Wang."
+            },
+            {
+              "value": "2022",
+              "context": "2022."
+            },
+            {
+              "value": "2022",
+              "context": "In Findings of the Association for Computational Linguistics: ACL 2022, pages 3468–3473, Dublin, Ireland."
+            },
+            {
+              "value": "3468",
+              "context": "In Findings of the Association for Computational Linguistics: ACL 2022, pages 3468–3473, Dublin, Ireland."
+            },
+            {
+              "value": "3473",
+              "context": "In Findings of the Association for Computational Linguistics: ACL 2022, pages 3468–3473, Dublin, Ireland."
+            },
+            {
+              "value": "7",
+              "context": "b27 Qi Zhu, Bing Li, Fei Mi, Xiaoyan Zhu, and Minlie Huang."
+            },
+            {
+              "value": "2022",
+              "context": "2022."
+            },
+            {
+              "value": "60",
+              "context": "In Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pages 1124–1137, Dublin, Ireland."
+            },
+            {
+              "value": "1",
+              "context": "In Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pages 1124–1137, Dublin, Ireland."
+            },
+            {
+              "value": "1124",
+              "context": "In Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pages 1124–1137, Dublin, Ireland."
+            },
+            {
+              "value": "1137",
+              "context": "In Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pages 1124–1137, Dublin, Ireland."
+            },
+            {
+              "value": "8",
+              "context": "b28 Kunxun Qi, Hai Wan, Jianfeng Du, and Haolan Chen."
+            },
+            {
+              "value": "2022",
+              "context": "2022."
+            },
+            {
+              "value": "60",
+              "context": "In Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pages 1910–1923, Dublin, Ireland."
+            },
+            {
+              "value": "1",
+              "context": "In Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pages 1910–1923, Dublin, Ireland."
+            },
+            {
+              "value": "1910",
+              "context": "In Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pages 1910–1923, Dublin, Ireland."
+            },
+            {
+              "value": "1923",
+              "context": "In Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pages 1910–1923, Dublin, Ireland."
+            },
+            {
+              "value": "9",
+              "context": "b29 Pride Kavumba, Ryo Takahashi, and Yusuke Oda."
+            },
+            {
+              "value": "2022",
+              "context": "2022."
+            },
+            {
+              "value": "60",
+              "context": "In Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pages 2333–2352, Dublin, Ireland."
+            },
+            {
+              "value": "1",
+              "context": "In Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pages 2333–2352, Dublin, Ireland."
+            },
+            {
+              "value": "2333",
+              "context": "In Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pages 2333–2352, Dublin, Ireland."
+            },
+            {
+              "value": "2352",
+              "context": "In Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pages 2333–2352, Dublin, Ireland."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p005",
+          "text": "b30 Xiao Liu, Kaixuan Ji, Yicheng Fu, Weng Tam, Zhengxiao Du, Zhilin Yang, and Jie Tang. 2022. P-Tuning: Prompt Tuning Can Be Comparable to Fine-tuning Across Scales and Tasks. In Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 2: Short Papers), pages 61–68, Dublin, Ireland. Association for Computational Linguistics. b31 Martin Schmitt, Hinrich Schuetze (Nov 08 2021). Continuous Entailment Patterns for Lexical Inference in Context, EMNLP 2021, Underline Science Inc. DOI: 10.48448/yxps-pp51. b32 Ding, Ning, et al. \"Prompt-learning for fine-grained entity typing.\" arXiv preprint arXiv:2108.10604 (2021).",
+          "numbers": [
+            {
+              "value": "0 X",
+              "context": "b30 Xiao Liu, Kaixuan Ji, Yicheng Fu, Weng Tam, Zhengxiao Du, Zhilin Yang, and Jie Tang."
+            },
+            {
+              "value": "2022",
+              "context": "2022."
+            },
+            {
+              "value": "60",
+              "context": "In Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 2: Short Papers), pages 61–68, Dublin, Ireland."
+            },
+            {
+              "value": "2",
+              "context": "In Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 2: Short Papers), pages 61–68, Dublin, Ireland."
+            },
+            {
+              "value": "61",
+              "context": "In Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 2: Short Papers), pages 61–68, Dublin, Ireland."
+            },
+            {
+              "value": "68",
+              "context": "In Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (Volume 2: Short Papers), pages 61–68, Dublin, Ireland."
+            },
+            {
+              "value": "1",
+              "context": "b31 Martin Schmitt, Hinrich Schuetze (Nov 08 2021)."
+            },
+            {
+              "value": "08",
+              "context": "b31 Martin Schmitt, Hinrich Schuetze (Nov 08 2021)."
+            },
+            {
+              "value": "2021",
+              "context": "b31 Martin Schmitt, Hinrich Schuetze (Nov 08 2021)."
+            },
+            {
+              "value": "2021",
+              "context": "Continuous Entailment Patterns for Lexical Inference in Context, EMNLP 2021, Underline Science Inc."
+            },
+            {
+              "value": "10.48448",
+              "context": "DOI: 10.48448/yxps-pp51."
+            },
+            {
+              "value": "1",
+              "context": "DOI: 10.48448/yxps-pp51."
+            },
+            {
+              "value": "2",
+              "context": "b32 Ding, Ning, et al."
+            },
+            {
+              "value": "2108.10604",
+              "context": "\"Prompt-learning for fine-grained entity typing.\" arXiv preprint arXiv:2108.10604 (2021)."
+            },
+            {
+              "value": "2021",
+              "context": "\"Prompt-learning for fine-grained entity typing.\" arXiv preprint arXiv:2108.10604 (2021)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p006",
+          "text": "b33 Hwang, Kyuyeon and Wonyong Sung. “Character-level language modeling with hierarchical recurrent neural networks.” 2017 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP) (2017): 5720-5724.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "b33 Hwang, Kyuyeon and Wonyong Sung."
+            },
+            {
+              "value": "2017",
+              "context": "“Character-level language modeling with hierarchical recurrent neural networks.” 2017 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP) (2017): 5720-5724."
+            },
+            {
+              "value": "2017",
+              "context": "“Character-level language modeling with hierarchical recurrent neural networks.” 2017 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP) (2017): 5720-5724."
+            },
+            {
+              "value": "5720",
+              "context": "“Character-level language modeling with hierarchical recurrent neural networks.” 2017 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP) (2017): 5720-5724."
+            },
+            {
+              "value": "-5724",
+              "context": "“Character-level language modeling with hierarchical recurrent neural networks.” 2017 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP) (2017): 5720-5724."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p007",
+          "text": "b34 Yoon Kim, Yacine Jernite, David Sontag, and Alexander M. Rush. 2016. Character-aware neural language models. In Proceedings of the Thirtieth AAAI Conference on Artificial Intelligence (AAAI'16). AAAI Press, 2741–2749.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "b34 Yoon Kim, Yacine Jernite, David Sontag, and Alexander M."
+            },
+            {
+              "value": "2016",
+              "context": "2016."
+            },
+            {
+              "value": "16",
+              "context": "In Proceedings of the Thirtieth AAAI Conference on Artificial Intelligence (AAAI'16)."
+            },
+            {
+              "value": "2741",
+              "context": "AAAI Press, 2741–2749."
+            },
+            {
+              "value": "2749",
+              "context": "AAAI Press, 2741–2749."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p008",
+          "text": "b35 Wentao Ma, Yiming Cui, Chenglei Si, Ting Liu, Shijin Wang, and Guoping Hu. 2020. CharBERT: Character-aware Pre-trained Language Model. In Proceedings of the 28th International Conference on Computational Linguistics, pages 39–50, Barcelona, Spain (Online). International Committee on Computational Linguistics. b36 Tay, Yi, et al. \"Charformer: Fast character transformers via gradient-based subword tokenization.\" arXiv preprint arXiv:2106.12672 (2021).",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "b35 Wentao Ma, Yiming Cui, Chenglei Si, Ting Liu, Shijin Wang, and Guoping Hu."
+            },
+            {
+              "value": "2020",
+              "context": "2020."
+            },
+            {
+              "value": "28",
+              "context": "In Proceedings of the 28th International Conference on Computational Linguistics, pages 39–50, Barcelona, Spain (Online)."
+            },
+            {
+              "value": "39",
+              "context": "In Proceedings of the 28th International Conference on Computational Linguistics, pages 39–50, Barcelona, Spain (Online)."
+            },
+            {
+              "value": "50",
+              "context": "In Proceedings of the 28th International Conference on Computational Linguistics, pages 39–50, Barcelona, Spain (Online)."
+            },
+            {
+              "value": "6",
+              "context": "b36 Tay, Yi, et al."
+            },
+            {
+              "value": "2106.12672",
+              "context": "\"Charformer: Fast character transformers via gradient-based subword tokenization.\" arXiv preprint arXiv:2106.12672 (2021)."
+            },
+            {
+              "value": "2021",
+              "context": "\"Charformer: Fast character transformers via gradient-based subword tokenization.\" arXiv preprint arXiv:2106.12672 (2021)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p009",
+          "text": "b37 Jonathan H. Clark, Dan Garrette, Iulia Turc, and John Wieting. 2022. Canine: Pre-training an Efficient Tokenization-Free Encoder for Language Representation. Transactions of the Association for Computational Linguistics, 10:73–91.",
+          "numbers": [
+            {
+              "value": "7",
+              "context": "b37 Jonathan H."
+            },
+            {
+              "value": "2022",
+              "context": "2022."
+            },
+            {
+              "value": "10",
+              "context": "Transactions of the Association for Computational Linguistics, 10:73–91."
+            },
+            {
+              "value": "73",
+              "context": "Transactions of the Association for Computational Linguistics, 10:73–91."
+            },
+            {
+              "value": "91",
+              "context": "Transactions of the Association for Computational Linguistics, 10:73–91."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s008",
+    "s009",
+    "s010",
+    "s011"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 13,
+    "result_section_count": 4,
+    "paragraph_count": 62,
+    "table_count": 9,
+    "equation_count": 3,
+    "number_mention_count": 305
+  }
+}

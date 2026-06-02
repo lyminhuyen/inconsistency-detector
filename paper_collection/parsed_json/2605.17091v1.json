@@ -1,0 +1,1004 @@
+{
+  "paper_id": "2605.17091v1",
+  "metadata": {
+    "arxiv_id": "2605.17091v1",
+    "title": "Mechanism Learning: Prototype-Anchored Mechanism Inference for Scientific Forecasting",
+    "authors": [
+      "Qian Jiang",
+      "Liping Sun"
+    ],
+    "published": "2026-05-16T17:22:30Z",
+    "updated": "2026-05-16T17:22:30Z",
+    "summary": "Scientific forecasting typically relies on direct state prediction, an approach that grows brittle under data scarcity, extended horizons, non-stationary dynamics, or high-dimensional complexity. While raw state trajectories are highly sensitive in these regimes, underlying local evolution rules often exhibit robust reusability. We introduce mechanism learning, a framework that forecasts future states by estimating the currently active local mechanism. Our method compresses local spatiotemporal fragments into mechanism descriptors, forming a data-driven, structured mechanism space where proximity reflects similar local evolution rules. To ground these estimates in observed data, we utilize prototype anchors, a set of representative mechanisms that sparsely cover the space of local rules. We evaluate this approach on Burgers dynamics, WeatherBench2, and Lorenz96. Empirically, the learned mechanism spaces resist collapse and maintain strong local consistency. Compared to direct prediction and other models including FNO, NODE, LSTM, and reservoir-family methods, our framework demonstrates predictive gains in fragile regimes: it significantly improves switching stability in Burgers dynamics and achieves state-of-the-art performance both under the scarce-data fixed-horizon WeatherBench2 protocol and in intermediate-complexity Lorenz96. Ablation studies and drift diagnostics confirm that these improvements are driven by finite prototype anchoring rather than sheer latent capacity. Together, these results establish mechanism learning as a principled, robust alternative to direct state prediction in forecasting complex systems.",
+    "categories": [
+      "cs.LG"
+    ],
+    "primary_category": "cs.LG",
+    "pdf_url": "https://arxiv.org/pdf/2605.17091v1",
+    "abs_url": "https://arxiv.org/abs/2605.17091v1",
+    "source_url": "https://arxiv.org/e-print/2605.17091",
+    "matched_query": "cat:cs.LG AND all:\"ablation study\"",
+    "candidate_score": 6,
+    "matched_keywords": [
+      "ablation",
+      "results",
+      "significant"
+    ]
+  },
+  "source_archive": "paper_collection/source/2605.17091v1.tar.gz",
+  "main_tex": "main_arxiv.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Scientific forecasting can be organized by the predictive coordinate through which an observed history is mapped to the future. In direct state prediction, the map is \\(H_t x_ t+ \\): recent states are mapped directly to future states. Operator-learning and latent-dynamics approaches instead map histories into learned operators, latent states, or lifted coordinates before prediction . In this paper we study a different intermediate coordinate: local spatiotemporal fragments are mapped to mechanism descriptors, these descriptors populate an empirical mechanism space, and the current history is forecast through the inferred active local mechanism.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "Existing structured forecasting methods address these difficulties from several directions. Some models impose or exploit known dynamical structure, such as continuous-time dynamics or equation-aware weather models . Others learn operators, latent state-space models, or lifted dynamical coordinates . A complementary line extracts data-driven dynamical structure through modal decompositions or sparse equation discovery . Prototype and memory-based methods provide reusable supports for prediction or classification . These directions introduce structure beyond raw state regression, but they typically do not treat the currently active local mechanism as the online object of inference, nor as an explicit pipeline from observed history to inferred mechanism to future state.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "We introduce mechanism-space forecasting: instead of learning only a map from observed histories to future states, the model first infers a local mechanism descriptor \\( _t\\), locates it in an empirical mechanism space, and forecasts through that inferred coordinate. Here, local refers to how descriptors are estimated from short spatiotemporal fragments or neighborhoods, while short-term refers to the finite forecast window over which the descriptor is used. The resulting mechanism space is empirical: it is a predictive geometry constructed and diagnosed from data, not an assertion that the learned coordinates are a complete chart of true physical degrees of freedom.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "Our contribution is to make this missing object explicit. We study whether empirical mechanism spaces are non-degenerate, locally coherent, and sparsely coverable; whether mechanism-space inference improves stability under switching dynamics and longer leads; and whether the advantage depends on anchored mechanism support rather than an arbitrary latent bottleneck. The central question is when the local mechanism provides a more stable predictive coordinate than the observed state trajectory.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "Contributions. We make four contributions. Mechanism-space forecasting: we formulate scientific forecasting as online inference of the currently active local mechanism, rather than only direct state prediction. Operational diagnostics: we provide testable diagnostics for non-collapse, local coherence, and sparse coverability across Burgers dynamics, WeatherBench2, and Lorenz96. Predictive gains in fragile regimes: we show that the Full model improves switching stability in Burgers dynamics, achieves state-of-the-art performance under the scarce-data fixed-horizon WeatherBench2 protocol, and supports the intermediate-complexity picture in Lorenz96. Evidence for prototype anchoring: NoBank ablations and drift diagnostics show that the gains are tied to finite prototype anchoring rather than merely inserting a generic latent pathway.",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "Operational diagnostics: we provide testable diagnostics for non-collapse, local coherence, and sparse coverability across Burgers dynamics, WeatherBench2, and Lorenz96."
+            },
+            {
+              "value": "6",
+              "context": "Predictive gains in fragile regimes: we show that the Full model improves switching stability in Burgers dynamics, achieves state-of-the-art performance under the scarce-data fixed-horizon WeatherBench2 protocol, and supports the intermediate-complexity picture in Lorenz96."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p006",
+          "text": "Our empirical study spans three systems with complementary roles (Table 1). WeatherBench2 is the primary real-world benchmark and the primary external (FNO) testbed. Burgers provides sparse coverability, switching, and internal mechanism-space evidence. Lorenz96 provides a controlled chaotic system for sweet-spot sweeps, with LSTM and NODE baselines.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Our empirical study spans three systems with complementary roles (Table 1)."
+            },
+            {
+              "value": "6",
+              "context": "Lorenz96 provides a controlled chaotic system for sweet-spot sweeps, with LSTM and NODE baselines."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p007",
+          "text": "A fuller comparison to direct forecasting, latent dynamics and operator learning, prototype/retrieval methods, and benchmark settings is provided in Appendix [ref:app:extended-related-work] (Related Work).",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Method",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "Problem Setup",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "We consider forecasting in dynamical systems from partial or full observations of a time-evolving state. Let x_t R ^ d_s denote the observed system state at time t , and let the forecasting task be to predict a future state x_ t+ from recent history. The standard forecasting paradigm is direct state prediction, which learns a mapping \\[ f_ dir :\\; (x_ t-h+1 , ,x_t) x_ t+ . \\] This approach treats the forecasting problem as direct regression in state space.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "The standard forecasting paradigm is direct state prediction, which learns a mapping \\[ f_ dir :\\; (x_ t-h+1 , ,x_t) x_ t+ ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "In contrast, mechanism-space forecasting introduces an intermediate predictive coordinate, _t R ^ d_m , intended to summarize the local evolution rule active around time t . Forecasting then proceeds in two stages: \\[ (x_ t-h+1 , , x_t) _t x _ t+ . \\] The first arrow is mechanism inference: it locates the current dynamics within an empirical mechanism space. The second arrow is mechanism-conditioned prediction. The distinction is therefore not simply architectural. In the direct paradigm, forecasting is performed in state space; in the mechanism-space paradigm, forecasting is routed through a structured geometry of local evolution rules.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Forecasting then proceeds in two stages: \\[ (x_ t-h+1 , , x_t) _t x _ t+ ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p003",
+          "text": "Operational mechanism-space objects. Let \\(H_t=(x_ t-h+1 , ,x_t)\\) denote the recent observed history, and let \\(W_i\\) denote a local spatiotemporal fragment or neighborhood extracted from the training system. A system-specific extraction map \\( \\) produces a local mechanism descriptor \\[ _i= (W_i) R ^ d_m , \\] whose role is to summarize the local evolution rule used for prediction over the finite lead \\( \\). The empirical mechanism space is the sampled geometry \\[ =\\ _i\\ _ i=1 ^ N R ^ d_m . \\] We use \\( \\) in a task-level predictive sense: nearby points are intended to represent reusable local dynamics, not necessarily distinct true physical degrees of freedom. At inference time, the current history is encoded into a query \\(z_t=E(H_t)\\). Finite support points \\(P=\\ p_k\\ _ k=1 ^ K R ^ d_m \\) anchor inference within this empirical geometry, producing \\[ _t= Attn (z_t,P), _t= _ k=1 ^ K _ t,k p_k, _ k=1 ^ K _ t,k =1. \\] The forecast is then generated by a mechanism-conditioned predictor \\[ x _ t+ =G(z_t, _t). \\]",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Let \\(H_t=(x_ t-h+1 , ,x_t)\\) denote the recent observed history, and let \\(W_i\\) denote a local spatiotemporal fragment or neighborhood extracted from the training system."
+            },
+            {
+              "value": "1",
+              "context": "The empirical mechanism space is the sampled geometry \\[ =\\ _i\\ _ i=1 ^ N R ^ d_m ."
+            },
+            {
+              "value": "1",
+              "context": "Finite support points \\(P=\\ p_k\\ _ k=1 ^ K R ^ d_m \\) anchor inference within this empirical geometry, producing \\[ _t= Attn (z_t,P), _t= _ k=1 ^ K _ t,k p_k, _ k=1 ^ K _ t,k =1."
+            },
+            {
+              "value": "1",
+              "context": "Finite support points \\(P=\\ p_k\\ _ k=1 ^ K R ^ d_m \\) anchor inference within this empirical geometry, producing \\[ _t= Attn (z_t,P), _t= _ k=1 ^ K _ t,k p_k, _ k=1 ^ K _ t,k =1."
+            },
+            {
+              "value": "1",
+              "context": "Finite support points \\(P=\\ p_k\\ _ k=1 ^ K R ^ d_m \\) anchor inference within this empirical geometry, producing \\[ _t= Attn (z_t,P), _t= _ k=1 ^ K _ t,k p_k, _ k=1 ^ K _ t,k =1."
+            },
+            {
+              "value": "1",
+              "context": "Finite support points \\(P=\\ p_k\\ _ k=1 ^ K R ^ d_m \\) anchor inference within this empirical geometry, producing \\[ _t= Attn (z_t,P), _t= _ k=1 ^ K _ t,k p_k, _ k=1 ^ K _ t,k =1."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p004",
+          "text": "Our motivating hypothesis is that there are scientific forecasting settings in which the mechanism representation is a more stable and reusable predictive coordinate than the raw state trajectory itself. Figure 1 summarizes the current implementation.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Figure 1 summarizes the current implementation."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Local Mechanism Extraction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "The first step in our framework is to instantiate the descriptor map \\( \\) for each system. Given a local spatiotemporal fragment of data, the extraction procedure returns a descriptor \\( _i\\) that summarizes the local dynamical behavior associated with that fragment. Intuitively, _i is not intended to encode the full state. It describes the local rule associated with a fragment: local refers to the fragment, window, or neighborhood from which the descriptor is obtained, while short-term refers to the finite forecast interval over which that descriptor is used to organize prediction.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "The exact extraction procedure is system-dependent, because the observable structure and local fitting assumptions differ across Burgers, WeatherBench2, and Lorenz96. In all cases, however, the same conceptual role is preserved: each _i is obtained through a system-specific local mechanism extraction or parameterization step and is treated as a candidate point in mechanism space. Collecting many such representations from training data yields a set \\[ = \\ _1, _2, , _N\\ , \\] which serves as an empirical sample of the mechanism space supported by the system.",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "The exact extraction procedure is system-dependent, because the observable structure and local fitting assumptions differ across Burgers, WeatherBench2, and Lorenz96."
+            },
+            {
+              "value": "1",
+              "context": "Collecting many such representations from training data yields a set \\[ = \\ _1, _2, , _N\\ , \\] which serves as an empirical sample of the mechanism space supported by the system."
+            },
+            {
+              "value": "2",
+              "context": "Collecting many such representations from training data yields a set \\[ = \\ _1, _2, , _N\\ , \\] which serves as an empirical sample of the mechanism space supported by the system."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p003",
+          "text": "This grounding in local dynamical structure distinguishes mechanism learning from a generic latent bottleneck and makes the intermediate representation a meaningful object of geometric and physical analysis.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Empirical Mechanism Space and Prototype Support",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "The sampled set defined above is used as an empirical mechanism space: a geometry of local evolution rules supported by the training system. Rather than treating this space as an unconstrained continuum at test time, we represent its reusable support through a finite prototype bank \\[ P = \\ p_1, ,p_K\\ , p_k R ^ d_m , \\] where each prototype represents a reusable region of the empirical mechanism space.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Rather than treating this space as an unconstrained continuum at test time, we represent its reusable support through a finite prototype bank \\[ P = \\ p_1, ,p_K\\ , p_k R ^ d_m , \\] where each prototype represents a reusable region of the empirical mechanism space."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "Prototype support serves two purposes. First, it provides a sparse cover of the mechanism space. If the mechanism space is genuinely structured, then nearby local mechanisms should be reusable across samples, and forecasting should not require memorizing every extracted _i independently. Second, the finite support acts as a geometric prior: instead of allowing mechanism inference to wander arbitrarily in R ^ d_m , prediction is anchored to previously observed and organized mechanism templates.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p003",
+          "text": "In practice, the prototypes may be selected, learned, clustered, or otherwise derived from the collection , depending on the implementation used in each system. What matters conceptually is that the mechanism space is not treated as an unconstrained latent continuum at test time. Instead, it is regularized through a finite set of representative mechanism patterns. This makes the framework explicitly different from standard latent-variable forecasting, in which the intermediate representation is typically free to drift without reference to a structured support set. Conceptually, the bank stores support points in an empirical mechanism geometry rather than a generic feature memory; the exact parameterization is implementation-dependent and summarized in Appendix A.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Anchored Mechanism Inference",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "At test time, the model must infer the current mechanism from observed state history. Let \\[ z_t = E(x_ t-h+1 , ,x_t) \\] denote a learned state-dependent query representation produced by an encoder E . The goal is not to map z_t directly to the future state, but to infer an anchored mechanism estimate _t by retrieving from the prototype bank.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Let \\[ z_t = E(x_ t-h+1 , ,x_t) \\] denote a learned state-dependent query representation produced by an encoder E ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "Concretely, the query representation interacts with the prototype bank to produce weights \\[ _t = ( _ t,1 , , _ t,K ), _ k=1 ^K _ t,k =1, \\] which indicate how strongly the current dynamics align with each learned prototype. The inferred mechanism is then obtained by a structured aggregation \\[ _t = _ k=1 ^K _ t,k p_k, \\] or by an equivalent anchored retrieval rule used by the particular implementation. The key idea is that _t is not predicted freely from scratch; it is inferred through structured retrieval over learned mechanism prototypes.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Concretely, the query representation interacts with the prototype bank to produce weights \\[ _t = ( _ t,1 , , _ t,K ), _ k=1 ^K _ t,k =1, \\] which indicate how strongly the current dynamics align with each learned prototype."
+            },
+            {
+              "value": "1",
+              "context": "Concretely, the query representation interacts with the prototype bank to produce weights \\[ _t = ( _ t,1 , , _ t,K ), _ k=1 ^K _ t,k =1, \\] which indicate how strongly the current dynamics align with each learned prototype."
+            },
+            {
+              "value": "1",
+              "context": "Concretely, the query representation interacts with the prototype bank to produce weights \\[ _t = ( _ t,1 , , _ t,K ), _ k=1 ^K _ t,k =1, \\] which indicate how strongly the current dynamics align with each learned prototype."
+            },
+            {
+              "value": "1",
+              "context": "The inferred mechanism is then obtained by a structured aggregation \\[ _t = _ k=1 ^K _ t,k p_k, \\] or by an equivalent anchored retrieval rule used by the particular implementation."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p003",
+          "text": "The future state is then predicted through a mechanism-conditioned predictor \\[ x _ t+ = G(z_t, _t), \\] where G uses both the encoded state context and the inferred mechanism; system-specific details are given in Appendix A. This decomposition is the defining property of the framework: forecasting is carried out through a mechanism estimate that is explicitly constrained by the geometry of the learned mechanism space.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "section",
+      "title": "Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "We organize the results as an evidence chain for mechanism-space forecasting. First, we test whether empirical mechanism spaces behave as structured objects rather than arbitrary hidden layers. Second, we ask whether forecasting through such spaces improves stability when local dynamics change. Third, we test whether the clearest real-system gains occur under scarce-data and longer-lead WeatherBench2 conditions. Fourth, NoBank and drift diagnostics test whether the gain comes from anchored mechanism inference rather than a generic latent pathway. Controlled Lorenz96 experiments provide a complementary chaotic-system test, while full-data horizon scans and phase-sweep boundary analyses are reported in the appendix.",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "Controlled Lorenz96 experiments provide a complementary chaotic-system test, while full-data horizon scans and phase-sweep boundary analyses are reported in the appendix."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Direct Baseline and Fair Comparison",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "To evaluate whether mechanism learning provides a genuine forecasting advantage, we compare it against a matched direct state prediction baseline. The baseline receives the same input history and predicts the future state directly, without routing through a mechanism space: \\[ x _ t+ ^ dir = G_ dir (E_ dir (x_ t-h+1 , ,x_t)). \\]",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "The baseline receives the same input history and predicts the future state directly, without routing through a mechanism space: \\[ x _ t+ ^ dir = G_ dir (E_ dir (x_ t-h+1 , ,x_t))."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "Our comparisons are designed to be as fair as possible. Whenever applicable, we align the direct and mechanism-learning models along the same input/output task, data protocol, training protocol, paired seeds, and evaluation metrics. This design matters because any observed gain should be attributable to the structure of mechanism learning rather than to unequal training conditions.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsection",
+      "title": "NoBank Ablation",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "A central question is whether the gain of mechanism learning comes from the existence of an intermediate mechanism pathway in general, or specifically from anchored inference over finite prototype support. To isolate this issue, we introduce a NoBank ablation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "The NoBank model retains the same overall mechanism-learning pipeline up to the intermediate mechanism representation, but removes prototype retrieval over finite prototype support. Instead of inferring _t through structured retrieval over prototypes, the model predicts _t directly from the encoded state representation: \\[ _t^ NoBank = H(z_t), \\] where H is a learned mapping from the query representation to the mechanism representation. The future state is then predicted through the same mechanism-conditioned predictor: \\[ x _ t+ ^ NoBank = G(z_t, _t^ NoBank ). \\]",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p003",
+          "text": "This ablation is deliberately precise. It does not remove the mechanism pathway altogether. It preserves the intermediate mechanism representation and mechanism-conditioned prediction, while deleting only finite prototype support and its anchoring effect. As a result, it directly tests whether the gains of the Full model arise from routing through any mechanism-like latent variable, or from routing through a mechanism estimate that is constrained by a structured prototype space.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s009_t001",
+          "caption": "Mechanism construction and the role of each benchmark. WeatherBench2 uses fixed-horizon supervised evaluation, not autoregressive rollout.",
+          "label": "tab:mechanism_construction",
+          "raw_latex": "\\begin{table*}[t!]\n\\centering\n\\small\n\\setlength{\\tabcolsep}{4pt}\n\\renewcommand{\\arraystretch}{1.12}\n\\caption{Mechanism construction and the role of each benchmark. \\emph{WeatherBench2 uses fixed-horizon supervised evaluation, not autoregressive rollout.} Lorenz96 rollouts in Appendix~\\ref{app:external} are autoregressive \\emph{evaluation} under the one-step training setup.}\n\\label{tab:mechanism_construction}\n\\begin{tabularx}{\\textwidth}{@{}l >{\\raggedright\\arraybackslash}X >{\\raggedright\\arraybackslash}X @{}}\n\\toprule\n\\textbf{System} & \\textbf{Mechanism construction} & \\textbf{Why it matters here} \\\\\n\\midrule\nBurgers &\nLocal fit on spatiotemporal windows (regularized predictor); prototypes \\emph{via} selection or clustering. &\nLocal PDE grounding; sparse cover, switching, and internal mechanism-space evidence. \\\\\n\\midrule\nWB2 &\nEncoder-driven retrieval from a bank of recent $T$ and $Z500$ history. &\nPrimary real benchmark and external-FNO line under the fixed-horizon supervised protocol. \\\\\n\\midrule\nL96 &\nLearned bank from $h{=}4$ windows; one-step training; AR test at $h\\!\\in\\!\\{1,2,4,8,16\\}$; vs.\\ LSTM and continuous-time NODE. &\nSweet-spot scans over $(F,N)$; discrete vs.\\ continuous-time baselines. \\\\\n\\bottomrule\n\\end{tabularx}\n\\end{table*}",
+          "table_text": "caption: Mechanism construction and the role of each benchmark. WeatherBench2 uses fixed-horizon supervised evaluation, not autoregressive rollout.",
+          "rows": [],
+          "numbers": [
+            "4",
+            "1.12",
+            "6",
+            "00",
+            "6",
+            "4",
+            "1,2",
+            "4,8",
+            "16"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Experimental Design, Benchmarks, and Baselines",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "We evaluate on three systems with fixed roles (Table 1). WeatherBench2 is the primary real-world benchmark and the primary external-baseline (FNO) testbed for the main WB2 tables. Burgers targets sparse cover and switching stability and provides internal mechanism-space / NoBank-style evidence. Lorenz96 is the controlled chaotic system for sweet-spot sweeps, with both a discrete (LSTM) and a continuous-time (NODE) baseline.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We evaluate on three systems with fixed roles (Table 1)."
+            },
+            {
+              "value": "6",
+              "context": "Lorenz96 is the controlled chaotic system for sweet-spot sweeps, with both a discrete (LSTM) and a continuous-time (NODE) baseline."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "Across experiments, we compare the Full model to a matched Direct predictor and, where relevant, NoBank and an external FNO trained under the same fixed-horizon supervised WeatherBench2 protocol for W1/W2, rather than under a free-running autoregressive rollout protocol. All key comparisons follow matched task, data, metric, and paired-seed design when applicable; the external FNO line is an additional baseline, not a replacement for the matched internal Direct-vs-Full comparison. We report trainable parameter counts separately for transparency; our comparisons are matched in task, data protocol, metrics, and evaluation setup, but are not claimed to be strictly parameter-matched in every system.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Empirical mechanism spaces are structured and sparsely sampleable",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "The first question is whether the learned intermediate coordinate behaves as a meaningful empirical mechanism space, rather than an arbitrary latent artifact of the forecasting pipeline. Across all three systems, the extracted mechanism representations are non-degenerate, exhibit neighborhood continuity, and organize into structured geometries rather than collapsing into uninformative clouds. In Burgers, they can also be effectively covered by a finite number of prototypes, indicating that the mechanism space is not only structured but also sparsely sampleable. Taken together, these diagnostics provide operational evidence that mechanism-space forecasting is not built on an arbitrary hidden layer, but on an empirically recoverable predictive geometry.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "These diagnostics play a specific role in the argument: they are operational tests for whether the learned intermediate coordinate behaves as an empirical mechanism space, not merely auxiliary representation statistics. Burgers tests sparse coverability, asking whether a finite prototype support can cover the useful regions of the learned mechanism geometry. WeatherBench2 tests local neighborhood coherence, asking whether temporally or dynamically nearby states occupy nearby regions of mechanism space more often than random pairs. Lorenz96 tests non-collapse and local continuity, asking whether the learned mechanism coordinates vary nontrivially while preserving neighborhood structure. Taken together, these diagnostics operationalize the claim that the intermediate coordinate is not an arbitrary latent layer, but an empirical predictive geometry of local evolution rules. Appendix [ref:app:burgers-theta-umap] provides qualitative 2D UMAP summaries of the K = 512 Burgers prototype -bank; these panels are illustrative complements to the quantitative mechanism-space diagnostics in the main text.",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "Lorenz96 tests non-collapse and local continuity, asking whether the learned mechanism coordinates vary nontrivially while preserving neighborhood structure."
+            },
+            {
+              "value": "2",
+              "context": "Appendix [ref:app:burgers-theta-umap] provides qualitative 2D UMAP summaries of the K = 512 Burgers prototype -bank; these panels are illustrative complements to the quantitative mechanism-space diagnostics in the main text."
+            },
+            {
+              "value": "512",
+              "context": "Appendix [ref:app:burgers-theta-umap] provides qualitative 2D UMAP summaries of the K = 512 Burgers prototype -bank; these panels are illustrative complements to the quantitative mechanism-space diagnostics in the main text."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p003",
+          "text": "Burgers provides the clearest evidence for sparse coverability. Varying the prototype support size reveals a clear sweet spot over the displayed values K \\ 32,64,128,256,512,1024,2048\\ : K=512 achieves the best displayed performance (near-split RMSE@20 =0.32 ), while larger support sizes such as K=1024 and K=2048 remain worse than the sweet-spot setting. On WeatherBench2, mechanism representations remain highly structured: temporally adjacent samples are far closer in mechanism space than random pairs (mean neighbor distance =3.51 10^ -4 versus random distance =5.52 10^ -3 ), and k-nearest-neighbor purity with respect to physically meaningful proxies is substantially above chance (e.g., 0.64 for temperature-gradient quantiles and 0.62 for z500 -gradient quantiles). Lorenz96 shows the same qualitative pattern: the learned mechanism coordinates are non-degenerate ( -space standard deviation =0.10 ) and exhibit strong continuity (neighbor/random ratio =0.25 ). Figure [ref:fig:2] summarizes these results.",
+          "numbers": [
+            {
+              "value": "32,64",
+              "context": "Varying the prototype support size reveals a clear sweet spot over the displayed values K \\ 32,64,128,256,512,1024,2048\\ : K=512 achieves the best displayed performance (near-split RMSE@20 =0.32 ), while larger support sizes such as K=1024 and K=2048 remain worse than the sweet-spot setting."
+            },
+            {
+              "value": "128,256",
+              "context": "Varying the prototype support size reveals a clear sweet spot over the displayed values K \\ 32,64,128,256,512,1024,2048\\ : K=512 achieves the best displayed performance (near-split RMSE@20 =0.32 ), while larger support sizes such as K=1024 and K=2048 remain worse than the sweet-spot setting."
+            },
+            {
+              "value": "512,1024",
+              "context": "Varying the prototype support size reveals a clear sweet spot over the displayed values K \\ 32,64,128,256,512,1024,2048\\ : K=512 achieves the best displayed performance (near-split RMSE@20 =0.32 ), while larger support sizes such as K=1024 and K=2048 remain worse than the sweet-spot setting."
+            },
+            {
+              "value": "2048",
+              "context": "Varying the prototype support size reveals a clear sweet spot over the displayed values K \\ 32,64,128,256,512,1024,2048\\ : K=512 achieves the best displayed performance (near-split RMSE@20 =0.32 ), while larger support sizes such as K=1024 and K=2048 remain worse than the sweet-spot setting."
+            },
+            {
+              "value": "512",
+              "context": "Varying the prototype support size reveals a clear sweet spot over the displayed values K \\ 32,64,128,256,512,1024,2048\\ : K=512 achieves the best displayed performance (near-split RMSE@20 =0.32 ), while larger support sizes such as K=1024 and K=2048 remain worse than the sweet-spot setting."
+            },
+            {
+              "value": "20",
+              "context": "Varying the prototype support size reveals a clear sweet spot over the displayed values K \\ 32,64,128,256,512,1024,2048\\ : K=512 achieves the best displayed performance (near-split RMSE@20 =0.32 ), while larger support sizes such as K=1024 and K=2048 remain worse than the sweet-spot setting."
+            },
+            {
+              "value": "0.32",
+              "context": "Varying the prototype support size reveals a clear sweet spot over the displayed values K \\ 32,64,128,256,512,1024,2048\\ : K=512 achieves the best displayed performance (near-split RMSE@20 =0.32 ), while larger support sizes such as K=1024 and K=2048 remain worse than the sweet-spot setting."
+            },
+            {
+              "value": "1024",
+              "context": "Varying the prototype support size reveals a clear sweet spot over the displayed values K \\ 32,64,128,256,512,1024,2048\\ : K=512 achieves the best displayed performance (near-split RMSE@20 =0.32 ), while larger support sizes such as K=1024 and K=2048 remain worse than the sweet-spot setting."
+            },
+            {
+              "value": "2048",
+              "context": "Varying the prototype support size reveals a clear sweet spot over the displayed values K \\ 32,64,128,256,512,1024,2048\\ : K=512 achieves the best displayed performance (near-split RMSE@20 =0.32 ), while larger support sizes such as K=1024 and K=2048 remain worse than the sweet-spot setting."
+            },
+            {
+              "value": "3.51",
+              "context": "On WeatherBench2, mechanism representations remain highly structured: temporally adjacent samples are far closer in mechanism space than random pairs (mean neighbor distance =3.51 10^ -4 versus random distance =5.52 10^ -3 ), and k-nearest-neighbor purity with respect to physically meaningful proxies is substantially above chance (e.g., 0.64 for temperature-gradient quantiles and 0.62 for z500 -gradient quantiles)."
+            },
+            {
+              "value": "10",
+              "context": "On WeatherBench2, mechanism representations remain highly structured: temporally adjacent samples are far closer in mechanism space than random pairs (mean neighbor distance =3.51 10^ -4 versus random distance =5.52 10^ -3 ), and k-nearest-neighbor purity with respect to physically meaningful proxies is substantially above chance (e.g., 0.64 for temperature-gradient quantiles and 0.62 for z500 -gradient quantiles)."
+            },
+            {
+              "value": "-4",
+              "context": "On WeatherBench2, mechanism representations remain highly structured: temporally adjacent samples are far closer in mechanism space than random pairs (mean neighbor distance =3.51 10^ -4 versus random distance =5.52 10^ -3 ), and k-nearest-neighbor purity with respect to physically meaningful proxies is substantially above chance (e.g., 0.64 for temperature-gradient quantiles and 0.62 for z500 -gradient quantiles)."
+            },
+            {
+              "value": "5.52",
+              "context": "On WeatherBench2, mechanism representations remain highly structured: temporally adjacent samples are far closer in mechanism space than random pairs (mean neighbor distance =3.51 10^ -4 versus random distance =5.52 10^ -3 ), and k-nearest-neighbor purity with respect to physically meaningful proxies is substantially above chance (e.g., 0.64 for temperature-gradient quantiles and 0.62 for z500 -gradient quantiles)."
+            },
+            {
+              "value": "10",
+              "context": "On WeatherBench2, mechanism representations remain highly structured: temporally adjacent samples are far closer in mechanism space than random pairs (mean neighbor distance =3.51 10^ -4 versus random distance =5.52 10^ -3 ), and k-nearest-neighbor purity with respect to physically meaningful proxies is substantially above chance (e.g., 0.64 for temperature-gradient quantiles and 0.62 for z500 -gradient quantiles)."
+            },
+            {
+              "value": "-3",
+              "context": "On WeatherBench2, mechanism representations remain highly structured: temporally adjacent samples are far closer in mechanism space than random pairs (mean neighbor distance =3.51 10^ -4 versus random distance =5.52 10^ -3 ), and k-nearest-neighbor purity with respect to physically meaningful proxies is substantially above chance (e.g., 0.64 for temperature-gradient quantiles and 0.62 for z500 -gradient quantiles)."
+            },
+            {
+              "value": "0.64",
+              "context": "On WeatherBench2, mechanism representations remain highly structured: temporally adjacent samples are far closer in mechanism space than random pairs (mean neighbor distance =3.51 10^ -4 versus random distance =5.52 10^ -3 ), and k-nearest-neighbor purity with respect to physically meaningful proxies is substantially above chance (e.g., 0.64 for temperature-gradient quantiles and 0.62 for z500 -gradient quantiles)."
+            },
+            {
+              "value": "0.62",
+              "context": "On WeatherBench2, mechanism representations remain highly structured: temporally adjacent samples are far closer in mechanism space than random pairs (mean neighbor distance =3.51 10^ -4 versus random distance =5.52 10^ -3 ), and k-nearest-neighbor purity with respect to physically meaningful proxies is substantially above chance (e.g., 0.64 for temperature-gradient quantiles and 0.62 for z500 -gradient quantiles)."
+            },
+            {
+              "value": "00",
+              "context": "On WeatherBench2, mechanism representations remain highly structured: temporally adjacent samples are far closer in mechanism space than random pairs (mean neighbor distance =3.51 10^ -4 versus random distance =5.52 10^ -3 ), and k-nearest-neighbor purity with respect to physically meaningful proxies is substantially above chance (e.g., 0.64 for temperature-gradient quantiles and 0.62 for z500 -gradient quantiles)."
+            },
+            {
+              "value": "6",
+              "context": "Lorenz96 shows the same qualitative pattern: the learned mechanism coordinates are non-degenerate ( -space standard deviation =0.10 ) and exhibit strong continuity (neighbor/random ratio =0.25 )."
+            },
+            {
+              "value": "0.10",
+              "context": "Lorenz96 shows the same qualitative pattern: the learned mechanism coordinates are non-degenerate ( -space standard deviation =0.10 ) and exhibit strong continuity (neighbor/random ratio =0.25 )."
+            },
+            {
+              "value": "0.25",
+              "context": "Lorenz96 shows the same qualitative pattern: the learned mechanism coordinates are non-degenerate ( -space standard deviation =0.10 ) and exhibit strong continuity (neighbor/random ratio =0.25 )."
+            },
+            {
+              "value": "2",
+              "context": "Figure [ref:fig:2] summarizes these results."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "Mechanism inference is more stable under switching",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "The first empirical advantage appears as improved stability under changing dynamics. In Burgers, this stability advantage is most visible under explicit switching. When the governing mechanism changes during prediction, mechanism inference exhibits systematically smaller post-switch error jumps, slower error growth, and smoother recovery than direct state prediction. Under the strong-switch case, post-switch RMSE decreases from 0.80 for direct prediction to 0.77 for mechanism inference, and the growth-rate jump at the switch decreases from 0.55 to 0.51 (Figure [ref:fig:3]).",
+          "numbers": [
+            {
+              "value": "0.80",
+              "context": "Under the strong-switch case, post-switch RMSE decreases from 0.80 for direct prediction to 0.77 for mechanism inference, and the growth-rate jump at the switch decreases from 0.55 to 0.51 (Figure [ref:fig:3])."
+            },
+            {
+              "value": "0.77",
+              "context": "Under the strong-switch case, post-switch RMSE decreases from 0.80 for direct prediction to 0.77 for mechanism inference, and the growth-rate jump at the switch decreases from 0.55 to 0.51 (Figure [ref:fig:3])."
+            },
+            {
+              "value": "0.55",
+              "context": "Under the strong-switch case, post-switch RMSE decreases from 0.80 for direct prediction to 0.77 for mechanism inference, and the growth-rate jump at the switch decreases from 0.55 to 0.51 (Figure [ref:fig:3])."
+            },
+            {
+              "value": "0.51",
+              "context": "Under the strong-switch case, post-switch RMSE decreases from 0.80 for direct prediction to 0.77 for mechanism inference, and the growth-rate jump at the switch decreases from 0.55 to 0.51 (Figure [ref:fig:3])."
+            },
+            {
+              "value": "3",
+              "context": "Under the strong-switch case, post-switch RMSE decreases from 0.80 for direct prediction to 0.77 for mechanism inference, and the growth-rate jump at the switch decreases from 0.55 to 0.51 (Figure [ref:fig:3])."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "These results indicate that once the local rule is no longer stationary, reasoning through a structured mechanism space provides a more stable basis for extrapolation than relying on a single state-to-state map.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Under scarce data and longer horizons, mechanism inference outperforms direct state prediction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "Under the current fixed-horizon scarce-data WeatherBench2 setting, the clearest real-system evidence appears at +72 h: the Full model is ahead of the matched Direct and NoBank baselines, and it is also ahead of the external FNO baseline in the paired summary. This is the main real-system result of the paper. The easier +24 h setting is reported separately in the appendix as a scope analysis (Appendix [ref:app:wb2-external-baseline]).",
+          "numbers": [
+            {
+              "value": "+72",
+              "context": "Under the current fixed-horizon scarce-data WeatherBench2 setting, the clearest real-system evidence appears at +72 h: the Full model is ahead of the matched Direct and NoBank baselines, and it is also ahead of the external FNO baseline in the paired summary."
+            },
+            {
+              "value": "+24",
+              "context": "The easier +24 h setting is reported separately in the appendix as a scope analysis (Appendix [ref:app:wb2-external-baseline])."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "Figure [ref:fig:wb2_72h_main] summarizes mean standard deviation over seeds at +72 h for External FNO, Direct, NoBank, and Full; Tables [ref:tab:wb2_summary]--[ref:tab:wb2_paired] and seed-level statistics are in Appendix [ref:app:wb2-external-baseline]. Because the Full model has substantially fewer trainable parameters than both the Direct and External FNO baselines in this WB2 setting (Table [ref:tab:b3_wxpt]), the +72h advantage is not explained by a larger parameter budget; it points instead to the predictive coordinate introduced by mechanism-space inference under the controlled fixed-horizon protocol. Paired against External FNO at +72 h, Full wins on all five seeds for temperature (two-sided p 5.5 10^ -4 ) and on four of five seeds for Z500 ( p 0.025 ; Table [ref:tab:wb2_paired]). The full-data horizon boundary scan is reported in Appendix [ref:app:wb2-full-data-horizon-boundary].",
+          "numbers": [
+            {
+              "value": "72",
+              "context": "Figure [ref:fig:wb2_72h_main] summarizes mean standard deviation over seeds at +72 h for External FNO, Direct, NoBank, and Full; Tables [ref:tab:wb2_summary]--[ref:tab:wb2_paired] and seed-level statistics are in Appendix [ref:app:wb2-external-baseline]."
+            },
+            {
+              "value": "+72",
+              "context": "Figure [ref:fig:wb2_72h_main] summarizes mean standard deviation over seeds at +72 h for External FNO, Direct, NoBank, and Full; Tables [ref:tab:wb2_summary]--[ref:tab:wb2_paired] and seed-level statistics are in Appendix [ref:app:wb2-external-baseline]."
+            },
+            {
+              "value": "+72",
+              "context": "Because the Full model has substantially fewer trainable parameters than both the Direct and External FNO baselines in this WB2 setting (Table [ref:tab:b3_wxpt]), the +72h advantage is not explained by a larger parameter budget; it points instead to the predictive coordinate introduced by mechanism-space inference under the controlled fixed-horizon protocol."
+            },
+            {
+              "value": "+72",
+              "context": "Paired against External FNO at +72 h, Full wins on all five seeds for temperature (two-sided p 5.5 10^ -4 ) and on four of five seeds for Z500 ( p 0.025 ; Table [ref:tab:wb2_paired])."
+            },
+            {
+              "value": "5.5",
+              "context": "Paired against External FNO at +72 h, Full wins on all five seeds for temperature (two-sided p 5.5 10^ -4 ) and on four of five seeds for Z500 ( p 0.025 ; Table [ref:tab:wb2_paired])."
+            },
+            {
+              "value": "10",
+              "context": "Paired against External FNO at +72 h, Full wins on all five seeds for temperature (two-sided p 5.5 10^ -4 ) and on four of five seeds for Z500 ( p 0.025 ; Table [ref:tab:wb2_paired])."
+            },
+            {
+              "value": "-4",
+              "context": "Paired against External FNO at +72 h, Full wins on all five seeds for temperature (two-sided p 5.5 10^ -4 ) and on four of five seeds for Z500 ( p 0.025 ; Table [ref:tab:wb2_paired])."
+            },
+            {
+              "value": "00",
+              "context": "Paired against External FNO at +72 h, Full wins on all five seeds for temperature (two-sided p 5.5 10^ -4 ) and on four of five seeds for Z500 ( p 0.025 ; Table [ref:tab:wb2_paired])."
+            },
+            {
+              "value": "0.025",
+              "context": "Paired against External FNO at +72 h, Full wins on all five seeds for temperature (two-sided p 5.5 10^ -4 ) and on four of five seeds for Z500 ( p 0.025 ; Table [ref:tab:wb2_paired])."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "Appendix [ref:app:wb2-style-baselines] reports additional same-protocol architecture-style stress baselines, including AFNO/FourCastNet-style, U-Net/ResNet-style, and GraphCast-style variants; these are low-data models trained and evaluated under the same fixed-horizon WeatherBench2 pipeline summarized in Table [ref:tab:b1_wx], not official pretrained GraphCast or Pangu systems and not global operational NWP benchmarks.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "subsection",
+      "title": "Anchored mechanism inference is not a generic latent pathway",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "NoBank retains the mechanism-conditioned predictor and the same overall pipeline, but removes finite prototype support so that _t is predicted directly from the encoded state (Section [ref:sec:nobank]). If NoBank matched Full, mechanism-space forecasting would reduce to a generic latent-bottleneck explanation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s014_p002",
+          "text": "NoBank preserves the mechanism-conditioned pathway but removes finite prototype support. Its lack of improvement over Direct, together with the substantially smaller mechanism-space drift of the Full model (theta drift roughly 0.15 -- 0.20 versus 0.56 -- 4.50 for NoBank), supports the interpretation that anchored mechanism inference---not merely the presence of an intermediate latent pathway---drives the forecasting gain. Quantitatively, Full beats Direct on both temperature and z500 at +72h ( p=0.015 and p=0.006 , respectively), whereas NoBank shows no significant improvement over Direct ( p=0.18 for temperature and p=0.44 for z500 ), and Full consistently outperforms NoBank (temperature p=0.016 , z500 p=0.006 ). External-baseline comparisons, including the FNO line, are consistent with the same interpretation within the matched design (Appendix [ref:app:external]). Figure [ref:fig:6] summarizes the ablation and drift diagnostics.",
+          "numbers": [
+            {
+              "value": "0.15",
+              "context": "Its lack of improvement over Direct, together with the substantially smaller mechanism-space drift of the Full model (theta drift roughly 0.15 -- 0.20 versus 0.56 -- 4.50 for NoBank), supports the interpretation that anchored mechanism inference---not merely the presence of an intermediate latent pathway---drives the forecasting gain."
+            },
+            {
+              "value": "0.20",
+              "context": "Its lack of improvement over Direct, together with the substantially smaller mechanism-space drift of the Full model (theta drift roughly 0.15 -- 0.20 versus 0.56 -- 4.50 for NoBank), supports the interpretation that anchored mechanism inference---not merely the presence of an intermediate latent pathway---drives the forecasting gain."
+            },
+            {
+              "value": "0.56",
+              "context": "Its lack of improvement over Direct, together with the substantially smaller mechanism-space drift of the Full model (theta drift roughly 0.15 -- 0.20 versus 0.56 -- 4.50 for NoBank), supports the interpretation that anchored mechanism inference---not merely the presence of an intermediate latent pathway---drives the forecasting gain."
+            },
+            {
+              "value": "4.50",
+              "context": "Its lack of improvement over Direct, together with the substantially smaller mechanism-space drift of the Full model (theta drift roughly 0.15 -- 0.20 versus 0.56 -- 4.50 for NoBank), supports the interpretation that anchored mechanism inference---not merely the presence of an intermediate latent pathway---drives the forecasting gain."
+            },
+            {
+              "value": "00",
+              "context": "Quantitatively, Full beats Direct on both temperature and z500 at +72h ( p=0.015 and p=0.006 , respectively), whereas NoBank shows no significant improvement over Direct ( p=0.18 for temperature and p=0.44 for z500 ), and Full consistently outperforms NoBank (temperature p=0.016 , z500 p=0.006 )."
+            },
+            {
+              "value": "+72",
+              "context": "Quantitatively, Full beats Direct on both temperature and z500 at +72h ( p=0.015 and p=0.006 , respectively), whereas NoBank shows no significant improvement over Direct ( p=0.18 for temperature and p=0.44 for z500 ), and Full consistently outperforms NoBank (temperature p=0.016 , z500 p=0.006 )."
+            },
+            {
+              "value": "0.015",
+              "context": "Quantitatively, Full beats Direct on both temperature and z500 at +72h ( p=0.015 and p=0.006 , respectively), whereas NoBank shows no significant improvement over Direct ( p=0.18 for temperature and p=0.44 for z500 ), and Full consistently outperforms NoBank (temperature p=0.016 , z500 p=0.006 )."
+            },
+            {
+              "value": "0.006",
+              "context": "Quantitatively, Full beats Direct on both temperature and z500 at +72h ( p=0.015 and p=0.006 , respectively), whereas NoBank shows no significant improvement over Direct ( p=0.18 for temperature and p=0.44 for z500 ), and Full consistently outperforms NoBank (temperature p=0.016 , z500 p=0.006 )."
+            },
+            {
+              "value": "0.18",
+              "context": "Quantitatively, Full beats Direct on both temperature and z500 at +72h ( p=0.015 and p=0.006 , respectively), whereas NoBank shows no significant improvement over Direct ( p=0.18 for temperature and p=0.44 for z500 ), and Full consistently outperforms NoBank (temperature p=0.016 , z500 p=0.006 )."
+            },
+            {
+              "value": "0.44",
+              "context": "Quantitatively, Full beats Direct on both temperature and z500 at +72h ( p=0.015 and p=0.006 , respectively), whereas NoBank shows no significant improvement over Direct ( p=0.18 for temperature and p=0.44 for z500 ), and Full consistently outperforms NoBank (temperature p=0.016 , z500 p=0.006 )."
+            },
+            {
+              "value": "00",
+              "context": "Quantitatively, Full beats Direct on both temperature and z500 at +72h ( p=0.015 and p=0.006 , respectively), whereas NoBank shows no significant improvement over Direct ( p=0.18 for temperature and p=0.44 for z500 ), and Full consistently outperforms NoBank (temperature p=0.016 , z500 p=0.006 )."
+            },
+            {
+              "value": "0.016",
+              "context": "Quantitatively, Full beats Direct on both temperature and z500 at +72h ( p=0.015 and p=0.006 , respectively), whereas NoBank shows no significant improvement over Direct ( p=0.18 for temperature and p=0.44 for z500 ), and Full consistently outperforms NoBank (temperature p=0.016 , z500 p=0.006 )."
+            },
+            {
+              "value": "00",
+              "context": "Quantitatively, Full beats Direct on both temperature and z500 at +72h ( p=0.015 and p=0.006 , respectively), whereas NoBank shows no significant improvement over Direct ( p=0.18 for temperature and p=0.44 for z500 ), and Full consistently outperforms NoBank (temperature p=0.016 , z500 p=0.006 )."
+            },
+            {
+              "value": "0.006",
+              "context": "Quantitatively, Full beats Direct on both temperature and z500 at +72h ( p=0.015 and p=0.006 , respectively), whereas NoBank shows no significant improvement over Direct ( p=0.18 for temperature and p=0.44 for z500 ), and Full consistently outperforms NoBank (temperature p=0.016 , z500 p=0.006 )."
+            },
+            {
+              "value": "6",
+              "context": "Figure [ref:fig:6] summarizes the ablation and drift diagnostics."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "subsection",
+      "title": "Controlled Lorenz96 supports the intermediate-complexity picture",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "Controlled Lorenz96 experiments provide a complementary positive test in a chaotic system. In the tested phase sweeps, the largest gains occur at intermediate forcing and dimensionality, consistent with the view that mechanism-space forecasting is most useful when direct state extrapolation becomes brittle but local evolution rules remain reusable. In the sweet-spot setting \\((F = 8,N = 16)\\), the Full model remains strongest against Direct, LSTM, and NODE baselines in the reported autoregressive rollout comparison. Appendix [ref:app:l96-reservoir-stress] adds an exact-protocol reservoir stress check against RC-ESN and NVAR, which further supports the state-of-the-art-level interpretation for this intermediate-complexity Lorenz96 setting. Detailed phase-sweep summaries and NODE comparisons are in Appendix [ref:app:lorenz96-phase-sweep] and Appendix [ref:app:node].",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "Controlled Lorenz96 experiments provide a complementary positive test in a chaotic system."
+            },
+            {
+              "value": "8",
+              "context": "In the sweet-spot setting \\((F = 8,N = 16)\\), the Full model remains strongest against Direct, LSTM, and NODE baselines in the reported autoregressive rollout comparison."
+            },
+            {
+              "value": "16",
+              "context": "In the sweet-spot setting \\((F = 8,N = 16)\\), the Full model remains strongest against Direct, LSTM, and NODE baselines in the reported autoregressive rollout comparison."
+            },
+            {
+              "value": "6",
+              "context": "Appendix [ref:app:l96-reservoir-stress] adds an exact-protocol reservoir stress check against RC-ESN and NVAR, which further supports the state-of-the-art-level interpretation for this intermediate-complexity Lorenz96 setting."
+            },
+            {
+              "value": "6",
+              "context": "Appendix [ref:app:l96-reservoir-stress] adds an exact-protocol reservoir stress check against RC-ESN and NVAR, which further supports the state-of-the-art-level interpretation for this intermediate-complexity Lorenz96 setting."
+            },
+            {
+              "value": "6",
+              "context": "Detailed phase-sweep summaries and NODE comparisons are in Appendix [ref:app:lorenz96-phase-sweep] and Appendix [ref:app:node]."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "section",
+      "title": "Discussion",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "subsection",
+      "title": "When mechanism space becomes the better predictive coordinate",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "The results identify the conditions where mechanism-space forecasting becomes the stronger predictive coordinate: sparse data, longer leads, switching dynamics, and intermediate-complexity chaos. Appendix [ref:app:external] and Appendix [ref:app:wb2-full-data-horizon-boundary] record complementary scope refinements (including easier-lead WeatherBench2 behavior and Lorenz96 sweeps) that sharpen where the evidence is strongest without replacing the main chain.",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "Appendix [ref:app:external] and Appendix [ref:app:wb2-full-data-horizon-boundary] record complementary scope refinements (including easier-lead WeatherBench2 behavior and Lorenz96 sweeps) that sharpen where the evidence is strongest without replacing the main chain."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p002",
+          "text": "Across experiments, the advantage appears as a coherent sequence: switching stability in Burgers, scarce-data +72 h WeatherBench2 gains, and intermediate-complexity structure in controlled Lorenz96---each in settings where state trajectories become brittle while local evolution rules remain reusable.",
+          "numbers": [
+            {
+              "value": "+72",
+              "context": "Across experiments, the advantage appears as a coherent sequence: switching stability in Burgers, scarce-data +72 h WeatherBench2 gains, and intermediate-complexity structure in controlled Lorenz96---each in settings where state trajectories become brittle while local evolution rules remain reusable."
+            },
+            {
+              "value": "6",
+              "context": "Across experiments, the advantage appears as a coherent sequence: switching stability in Burgers, scarce-data +72 h WeatherBench2 gains, and intermediate-complexity structure in controlled Lorenz96---each in settings where state trajectories become brittle while local evolution rules remain reusable."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p003",
+          "text": "These results suggest that, in difficult scientific forecasting, the limiting factor may be representational rather than merely architectural scale, which is precisely the regime where mechanism learning becomes relevant.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p004",
+          "text": "The evidence is concentrated in scientific forecasting settings where observed state trajectories become brittle: scarce data, longer leads, switching dynamics, and intermediate complexity. In these settings, mechanism-space forecasting becomes the better predictive coordinate.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "subsection",
+      "title": "Why anchored support matters",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "If only an intermediate vector mattered, NoBank would preserve the Full-model advantage. The ablation instead behaves as a falsification test for a generic latent pathway: removing finite support largely removes the gain, consistent with the drift panels in Figure [ref:fig:6]. External baselines, including FNO on WeatherBench2, do not overturn this reading within the main matched design (Appendix [ref:app:external]).",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "The ablation instead behaves as a falsification test for a generic latent pathway: removing finite support largely removes the gain, consistent with the drift panels in Figure [ref:fig:6]."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "section",
+      "title": "Limitations",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s019_p001",
+          "text": "Mechanism-space interpretability. Mechanism space is treated here as an empirical predictive geometry, not as a guaranteed physically identifiable coordinate system. Our diagnostics show non-collapse, local coherence, and sparse coverability, but they do not prove that learned coordinates correspond uniquely to physical mechanisms. Future work should study when such geometries are stable across datasets, comparable across systems, or physically grounded, potentially drawing on complementary tools for modal analysis, lifted-coordinate dynamics, and sparse equation discovery .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p002",
+          "text": "Identifiability and formal definition. Our definition is operational: mechanisms are local descriptors useful for finite-horizon prediction under a given observation map and loss. Different local rules may induce indistinguishable finite-horizon forecasts, and the same predictive geometry may admit multiple coordinate representations. A formal theory should characterize predictive equivalence classes and conditions under which learned descriptors identify them.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p003",
+          "text": "Scaling to extremely high-complexity systems. Our evidence is concentrated in controlled PDEs, a restricted WeatherBench2 fixed-horizon setting, and intermediate-complexity Lorenz96. Extremely high-complexity systems, full operational global forecasting settings, or open-ended nonstationary regimes may require richer mechanism libraries, stronger physical constraints, or additional scale-specific designs; reservoir approaches to large spatiotemporal chaos illustrate one relevant stress-test direction . Future work should test when mechanism-space inference remains useful as state complexity, variable count, and resolution increase substantially.",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "Our evidence is concentrated in controlled PDEs, a restricted WeatherBench2 fixed-horizon setting, and intermediate-complexity Lorenz96."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p004",
+          "text": "Static prototype support. The present implementation uses finite prototype support learned from the training distribution. This support may be insufficient when new regimes appear outside the observed mechanism geometry. Adaptive, online, or regime-aware mechanism libraries are a natural next step.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s020",
+      "level": "section",
+      "title": "System-Specific Mechanism Extraction and Implementation Details",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s021",
+      "level": "subsection",
+      "title": "Burgers",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s021_p001",
+          "text": "In the Burgers experiments, mechanism extraction is implemented as an explicit local fit over spatiotemporal windows. Let W (s,t) denote a local history window centered at location s and time t , and let N _i denote the local neighborhood associated with anchor i . We define the mechanism descriptor _i by fitting a regularized local predictor: \\[ _i = _ _ (s,t) N _i L \\! (P_ ( W (s,t)),\\, y(s,t+ ) ) + \\| \\|_2^2. \\]",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "(P_ ( W (s,t)),\\, y(s,t+ ) ) + \\| \\|_2^2."
+            },
+            {
+              "value": "2",
+              "context": "(P_ ( W (s,t)),\\, y(s,t+ ) ) + \\| \\|_2^2."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s021_p002",
+          "text": "In our implementation, P_ is a local linear / ridge predictor over the same input fragment used by the forecaster. The collection of extracted descriptors \\ _i\\ is then organized into a prototype bank \\[ P=\\ p_1, ,p_K\\ , \\] for example by clustering or representative selection. At test time, a query representation z_t is computed from the current window, and anchored retrieval over prototype support yields \\[ _t= _k _ t,k p_k, \\] which is then used by the downstream predictor.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "The collection of extracted descriptors \\ _i\\ is then organized into a prototype bank \\[ P=\\ p_1, ,p_K\\ , \\] for example by clustering or representative selection."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s022",
+      "level": "subsection",
+      "title": "WeatherBench2",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s022_p001",
+          "text": "For WeatherBench2, mechanism inference does not use an explicit local ridge-fit descriptor. Instead, the mechanism representation is produced through encoder-driven retrieval over a stored mechanism bank.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s022_p002",
+          "text": "Let W _t denote the history window consisting of recent temperature and geopotential states, and let \\[ q_t = E_ ( W _t) \\] be the query representation produced by the encoder. The mechanism bank is stored as a non-learnable buffer, \\[ ^ bank =\\ ^ bank _k\\ _ k=1 ^K, \\] and retrieval produces the inferred mechanism \\[ _t= _k _ t,k \\, ^ bank _k, \\] where _ t,k is obtained by query-key attention over the bank entries.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "The mechanism bank is stored as a non-learnable buffer, \\[ ^ bank =\\ ^ bank _k\\ _ k=1 ^K, \\] and retrieval produces the inferred mechanism \\[ _t= _k _ t,k \\, ^ bank _k, \\] where _ t,k is obtained by query-key attention over the bank entries."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p003",
+          "text": "Thus, WeatherBench2 is best viewed as a template-B variant: the mechanism is not obtained from an explicit local fit, but from encoder-driven retrieval over a stored bank of mechanism descriptors. The retrieved mechanism is then used by the predictor for -ahead forecasting. The choice between fixed and learnable banks is implementation-dependent and does not affect the core anchoring mechanism tested in this paper.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s023",
+      "level": "subsection",
+      "title": "Lorenz96",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s023_p001",
+          "text": "For Lorenz96, the mechanism representation is implemented through a learned mechanism bank rather than an explicit local fit. Let W _t denote a local history window of length h , and let \\[ q_t = E_ ( W _t) \\] be the query representation extracted from the current state history.",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "For Lorenz96, the mechanism representation is implemented through a learned mechanism bank rather than an explicit local fit."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s023_p002",
+          "text": "The mechanism bank is parameterized as a set of learnable entries, \\[ ^ bank =\\ ^ bank _k\\ _ k=1 ^K, \\] with the bank implemented as trainable parameters. Prototype-anchored retrieval then gives \\[ _t= _k _ t,k \\, ^ bank _k, \\] where _ t,k is produced by attention over the bank entries.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "The mechanism bank is parameterized as a set of learnable entries, \\[ ^ bank =\\ ^ bank _k\\ _ k=1 ^K, \\] with the bank implemented as trainable parameters."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s023_p003",
+          "text": "In this sense, Lorenz96 instantiates template B: the mechanism is represented by a learned bank of reusable dynamical modes, and anchored retrieval constrains inference to remain close to previously organized mechanism patterns during chaotic rollout.",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "In this sense, Lorenz96 instantiates template B: the mechanism is represented by a learned bank of reusable dynamical modes, and anchored retrieval constrains inference to remain close to previously organized mechanism patterns during chaotic rollout."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s007",
+    "s008",
+    "s009",
+    "s010"
+  ],
+  "stats": {
+    "tex_file_count": 3,
+    "section_count": 23,
+    "result_section_count": 4,
+    "paragraph_count": 56,
+    "table_count": 1,
+    "equation_count": 0,
+    "number_mention_count": 100
+  }
+}

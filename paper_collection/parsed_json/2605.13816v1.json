@@ -1,0 +1,1454 @@
+{
+  "paper_id": "2605.13816v1",
+  "metadata": {
+    "arxiv_id": "2605.13816v1",
+    "title": "Uncertainty-Driven Anomaly Detection for Psychotic Relapse Using Smartwatches: Forecasting and Multi-Task Learning Fusion",
+    "authors": [
+      "Nikolaos Tsalkitzis",
+      "Panagiotis P. Filntisis",
+      "Petros Maragos",
+      "Niki Efthymiou"
+    ],
+    "published": "2026-05-13T17:43:07Z",
+    "updated": "2026-05-13T17:43:07Z",
+    "summary": "Digital phenotyping enables continuous passive monitoring of behavior and physiology, offering a promising paradigm for early detection of psychotic relapse. In this work, we develop and systematically study two smartwatch-based frameworks for daily relapse detection. The first forecasts cardiac dynamics and flags deviations between predicted and observed features as indicators of abnormality. The second adopts a multi-task formulation that fuses sleep with motion and cardiac-derived signals, learning time-aware embeddings and predicting measurement timing. Both pipelines use Transformer encoders and output a daily anomaly score, derived from predictive uncertainty estimated via an ensemble of multilayer perceptrons to improve robustness to real-world wearable variability. While each framework independently demonstrates strong predictive power, we show that they capture complementary physiological signatures. Consequently, we propose a late-fusion strategy that synergistically combines the anomaly signals from both architectures into a unified decision score. We benchmark our methodology on the 2nd e-Prevention Grand Challenge dataset, where our fused model achieves a 8% relative improvement over the competition-winning baseline. Our results, supported by extensive ablation studies, suggest that the integration of diverse digital phenotypes, cardiac, motion, and sleep, is essential for the high-fidelity detection of psychotic relapse in real-world settings.",
+    "categories": [
+      "cs.LG"
+    ],
+    "primary_category": "cs.LG",
+    "pdf_url": "https://arxiv.org/pdf/2605.13816v1",
+    "abs_url": "https://arxiv.org/abs/2605.13816v1",
+    "source_url": "https://arxiv.org/e-print/2605.13816",
+    "matched_query": "cat:cs.LG AND all:\"ablation study\"",
+    "candidate_score": 8,
+    "matched_keywords": [
+      "ablation",
+      "percentage_pattern",
+      "results"
+    ]
+  },
+  "source_archive": "paper_collection/source/2605.13816v1.tar.gz",
+  "main_tex": "paper.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Digital phenotyping has increasingly emerged as a valuable approach in medical applications, with particularly strong momentum in psychiatry . By leveraging unobtrusively digital data during everyday life , clinicians can enrich standard assessments with additional context about an individual’s mental state. Because these measurements are collected continuously in naturalistic settings, they can reveal both overt behavioral changes and subtle shifts that may precede clinical deterioration . This capability supports earlier detection of clinically meaningful changes, including signals of impending psychotic relapse, and allows for personalized interventions that augment traditional care .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "Relapse detection is typically framed as supervised learning when labels are abundant, or unsupervised when events are rare. While uses a bidirectional LSTM for weekly probability estimates, the scarcity of real-world relapse data often favors unsupervised models that learn a ``remission baseline.\" For instance, treats identity misclassification as a proxy for clinical change, while uses a Convolutional Autoencoder to extract latent features from 4-hour 2D profiles, deriving relapse scores from sleep-specific reconstruction errors. More complex architectures include multi-branch CNNs with multi-head attention to visualize 24-hour activity patterns , and Transformer-based encoder-decoders that leverage smartphone features to flag individualized behavioral anomalies .",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "While uses a bidirectional LSTM for weekly probability estimates, the scarcity of real-world relapse data often favors unsupervised models that learn a ``remission baseline.\" For instance, treats identity misclassification as a proxy for clinical change, while uses a Convolutional Autoencoder to extract latent features from 4-hour 2D profiles, deriving relapse scores from sleep-specific reconstruction errors."
+            },
+            {
+              "value": "2",
+              "context": "While uses a bidirectional LSTM for weekly probability estimates, the scarcity of real-world relapse data often favors unsupervised models that learn a ``remission baseline.\" For instance, treats identity misclassification as a proxy for clinical change, while uses a Convolutional Autoencoder to extract latent features from 4-hour 2D profiles, deriving relapse scores from sleep-specific reconstruction errors."
+            },
+            {
+              "value": "24",
+              "context": "More complex architectures include multi-branch CNNs with multi-head attention to visualize 24-hour activity patterns , and Transformer-based encoder-decoders that leverage smartphone features to flag individualized behavioral anomalies ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "Recently, during the 2nd e-Prevention Grand Challenge on psychotic relapse detection a biosignal dataset was introduced. SoTA work in the challenge employs a patient-specific Transformer-based unsupervised anomaly detection framework that learns an individual’s typical daily routine by predicting the timestamp of wearable biosignal measurements using non-relapse data, deriving daily anomaly scores via an ensemble of MLP heads to stabilize prediction error.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Recently, during the 2nd e-Prevention Grand Challenge on psychotic relapse detection a biosignal dataset was introduced."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "Other approaches, such as , utilize separate autoencoders for multimodal data combined with Elliptic Envelopes to calculate relapse probabilities, while leverages a Transformer encoder with cross-entropy and prototype losses to identify outlier days.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "Building on these foundations, we present a novel Transformer-based framework for modeling wearable-derived physiological signals taking advantages of both cardiac variability and sleep-wake regularity that are associated with within-subject fluctuations in psychotic symptom severity, and departures from an individual's typical patterns may therefore provide early evidence of relapse risk . Specifically, we study two approaches, one for forecasting future cardiac features and the second learning time-aware and sleep embeddings via a multi-task Transformer encoder, where an MLP ensemble estimates predictive uncertainty to derive the final anomaly score. Their fusion results in a powerful framework for enabling early detection of relapses.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p006",
+          "text": "In this paper, our contributions are summarized as follows: comment",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p007",
+          "text": "1.2em 0.15em 0.2em 0pt 0pt We explore two different tasks, forecasting cardiac features and predicting time-aware and sleep embeddings, to capture personalized patterns associated with psychotic relapse. Both strategies achieve strong performance for psychotic relapse detection, reaching 57.5\\% and 57.6\\% (mean of AUROC and AUPRC) on the dataset. We further investigate late fusion schemes and show that combining the two approaches yields improved relapse detection performance (58.4\\%).",
+          "numbers": [
+            {
+              "value": "1.2",
+              "context": "1.2em 0.15em 0.2em 0pt 0pt We explore two different tasks, forecasting cardiac features and predicting time-aware and sleep embeddings, to capture personalized patterns associated with psychotic relapse."
+            },
+            {
+              "value": "0.15",
+              "context": "1.2em 0.15em 0.2em 0pt 0pt We explore two different tasks, forecasting cardiac features and predicting time-aware and sleep embeddings, to capture personalized patterns associated with psychotic relapse."
+            },
+            {
+              "value": "0.2",
+              "context": "1.2em 0.15em 0.2em 0pt 0pt We explore two different tasks, forecasting cardiac features and predicting time-aware and sleep embeddings, to capture personalized patterns associated with psychotic relapse."
+            },
+            {
+              "value": "0",
+              "context": "1.2em 0.15em 0.2em 0pt 0pt We explore two different tasks, forecasting cardiac features and predicting time-aware and sleep embeddings, to capture personalized patterns associated with psychotic relapse."
+            },
+            {
+              "value": "0",
+              "context": "1.2em 0.15em 0.2em 0pt 0pt We explore two different tasks, forecasting cardiac features and predicting time-aware and sleep embeddings, to capture personalized patterns associated with psychotic relapse."
+            },
+            {
+              "value": "57.5",
+              "context": "Both strategies achieve strong performance for psychotic relapse detection, reaching 57.5\\% and 57.6\\% (mean of AUROC and AUPRC) on the dataset."
+            },
+            {
+              "value": "57.6",
+              "context": "Both strategies achieve strong performance for psychotic relapse detection, reaching 57.5\\% and 57.6\\% (mean of AUROC and AUPRC) on the dataset."
+            },
+            {
+              "value": "58.4",
+              "context": "We further investigate late fusion schemes and show that combining the two approaches yields improved relapse detection performance (58.4\\%)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p008",
+          "text": "1.2em 0.15em 0.2em 0pt 0pt We develop two smartwatch-based Transformer architectures for daily psychotic relapse detection: one for cardiac feature forecasting, and another that leverages multi-task learning with sleep-based, time-aware embeddings. Both models deliver strong performance on the e-Prevention benchmark, achieving a 7\\% improvement over the SoTA work. We systematically investigate late-fusion strategies for combining the two models and show that jointly leveraging their anomaly scores yields improved performance, reaching an 8\\% gain.",
+          "numbers": [
+            {
+              "value": "1.2",
+              "context": "1.2em 0.15em 0.2em 0pt 0pt We develop two smartwatch-based Transformer architectures for daily psychotic relapse detection: one for cardiac feature forecasting, and another that leverages multi-task learning with sleep-based, time-aware embeddings."
+            },
+            {
+              "value": "0.15",
+              "context": "1.2em 0.15em 0.2em 0pt 0pt We develop two smartwatch-based Transformer architectures for daily psychotic relapse detection: one for cardiac feature forecasting, and another that leverages multi-task learning with sleep-based, time-aware embeddings."
+            },
+            {
+              "value": "0.2",
+              "context": "1.2em 0.15em 0.2em 0pt 0pt We develop two smartwatch-based Transformer architectures for daily psychotic relapse detection: one for cardiac feature forecasting, and another that leverages multi-task learning with sleep-based, time-aware embeddings."
+            },
+            {
+              "value": "0",
+              "context": "1.2em 0.15em 0.2em 0pt 0pt We develop two smartwatch-based Transformer architectures for daily psychotic relapse detection: one for cardiac feature forecasting, and another that leverages multi-task learning with sleep-based, time-aware embeddings."
+            },
+            {
+              "value": "0",
+              "context": "1.2em 0.15em 0.2em 0pt 0pt We develop two smartwatch-based Transformer architectures for daily psychotic relapse detection: one for cardiac feature forecasting, and another that leverages multi-task learning with sleep-based, time-aware embeddings."
+            },
+            {
+              "value": "7",
+              "context": "Both models deliver strong performance on the e-Prevention benchmark, achieving a 7\\% improvement over the SoTA work."
+            },
+            {
+              "value": "8",
+              "context": "We systematically investigate late-fusion strategies for combining the two models and show that jointly leveraging their anomaly scores yields improved performance, reaching an 8\\% gain."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Dataset",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "For our study, we use the dataset from Track 2 of the ICASSP 2024 e-Prevention Grand Challenge , part of the e-Prevention dataset , which consists of smartwatch-derived biosignals from eight patients with psychotic disorders, such as schizophrenia and bipolar disorder, all of whom experienced at least one psychotic relapse during the recording period. The raw dataset comprises continuous recordings from multiple modalities, including accelerometer and gyroscope signals, RR intervals, heart rate, step counts, and sleep-related activity. For analysis, each participant’s recordings are segmented into daily windows, and the raw measurements are aggregated into 5-minute intervals to reduce the impact of sensor-level noise on downstream classification, consistent with the considerations reported in . Subsequently, we carefully extract the following features: the acceleration norm and gyroscope norm, the mean heart rate, and heart-rate-variability descriptors computed from the RR-interval series, including the mean RR interval, RMSSD, SDNN, and the high-frequency Lomb-Scargle power. In addition, we incorporate time embeddings for the measurement timestamps, as well as embeddings for the sleep onset and wake-up times.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "For our study, we use the dataset from Track 2 of the ICASSP 2024 e-Prevention Grand Challenge , part of the e-Prevention dataset , which consists of smartwatch-derived biosignals from eight patients with psychotic disorders, such as schizophrenia and bipolar disorder, all of whom experienced at least one psychotic relapse during the recording period."
+            },
+            {
+              "value": "2024",
+              "context": "For our study, we use the dataset from Track 2 of the ICASSP 2024 e-Prevention Grand Challenge , part of the e-Prevention dataset , which consists of smartwatch-derived biosignals from eight patients with psychotic disorders, such as schizophrenia and bipolar disorder, all of whom experienced at least one psychotic relapse during the recording period."
+            },
+            {
+              "value": "5",
+              "context": "For analysis, each participant’s recordings are segmented into daily windows, and the raw measurements are aggregated into 5-minute intervals to reduce the impact of sensor-level noise on downstream classification, consistent with the considerations reported in ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p002",
+          "text": "On average, the training split contains approximately 200 days of recordings, while the validation and test splits comprise about 87 and 85 days, respectively. Importantly, the training data include remission periods only, whereas both the validation and test data contain samples from remission as well as relapse periods. After extracting features for each participant, we segment each day into overlapping windows formed over the 288 five-minute intervals. The number of windows per day is given by",
+          "numbers": [
+            {
+              "value": "200",
+              "context": "On average, the training split contains approximately 200 days of recordings, while the validation and test splits comprise about 87 and 85 days, respectively."
+            },
+            {
+              "value": "87",
+              "context": "On average, the training split contains approximately 200 days of recordings, while the validation and test splits comprise about 87 and 85 days, respectively."
+            },
+            {
+              "value": "85",
+              "context": "On average, the training split contains approximately 200 days of recordings, while the validation and test splits comprise about 87 and 85 days, respectively."
+            },
+            {
+              "value": "288",
+              "context": "After extracting features for each participant, we segment each day into overlapping windows formed over the 288 five-minute intervals."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p003",
+          "text": "where 288 denotes the number of five-minute intervals in a day, stride controls the displacement of the sliding window, and window\\_size denotes the window length.",
+          "numbers": [
+            {
+              "value": "288",
+              "context": "where 288 denotes the number of five-minute intervals in a day, stride controls the displacement of the sliding window, and window\\_size denotes the window length."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s002_e001",
+          "raw_latex": "\\begin{equation}\nN_{\\text{win}} = \\left\\lfloor \\frac{288-\\emph {window\\_size}}{\\emph {stride}} \\right\\rfloor + 1,\n\\end{equation}",
+          "numbers": [
+            "288",
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s003",
+      "level": "section",
+      "title": "Framework Architecture",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "The proposed architectures, both based on Transformer encoders, are presented in Fig. [ref:fig:architectures]. In the forecasting pipeline, the encoder is used to predict future trajectories of cardiac features, whereas the multi-task model jointly learns time-aware and sleep-related embeddings. Subsequently, an ensemble of multilayer perceptrons is employed to quantify predictive uncertainty which is then aggregated into an uncertainty score and, ultimately, utilized to derive the final anomaly score. This approach leverages the fact that shifts in cardiac and sleep–wake patterns often track with psychotic symptom severity and provide early warnings of impending relapse.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Forecasting Architecture",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "For the forecasting-based pipeline, the input at each five-minute timestep consists of the acceleration and gyroscope norm, the five cardiac features and the count of steps. These sequences are passed through a Transformer encoder, which produces a latent representation per timestep. Average pooling over the window yields a single embedding per window, which is subsequently used to predict the cardiac-feature vector at the next timestep.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "Formally, let x _t R ^ d denote the input feature vector at timestep t , and let c _t R ^ 5 denote the corresponding vector of cardiac features. For a window of length L starting at index s , define the input segment X _s = [ x _s, , x _ s+L-1 ] . Given X _s , the encoder produces a sequence of hidden states, H _s = Enc ( X _s),",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "Formally, let x _t R ^ d denote the input feature vector at timestep t , and let c _t R ^ 5 denote the corresponding vector of cardiac features."
+            },
+            {
+              "value": "1",
+              "context": "For a window of length L starting at index s , define the input segment X _s = [ x _s, , x _ s+L-1 ] ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p003",
+          "text": "where H _s = [ H _ s,0 , , H _ s,L-1 ] and H _ s,i denotes the encoder output at offset i within the window. We obtain a fixed-dimensional representation for the entire window by mean pooling, -0.2cm",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "where H _s = [ H _ s,0 , , H _ s,L-1 ] and H _ s,i denotes the encoder output at offset i within the window."
+            },
+            {
+              "value": "1",
+              "context": "where H _s = [ H _ s,0 , , H _ s,L-1 ] and H _ s,i denotes the encoder output at offset i within the window."
+            },
+            {
+              "value": "-0.2",
+              "context": "We obtain a fixed-dimensional representation for the entire window by mean pooling, -0.2cm"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p004",
+          "text": "and pass this window-level embedding to a predictor head g to forecast the next-step cardiac features, c _ s+L = g( z _s) .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p005",
+          "text": "The model is trained using a one-step-ahead forecasting objective over a batch B of windows,",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p006",
+          "text": "In a second training phase, we reuse the same encoder embedding z _s , but replace the single predictor g with an ensemble of K multilayer perceptrons (MLPs). The learning objective remains the same one-step-ahead cardiac forecasting loss, while diversity is promoted via an online resampling scheme. For each mini-batch, embedding-target pairs are replicated across all K heads, and then, independently per head, a subset of samples is replaced with embedding-target pairs drawn from randomly selected training instances. Let \\ f_k( )\\ _ k=1 ^ K denote the ensemble and let z _ s ^ (k) denote the resampled input to head k . Each head produces a next-step prediction,",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Let \\ f_k( )\\ _ k=1 ^ K denote the ensemble and let z _ s ^ (k) denote the resampled input to head k ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p007",
+          "text": "and we aggregate predictions using the ensemble mean,",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p008",
+          "text": "To quantify predictive uncertainty for window s , we compute the element-wise ensemble variance,",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p009",
+          "text": "where ( )^ 2 denotes element-wise squaring and ^2_ s,j corresponds to the variance of the j -th cardiac feature. We summarize this vector by averaging across the five cardiac-feature dimensions, -0.4cm",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "where ( )^ 2 denotes element-wise squaring and ^2_ s,j corresponds to the variance of the j -th cardiac feature."
+            },
+            {
+              "value": "2",
+              "context": "where ( )^ 2 denotes element-wise squaring and ^2_ s,j corresponds to the variance of the j -th cardiac feature."
+            },
+            {
+              "value": "-0.4",
+              "context": "We summarize this vector by averaging across the five cardiac-feature dimensions, -0.4cm"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p010",
+          "text": "Finally, the daily variance score is defined as the mean uncertainty across all windows whose start indices fall within day d ,",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p011",
+          "text": "where W _d representing the number of windows in day d .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p012",
+          "text": "Using the remission-only training split, we construct a patient-specific (healthy) uncertainty distribution from the day-level scores \\ U_d\\ and summarize it via its empirical minimum, maximum, and mean values. During inference, the proposed architecture produces a day-level uncertainty score U_d for each day d . For remission days, this score is expected to remain close to the mean of the healthy distribution, whereas relapse days are characterized by systematic deviations. Accordingly, we define the final anomaly score for day d as the normalized deviation from the healthy mean:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p013",
+          "text": "where _ dist , _ dist , and _ dist denote the mean, maximum, and minimum of the patient-specific healthy uncertainty distribution, respectively. Finally, we apply a fixed decision rule by thresholding the anomaly score:",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s004_e001",
+          "raw_latex": "\\begin{align}\n\\mathbf{z}_s &= \\frac{1}{L}\\sum_{i=0}^{L-1}\\mathbf{H}_{s,i},\n\\end{align}",
+          "numbers": [
+            "1",
+            "0",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s004_e002",
+          "raw_latex": "\\begin{equation}\n\\mathcal{L}_{\\mathrm{forecast}} =\n\\frac{1}{\\mathcal{B}}\\sum_{s\\in\\mathcal{B}}\n\\left\\| \\hat{\\mathbf{c}}_{s+L} - \\mathbf{c}_{s+L} \\right\\|_2^2.\n\\end{equation}",
+          "numbers": [
+            "1",
+            "2",
+            "2"
+          ]
+        },
+        {
+          "equation_id": "s004_e003",
+          "raw_latex": "\\begin{equation}\n\\hat{\\mathbf{c}}_{s+L}^{(k)} = f_k\\!\\left(\\tilde{\\mathbf{z}}_{s}^{(k)}\\right), \\qquad k=1,\\ldots,K,\n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s004_e004",
+          "raw_latex": "\\begin{equation}\n\\bar{\\mathbf{c}}_{s+L} = \\frac{1}{K}\\sum_{k=1}^{K}\\hat{\\mathbf{c}}_{s+L}^{(k)}.\n\\end{equation}",
+          "numbers": [
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s004_e005",
+          "raw_latex": "\\begin{equation}\n\\boldsymbol{\\sigma}^2_{s} =\n\\frac{1}{K}\\sum_{k=1}^{K}\\left(\\hat{\\mathbf{c}}_{s+L}^{(k)}-\\bar{\\mathbf{c}}_{s+L}\\right)^{\\odot 2},\n\\end{equation}",
+          "numbers": [
+            "2",
+            "1",
+            "1",
+            "2"
+          ]
+        },
+        {
+          "equation_id": "s004_e006",
+          "raw_latex": "\\begin{equation}\nu_s = \\frac{1}{5}\\sum_{j=1}^{5}\\boldsymbol{\\sigma}^2_{s,j}.\n\\end{equation}",
+          "numbers": [
+            "1",
+            "5",
+            "1",
+            "5",
+            "2"
+          ]
+        },
+        {
+          "equation_id": "s004_e007",
+          "raw_latex": "\\begin{equation}\nU_d = \\frac{1}{\\mathcal{W}_d}\\sum_{s\\in \\mathcal{W}_d} u_s,\n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s004_e008",
+          "raw_latex": "\\begin{equation}\nA_d = \\frac{U_d - \\mu_{\\text{dist}}}{\\max_{\\text{dist}} - \\min_{\\text{dist}}},\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s004_e009",
+          "raw_latex": "\\begin{equation}\n\\hat{y}_d =\n\\begin{cases}\n1, & \\text{if } A_d > \\tau \\quad (\\text{relapse}),\\\\\n0, & \\text{otherwise} \\quad (\\text{remission}).\n\\end{cases}\n\\end{equation}",
+          "numbers": [
+            "1",
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Multi-Task Architecture",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "In contrast, for the multi-task learning approach we build upon and extend the winning architecture of the challenge . The model receives two input streams. The first comprises physiological and activity-related signals, including cardiac features, the norms of the inertial sensors, and step counts. The second stream consists of two pairs of time embeddings that encode sleep onset and wake-up time. Training is performed with a multi-task objective that combines (i) the prediction of measurement-time embeddings from the observed signals and (ii) an auxiliary sleep-prediction head that estimates sleep-related time embeddings. For uncertainty estimation and the construction of the patient-specific healthy distribution, we exclude the sleep branch and rely solely on uncertainty derived from the measurement-time embedding task, since sleep-related measurements are comparatively noisy in the available data. During inference, we compute a combined day-level variance score by fusing the variance from the sleep head with the uncertainty associated with the measurement-time embeddings, using weights of 0.3 and 0.7, respectively. The resulting score is then normalized using the summary statistics of the healthy distribution to obtain the final anomaly score.",
+          "numbers": [
+            {
+              "value": "0.3",
+              "context": "During inference, we compute a combined day-level variance score by fusing the variance from the sleep head with the uncertainty associated with the measurement-time embeddings, using weights of 0.3 and 0.7, respectively."
+            },
+            {
+              "value": "0.7",
+              "context": "During inference, we compute a combined day-level variance score by fusing the variance from the sleep head with the uncertainty associated with the measurement-time embeddings, using weights of 0.3 and 0.7, respectively."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Late Fusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "To leverage the complementary strengths of the heart-forecasting and the sleep/circadian architectures, we investigated late fusion at the score level. Each model produces a continuous day-level anomaly score and instead of thresholding the two systems independently, we fuse these continuous scores into a single risk score and apply thresholding only at the end. This retains more information for ranking-based evaluation and allows the two modalities to compensate for one another. Our primary fusion mechanism is a convex combination of the two anomaly scores:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "where [0,1] controls the relative contribution of each modality. The value of was selected on the validation set,via grid search, to maximize detection performance. In addition to weighted averaging, we explored max and min fusion:",
+          "numbers": [
+            {
+              "value": "0,1",
+              "context": "where [0,1] controls the relative contribution of each modality."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p003",
+          "text": "Max fusion acts as an OR-style rule, producing a high fused score when either model strongly signals abnormality. This is beneficial when relapses may manifest predominantly in one modality (e.g., sleep disruption without marked cardiac changes, or vice versa), thereby improving sensitivity. Conversely, min fusion behaves like an AND-style rule, yielding a high fused score only when both modalities are simultaneously anomalous. This can reduce false positives by requiring cross-modal agreement, at the cost of lower recall when a relapse signal is strong in only one of the two models.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s006_e001",
+          "raw_latex": "\\begin{equation}\n\\text{fused\\_score}\n=\n\\alpha \\cdot A_{D,\\text{heart}}\n+\n(1-\\alpha)\\cdot A_{D,\\text{sleep}}\n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s006_e002",
+          "raw_latex": "\\begin{equation}\n\\text{fused\\_score} = \\{\\max,\\min\\}(A_{D,\\text{heart}},\\, A_{D,\\text{sleep}})\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s007",
+      "level": "section",
+      "title": "Experimental Analysis",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "All models were trained for 50 epochs with a learning rate of 10^ -3 , weight decay 5 10^ -4 , and a batch size of 16. We used an ensemble of five MLP predictors. Performance was evaluated using AUROC, AUPRC, and their arithmetic mean (AVG), reported as the average over 10 independent runs.",
+          "numbers": [
+            {
+              "value": "50",
+              "context": "All models were trained for 50 epochs with a learning rate of 10^ -3 , weight decay 5 10^ -4 , and a batch size of 16."
+            },
+            {
+              "value": "10",
+              "context": "All models were trained for 50 epochs with a learning rate of 10^ -3 , weight decay 5 10^ -4 , and a batch size of 16."
+            },
+            {
+              "value": "-3",
+              "context": "All models were trained for 50 epochs with a learning rate of 10^ -3 , weight decay 5 10^ -4 , and a batch size of 16."
+            },
+            {
+              "value": "5",
+              "context": "All models were trained for 50 epochs with a learning rate of 10^ -3 , weight decay 5 10^ -4 , and a batch size of 16."
+            },
+            {
+              "value": "10",
+              "context": "All models were trained for 50 epochs with a learning rate of 10^ -3 , weight decay 5 10^ -4 , and a batch size of 16."
+            },
+            {
+              "value": "-4",
+              "context": "All models were trained for 50 epochs with a learning rate of 10^ -3 , weight decay 5 10^ -4 , and a batch size of 16."
+            },
+            {
+              "value": "16",
+              "context": "All models were trained for 50 epochs with a learning rate of 10^ -3 , weight decay 5 10^ -4 , and a batch size of 16."
+            },
+            {
+              "value": "10",
+              "context": "Performance was evaluated using AUROC, AUPRC, and their arithmetic mean (AVG), reported as the average over 10 independent runs."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "Positional Embeddings: Since all methods are Transformer-based we compared positional encodings per task. Table [ref:tab:posenc_results] showcases that ALiBi is most effective for sleep multi‑task modeling because its decaying attention bias, where scores are penalized by token distance, inherently suits sleep architecture. This method captures local context such as stage transitions while staying invariant to absolute shifts between nights, matching the relative and variable nature of sleep recordings. For cardiac forecasting sinusoidal embeddings perform best by providing an absolute temporal anchor that preserves consistent periodic signals like circadian and time‑of‑day effects. RoPE is competitive but its rotation‑based relative encoding yields lower performance than the best method for each task.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "Hyperparameters Ablation: The number of windows is governed by two key parameters, namely the stride and the window size. To determine an appropriate stride value for both models, we conducted a sensitivity analysis, the results of which are reported in Table [ref:tab:stride_results].",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p004",
+          "text": "With the stride results above, a one-hour stride yields the best performance for both architectures. Keeping this stride fixed, a subsequent window-size sensitivity analysis indicates that a two-hour window (24 timesteps) is optimal, corresponding to a 50\\% overlap between consecutive windows. This choice provides a favorable trade-off between data efficiency and temporal context: it increases the number of training samples while capturing meaningful short-term dynamics, without overly long windows that may dilute relapse-related patterns and introduce additional noise or nonstationarities.",
+          "numbers": [
+            {
+              "value": "24",
+              "context": "Keeping this stride fixed, a subsequent window-size sensitivity analysis indicates that a two-hour window (24 timesteps) is optimal, corresponding to a 50\\% overlap between consecutive windows."
+            },
+            {
+              "value": "50",
+              "context": "Keeping this stride fixed, a subsequent window-size sensitivity analysis indicates that a two-hour window (24 timesteps) is optimal, corresponding to a 50\\% overlap between consecutive windows."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p005",
+          "text": "Threshold Ablation: We conducted an ablation study on the validation set to examine how the relapse decision threshold affects performance. This threshold acts as a decision cutoff. It represents the minimum daily risk score required for a day to be labeled as a relapse. Decreasing makes relapse detection more permissive, whereas increasing makes it more conservative. Across both modalities, we observed that negative thresholds generally provide a better balance between ranking ability and precision under class imbalance. In addition, the two models show distinct strengths. The forecasting model tends to achieve stronger discrimination (higher AUROC), while the multi-task model typically yields better early-retrieval behavior (higher AUPRC), with this contrast being especially evident around =0 . Therefore, we select =-0.1 and =-0.2 , respectively for the two architectures.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "The forecasting model tends to achieve stronger discrimination (higher AUROC), while the multi-task model typically yields better early-retrieval behavior (higher AUPRC), with this contrast being especially evident around =0 ."
+            },
+            {
+              "value": "-0.1",
+              "context": "Therefore, we select =-0.1 and =-0.2 , respectively for the two architectures."
+            },
+            {
+              "value": "-0.2",
+              "context": "Therefore, we select =-0.1 and =-0.2 , respectively for the two architectures."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s007_t001",
+          "caption": "Positional Embedding Performance. Best per model/metric in bold",
+          "label": "tab:posenc_results",
+          "raw_latex": "\\begin{table}[!htbp]\n\\centering\n\\small\n\\setlength{\\tabcolsep}{6pt}\n\\renewcommand{\\arraystretch}{1.15}\n\\caption{Positional Embedding Performance. Best per model/metric in \\textbf{bold}; second-best is underlined.}\n\\label{tab:posenc_results}\n\\resizebox{\\columnwidth}{!}{\n\\begin{tabular}{llccc}\n\\toprule\nModel & Positional encoding & AUROC & AUPRC & AVG \\\\\n\\midrule\n\\multirow{3}{*}{Forecasting}\n& RoPE\\cite{b19}       & \\underline{0.562} & \\underline{0.549} & \\underline{0.556} \\\\\n& ALiBi\\cite{b18}      & 0.547 & 0.531 & 0.539 \\\\\n& sinusoidal           & \\textbf{0.565} & \\textbf{0.552} & \\textbf{0.559} \\\\\n\\midrule\n\\multirow{3}{*}{Multi-task}\n& RoPE\\cite{b19}       & \\underline{0.505} & \\underline{0.608} & \\underline{0.557} \\\\\n& ALiBi\\cite{b18}      & \\textbf{0.509} & \\textbf{0.612} & \\textbf{0.561} \\\\\n& sinusoidal           & 0.503 & \\underline{0.608} & 0.556 \\\\\n\\bottomrule\n\\end{tabular}\n}\n\\end{table}",
+          "table_text": "caption: Positional Embedding Performance. Best per model/metric in bold\nModel | Positional encoding | AUROC | AUPRC | AVG\nForecasting | RoPE | 0.562 | 0.549 | 0.556\nALiBi | 0.547 | 0.531 | 0.539\nsinusoidal | 0.565 | 0.552 | 0.559\nMulti-task | RoPE | 0.505 | 0.608 | 0.557\nALiBi | 0.509 | 0.612 | 0.561\nsinusoidal | 0.503 | 0.608 | 0.556",
+          "rows": [
+            [
+              "Model",
+              "Positional encoding",
+              "AUROC",
+              "AUPRC",
+              "AVG"
+            ],
+            [
+              "Forecasting",
+              "RoPE",
+              "0.562",
+              "0.549",
+              "0.556"
+            ],
+            [
+              "ALiBi",
+              "0.547",
+              "0.531",
+              "0.539"
+            ],
+            [
+              "sinusoidal",
+              "0.565",
+              "0.552",
+              "0.559"
+            ],
+            [
+              "Multi-task",
+              "RoPE",
+              "0.505",
+              "0.608",
+              "0.557"
+            ],
+            [
+              "ALiBi",
+              "0.509",
+              "0.612",
+              "0.561"
+            ],
+            [
+              "sinusoidal",
+              "0.503",
+              "0.608",
+              "0.556"
+            ]
+          ],
+          "numbers": [
+            "6",
+            "1.15",
+            "3",
+            "9",
+            "0.562",
+            "0.549",
+            "0.556",
+            "8",
+            "0.547",
+            "0.531",
+            "0.539",
+            "0.565",
+            "0.552",
+            "0.559",
+            "3",
+            "9",
+            "0.505",
+            "0.608",
+            "0.557",
+            "8",
+            "0.509",
+            "0.612",
+            "0.561",
+            "0.503",
+            "0.608",
+            "0.556"
+          ]
+        },
+        {
+          "table_id": "s007_t002",
+          "caption": "Stride sensitivity (mean std). Best per model/metric in bold",
+          "label": "tab:stride_results",
+          "raw_latex": "\\begin{table}[!htbp]\n\\centering\n\\small\n\\setlength{\\tabcolsep}{4pt}\n\\renewcommand{\\arraystretch}{1.15}\n\\caption{Stride sensitivity (mean $\\pm$ std). Best per model/metric in \\textbf{bold}; second-best is underlined.}\n\\label{tab:stride_results}\n\\resizebox{\\columnwidth}{!}{\n\\begin{tabular}{llccc}\n\\hline\nModel & Stride & AUROC & AUPRC & AVG \\\\\n\\hline\n\\multirow{4}{*}{Forecasting}\n& 12 (1 hr) & \\textbf{0.568 $\\pm$ 0.022} & \\textbf{0.554 $\\pm$ 0.019} & \\textbf{0.561 $\\pm$ 0.019} \\\\\n& 24 (2 hr) & 0.538 $\\pm$ 0.020 & \\underline{0.551 $\\pm$ 0.015} & 0.545 $\\pm$ 0.017 \\\\\n& 36 (3 hr) & \\underline{0.542 $\\pm$ 0.019} & 0.547 $\\pm$ 0.019 & \\underline{0.545 $\\pm$ 0.018} \\\\\n& 48 (4 hr) & 0.535 $\\pm$ 0.029 & 0.522 $\\pm$ 0.027 & 0.528 $\\pm$ 0.028 \\\\\n\\hline\n\\multirow{4}{*}{Multi-task}\n& 12 (1 hr) & \\underline{0.506 $\\pm$ 0.009} & \\underline{0.615 $\\pm$ 0.011} & \\underline{0.560 $\\pm$ 0.009} \\\\\n& 24 (2 hr) & \\textbf{0.506 $\\pm$ 0.005} & \\textbf{0.617 $\\pm$ 0.008} & \\textbf{0.562 $\\pm$ 0.006} \\\\\n& 36 (3 hr) & 0.503 $\\pm$ 0.013 & 0.594 $\\pm$ 0.024 & 0.548 $\\pm$ 0.017 \\\\\n& 48 (4 hr) & 0.496 $\\pm$ 0.010 & 0.574 $\\pm$ 0.025 & 0.535 $\\pm$ 0.016 \\\\\n\\hline\n\\end{tabular}\n}\n\\end{table}",
+          "table_text": "caption: Stride sensitivity (mean std). Best per model/metric in bold\nModel | Stride | AUROC | AUPRC | AVG\nForecasting | 12 (1 hr) | 0.568 0.022 | 0.554 0.019 | 0.561 0.019\n24 (2 hr) | 0.538 0.020 | 0.551 0.015 | 0.545 0.017\n36 (3 hr) | 0.542 0.019 | 0.547 0.019 | 0.545 0.018\n48 (4 hr) | 0.535 0.029 | 0.522 0.027 | 0.528 0.028\nMulti-task | 12 (1 hr) | 0.506 0.009 | 0.615 0.011 | 0.560 0.009\n24 (2 hr) | 0.506 0.005 | 0.617 0.008 | 0.562 0.006\n36 (3 hr) | 0.503 0.013 | 0.594 0.024 | 0.548 0.017\n48 (4 hr) | 0.496 0.010 | 0.574 0.025 | 0.535 0.016",
+          "rows": [
+            [
+              "Model",
+              "Stride",
+              "AUROC",
+              "AUPRC",
+              "AVG"
+            ],
+            [
+              "Forecasting",
+              "12 (1 hr)",
+              "0.568 0.022",
+              "0.554 0.019",
+              "0.561 0.019"
+            ],
+            [
+              "24 (2 hr)",
+              "0.538 0.020",
+              "0.551 0.015",
+              "0.545 0.017"
+            ],
+            [
+              "36 (3 hr)",
+              "0.542 0.019",
+              "0.547 0.019",
+              "0.545 0.018"
+            ],
+            [
+              "48 (4 hr)",
+              "0.535 0.029",
+              "0.522 0.027",
+              "0.528 0.028"
+            ],
+            [
+              "Multi-task",
+              "12 (1 hr)",
+              "0.506 0.009",
+              "0.615 0.011",
+              "0.560 0.009"
+            ],
+            [
+              "24 (2 hr)",
+              "0.506 0.005",
+              "0.617 0.008",
+              "0.562 0.006"
+            ],
+            [
+              "36 (3 hr)",
+              "0.503 0.013",
+              "0.594 0.024",
+              "0.548 0.017"
+            ],
+            [
+              "48 (4 hr)",
+              "0.496 0.010",
+              "0.574 0.025",
+              "0.535 0.016"
+            ]
+          ],
+          "numbers": [
+            "4",
+            "1.15",
+            "4",
+            "12",
+            "1",
+            "0.568",
+            "0.022",
+            "0.554",
+            "0.019",
+            "0.561",
+            "0.019",
+            "24",
+            "2",
+            "0.538",
+            "0.020",
+            "0.551",
+            "0.015",
+            "0.545",
+            "0.017",
+            "36",
+            "3",
+            "0.542",
+            "0.019",
+            "0.547",
+            "0.019",
+            "0.545",
+            "0.018",
+            "48",
+            "4",
+            "0.535",
+            "0.029",
+            "0.522",
+            "0.027",
+            "0.528",
+            "0.028",
+            "4",
+            "12",
+            "1",
+            "0.506",
+            "0.009",
+            "0.615",
+            "0.011",
+            "0.560",
+            "0.009",
+            "24",
+            "2",
+            "0.506",
+            "0.005",
+            "0.617",
+            "0.008",
+            "0.562",
+            "0.006",
+            "36",
+            "3",
+            "0.503",
+            "0.013",
+            "0.594",
+            "0.024",
+            "0.548",
+            "0.017",
+            "48",
+            "4",
+            "0.496",
+            "0.010",
+            "0.574",
+            "0.025",
+            "0.535",
+            "0.016"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "section",
+      "title": "Results \\& Discussion",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "To assess which model yields the strongest performance, we further benchmark our methods against both the baseline and first two winning architectures of the challenge, with the comparative results summarized in Table [ref:tab:all_compact] and Figure [ref:fig:placeholder]. comment",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "Based on the results above, both proposed models outperform the 2nd challenge’s winning architecture of Hein et al. [17] by approximately 7\\% in AVG, supporting the benefit of uncertainty-driven anomaly scoring.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Based on the results above, both proposed models outperform the 2nd challenge’s winning architecture of Hein et al."
+            },
+            {
+              "value": "17",
+              "context": "[17] by approximately 7\\% in AVG, supporting the benefit of uncertainty-driven anomaly scoring."
+            },
+            {
+              "value": "7",
+              "context": "[17] by approximately 7\\% in AVG, supporting the benefit of uncertainty-driven anomaly scoring."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p003",
+          "text": "Per-person analysis further confirms that the two architectures are functionally complementary. The sleep-based model more often achieves higher AUPRC (e.g., P2 and P4--P8), suggesting improved identification of rare relapse days, while the heart-based model more frequently yields higher AUROC (e.g., P3, P4, and P6--P8), indicating stronger overall separability between relapse and non-relapse days. This distinction is clinically relevant under pronounced class imbalance: AUPRC is typically more informative because it emphasizes performance on the relapse class. The heterogeneity in per-patient AVG (sleep higher for P2 and P5; heart higher for P3, P4, and P6--P8) further suggests that relapse signatures are patient-specific and modality-dependent, motivating individualized balancing of modalities.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p004",
+          "text": "Fusion improves robustness by leveraging strengths from both pipelines. Across fusion rules (with and selected on the validation set), max fusion attains the highest AUPRC and ties for the best AVG, while weighted fusion matches the top AVG with slightly lower AUPRC. In contrast, min fusion achieves the highest AUROC but the lowest AUPRC, consistent with better global separability yet fewer high-confidence relapse predictions and reduced recall. Overall, late fusion provides the strongest final scheme, and patient-specific fusion weights may yield further gains.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s008_t001",
+          "caption": "Performance comparison on test set between the Track 2 reference architectures and our proposed models. Best values per metric are in bold",
+          "label": "tab:combined_results",
+          "raw_latex": "\\begin{table}[H]\n\\centering\n\\footnotesize\n\\setlength{\\tabcolsep}{4pt}\n\\renewcommand{\\arraystretch}{1.03}\n\\captionsetup{skip=2pt}\n\\caption{Performance comparison on test set between the Track 2 reference architectures and our proposed models. Best values per metric are in \\textbf{bold}; second-best are underlined.}\n\\label{tab:combined_results}\n\\begin{tabular}{lccc}\n\\toprule\nMethod & AUROC & AUPRC & AVG \\\\\n\\midrule\nBaseline Approach & 0.495 & 0.379 & 0.437\\\\\nHein \\emph{et al.}~\\cite{b15} & 0.444 & 0.563 & 0.504 \\\\\nMallol-Ragolta \\emph{et al.}~\\cite{b18} & 0.493 & 0.505 & 0.499 \\\\\nSleep Model & \\underline{0.505} & \\textbf{0.646} & \\underline{0.575} \\\\\nforecasting-based mode & \\textbf{0.516} & \\underline{0.636} & \\textbf{0.576} \\\\\n\\bottomrule\n\\end{tabular}\n\\vspace{-6pt} \n\\end{table}",
+          "table_text": "caption: Performance comparison on test set between the Track 2 reference architectures and our proposed models. Best values per metric are in bold\nMethod | AUROC | AUPRC | AVG\nBaseline Approach | 0.495 | 0.379 | 0.437\nHein et al. | 0.444 | 0.563 | 0.504\nMallol-Ragolta et al. | 0.493 | 0.505 | 0.499\nSleep Model | 0.505 | 0.646 | 0.575\nforecasting-based mode | 0.516 | 0.636 | 0.576",
+          "rows": [
+            [
+              "Method",
+              "AUROC",
+              "AUPRC",
+              "AVG"
+            ],
+            [
+              "Baseline Approach",
+              "0.495",
+              "0.379",
+              "0.437"
+            ],
+            [
+              "Hein et al.",
+              "0.444",
+              "0.563",
+              "0.504"
+            ],
+            [
+              "Mallol-Ragolta et al.",
+              "0.493",
+              "0.505",
+              "0.499"
+            ],
+            [
+              "Sleep Model",
+              "0.505",
+              "0.646",
+              "0.575"
+            ],
+            [
+              "forecasting-based mode",
+              "0.516",
+              "0.636",
+              "0.576"
+            ]
+          ],
+          "numbers": [
+            "4",
+            "1.03",
+            "2",
+            "2",
+            "0.495",
+            "0.379",
+            "0.437",
+            "5",
+            "0.444",
+            "0.563",
+            "0.504",
+            "8",
+            "0.493",
+            "0.505",
+            "0.499",
+            "0.505",
+            "0.646",
+            "0.575",
+            "0.516",
+            "0.636",
+            "0.576",
+            "-6"
+          ]
+        },
+        {
+          "table_id": "s008_t002",
+          "caption": "Test-set performance for Track 2 reference/proposed models and score-fusion variants (best in bold",
+          "label": "tab:all_compact",
+          "raw_latex": "\\begin{table}[H]\n\\centering\n\\small\n\\setlength{\\tabcolsep}{4pt}\n\\renewcommand{\\arraystretch}{1.05}\n\\caption{Test-set performance for Track 2 reference/proposed models and score-fusion variants (best in \\textbf{bold}; second best underlined).}\n\\label{tab:all_compact}\n\\begin{tabular}{llccc}\n\\toprule\n\\textbf{Group} & \\textbf{Method} & \\textbf{AUROC} & \\textbf{AUPRC} & \\textbf{AVG} \\\\\n\\midrule\n\\multirow{5}{*}{Single} \n & Baseline Approach & 0.495 & 0.379 & 0.437 \\\\\n & Hein \\cite{b12}  & 0.444 & 0.563 & 0.504 \\\\\n & Mallo-Ragolta \\cite{b13}  & 0.493 & 0.505 & 0.499 \\\\\n & Multi-task Model & \\underline{0.505} & \\textbf{0.646} & \\underline{0.575} \\\\\n & Forecasting-based Model & \\textbf{0.516} & \\underline{0.636} & \\textbf{0.576} \\\\\n\\midrule\n\\multirow{3}{*}{Fusion}\n\n & Weighted ($\\alpha{=}0.7,\\ \\tau{=}{-}0.1$) & \\underline{0.504} & \\underline{0.664} & \\textbf{0.584} \\\\\n & Max ($\\tau{=}{-}0.1$) & 0.501 & \\textbf{0.667} & \\textbf{0.584} \\\\\n & Min ($\\tau{=}{-}0.1$) & \\textbf{0.510} & 0.653 & 0.581 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Test-set performance for Track 2 reference/proposed models and score-fusion variants (best in bold\nGroup | Method | AUROC | AUPRC | AVG\nSingle | Baseline Approach | 0.495 | 0.379 | 0.437\nHein | 0.444 | 0.563 | 0.504\nMallo-Ragolta | 0.493 | 0.505 | 0.499\nMulti-task Model | 0.505 | 0.646 | 0.575\nForecasting-based Model | 0.516 | 0.636 | 0.576\nFusion | Weighted ( = 0.7,\\ = - 0.1 ) | 0.504 | 0.664 | 0.584\nMax ( = - 0.1 ) | 0.501 | 0.667 | 0.584\nMin ( = - 0.1 ) | 0.510 | 0.653 | 0.581",
+          "rows": [
+            [
+              "Group",
+              "Method",
+              "AUROC",
+              "AUPRC",
+              "AVG"
+            ],
+            [
+              "Single",
+              "Baseline Approach",
+              "0.495",
+              "0.379",
+              "0.437"
+            ],
+            [
+              "Hein",
+              "0.444",
+              "0.563",
+              "0.504"
+            ],
+            [
+              "Mallo-Ragolta",
+              "0.493",
+              "0.505",
+              "0.499"
+            ],
+            [
+              "Multi-task Model",
+              "0.505",
+              "0.646",
+              "0.575"
+            ],
+            [
+              "Forecasting-based Model",
+              "0.516",
+              "0.636",
+              "0.576"
+            ],
+            [
+              "Fusion",
+              "Weighted ( = 0.7,\\ = - 0.1 )",
+              "0.504",
+              "0.664",
+              "0.584"
+            ],
+            [
+              "Max ( = - 0.1 )",
+              "0.501",
+              "0.667",
+              "0.584"
+            ],
+            [
+              "Min ( = - 0.1 )",
+              "0.510",
+              "0.653",
+              "0.581"
+            ]
+          ],
+          "numbers": [
+            "4",
+            "1.05",
+            "2",
+            "5",
+            "0.495",
+            "0.379",
+            "0.437",
+            "2",
+            "0.444",
+            "0.563",
+            "0.504",
+            "3",
+            "0.493",
+            "0.505",
+            "0.499",
+            "0.505",
+            "0.646",
+            "0.575",
+            "0.516",
+            "0.636",
+            "0.576",
+            "3",
+            "0.7",
+            "0.1",
+            "0.504",
+            "0.664",
+            "0.584",
+            "0.1",
+            "0.501",
+            "0.667",
+            "0.584",
+            "0.1",
+            "0.510",
+            "0.653",
+            "0.581"
+          ]
+        },
+        {
+          "table_id": "s008_t003",
+          "caption": "Performance of fused scores ( best",
+          "label": "tab:full_summary",
+          "raw_latex": "\\begin{table}[H]\n\\centering\n\\caption{Performance of fused scores (\\textbf{best} in bold, second best underlined).}\n\\label{tab:full_summary}\n\\begin{tabular}{lccc}\n\\hline\n\\textbf{Model} & \\textbf{AUROC} & \\textbf{AUPRC} & \\textbf{AVG} \\\\\n\\hline\nWeighted Fusion ($\\alpha=0.7$, $\\tau$=0) & \\underline{0.531} & 0.619 & \\underline{0.575} \\\\\nWeighted Fusion ($\\alpha=0.7$, $\\tau$=-0.1) & 0.504 & \\underline{0.664} & \\textbf{0.584} \\\\\nMax Fusion ($\\tau$=0) & 0.513 & 0.634 & 0.574 \\\\\nMax Fusion ($\\tau$=-0.1) & 0.501 & \\textbf{0.667} & \\textbf{0.584} \\\\\nMin Fusion ($\\tau$=0) & \\textbf{0.562} & 0.540 & 0.551 \\\\\nMin Fusion ($\\tau$=-0.1) & 0.510 & 0.653 & 0.581 \\\\\n\\hline\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Performance of fused scores ( best\nModel | AUROC | AUPRC | AVG\nWeighted Fusion ( =0.7 , =0) | 0.531 | 0.619 | 0.575\nWeighted Fusion ( =0.7 , =-0.1) | 0.504 | 0.664 | 0.584\nMax Fusion ( =0) | 0.513 | 0.634 | 0.574\nMax Fusion ( =-0.1) | 0.501 | 0.667 | 0.584\nMin Fusion ( =0) | 0.562 | 0.540 | 0.551\nMin Fusion ( =-0.1) | 0.510 | 0.653 | 0.581",
+          "rows": [
+            [
+              "Model",
+              "AUROC",
+              "AUPRC",
+              "AVG"
+            ],
+            [
+              "Weighted Fusion ( =0.7 , =0)",
+              "0.531",
+              "0.619",
+              "0.575"
+            ],
+            [
+              "Weighted Fusion ( =0.7 , =-0.1)",
+              "0.504",
+              "0.664",
+              "0.584"
+            ],
+            [
+              "Max Fusion ( =0)",
+              "0.513",
+              "0.634",
+              "0.574"
+            ],
+            [
+              "Max Fusion ( =-0.1)",
+              "0.501",
+              "0.667",
+              "0.584"
+            ],
+            [
+              "Min Fusion ( =0)",
+              "0.562",
+              "0.540",
+              "0.551"
+            ],
+            [
+              "Min Fusion ( =-0.1)",
+              "0.510",
+              "0.653",
+              "0.581"
+            ]
+          ],
+          "numbers": [
+            "0.7",
+            "0",
+            "0.531",
+            "0.619",
+            "0.575",
+            "0.7",
+            "-0.1",
+            "0.504",
+            "0.664",
+            "0.584",
+            "0",
+            "0.513",
+            "0.634",
+            "0.574",
+            "-0.1",
+            "0.501",
+            "0.667",
+            "0.584",
+            "0",
+            "0.562",
+            "0.540",
+            "0.551",
+            "-0.1",
+            "0.510",
+            "0.653",
+            "0.581"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "We develop two personalized, unsupervised relapse detectors from smartwatch digital phenotypes that compute day-level anomaly scores via ensemble-based predictive uncertainty: a cardiac forecasting model and a sleep/time multi-task model. Both models surpass the challenge-winning baseline, capturing distinct aspects of relapse risk (cardiac dynamics primarily improve separability, while sleep/time structure is especially informative under severe class imbalance). Late score-level fusion integrates these signals into our final scheme and achieves the strongest overall results (AVG = 0.584; AUPRC up to 0.667), corresponding to an 8\\% relative improvement over the winner. Future work will explore early fusion approaches that jointly model cardiac and time/sleep patterns within a unified network to learn cross-modal interactions that may further improve relapse detection.",
+          "numbers": [
+            {
+              "value": "0.584",
+              "context": "Late score-level fusion integrates these signals into our final scheme and achieves the strongest overall results (AVG = 0.584; AUPRC up to 0.667), corresponding to an 8\\% relative improvement over the winner."
+            },
+            {
+              "value": "0.667",
+              "context": "Late score-level fusion integrates these signals into our final scheme and achieves the strongest overall results (AVG = 0.584; AUPRC up to 0.667), corresponding to an 8\\% relative improvement over the winner."
+            },
+            {
+              "value": "8",
+              "context": "Late score-level fusion integrates these signals into our final scheme and achieves the strongest overall results (AVG = 0.584; AUPRC up to 0.667), corresponding to an 8\\% relative improvement over the winner."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "b1 J.-P. Onnela, ``Opportunities and challenges in the collection and analysis of digital phenotyping data,'' Neuropsychopharmacology, vol. 46, pp. 45--54, 2021.",
+          "numbers": [
+            {
+              "value": "46",
+              "context": "46, pp."
+            },
+            {
+              "value": "45",
+              "context": "45--54, 2021."
+            },
+            {
+              "value": "-54",
+              "context": "45--54, 2021."
+            },
+            {
+              "value": "2021",
+              "context": "45--54, 2021."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p003",
+          "text": "b2 T. R. Insel, ``Digital phenotyping: a global tool for psychiatry,'' World Psychiatry, vol. 17, no. 3, p. 276, 2018.",
+          "numbers": [
+            {
+              "value": "17",
+              "context": "17, no."
+            },
+            {
+              "value": "3",
+              "context": "3, p."
+            },
+            {
+              "value": "276",
+              "context": "276, 2018."
+            },
+            {
+              "value": "2018",
+              "context": "276, 2018."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p004",
+          "text": "b3 J. Huang, Y. Zhao, W. Qu, and Z. Tian, ``Automatic recognition of schizophrenia from facial videos using 3D convolutional neural network,''",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "Tian, ``Automatic recognition of schizophrenia from facial videos using 3D convolutional neural network,''"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p005",
+          "text": "b4 D. A. Adler, D. Ben-Zeev, V. W. S. Tseng, J. M. Kane, et al., ``Predicting early warning signs of psychotic relapse from passive sensing data: an approach using encoder-decoder neural networks,'' JMIR mHealth and uHealth, vol. 8, p. e19962, 2020.",
+          "numbers": [
+            {
+              "value": "8",
+              "context": "8, p."
+            },
+            {
+              "value": "9962",
+              "context": "e19962, 2020."
+            },
+            {
+              "value": "2020",
+              "context": "e19962, 2020."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p006",
+          "text": "b5 E. Rodriguez-Villa, U. M. Mehta, J. Naslund, D. Tugnawat, et al., ``Smartphone Health Assessment for Relapse Prevention (SHARP): a digital solution toward global mental health,'' BJPsych Open, vol. 7, p. e29, 2021.",
+          "numbers": [
+            {
+              "value": "7",
+              "context": "7, p."
+            },
+            {
+              "value": "9",
+              "context": "e29, 2021."
+            },
+            {
+              "value": "2021",
+              "context": "e29, 2021."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p007",
+          "text": "b6 I. Barnett, J. Torous, P. Staples, L. Sandoval, et al., ``Relapse prediction in schizophrenia through digital phenotyping: a pilot study,'' Neuropsychopharmacology, vol. 43, pp. 1660--1666, 2018.",
+          "numbers": [
+            {
+              "value": "43",
+              "context": "43, pp."
+            },
+            {
+              "value": "1660",
+              "context": "1660--1666, 2018."
+            },
+            {
+              "value": "-1666",
+              "context": "1660--1666, 2018."
+            },
+            {
+              "value": "2018",
+              "context": "1660--1666, 2018."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p008",
+          "text": "b7 B. Lamichhane, J. Zhou, and A. Sano, ``Psychotic relapse prediction in schizophrenia patients using a personalized mobile sensing-based supervised deep learning model,'' IEEE Journal of Biomedical and Health Informatics, vol. 27, pp. 3246--3257, 2023.",
+          "numbers": [
+            {
+              "value": "27",
+              "context": "27, pp."
+            },
+            {
+              "value": "3246",
+              "context": "3246--3257, 2023."
+            },
+            {
+              "value": "-3257",
+              "context": "3246--3257, 2023."
+            },
+            {
+              "value": "2023",
+              "context": "3246--3257, 2023."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p009",
+          "text": "b8 N. Efthymiou, G. Retsinas, P. P. Filntisis, C. Garoufis, et al., ``From digital phenotype identification to detection of psychotic relapses,'' in 2023 Proc. ICHI, 2023.",
+          "numbers": [
+            {
+              "value": "2023",
+              "context": "Garoufis, et al., ``From digital phenotype identification to detection of psychotic relapses,'' in 2023 Proc."
+            },
+            {
+              "value": "2023",
+              "context": "ICHI, 2023."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p010",
+          "text": "b9 A. Y. Yan, T. J. Speed, and C. O. Taylor, ``Relapse prediction using wearable data through convolutional autoencoders and clustering for patients with psychotic disorders,'' Scientific Reports, vol. 15, p. 18806, 2025. b10 M. M. Misgar and M. P. S. Bhatia, ``Unveiling psychotic disorder patterns: A deep learning model analysing motor activity time-series data with explainable AI,'' Biomedical Signal Processing and Control, vol. 91, p. 106000, 2024.",
+          "numbers": [
+            {
+              "value": "15",
+              "context": "15, p."
+            },
+            {
+              "value": "18806",
+              "context": "18806, 2025."
+            },
+            {
+              "value": "2025",
+              "context": "18806, 2025."
+            },
+            {
+              "value": "0",
+              "context": "b10 M."
+            },
+            {
+              "value": "91",
+              "context": "91, p."
+            },
+            {
+              "value": "106000",
+              "context": "106000, 2024."
+            },
+            {
+              "value": "2024",
+              "context": "106000, 2024."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p011",
+          "text": "b11 P. P. Filntisis, N. Efthymiou, G. Retsinas, A. Zlatintsi, et al., ``The 2nd E-Prevention Challenge: Psychotic and Non-Psychotic Relapse Detection Using Wearable-Based Digital Phenotyping,'' in Proc. ICASSP, 2024. b12 A. Hein, S. Gronauer, and K. Diepold, ``Patient-specific modeling of daily activity patterns for unsupervised detection of psychotic and non-psychotic relapses,'' in 2024 ICASSPW, 2024. b13 A. Mallol-Ragolta, A. Spiesberger, A. Triantafyllopoulos, and B. Schuller, ``Personalised anomaly detectors and prototypical representations for relapse detection from wearable-based digital phenotyping,'' in ICASSPW, 2024. b14 J. Wu, and M. Tu, ``Unsupervised relapse detection using wearable-based digital phenotyping for the 2nd e-prevention challenge, '' in ICASSPW, 2024. b15 E. Kalisperakis, T. Karantinos, M. Lazaridi, V. Garyfalli, et al., ``Smartwatch digital phenotypes predict positive and negative symptom variation in a longitudinal monitoring study of patients with psychotic disorders,'' Frontiers in Psychiatry, vol. 14, 2023. b16 A. Zlatintsi, P. P. Filntisis, C. Garoufis, N. Efthymiou, et al., ``E-prevention: Advanced support system for monitoring and relapse prevention in patients with psychotic disorders analyzing long-term multimodal data from wearables and video captures,'' Sensors, vol. 22, p. 7544, 2022. b17 G. Retsinas, P. P. Filntisis, N. Efthymiou, and E. Theodosis, ``Person identification using deep convolutional neural networks on short-term signals from wearable sensors,'' in ICASSP, 2020.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "b11 P."
+            },
+            {
+              "value": "2",
+              "context": "Zlatintsi, et al., ``The 2nd E-Prevention Challenge: Psychotic and Non-Psychotic Relapse Detection Using Wearable-Based Digital Phenotyping,'' in Proc."
+            },
+            {
+              "value": "2024",
+              "context": "ICASSP, 2024."
+            },
+            {
+              "value": "2",
+              "context": "b12 A."
+            },
+            {
+              "value": "2024",
+              "context": "Diepold, ``Patient-specific modeling of daily activity patterns for unsupervised detection of psychotic and non-psychotic relapses,'' in 2024 ICASSPW, 2024."
+            },
+            {
+              "value": "2024",
+              "context": "Diepold, ``Patient-specific modeling of daily activity patterns for unsupervised detection of psychotic and non-psychotic relapses,'' in 2024 ICASSPW, 2024."
+            },
+            {
+              "value": "3",
+              "context": "b13 A."
+            },
+            {
+              "value": "2024",
+              "context": "Schuller, ``Personalised anomaly detectors and prototypical representations for relapse detection from wearable-based digital phenotyping,'' in ICASSPW, 2024."
+            },
+            {
+              "value": "4",
+              "context": "b14 J."
+            },
+            {
+              "value": "2",
+              "context": "Tu, ``Unsupervised relapse detection using wearable-based digital phenotyping for the 2nd e-prevention challenge, '' in ICASSPW, 2024."
+            },
+            {
+              "value": "2024",
+              "context": "Tu, ``Unsupervised relapse detection using wearable-based digital phenotyping for the 2nd e-prevention challenge, '' in ICASSPW, 2024."
+            },
+            {
+              "value": "5",
+              "context": "b15 E."
+            },
+            {
+              "value": "14",
+              "context": "14, 2023."
+            },
+            {
+              "value": "2023",
+              "context": "14, 2023."
+            },
+            {
+              "value": "6",
+              "context": "b16 A."
+            },
+            {
+              "value": "22",
+              "context": "22, p."
+            },
+            {
+              "value": "7544",
+              "context": "7544, 2022."
+            },
+            {
+              "value": "2022",
+              "context": "7544, 2022."
+            },
+            {
+              "value": "7",
+              "context": "b17 G."
+            },
+            {
+              "value": "2020",
+              "context": "Theodosis, ``Person identification using deep convolutional neural networks on short-term signals from wearable sensors,'' in ICASSP, 2020."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p012",
+          "text": "b18 O. Press, N. A. Smith, and M. Lewis, ``Train short, test long: Attention with linear biases enables input length extrapolation,'' in Proc. ICLR, 2022.",
+          "numbers": [
+            {
+              "value": "8",
+              "context": "b18 O."
+            },
+            {
+              "value": "2022",
+              "context": "ICLR, 2022."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p013",
+          "text": "b19 J. Su, M. Ahmed, Y. Lu, and S. Pan, ``Roformer: Enhanced transformer with rotary position embedding,'' Neurocomputing, vol. 568, p. 127063, 2024.",
+          "numbers": [
+            {
+              "value": "9",
+              "context": "b19 J."
+            },
+            {
+              "value": "568",
+              "context": "568, p."
+            },
+            {
+              "value": "127063",
+              "context": "127063, 2024."
+            },
+            {
+              "value": "2024",
+              "context": "127063, 2024."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s007",
+    "s008"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 9,
+    "result_section_count": 2,
+    "paragraph_count": 51,
+    "table_count": 5,
+    "equation_count": 12,
+    "number_mention_count": 116
+  }
+}

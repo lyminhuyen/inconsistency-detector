@@ -1,0 +1,946 @@
+{
+  "paper_id": "2605.16891v1",
+  "metadata": {
+    "arxiv_id": "2605.16891v1",
+    "title": "Tensor Channel Equivariant Graph Neural Networks for Molecular Polarizability Prediction",
+    "authors": [
+      "Jean Philip Filling",
+      "Daniel Franzen",
+      "Michael Wand"
+    ],
+    "published": "2026-05-16T09:07:07Z",
+    "updated": "2026-05-16T09:07:07Z",
+    "summary": "We introduce a tensor-channel equivariant graph neural network for direct prediction of molecular polarizability tensors. Building on the efficient PaiNN architecture, we augment the hidden representation with explicit symmetric rank-2 tensor channels aligned with the decomposition of polarizability into isotropic and anisotropic components. In contrast to approaches that construct tensor outputs only at readout, our model propagates tensor structure throughout message passing using geometrically motivated tensor bases. This yields a target-aligned architecture for tensor-valued molecular prediction. On optimized QM7-X geometries, the proposed model achieves lower full-tensor and anisotropic error than both a PaiNN-style readout baseline and a dielectric MACE baseline under matched training conditions and at nearly identical parameter count. In this controlled setting, it also outperforms MACE while remaining substantially faster at inference. Ablation studies show that the gain does not arise from increased capacity alone, but from the combination of explicit tensor propagation and a traceless target parameterization matched to the anisotropic part of the polarizability tensor. Among the tensor bases considered, the strongest results are obtained from interactions between learned directional features, indicating that these are particularly effective for modeling molecular polarizability. Rotational equivariance tests further confirm that all compared models are numerically equivariant, so the observed improvements are attributable to better learning of the target tensor itself. Overall, our results show that for structured tensor-valued targets, propagating target-aligned tensor features can outperform both readout-only tensor construction and a more general higher-order equivariant model in the present training setting.",
+    "categories": [
+      "cs.LG"
+    ],
+    "primary_category": "cs.LG",
+    "pdf_url": "https://arxiv.org/pdf/2605.16891v1",
+    "abs_url": "https://arxiv.org/abs/2605.16891v1",
+    "source_url": "https://arxiv.org/e-print/2605.16891",
+    "matched_query": "cat:cs.LG AND all:\"ablation study\"",
+    "candidate_score": 6,
+    "matched_keywords": [
+      "ablation",
+      "results",
+      "table"
+    ]
+  },
+  "source_archive": "paper_collection/source/2605.16891v1.tar.gz",
+  "main_tex": "main.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Molecular polarizability describes how a molecule's electronic density responds to an external electric field and plays a central role in intermolecular interactions, dielectric behavior, and molecular materials modeling. Reliable polarizability tensors can be obtained from density functional theory (DFT), but the associated computational cost limits their use in large-scale simulations and high-throughput settings. This motivates the development of learned surrogate models for tensor-valued molecular properties.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "For atomistic machine learning, respecting geometric symmetries is essential. Predictions should transform predictably under rotations, a property captured by equivariance. While equivariance can be encouraged through data augmentation, architectures that enforce it directly are typically more data-efficient . Equivariant graph neural networks (GNNs) have therefore become a standard tool for molecular prediction tasks and have shown strong performance across a wide range of atomistic benchmarks .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "Most existing atomistic models are designed primarily around scalar targets. Tensor-valued observables, by contrast, are often handled indirectly or only at the level of the output head. For molecular polarizability, this raises a more specific question: is it sufficient to construct the target tensor only at readout, or does prediction benefit from propagating tensor structure explicitly throughout the network? We study this question in the setting of molecular polarizability prediction.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "To this end, we start from PaiNN, a simple and efficient equivariant architecture, and extend it with learned symmetric rank-2 tensor channels. The design is aligned with the natural decomposition of the polarizability tensor into isotropic and anisotropic components, allowing the model to represent tensor structure directly in its hidden states rather than introducing it only at the final output stage. This yields a controlled test of whether explicit tensor propagation improves the learning of structured tensor-valued targets.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "To this end, we start from PaiNN, a simple and efficient equivariant architecture, and extend it with learned symmetric rank-2 tensor channels."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "We introduce a tensor-channel extension of PaiNN that propagates symmetric rank-2 tensor features throughout message passing. We use a target-aligned parameterization of molecular polarizability that separates isotropic and anisotropic structure and enforces tracelessness in the anisotropic component. We show in a controlled comparison on optimized QM7-X geometries that explicit tensor propagation improves full-tensor and especially anisotropic prediction over a readout-only PaiNN baseline, while also outperforming a dielectric MACE baseline at substantially lower inference cost.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "We introduce a tensor-channel extension of PaiNN that propagates symmetric rank-2 tensor features throughout message passing."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p006",
+          "text": "These results indicate that, for structured tensor-valued molecular targets, the relevant question is not only whether the output is tensorial, but whether tensor structure is represented and propagated internally throughout the model.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Related Work",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "Equivariant neural networks for molecular systems are designed to combine invariant atomic features, such as element type, charge, or spin, with directional information extracted from molecular geometry. The central challenge is to couple these quantities so that the resulting computation respects rotational symmetry, meaning that messages and features transform consistently under rotations. A common solution is to replace a direct real-space formulation by a representation-theoretic one, where features are organized in irreducible representations of the rotation group. In this representation, rotations are handled conveniently through Wigner matrices, while interactions between features are realized by tensor products governed by Clebsch--Gordan coefficients. Early tensor field network approaches established this paradigm and showed how equivariant message passing can be formulated directly in terms of spherical harmonics and representation coupling . This perspective has since given rise to highly expressive architectures for atomistic modeling. A prominent example is MACE , which propagates features of multiple angular orders and achieves strong performance through repeated equivariant tensor product interactions. However, this expressivity typically comes at the cost of substantial architectural and computational complexity.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p002",
+          "text": "A related direction aims to retain the expressive power of tensor interactions while moving from irreducible representations to Cartesian tensor representations. TensorNet follows this idea and constructs an O (3) -equivariant architecture directly in Cartesian coordinates, where feature transformations can be implemented through matrix and tensor operations rather than explicit Clebsch--Gordan coupling. This makes tensor interactions more accessible while preserving a principled equivariant structure. However, these approaches still rely on a fairly general tensor backbone and correspondingly rich tensor interactions.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "TensorNet follows this idea and constructs an O (3) -equivariant architecture directly in Cartesian coordinates, where feature transformations can be implemented through matrix and tensor operations rather than explicit Clebsch--Gordan coupling."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p003",
+          "text": "This raises a natural question: can tensor-valued molecular properties be learned with a simpler architecture if more structure is built into the parameterization of the target quantity itself? One route in this direction is to use local coordinate frames, which allow tensorial information to be expressed in a more structured and task-oriented way. Recent work has shown that tensorial messages exchanged between local frames can provide an effective mechanism for communicating geometric information . At the same time, frame-based approaches introduce additional design choices, since the construction of local reference frames is not always unique and may become ambiguous in highly symmetric or nearly degenerate geometries.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p004",
+          "text": "followed this local-frame perspective and introduced an equivariant architecture for predicting molecular polarizability tensors through tensor-valued message passing in local coordinate systems. That work demonstrated the promise of direct tensor regression for polarizability prediction, but it also highlighted the practical challenges associated with local frame construction.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p005",
+          "text": "In parallel, a different and highly successful design philosophy was established by PaiNN . Instead of relying on irreducible representations and explicit tensor products, PaiNN maintains equivariance using only scalar and vector channels, with directional information injected through interatomic displacement vectors. This yields a comparatively simple and efficient architecture that has proven effective across a range of atomistic tasks. However, tensor-valued quantities are typically not propagated as dedicated hidden representations throughout message passing.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p006",
+          "text": "Our work is most closely related to this scalar--vector line of models. Starting from the simplicity of PaiNN, we extend the architecture with explicit symmetric rank-2 tensor channels tailored to the prediction of tensorial quantities, like molecular polarizability tensor. In this sense, our approach can be viewed as a middle ground between highly expressive but more elaborate tensor-product architectures and simpler scalar--vector models. We retain the accessibility of the latter while introducing task-specific tensor representations directly into the message passing process.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Starting from the simplicity of PaiNN, we extend the architecture with explicit symmetric rank-2 tensor channels tailored to the prediction of tensorial quantities, like molecular polarizability tensor."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "section",
+      "title": "Molecular Polarizability",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "Molecular polarizability describes the linear response of a molecule to a homogeneous external electric field F . For sufficiently small fields, the induced dipole moment = ( F )- ^ (0) satisfies \\[ _i = _j _ ij F_j, _ ij = - . ^2 E F_i F_j |_ F =0 . \\] Hence, = ( R ) is a geometry-dependent second-order tensor, where R denotes the molecular geometry. Under a rotation R SO (3) , it transforms as '=R R^ , and more generally under Q O(3) as '=Q Q^ .",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "For sufficiently small fields, the induced dipole moment = ( F )- ^ (0) satisfies \\[ _i = _j _ ij F_j, _ ij = - ."
+            },
+            {
+              "value": "2",
+              "context": "^2 E F_i F_j |_ F =0 ."
+            },
+            {
+              "value": "0",
+              "context": "^2 E F_i F_j |_ F =0 ."
+            },
+            {
+              "value": "3",
+              "context": "Under a rotation R SO (3) , it transforms as '=R R^ , and more generally under Q O(3) as '=Q Q^ ."
+            },
+            {
+              "value": "3",
+              "context": "Under a rotation R SO (3) , it transforms as '=R R^ , and more generally under Q O(3) as '=Q Q^ ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "Since is symmetric, it contains six independent components and can be decomposed into an isotropic scalar part and a traceless anisotropic part, \\[ _ iso = 1 3 Tr ( ), _ aniso = - _ iso I, = _ iso I+ _ aniso . \\]",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Since is symmetric, it contains six independent components and can be decomposed into an isotropic scalar part and a traceless anisotropic part, \\[ _ iso = 1 3 Tr ( ), _ aniso = - _ iso I, = _ iso I+ _ aniso ."
+            },
+            {
+              "value": "3",
+              "context": "Since is symmetric, it contains six independent components and can be decomposed into an isotropic scalar part and a traceless anisotropic part, \\[ _ iso = 1 3 Tr ( ), _ aniso = - _ iso I, = _ iso I+ _ aniso ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p003",
+          "text": "In the spherical-harmonic basis shown in Fig. [ref:fig:sh], _ iso corresponds to the =0 component, while _ aniso corresponds to the =2 component. This is consistent with \\[ 1 1 = 0 1 2, \\] where denotes the dyadic (tensor) product and the direct-sum decomposition into irreducible spherical-harmonic components. The =1 contribution corresponds to the antisymmetric part and therefore vanishes for the symmetric polarizability tensor. In PaiNN, atomic features are represented by scalar ( =0 ) and vector ( =1 ) channels. Extending this representation by second-order tensor channels therefore provides a natural way to model molecular polarizability.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "[ref:fig:sh], _ iso corresponds to the =0 component, while _ aniso corresponds to the =2 component."
+            },
+            {
+              "value": "2",
+              "context": "[ref:fig:sh], _ iso corresponds to the =0 component, while _ aniso corresponds to the =2 component."
+            },
+            {
+              "value": "1",
+              "context": "This is consistent with \\[ 1 1 = 0 1 2, \\] where denotes the dyadic (tensor) product and the direct-sum decomposition into irreducible spherical-harmonic components."
+            },
+            {
+              "value": "1",
+              "context": "This is consistent with \\[ 1 1 = 0 1 2, \\] where denotes the dyadic (tensor) product and the direct-sum decomposition into irreducible spherical-harmonic components."
+            },
+            {
+              "value": "0",
+              "context": "This is consistent with \\[ 1 1 = 0 1 2, \\] where denotes the dyadic (tensor) product and the direct-sum decomposition into irreducible spherical-harmonic components."
+            },
+            {
+              "value": "1",
+              "context": "This is consistent with \\[ 1 1 = 0 1 2, \\] where denotes the dyadic (tensor) product and the direct-sum decomposition into irreducible spherical-harmonic components."
+            },
+            {
+              "value": "2",
+              "context": "This is consistent with \\[ 1 1 = 0 1 2, \\] where denotes the dyadic (tensor) product and the direct-sum decomposition into irreducible spherical-harmonic components."
+            },
+            {
+              "value": "1",
+              "context": "The =1 contribution corresponds to the antisymmetric part and therefore vanishes for the symmetric polarizability tensor."
+            },
+            {
+              "value": "0",
+              "context": "In PaiNN, atomic features are represented by scalar ( =0 ) and vector ( =1 ) channels."
+            },
+            {
+              "value": "1",
+              "context": "In PaiNN, atomic features are represented by scalar ( =0 ) and vector ( =1 ) channels."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "section",
+      "title": "Method",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "Each atom i carries scalar, vector, and tensor states, s_i R ^ C_s , v_i R ^ C_v 3 , and T_i R ^ C_t 3 3 . For each edge (j i) , we define r_ ij =x_j-x_i , d_ ij =\\|r_ ij \\| , and r_ ij =r_ ij /d_ ij . In addition, we expand pairwise distances using radial basis features e_ ij ^ rbf = RBF (d_ ij ) , where RBF denotes a set of Bessel basis functions. a gate, that stands for a scalar-vector or scalar-tensor multiplication and is the dyadic product.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "Each atom i carries scalar, vector, and tensor states, s_i R ^ C_s , v_i R ^ C_v 3 , and T_i R ^ C_t 3 3 ."
+            },
+            {
+              "value": "3",
+              "context": "Each atom i carries scalar, vector, and tensor states, s_i R ^ C_s , v_i R ^ C_v 3 , and T_i R ^ C_t 3 3 ."
+            },
+            {
+              "value": "3",
+              "context": "Each atom i carries scalar, vector, and tensor states, s_i R ^ C_s , v_i R ^ C_v 3 , and T_i R ^ C_t 3 3 ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Scalar Channel",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "The scalar channel performs invariant message passing in the spirit of EGNN-style updates, where messages depend only on invariant quantities. In our case, the scalar message is defined as \\[ m_ ij ^ (s) = _s\\! ( s_i \\| s_j \\| e_ ij ^ rbf \\| (v_i, v_j, t_i, t_j) ), \\] where \\( (v_i, v_j, t_i, t_j)\\) denotes invariant summaries of the vector and tensor features. The aggregated message is summed over the local neighborhood and used in a residual update, \\[ s_i' = s_i + _s^ upd \\! (s_i \\| _ j N(i) m_ ij ^ (s) ). \\] This allows the scalar channel to collect local geometric information while remaining fully invariant.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Vector Channel",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "The vector channel follows the general design philosophy of PaiNN , combining directional information from interatomic displacements with learned transformations of previous vector features. The vector message is written as \\[ m_ ij ^ (v) = g_ ij (a_ ij r_ ij + _ mix (s_i \\| s_j \\| e_ ij ^ rbf ,\\, v_j) ), \\] where the first term injects directional information through \\( r_ ij \\) and the second term propagates learned vector features. The node update is given by \\[ v_i' = v_i + _v^ gate (s_i) _ j N(i) m_ ij ^ (v) . \\] In this way, the vector channel retains the simplicity of PaiNN while providing a natural interface between invariant scalar information and directional geometric structure.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Tensor Channel",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "To propagate tensor-valued information explicitly, we introduce a tensor channel based on three branch-specific tensor bases, \\[ RR:\\ r_ ij r_ ij , RV:\\ sym ( r_ ij u_j), VV:\\ sym (u_j w_j), \\] where \\( sym (A)= 12(A+A^ )\\). In all three branches, we use the symmetric traceless part of the corresponding basis tensor, \\[ TL (A)= sym (A)- tr (A) 3 I, \\] so that the tensor channel explicitly parameterizes the anisotropic contribution. The tensor update is \\[ t_i' = t_i + _t^ gate (s_i) _ j N(i) (m_ ij ^ RR +m_ ij ^ RV +m_ ij ^ VV ). \\] The \\(RR/RV/VV\\) decomposition is motivated by the different sources of anisotropy it captures: \\(RR\\) encodes purely geometric anisotropy, \\(RV\\) couples geometry with learned directional features, and \\(VV\\) models higher-order interactions among latent directional channels. Using a symmetric traceless basis is particularly natural for molecular polarizability, where the trace corresponds to the isotropic average response, while the traceless part captures the directional anisotropy.",
+          "numbers": [
+            {
+              "value": "12",
+              "context": "To propagate tensor-valued information explicitly, we introduce a tensor channel based on three branch-specific tensor bases, \\[ RR:\\ r_ ij r_ ij , RV:\\ sym ( r_ ij u_j), VV:\\ sym (u_j w_j), \\] where \\( sym (A)= 12(A+A^ )\\)."
+            },
+            {
+              "value": "3",
+              "context": "In all three branches, we use the symmetric traceless part of the corresponding basis tensor, \\[ TL (A)= sym (A)- tr (A) 3 I, \\] so that the tensor channel explicitly parameterizes the anisotropic contribution."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "Our model predicts an atom-wise polarizability tensor as a learned gated nonlinear superposition of the propagated tensor channels and obtains the molecular tensor by additive pooling over all atoms. In contrast, the PaiNN-style baseline introduces tensor structure only in the final readout, where each atomic contribution is written as \\( _i = _0(s_i) I + sym ( _i r_i)\\) with an isotropic scalar term \\( _0(s_i) I\\) and an anisotropic part derived from vector features. For each channel, skip connections are added for smoothing the loss landscape .",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "In contrast, the PaiNN-style baseline introduces tensor structure only in the final readout, where each atomic contribution is written as \\( _i = _0(s_i) I + sym ( _i r_i)\\) with an isotropic scalar term \\( _0(s_i) I\\) and an anisotropic part derived from vector features."
+            },
+            {
+              "value": "0",
+              "context": "In contrast, the PaiNN-style baseline introduces tensor structure only in the final readout, where each atomic contribution is written as \\( _i = _0(s_i) I + sym ( _i r_i)\\) with an isotropic scalar term \\( _0(s_i) I\\) and an anisotropic part derived from vector features."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "section",
+      "title": "Experiment",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "Dataset We use the QM7-X dataset , which contains about 4.2 million equilibrium and non-equilibrium structures of small organic molecules composed of H, C, N, O, S, and Cl. Reference properties are provided at the PBE0+MBD level, while the equilibrium geometries are obtained from DFTB3+MBD structure optimization. Because molecular polarizability is directly linked to dielectric and optical response, QM7-X provides a suitable basis for studying ML models for molecular materials design. In our preprocessing, we retain only optimized geometries ( 42,000 ), remove duplicates, and store atomic numbers, Cartesian coordinates, and molecular polarizability tensors in a compact meta.pickle file. Train/validation/test splits are generated at the molecule level by grouping entries by mol\\_id, shuffling molecule IDs with seed 42, and assigning them to 80\\%, 10\\%, and 10\\% partitions.",
+          "numbers": [
+            {
+              "value": "4.2",
+              "context": "Dataset We use the QM7-X dataset , which contains about 4.2 million equilibrium and non-equilibrium structures of small organic molecules composed of H, C, N, O, S, and Cl."
+            },
+            {
+              "value": "42,000",
+              "context": "In our preprocessing, we retain only optimized geometries ( 42,000 ), remove duplicates, and store atomic numbers, Cartesian coordinates, and molecular polarizability tensors in a compact meta.pickle file."
+            },
+            {
+              "value": "42",
+              "context": "Train/validation/test splits are generated at the molecule level by grouping entries by mol\\_id, shuffling molecule IDs with seed 42, and assigning them to 80\\%, 10\\%, and 10\\% partitions."
+            },
+            {
+              "value": "80",
+              "context": "Train/validation/test splits are generated at the molecule level by grouping entries by mol\\_id, shuffling molecule IDs with seed 42, and assigning them to 80\\%, 10\\%, and 10\\% partitions."
+            },
+            {
+              "value": "10",
+              "context": "Train/validation/test splits are generated at the molecule level by grouping entries by mol\\_id, shuffling molecule IDs with seed 42, and assigning them to 80\\%, 10\\%, and 10\\% partitions."
+            },
+            {
+              "value": "10",
+              "context": "Train/validation/test splits are generated at the molecule level by grouping entries by mol\\_id, shuffling molecule IDs with seed 42, and assigning them to 80\\%, 10\\%, and 10\\% partitions."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsection",
+      "title": "Metrics and Implementation Details",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "Metrics We evaluate predicted polarizability tensors using three complementary error measures. Let _i and _i denote the predicted and reference polarizability tensors for molecule i . As the primary metric, we report the mean Frobenius error on the full tensor, which measures the overall prediction quality. To separately assess the isotropic contribution, we report the mean absolute error of the one-third trace, 1 3 Tr ( ) . To assess the anisotropic contribution, we report the Frobenius error on the deviatoric part, dev ( )= - 1 3 Tr ( )I . Together, these metrics allow us to distinguish overall tensor accuracy from errors in the isotropic and traceless anisotropic components. For each configuration, model selection is performed using validation Frobenius MAE, and we report the corresponding test metrics.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "To separately assess the isotropic contribution, we report the mean absolute error of the one-third trace, 1 3 Tr ( ) ."
+            },
+            {
+              "value": "3",
+              "context": "To separately assess the isotropic contribution, we report the mean absolute error of the one-third trace, 1 3 Tr ( ) ."
+            },
+            {
+              "value": "1",
+              "context": "To assess the anisotropic contribution, we report the Frobenius error on the deviatoric part, dev ( )= - 1 3 Tr ( )I ."
+            },
+            {
+              "value": "3",
+              "context": "To assess the anisotropic contribution, we report the Frobenius error on the deviatoric part, dev ( )= - 1 3 Tr ( )I ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Ablation Study",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "We ablate the tensor channel to identify which design choices drive the performance gain. RR, RV, and VV represent purely geometric anisotropy, interactions between geometry and learned directional features, and interactions among learned directional features, respectively. We additionally study SYM, which enforces tensor symmetry, TL, which removes the trace and restricts the tensor channel to the anisotropic part, and LoRA, which performs channel mixing efficiently via a low-dimensional latent space. All variants are trained with the same optimization setup and evaluated using the Frobenius MAE on the full tensor, the MAE of the one-third trace, and the Frobenius MAE on the deviatoric part.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "Table [ref:tab:ablation] shows a clear pattern. RR performs substantially worse than RV and VV, indicating that geometry alone is not sufficient, while coupling tensor construction to learned directional features is crucial. The best results are obtained with VV, whereas combining all branches does not improve over VV alone despite the larger model. Removing TL or SYM degrades performance, confirming that the gain comes from a target-aligned tensor parameterization rather than from added tensor capacity alone. LoRA gives a small additional benefit while making channel mixing more efficient, whereas trace feedback has only a marginal effect. We therefore use the constrained VV variant with SYM, TL, and LoRA in the following experiments.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s010_t001",
+          "caption": "Ablation study within the tensor channel family on QM7-X. Lower is better for all metrics.",
+          "label": "tab:ablation",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\caption{Ablation study within the tensor channel family on QM7-X. Lower is better for all metrics.}\n\\label{tab:ablation}\n\\begin{tabular}{l|ccc|ccc|c|ccc}\n\\toprule\nDescription & RR & RV & VV & Sym & TL & LoRa & Train Params & $\\|\\Delta \\alpha\\|_F$ & $|\\Delta \\alpha_{\\mathrm{iso}}|$ & $\\|\\Delta \\alpha_{\\mathrm{aniso}}\\|_F$ \\\\\n\\midrule\nRR RV VV             & \\checkmark & \\checkmark & \\checkmark & \\checkmark & \\checkmark & \\checkmark & $8.71 \\times 10^{6}$  & 0.157 & 0.043 & 0.129 \\\\\nRR only              & \\checkmark & --         & --         & \\checkmark & \\checkmark & --         & $5.43 \\times 10^{6}$ & 0.212 & 0.048 & 0.186 \\\\\nRV only              & --         & \\checkmark & --         & \\checkmark & \\checkmark & \\checkmark & $5.41 \\times 10^{6}$ & 0.155 & 0.040 & 0.130 \\\\\nRV trace feedback    & --         & \\checkmark & --         & \\checkmark & \\checkmark & \\checkmark & $5.64 \\times 10^{6}$ & 0.154 & 0.040 & 0.128 \\\\\nVV only              & --         & --         & \\checkmark & \\checkmark & \\checkmark & \\checkmark & $5.42 \\times 10^{6}$ & \\textbf{0.150} & \\textbf{0.040} & \\textbf{0.122} \\\\\nVV w/o TL op.        & --         & --         & \\checkmark & \\checkmark & --         & \\checkmark & $5.42 \\times 10^{6}$ & 0.158 & 0.042 & 0.131 \\\\\nVV w/o SYM TL op.    & --         & --         & \\checkmark & --         & --         & \\checkmark & $5.42 \\times 10^{6}$ & 0.159 & 0.043 & 0.131 \\\\\nVV w/o LoRa          & --         & --         & \\checkmark & \\checkmark & \\checkmark & --         & $5.42 \\times 10^{6}$ & 0.156 & 0.043 & 0.128 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Ablation study within the tensor channel family on QM7-X. Lower is better for all metrics.\nDescription | RR | RV | VV | Sym | TL | LoRa | Train Params | \\| \\|_F | | _ iso | | \\| _ aniso \\|_F\nRR RV VV | 8.71 10^ 6 | 0.157 | 0.043 | 0.129\nRR only | -- | -- | -- | 5.43 10^ 6 | 0.212 | 0.048 | 0.186\nRV only | -- | -- | 5.41 10^ 6 | 0.155 | 0.040 | 0.130\nRV trace feedback | -- | -- | 5.64 10^ 6 | 0.154 | 0.040 | 0.128\nVV only | -- | -- | 5.42 10^ 6 | 0.150 | 0.040 | 0.122\nVV w/o TL op. | -- | -- | -- | 5.42 10^ 6 | 0.158 | 0.042 | 0.131\nVV w/o SYM TL op. | -- | -- | -- | -- | 5.42 10^ 6 | 0.159 | 0.043 | 0.131\nVV w/o LoRa | -- | -- | -- | 5.42 10^ 6 | 0.156 | 0.043 | 0.128",
+          "rows": [
+            [
+              "Description",
+              "RR",
+              "RV",
+              "VV",
+              "Sym",
+              "TL",
+              "LoRa",
+              "Train Params",
+              "\\| \\|_F",
+              "| _ iso |",
+              "\\| _ aniso \\|_F"
+            ],
+            [
+              "RR RV VV",
+              "8.71 10^ 6",
+              "0.157",
+              "0.043",
+              "0.129"
+            ],
+            [
+              "RR only",
+              "--",
+              "--",
+              "--",
+              "5.43 10^ 6",
+              "0.212",
+              "0.048",
+              "0.186"
+            ],
+            [
+              "RV only",
+              "--",
+              "--",
+              "5.41 10^ 6",
+              "0.155",
+              "0.040",
+              "0.130"
+            ],
+            [
+              "RV trace feedback",
+              "--",
+              "--",
+              "5.64 10^ 6",
+              "0.154",
+              "0.040",
+              "0.128"
+            ],
+            [
+              "VV only",
+              "--",
+              "--",
+              "5.42 10^ 6",
+              "0.150",
+              "0.040",
+              "0.122"
+            ],
+            [
+              "VV w/o TL op.",
+              "--",
+              "--",
+              "--",
+              "5.42 10^ 6",
+              "0.158",
+              "0.042",
+              "0.131"
+            ],
+            [
+              "VV w/o SYM TL op.",
+              "--",
+              "--",
+              "--",
+              "--",
+              "5.42 10^ 6",
+              "0.159",
+              "0.043",
+              "0.131"
+            ],
+            [
+              "VV w/o LoRa",
+              "--",
+              "--",
+              "--",
+              "5.42 10^ 6",
+              "0.156",
+              "0.043",
+              "0.128"
+            ]
+          ],
+          "numbers": [
+            "8.71",
+            "10",
+            "6",
+            "0.157",
+            "0.043",
+            "0.129",
+            "5.43",
+            "10",
+            "6",
+            "0.212",
+            "0.048",
+            "0.186",
+            "5.41",
+            "10",
+            "6",
+            "0.155",
+            "0.040",
+            "0.130",
+            "5.64",
+            "10",
+            "6",
+            "0.154",
+            "0.040",
+            "0.128",
+            "5.42",
+            "10",
+            "6",
+            "0.150",
+            "0.040",
+            "0.122",
+            "5.42",
+            "10",
+            "6",
+            "0.158",
+            "0.042",
+            "0.131",
+            "5.42",
+            "10",
+            "6",
+            "0.159",
+            "0.043",
+            "0.131",
+            "5.42",
+            "10",
+            "6",
+            "0.156",
+            "0.043",
+            "0.128"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "section",
+      "title": "Benchmark",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "To test whether the gain of the tensor channel model comes from the architecture rather than from model size or optimization, we compare against two strong baselines at nearly identical parameter count and under matched training conditions: a PaiNN-style model that constructs the tensor only in the final readout, and a dielectric MACE model as a higher-order equivariant baseline. We report the Frobenius MAE of the full polarizability tensor, the MAE of the isotropic contribution given by one-third of the trace, and the Frobenius MAE of the anisotropic contribution.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "Table [ref:tab:baseline_benchmark] shows a clear ranking across seeds. Our model achieves the lowest error on the full tensor and on the anisotropic component, while the PaiNN-style baseline remains best on the isotropic term. Relative to PaiNN-style, the full-tensor error decreases from 0.164 to 0.154 and the anisotropic error from 0.142 to 0.127 , whereas the isotropic error changes only slightly. The gain is therefore concentrated in the anisotropic contribution, indicating that tensor propagation mainly improves the modeling of directional structure rather than the trace component.",
+          "numbers": [
+            {
+              "value": "0.164",
+              "context": "Relative to PaiNN-style, the full-tensor error decreases from 0.164 to 0.154 and the anisotropic error from 0.142 to 0.127 , whereas the isotropic error changes only slightly."
+            },
+            {
+              "value": "0.154",
+              "context": "Relative to PaiNN-style, the full-tensor error decreases from 0.164 to 0.154 and the anisotropic error from 0.142 to 0.127 , whereas the isotropic error changes only slightly."
+            },
+            {
+              "value": "0.142",
+              "context": "Relative to PaiNN-style, the full-tensor error decreases from 0.164 to 0.154 and the anisotropic error from 0.142 to 0.127 , whereas the isotropic error changes only slightly."
+            },
+            {
+              "value": "0.127",
+              "context": "Relative to PaiNN-style, the full-tensor error decreases from 0.164 to 0.154 and the anisotropic error from 0.142 to 0.127 , whereas the isotropic error changes only slightly."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p003",
+          "text": "Compared with MACE, the gap is even larger: our model improves both full-tensor and anisotropic accuracy at essentially identical parameter count, while also showing smaller seed variance. In terms of runtime, PaiNN-style remains the fastest model, but our model adds only moderate cost relative to PaiNN-style and remains roughly twice as fast as MACE. Overall, these results show that explicitly propagating learned rank-2 tensor features provides a better inductive bias for molecular polarizability than readout-only tensor construction, and that this specialized architecture outperforms the more general MACE baseline under the training setting considered here.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Overall, these results show that explicitly propagating learned rank-2 tensor features provides a better inductive bias for molecular polarizability than readout-only tensor construction, and that this specialized architecture outperforms the more general MACE baseline under the training setting considered here."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p004",
+          "text": "Implementation Details. All models are trained on the same fixed molecule-level split with identical optimization settings, and model selection is based on validation Frobenius MAE. Unless noted otherwise, all models use a cutoff of 10\\, , 8 interaction layers, matched parameter counts, cosine learning-rate scheduling, the same EMA setup, and the same number of training epochs; all experiments are run on a single RTX4090. Our tensor channel model uses 148 scalar, 37 vector, and 37 tensor channels. The PaiNN-style baseline uses 156 scalar and 64 vector channels, reuses our scalar and vector interaction layers, and constructs the polarizability tensor only in the final PaiNN-style readout. For the dielectric MACE baseline, we use the authors official implementation and retrain it under the same setup. It uses 128 =0 , 128 =1 , and 128 =2 channels .",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "Unless noted otherwise, all models use a cutoff of 10\\, , 8 interaction layers, matched parameter counts, cosine learning-rate scheduling, the same EMA setup, and the same number of training epochs; all experiments are run on a single RTX4090."
+            },
+            {
+              "value": "8",
+              "context": "Unless noted otherwise, all models use a cutoff of 10\\, , 8 interaction layers, matched parameter counts, cosine learning-rate scheduling, the same EMA setup, and the same number of training epochs; all experiments are run on a single RTX4090."
+            },
+            {
+              "value": "090",
+              "context": "Unless noted otherwise, all models use a cutoff of 10\\, , 8 interaction layers, matched parameter counts, cosine learning-rate scheduling, the same EMA setup, and the same number of training epochs; all experiments are run on a single RTX4090."
+            },
+            {
+              "value": "148",
+              "context": "Our tensor channel model uses 148 scalar, 37 vector, and 37 tensor channels."
+            },
+            {
+              "value": "37",
+              "context": "Our tensor channel model uses 148 scalar, 37 vector, and 37 tensor channels."
+            },
+            {
+              "value": "37",
+              "context": "Our tensor channel model uses 148 scalar, 37 vector, and 37 tensor channels."
+            },
+            {
+              "value": "156",
+              "context": "The PaiNN-style baseline uses 156 scalar and 64 vector channels, reuses our scalar and vector interaction layers, and constructs the polarizability tensor only in the final PaiNN-style readout."
+            },
+            {
+              "value": "64",
+              "context": "The PaiNN-style baseline uses 156 scalar and 64 vector channels, reuses our scalar and vector interaction layers, and constructs the polarizability tensor only in the final PaiNN-style readout."
+            },
+            {
+              "value": "128",
+              "context": "It uses 128 =0 , 128 =1 , and 128 =2 channels ."
+            },
+            {
+              "value": "0",
+              "context": "It uses 128 =0 , 128 =1 , and 128 =2 channels ."
+            },
+            {
+              "value": "128",
+              "context": "It uses 128 =0 , 128 =1 , and 128 =2 channels ."
+            },
+            {
+              "value": "1",
+              "context": "It uses 128 =0 , 128 =1 , and 128 =2 channels ."
+            },
+            {
+              "value": "128",
+              "context": "It uses 128 =0 , 128 =1 , and 128 =2 channels ."
+            },
+            {
+              "value": "2",
+              "context": "It uses 128 =0 , 128 =1 , and 128 =2 channels ."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s011_t001",
+          "caption": "Benchmark comparison on QM7-X. Lower is better for all error metrics and for runtime. Error metrics are reported as mean standard deviation over 5 independent training seeds (0, 21, 42, 63, 84) in Bohr ^3 , while runtime is reported in milliseconds per sample for one forward pass on a RTX4090.",
+          "label": "tab:baseline_benchmark",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\caption{Benchmark comparison on QM7-X. Lower is better for all error metrics and for runtime. Error metrics are reported as mean $\\pm$ standard deviation over 5 independent training seeds (0, 21, 42, 63, 84) in Bohr$^3$, while runtime is reported in milliseconds per sample for one forward pass on a RTX4090.}\n\\label{tab:baseline_benchmark}\n\\begin{tabular}{lccccc}\n\\toprule\nModel & Train Params & $\\|\\Delta \\alpha\\|_F$ & $|\\Delta \\alpha_{\\mathrm{iso}}|$ & $\\|\\Delta \\alpha_{\\mathrm{aniso}}\\|_F$ & ms/sample \\\\\n\\midrule\nMACE        \n& $5.41 \\times 10^{6}$ \n& $0.197 \\pm 0.007$ \n& $0.045 \\pm 0.001$ \n& $0.170 \\pm 0.007$ \n& 1.025 \\\\\n\nPaiNN-style\n& $5.42 \\times 10^{6}$ \n& $0.164 \\pm 0.002$ \n& $\\mathbf{0.038 \\pm 0.001}$ \n& $0.142 \\pm 0.002$ \n& \\textbf{0.392} \\\\\n\nOurs (VV only)       \n& $5.42 \\times 10^{6}$ \n& $\\mathbf{0.154 \\pm 0.002}$ \n& $0.041 \\pm 0.001$ \n& $\\mathbf{0.127 \\pm 0.002}$ \n& 0.511 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Benchmark comparison on QM7-X. Lower is better for all error metrics and for runtime. Error metrics are reported as mean standard deviation over 5 independent training seeds (0, 21, 42, 63, 84) in Bohr ^3 , while runtime is reported in milliseconds per sample for one forward pass on a RTX4090.\nModel | Train Params | \\| \\|_F | | _ iso | | \\| _ aniso \\|_F | ms/sample\nMACE | 5.41 10^ 6 | 0.197 0.007 | 0.045 0.001 | 0.170 0.007 | 1.025\nPaiNN-style | 5.42 10^ 6 | 0.164 0.002 | 0.038 0.001 | 0.142 0.002 | 0.392\nOurs (VV only) | 5.42 10^ 6 | 0.154 0.002 | 0.041 0.001 | 0.127 0.002 | 0.511",
+          "rows": [
+            [
+              "Model",
+              "Train Params",
+              "\\| \\|_F",
+              "| _ iso |",
+              "\\| _ aniso \\|_F",
+              "ms/sample"
+            ],
+            [
+              "MACE",
+              "5.41 10^ 6",
+              "0.197 0.007",
+              "0.045 0.001",
+              "0.170 0.007",
+              "1.025"
+            ],
+            [
+              "PaiNN-style",
+              "5.42 10^ 6",
+              "0.164 0.002",
+              "0.038 0.001",
+              "0.142 0.002",
+              "0.392"
+            ],
+            [
+              "Ours (VV only)",
+              "5.42 10^ 6",
+              "0.154 0.002",
+              "0.041 0.001",
+              "0.127 0.002",
+              "0.511"
+            ]
+          ],
+          "numbers": [
+            "5",
+            "0",
+            "21",
+            "42",
+            "63",
+            "84",
+            "3",
+            "090",
+            "5.41",
+            "10",
+            "6",
+            "0.197",
+            "0.007",
+            "0.045",
+            "0.001",
+            "0.170",
+            "0.007",
+            "1.025",
+            "5.42",
+            "10",
+            "6",
+            "0.164",
+            "0.002",
+            "0.038",
+            "0.001",
+            "0.142",
+            "0.002",
+            "0.392",
+            "5.42",
+            "10",
+            "6",
+            "0.154",
+            "0.002",
+            "0.041",
+            "0.001",
+            "0.127",
+            "0.002",
+            "0.511"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "Rotational Equivariance Test",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "We test rotational equivariance on the test set by applying 64 sampled proper rotations \\(R\\) to each molecule and reporting \\[ _ equiv = \\| (Rx)-R (x)R^ \\|_F, _ target = \\| (Rx)-R (x)R^ \\|_F, \\] where \\( _ equiv \\) measures rotational consistency and \\( _ target \\) the prediction error on rotated inputs. All values are averaged over test samples and rotations.",
+          "numbers": [
+            {
+              "value": "64",
+              "context": "We test rotational equivariance on the test set by applying 64 sampled proper rotations \\(R\\) to each molecule and reporting \\[ _ equiv = \\| (Rx)-R (x)R^ \\|_F, _ target = \\| (Rx)-R (x)R^ \\|_F, \\] where \\( _ equiv \\) measures rotational consistency and \\( _ target \\) the prediction error on rotated inputs."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "Table [ref:tab:rotation_benchmark] shows that all models are numerically highly equivariant, with \\( _ equiv \\) on the order of \\(10^ -5 \\) Bohr ^3 . The differences in rotational consistency are therefore negligible. In contrast, \\( _ target \\) follows the same ranking as in the main benchmark, with our model achieving the lowest error. The performance differences are thus not caused by broken equivariance, but by differences in how accurately the polarizability tensor is learned.",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "Table [ref:tab:rotation_benchmark] shows that all models are numerically highly equivariant, with \\( _ equiv \\) on the order of \\(10^ -5 \\) Bohr ^3 ."
+            },
+            {
+              "value": "-5",
+              "context": "Table [ref:tab:rotation_benchmark] shows that all models are numerically highly equivariant, with \\( _ equiv \\) on the order of \\(10^ -5 \\) Bohr ^3 ."
+            },
+            {
+              "value": "3",
+              "context": "Table [ref:tab:rotation_benchmark] shows that all models are numerically highly equivariant, with \\( _ equiv \\) on the order of \\(10^ -5 \\) Bohr ^3 ."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s012_t001",
+          "caption": "Rotational equivariance test on QM7-X using 64 sampled rotations. Lower is better for both metrics. All values are reported in Bohr ^3 . We used float32 models.",
+          "label": "tab:rotation_benchmark",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\caption{Rotational equivariance test on QM7-X using 64 sampled rotations. Lower is better for both metrics. All values are reported in Bohr$^3$. We used float32 models.}\n\\label{tab:rotation_benchmark}\n\\begin{tabular}{lcc}\n\\toprule\nModel & $\\varepsilon_{\\mathrm{equiv}}$ & $\\varepsilon_{\\mathrm{target}}$ \\\\\n\\midrule\nMACE baseline        & 0.000027 & 0.191077 \\\\\nPaiNN-style baseline & 0.000025 & 0.166019 \\\\\nOurs (VV only)       & 0.000028 & 0.150673 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Rotational equivariance test on QM7-X using 64 sampled rotations. Lower is better for both metrics. All values are reported in Bohr ^3 . We used float32 models.\nModel | _ equiv | _ target\nMACE baseline | 0.000027 | 0.191077\nPaiNN-style baseline | 0.000025 | 0.166019\nOurs (VV only) | 0.000028 | 0.150673",
+          "rows": [
+            [
+              "Model",
+              "_ equiv",
+              "_ target"
+            ],
+            [
+              "MACE baseline",
+              "0.000027",
+              "0.191077"
+            ],
+            [
+              "PaiNN-style baseline",
+              "0.000025",
+              "0.166019"
+            ],
+            [
+              "Ours (VV only)",
+              "0.000028",
+              "0.150673"
+            ]
+          ],
+          "numbers": [
+            "64",
+            "3",
+            "2",
+            "0.000027",
+            "0.191077",
+            "0.000025",
+            "0.166019",
+            "0.000028",
+            "0.150673"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Error Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "wrapfigure r 0.48 -0.5em relative_dev_error_vs_heavy_atoms.png Median relative deviatoric error as a function of the number of heavy atoms. Numbers above the plot indicate the number of test samples in each bin. fig:rel_dev_err_heavy -1.0em wrapfigure",
+          "numbers": [
+            {
+              "value": "0.48",
+              "context": "wrapfigure r 0.48 -0.5em relative_dev_error_vs_heavy_atoms.png Median relative deviatoric error as a function of the number of heavy atoms."
+            },
+            {
+              "value": "-0.5",
+              "context": "wrapfigure r 0.48 -0.5em relative_dev_error_vs_heavy_atoms.png Median relative deviatoric error as a function of the number of heavy atoms."
+            },
+            {
+              "value": "-1.0",
+              "context": "fig:rel_dev_err_heavy -1.0em wrapfigure"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "To further analyze the anisotropic prediction quality, we evaluate the relative deviatoric error as a function of molecular size. For a predicted polarizability tensor and target tensor , we define the relative deviatoric error as \\[ \\| dev ( ) - dev ( )\\|_F \\| dev ( )\\|_F + , \\] where dev ( )= - tr ( ) 3 I denotes the deviatoric part and is a small constant for numerical stability. We group the test samples by the number of heavy atoms and report the median relative deviatoric error within each bin.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "For a predicted polarizability tensor and target tensor , we define the relative deviatoric error as \\[ \\| dev ( ) - dev ( )\\|_F \\| dev ( )\\|_F + , \\] where dev ( )= - tr ( ) 3 I denotes the deviatoric part and is a small constant for numerical stability."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "As shown in Figure [ref:fig:rel_dev_err_heavy], our model achieves the lowest relative deviatoric error across all heavy-atom bins. The same ordering is observed consistently for all sizes, with PaiNN performing better than MACE, but remaining above our model throughout. This indicates that the improvement is not restricted to a narrow size regime, but persists across the molecular sizes represented in QM7-X. The largest bins correspond to molecules with six and seven heavy atoms, where the same trend remains clearly visible. The smaller bins with three to five heavy atoms contain substantially fewer test samples and should therefore be interpreted with more caution, however, they do not contradict the overall pattern.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "section",
+      "title": "Discussion and Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "Our results show that the main advantage of the proposed model is not additional capacity, but a target-aligned tensor representation. The gain is concentrated in the anisotropic part of the polarizability tensor, which indicates that explicit tensor propagation helps primarily where directional tensor structure matters most. Under matched training conditions and nearly identical parameter count, this design outperforms both a PaiNN-style readout-only baseline and a strong MACE baseline.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s014_p002",
+          "text": "At the same time, the ablations make clear that the benefit is not obtained by adding arbitrary tensor machinery. Performance depends on how the tensor channel is parameterized, and the best results are achieved by the constrained \\(VV\\) variant with traceless projection. This suggests that, for structured tensor targets, the decisive factor is not maximal architectural generality, but the right inductive bias.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s014_p003",
+          "text": "We presented a simple equivariant GNN with explicit rank-2 tensor channels for direct molecular polarizability prediction. The central finding is that propagating learned tensor features is more effective than constructing the output tensor only at the final readout. More broadly, the results suggest that equivariant models for tensor-valued targets can be improved substantially by encoding the structure of the target directly into the hidden representation. Future work could include testing this principle in more complex application scenarios.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "We presented a simple equivariant GNN with explicit rank-2 tensor channels for direct molecular polarizability prediction."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "section",
+      "title": "Acknowledgments",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "This work was supported by the German Research Foundation (DFG) through the Collaborative Research Center/Transregio TRR 146 “Multiscale Methods for Complex Systems in Soft Matter”, Project B7. splncs04 references",
+          "numbers": [
+            {
+              "value": "146",
+              "context": "This work was supported by the German Research Foundation (DFG) through the Collaborative Research Center/Transregio TRR 146 “Multiscale Methods for Complex Systems in Soft Matter”, Project B7."
+            },
+            {
+              "value": "4",
+              "context": "splncs04 references"
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s008",
+    "s009",
+    "s010"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 15,
+    "result_section_count": 3,
+    "paragraph_count": 37,
+    "table_count": 3,
+    "equation_count": 0,
+    "number_mention_count": 68
+  }
+}

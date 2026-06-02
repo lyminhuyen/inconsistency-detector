@@ -1,0 +1,2194 @@
+{
+  "paper_id": "2605.07536v1",
+  "metadata": {},
+  "source_archive": "paper_collection/source/2605.07536v1.tar.gz",
+  "main_tex": "samplepaper.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Command-and-control (C2) communication remains a critical threat in network security. Adversaries use these hidden channels to maintain control over compromised hosts and coordinate subsequent malicious activities. Disrupting this control channel effectively limits an attacker's capabilities. Modern C2 traffic increasingly employs protocol mimicry, encryption, and low-volume communication patterns to camouflage as normal network activity . Identifying these stealthy communications among massive benign flows is extremely difficult. The core obstacle lies in the severe statistical overlap between benign and malicious traffic when viewed as isolated flows. Their abnormality emerges only after researchers place the flows in the broader context of network interactions. Various detection methods attempt to address this challenge. However, they have inherent limitations in identifying highly camouflaged threats.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "of Relational Context in Flow-based Analysis. Flow-based and feature-based methods attempt to model statistical properties of network traffic . These approaches treat each flow as an independent observation. Consequently, they completely neglect the relational context among communicating entities. Without such context, stealthy C2 communications can easily mimic standard HTTPS flows and evade detection. They look completely benign when viewed as isolated events. A parallel line of encrypted-traffic studies uses TLS metadata and contextual flow information to identify malicious sessions even when decryption is unavailable . These approaches can capture certain traffic patterns. However, they primarily rely on flow-level observations and local statistical features. They fail to explicitly model correlations among communicating entities . Consequently, suspicious communications that closely resemble benign traffic may evade detection under such representations.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "-grained Modeling in Graph-based Detection. Graph-based methods model network interactions as graphs to incorporate relational structure . Many existing approaches focus heavily on node-level representations or treat the graph as a whole. They lack fine-grained modeling of individual communication edges. A compromised host might exhibit normal overall traffic volumes but establish a structural anomaly with a specific C2 server. Therefore, relying solely on node-level or global structural representations is insufficient to capture anomalies arising from structural inconsistency.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "To overcome the limitations above, a robust detection framework must achieve two objectives. First, it must capture the detailed relational context of individual communications. Second, it must explicitly verify the structural consistency of each connection. Fulfilling such two objectives is not easy. Stealthy traffic patterns easily blend into complex background noise. Therefore, we propose (Graph-Based Edge Semantic Reconstruction). represents network activity as communication graphs. It uses an edge-aware encoder to reconstruct the expected semantics of each edge entirely from its local context. We chose edge-level reconstruction over direct node classification because stealthy behaviors typically manifest as subtle structural anomalies between specific host pairs, rather than massive node-level volume deviations. Finally, it scores edges by the mismatch between observed behavior and context-conditioned reconstruction. This design forces the model to learn expected communication patterns. It effectively exposes suspicious interactions missed by isolated flow statistics.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "To our best knowledge, we are the first to formulate benign-only detection of suspicious communications through structure-conditioned edge semantic reconstruction. We will release our source code to facilitate future research. Our contributions are summarized as follows:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p006",
+          "text": "We formulate benign-only detection of suspicious communications under strict false-positive operating constraints. We use stealthy C2 traffic as the motivating threat model. We propose , a novel edge-semantic graph detection framework. It reconstructs expected communication behavior from structural context and converts reconstruction inconsistencies into stable host-level risk scores. We extensively evaluate on CTU-13 and CICIDS2017 datasets. The results demonstrate strong host-ranking performance in the benign-only setting.",
+          "numbers": [
+            {
+              "value": "13",
+              "context": "We extensively evaluate on CTU-13 and CICIDS2017 datasets."
+            },
+            {
+              "value": "017",
+              "context": "We extensively evaluate on CTU-13 and CICIDS2017 datasets."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p007",
+          "text": "We design for offline security analytics pipelines. These pipelines ingest flow-level records rather than raw packets. This allows deployment where deep packet inspection is infeasible. We assume adversaries use evasion techniques to bypass volumetric detectors. We do not model fully adaptive attackers that can arbitrarily manipulate global graph structure. Figure [ref:fig:system_overview] summarizes the end-to-end pipeline from flow records to prioritized host alerts.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p008",
+          "text": "The remainder of this paper is organized as follows. Section 2 introduces the background and problem setting. Section 3 presents graph construction and anomaly scoring in . Section 4 describes the experimental setup and results. Section 5 discusses implications and limitations. Section 6 reviews related work. Section 7 concludes.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Section 2 introduces the background and problem setting."
+            },
+            {
+              "value": "3",
+              "context": "Section 3 presents graph construction and anomaly scoring in ."
+            },
+            {
+              "value": "4",
+              "context": "Section 4 describes the experimental setup and results."
+            },
+            {
+              "value": "5",
+              "context": "Section 5 discusses implications and limitations."
+            },
+            {
+              "value": "6",
+              "context": "Section 6 reviews related work."
+            },
+            {
+              "value": "7",
+              "context": "Section 7 concludes."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Background",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "Benign-Only Detection and Operational Evaluation",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "Network traffic monitoring is the cornerstone of modern enterprise security defense. However, in operational intrusion detection, labeled attacks are scarce, delayed, and often incomplete, which makes closed-world supervised training brittle once attack behavior shifts or new threats appear . Anomaly-based intrusion detection addresses this limitation by learning a model of regular behavior and flagging deviations at inference time rather than optimizing over a fixed taxonomy of known attacks . In this setting, the practical goal is rarely to maximize average discrimination across all thresholds. Analysts instead need a detector that can prioritize a small number of suspicious hosts without overwhelming them with false alerts.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "This deployment perspective matters because intrusion datasets are typically highly imbalanced: benign entities dominate, while malicious activity is sparse. Under such class skew, ROC-AUC remains useful but can hide large differences in alert quality at the operating points that matter most in practice. Precision-recall analysis and true positive rate measured at explicitly constrained false positive rates therefore provide a more faithful view of whether a detector is operationally usable under limited alert budgets . We adopt this view throughout the paper and treat host ranking under strict false-positive constraints as the primary evaluation setting for .",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Communication Graphs from Flow Logs",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "When packet payloads are unavailable because of encryption, privacy constraints, or collection policy, flow logs remain one of the few scalable sources of network telemetry . Modern C2 channels deliberately exploit this setting by using protocol mimicry, encryption, and low-volume beaconing to blend into benign traffic . A common response is to represent traffic within each time window as a communication graph, where hosts become nodes and aggregated interactions become attributed edges. Graph-based anomaly detection is well suited to this setting because it models dependencies among entities rather than treating each traffic record as an independent point .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "In security settings, this general idea has been instantiated with spatial-temporal traffic graphs for encrypted malware detection , self-supervised edge-aware flow representations , and streaming temporal graph encoders for evolving behavior . Taken together, these studies show that relational structure can carry detection signal that is difficult to recover from isolated flow statistics alone.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Edge Semantics and Host-Level Prioritization",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "For stealthy communication patterns, the anomaly often lies less in the existence of a connection than in whether the observed behavior on that connection matches its structural role. We use the term edge semantics to denote the aggregated communication attributes attached to a host pair within a time window, such as traffic volume, packet statistics, and coarse service indicators. This edge-centric view differs from methods that score hosts directly from node embeddings or summarize entire windows into graph-level sketches. It becomes especially useful when individual flows appear benign in isolation but become suspicious once placed in the context of surrounding communications.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "In practice, however, defenders do not triage communication edges one by one; they triage hosts. A benign-only detector therefore needs not only to score edge-level inconsistencies, but also to convert them into stable host-level rankings under limited false-positive budgets. This requirement motivates the calibration and aggregation stages in : they bridge the gap between structure-conditioned edge reconstruction and the operational output that analysts ultimately consume.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "section",
+      "title": "Method",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Overview",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "We present to address the limitations of existing C2 detection methods. is a graph-based anomaly detection framework that evaluates whether an observed communication edge is semantically consistent with its structural context. Instead of directly classifying traffic, learns the expected behavior of each communication edge from surrounding graph structure and identifies anomalies as deviations from these structure-conditioned expectations.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "Given network flows, first constructs a sequence of communication graphs, where hosts are represented as nodes and aggregated communications are represented as attributed edges. Each graph is then processed by an edge-aware message-passing encoder based on GINEConv, which learns context-rich node representations from both graph topology and edge attributes. Based on the learned node states, builds structure-aware edge representations and uses an edge decoder to reconstruct communication semantics, including both continuous traffic attributes and discrete port-related semantics. This design enables to model communication behavior at the edge level, rather than relying solely on node- or graph-level representations.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "is trained in a benign-only manner through masked edge semantic reconstruction. During training, a subset of edge attributes is masked, and the model learns to recover them from graph context, thereby capturing the regularities of benign communication behavior. During inference, assigns anomaly scores according to the discrepancy between observed edge semantics and their reconstructed values. These edge-level scores are then aggregated to identify suspicious hosts. In this way, can surface suspicious communications that appear benign at the flow level but remain inconsistent within the broader communication structure.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Graph Construction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "Rather than operating on raw packets, ingests flow-level network traffic records. The datasets in this work originate from different sources and use heterogeneous formats. Therefore, we first normalize their schema. We align the key columns required for graph construction, including timestamps, IP addresses, and flow-level statistics. Invalid entries, missing values, and non-finite values are removed or replaced during preprocessing to ensure that the resulting graph representation is numerically stable.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "After schema normalization, traffic is partitioned into fixed time windows to construct a sequence of communication graphs. For each window, we generate one graph snapshot that summarizes the communication behavior observed during that period. This representation preserves short-term interaction patterns while avoiding the noise and sparsity that arise when operating directly at the packet level. The window size is set to 30 seconds for CTU-13 and 60 seconds for CICIDS2017, chosen to balance temporal locality and graph density.",
+          "numbers": [
+            {
+              "value": "30 sec",
+              "context": "The window size is set to 30 seconds for CTU-13 and 60 seconds for CICIDS2017, chosen to balance temporal locality and graph density."
+            },
+            {
+              "value": "13",
+              "context": "The window size is set to 30 seconds for CTU-13 and 60 seconds for CICIDS2017, chosen to balance temporal locality and graph density."
+            },
+            {
+              "value": "60 sec",
+              "context": "The window size is set to 30 seconds for CTU-13 and 60 seconds for CICIDS2017, chosen to balance temporal locality and graph density."
+            },
+            {
+              "value": "017",
+              "context": "The window size is set to 30 seconds for CTU-13 and 60 seconds for CICIDS2017, chosen to balance temporal locality and graph density."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p003",
+          "text": "For each time window, we define a directed communication graph G_t = (V_t, E_t) , where each node in V_t represents a host identified by its IP address, and each directed edge in E_t represents the aggregated communication from a source host to a destination host within that window. Multiple flows between the same ordered pair of hosts are merged into a single edge, and their statistics are aggregated. This aggregation allows to model communication behavior at the interaction level rather than treating each flow independently.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p004",
+          "text": "Each edge is associated with a semantic feature vector that describes the observed communication behavior between the corresponding pair of hosts. In the feature configuration used for the reported results, the edge representation contains nine dimensions: (1+x) communication count, bytes, and packets; a one-hot encoding of the dominant destination-port bucket; and three derived intensity summaries (bytes per flow, packets per flow, and bytes per packet). We group destination ports into three buckets: web (80/443), DNS (53), and other. This edge-centric design is critical for , since the detection target in our setting is not merely whether two hosts are connected, but whether the observed communication semantics are consistent with the structural context in which the edge appears.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "In the feature configuration used for the reported results, the edge representation contains nine dimensions: (1+x) communication count, bytes, and packets; a one-hot encoding of the dominant destination-port bucket; and three derived intensity summaries (bytes per flow, packets per flow, and bytes per packet)."
+            },
+            {
+              "value": "80",
+              "context": "We group destination ports into three buckets: web (80/443), DNS (53), and other."
+            },
+            {
+              "value": "443",
+              "context": "We group destination ports into three buckets: web (80/443), DNS (53), and other."
+            },
+            {
+              "value": "53",
+              "context": "We group destination ports into three buckets: web (80/443), DNS (53), and other."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p005",
+          "text": "Node features, conversely, summarize host-level activity. Under the same configuration, each host is represented by 51 dimensions. The baseline 32 dimensions encode outgoing and incoming aggregate statistics, combined traffic totals, and degree-normalized averages. We then append 19 shared semantic enhancements that describe neighborhood diversity, asymmetry between outgoing and incoming traffic, neighbor-normalized traffic intensity, byte-per-packet summaries, and coarse outgoing port-bucket usage. To compress heavy-tailed distributions, we apply a (1+x) transformation to count and volume features. Together, the node features supply the context necessary for message passing, whereas the edge attributes carry the explicit communication semantics targeted for reconstruction. Table [ref:tab:feature_profile] summarizes the feature groups used in this configuration.",
+          "numbers": [
+            {
+              "value": "51",
+              "context": "Under the same configuration, each host is represented by 51 dimensions."
+            },
+            {
+              "value": "32",
+              "context": "The baseline 32 dimensions encode outgoing and incoming aggregate statistics, combined traffic totals, and degree-normalized averages."
+            },
+            {
+              "value": "19",
+              "context": "We then append 19 shared semantic enhancements that describe neighborhood diversity, asymmetry between outgoing and incoming traffic, neighbor-normalized traffic intensity, byte-per-packet summaries, and coarse outgoing port-bucket usage."
+            },
+            {
+              "value": "1",
+              "context": "To compress heavy-tailed distributions, we apply a (1+x) transformation to count and volume features."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p006",
+          "text": "Finally, we induce labels to support our one-class evaluation protocol. Graph-level anomaly labels denote the presence of any malicious activity within the temporal window. Node-level labels follow a source-centric attribution: a malicious flow from v_i to v_j marks only the initiating host v_i as anomalous for that snapshot. This design reflects the practical assumption that compromised hosts actively initiate C2 communications, and thus anomalies are more appropriately attributed to the source rather than the destination.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p007",
+          "text": "Overall, this preprocessing pipeline converts heterogeneous flow records into a sequence of attributed communication graphs, providing with both structural context and edge-level semantics for benign-only anomaly modeling.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p008",
+          "text": "Let G_t = (V_t, E_t, X_t, E _t) denote the attributed communication graph constructed from time window t , where V_t is the host set, E_t is the directed edge set, X_t R ^ |V_t| d_v is the node feature matrix, and E _t R ^ |E_t| d_e is the edge attribute matrix. Each directed edge e_ ij E_t corresponds to the aggregated communication from host v_i to host v_j within the current window. Our goal is to learn a function that assigns an anomaly score to each communication edge by evaluating its consistency with the surrounding graph structure without using labeled attacks during training.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p009",
+          "text": "models anomalous communication as structural-semantic inconsistency: under benign conditions, the semantic behavior of an edge should be predictable from the surrounding communication structure, whereas malicious edges are more likely to deviate from such context-conditioned expectations. Formally, consists of three components: (i) a graph encoder that learns context-aware node representations, (ii) an edge semantic decoder that reconstructs expected communication behavior, and (iii) an anomaly scoring module that quantifies reconstruction inconsistency.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s008_t001",
+          "caption": "Feature groups in the reported",
+          "label": "tab:feature_profile",
+          "raw_latex": "\\begin{table*}[t]\n\\centering\n\\caption{Feature groups in the reported \\SystemName{} feature configuration. The first 32 node dimensions and first 6 edge dimensions form the baseline graph representation; the remaining dimensions are shared semantic enhancements used for both CTU-13 and CICIDS2017.}\n\\label{tab:feature_profile}\n\\small\n\\setlength{\\tabcolsep}{3pt}\n\\begin{tabular}{@{}lc>{\\raggedright\\arraybackslash}p{8.35cm}@{}}\n\\toprule\nComponent & Dims & Contents \\\\\n\\midrule\nNode (baseline) & 32 & Outgoing and incoming traffic summaries: flow count, bytes, packets, duration, rate statistics, combined totals, and degree-normalized averages. \\\\\nNode (enhanced) & 19 & Neighborhood and asymmetry summaries: unique out/in/total neighbors, flows per neighbor, outgoing/incoming ratios for bytes, packets, and flows, neighbor-normalized intensity, byte-per-packet summaries, and outgoing port-bucket usage. \\\\\nEdge (baseline) & 6 & $\\log(1+x)$ communication count, bytes, and packets, plus a one-hot dominant destination-port bucket. \\\\\nEdge (enhanced) & 3 & $\\log(1+x)$ bytes per flow, packets per flow, and bytes per packet. \\\\\nTargets & 3 + 1 & Continuous reconstruction of communication count, bytes, and packets plus three-class destination-port prediction (web, DNS, other). \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: Feature groups in the reported",
+          "rows": [],
+          "numbers": [
+            "32",
+            "6",
+            "13",
+            "017",
+            "3",
+            "8.35",
+            "32",
+            "19",
+            "6",
+            "1",
+            "3",
+            "1",
+            "3",
+            "1"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsubsection",
+      "title": "Structure-Aware Node Encoding",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "We first encode each communication graph with an edge-aware graph neural network. Since edge semantics are essential in our setting, the encoder must incorporate both topology and edge attributes during message passing. We therefore adopt a two-layer GINEConv backbone , which extends edge-aware message passing by injecting edge features into neighborhood aggregation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "Given the input node feature x_i for node v_i , we first project it into the hidden space:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p003",
+          "text": "where _0( ) is a learnable linear projection followed by normalization and nonlinearity.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "where _0( ) is a learnable linear projection followed by normalization and nonlinearity."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p004",
+          "text": "For the l -th GINE layer, node representations are updated as",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p005",
+          "text": "where e_ ji denotes the edge attribute associated with the incoming communication from v_j to v_i . Intuitively, the encoder learns a representation for each host by aggregating its neighboring communications and their semantics, allowing node embeddings to reflect both local interaction patterns and communication context.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p006",
+          "text": "To preserve information across different receptive fields, we fuse multi-level representations rather than using only the final layer output. Specifically, for each node we combine the projected input representation and the intermediate GNN outputs:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p007",
+          "text": "where denotes concatenation and _f( ) is a learnable fusion MLP. The resulting z_i serves as the final structure-aware representation of node v_i . These node representations are not used directly for node-level prediction; instead, they provide contextual signals for modeling edge-level communication behavior in subsequent stages.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p008",
+          "text": "In addition to node-level context, also computes a graph-level summary for each window:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p009",
+          "text": "which encodes the overall communication state of the current graph and provides a coarse contextual prior for edge modeling.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s009_e001",
+          "raw_latex": "\\begin{equation}\nh_i^{(0)} = \\phi_0(x_i),\n\\end{equation}",
+          "numbers": [
+            "0",
+            "0"
+          ]
+        },
+        {
+          "equation_id": "s009_e002",
+          "raw_latex": "\\begin{equation}\nh_i^{(l)} = \\mathrm{GINE}^{(l)}\\!\\left(\nh_i^{(l-1)},\n\\left\\{ h_j^{(l-1)}, e_{ji} \\mid (v_j, v_i) \\in E_t \\right\\}\n\\right),\n\\end{equation}",
+          "numbers": [
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s009_e003",
+          "raw_latex": "\\begin{equation}\nz_i = \\phi_f\\!\\left(\\left[ h_i^{(0)} \\,\\|\\, h_i^{(1)} \\,\\|\\, h_i^{(2)} \\right]\\right),\n\\end{equation}",
+          "numbers": [
+            "0",
+            "1",
+            "2"
+          ]
+        },
+        {
+          "equation_id": "s009_e004",
+          "raw_latex": "\\begin{equation}\ng_t = \\frac{1}{|V_t|} \\sum_{v_i \\in V_t} z_i,\n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s010",
+      "level": "subsubsection",
+      "title": "Structure-Aware Edge Representation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "The key object in is not the node but the communication edge. For each directed edge e_ ij , we construct an edge representation that jointly captures the source and destination host states, the observed edge attributes, and the structural role of the edge in the surrounding graph.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "Formally, let e _ ij denote the possibly masked input edge attributes used during training. We define the edge representation as",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p003",
+          "text": "where |z_i - z_j| captures the discrepancy between the two endpoints, z_i z_j denotes element-wise product, and g_t provides graph-level context. This formulation allows to relate the observed edge semantics to both endpoint roles and their surrounding structural context, making deviations from such relationships directly measurable.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p004",
+          "text": "This construction is motivated by two considerations. First, whether an edge is anomalous depends not only on its observed attributes, but also on the identities and roles of its two endpoints. Second, subtle C2 edges may appear locally benign, yet become suspicious when compared against the structural expectations implied by nearby nodes and the global communication pattern. The edge representation r_ ij is designed to expose exactly such inconsistencies.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s010_e001",
+          "raw_latex": "\\begin{equation}\nr_{ij} =\n\\left[\nz_i \\,\\|\\, z_j \\,\\|\\, \\tilde{e}_{ij} \\,\\|\\, |z_i - z_j| \\,\\|\\, (z_i \\odot z_j) \\,\\|\\, g_t\n\\right],\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s011",
+      "level": "subsubsection",
+      "title": "Edge Semantic Reconstruction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "Instead of directly learning a binary classifier, learns to reconstruct the expected semantics of each communication edge from its structure-aware representation. This design aligns with the benign-only training setting: the model is optimized to explain normal communications, and edges that cannot be well explained are treated as suspicious.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "We decompose edge semantics into two parts:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p003",
+          "text": "continuous semantics, corresponding to quantitative traffic behavior such as communication count, bytes, and packets; discrete semantics, corresponding to coarse-grained port-related categories.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p004",
+          "text": "Accordingly, the decoder contains two prediction heads. Given r_ ij , the continuous reconstruction head predicts",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p005",
+          "text": "and the discrete classification head predicts",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p006",
+          "text": "where _ reg ( ) and _ cls ( ) are MLP-based decoders. The first head outputs reconstructed continuous edge attributes, while the second outputs logits over discrete semantic classes.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p007",
+          "text": "Unlike graph-level reconstruction or node-level anomaly detection, directly models whether an individual communication edge behaves as expected under its structural context.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s011_e001",
+          "raw_latex": "\\begin{equation}\n\\hat{y}^{\\mathrm{reg}}_{ij} = \\psi_{\\mathrm{reg}}(r_{ij}),\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s011_e002",
+          "raw_latex": "\\begin{equation}\n\\hat{y}^{\\mathrm{cls}}_{ij} = \\psi_{\\mathrm{cls}}(r_{ij}),\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "Learning Objective",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "is trained exclusively on benign graphs. To force the model to infer edge behavior from graph context rather than memorizing raw edge attributes, we adopt a masked reconstruction objective. A standard autoencoder objective without masking would risk identity mapping, where the model simply copies the input features. By masking a subset of edges, we strictly force the model to genuinely rely on structural dependencies.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "During training, we randomly sample a subset of edges M E_t and mask their input edge attributes:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p003",
+          "text": "Only masked edges contribute to the reconstruction loss. Let y_ ij ^ reg and y_ ij ^ cls denote the continuous and discrete ground-truth semantics of edge e_ ij , respectively. The regression loss is defined as",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p004",
+          "text": "where _ reg ( , ) is Smooth L1 loss. The classification loss is",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p005",
+          "text": "where _ CE is cross-entropy loss over the discrete semantic categories.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p006",
+          "text": "where _ reg and _ cls control the relative contributions of continuous and discrete semantics.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p007",
+          "text": "This objective encourages to infer edge semantics from structural context rather than memorizing raw attributes. Under the benign-only setting, the resulting reconstruction function captures the regularities of normal communication behavior and provides the basis for one-class anomaly detection at inference time.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s012_e001",
+          "raw_latex": "\\begin{equation}\n\\tilde{e}_{ij} =\n\\begin{cases}\n\\mathbf{0}, & (v_i, v_j) \\in \\mathcal{M}, \\\\\ne_{ij}, & \\text{otherwise}.\n\\end{cases}\n\\end{equation}",
+          "numbers": [
+            "0"
+          ]
+        },
+        {
+          "equation_id": "s012_e002",
+          "raw_latex": "\\begin{equation}\n\\mathcal{L}_{\\mathrm{reg}} =\n\\frac{1}{|\\mathcal{M}|}\n\\sum_{(v_i, v_j) \\in \\mathcal{M}}\n\\ell_{\\mathrm{reg}}\\!\\left(\\hat{y}^{\\mathrm{reg}}_{ij}, y^{\\mathrm{reg}}_{ij}\\right),\n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s012_e003",
+          "raw_latex": "\\begin{equation}\n\\mathcal{L}_{\\mathrm{cls}} =\n\\frac{1}{|\\mathcal{M}|}\n\\sum_{(v_i, v_j) \\in \\mathcal{M}}\n\\ell_{\\mathrm{CE}}\\!\\left(\\hat{y}^{\\mathrm{cls}}_{ij}, y^{\\mathrm{cls}}_{ij}\\right),\n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s012_e004",
+          "raw_latex": "\\begin{equation}\n\\mathcal{L} =\n\\lambda_{\\mathrm{reg}} \\mathcal{L}_{\\mathrm{reg}}\n+\n\\lambda_{\\mathrm{cls}} \\mathcal{L}_{\\mathrm{cls}},\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Anomaly Scoring and Aggregation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "At inference time, assigns an anomaly score to each communication edge by measuring how well the observed edge semantics agree with the model's structure-conditioned reconstruction. For the continuous part, we compute the reconstruction discrepancy as the Mean Absolute Error (MAE) across the regressed dimensions:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "For the discrete part, we use the confidence assigned to the true semantic label. Let p_ ij (y^ cls _ ij ) denote the predicted probability of the correct discrete class. We define the discrete inconsistency score as",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "Because raw reconstruction errors may vary across graphs, we calibrate both scores using robust statistics estimated from benign training edges. Let med ( ) and MAD ( ) denote the median and median absolute deviation, respectively.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p004",
+          "text": "We then normalize the regression and classification discrepancies into robust z -scores. To improve numerical stability, we impose a lower bound _ MAD on the estimated MAD and clip the normalized scores to the range [- _ clip , _ clip ] . The calibrated scores are defined as",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p005",
+          "text": "The final edge anomaly score is defined as",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p006",
+          "text": "where controls the contribution of discrete semantic inconsistency. Large values of s_ ij indicate that the observed communication edge cannot be well explained by its structural context under the benign model.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p007",
+          "text": "To identify suspicious hosts, aggregates edge-level anomaly scores to the node level. For each node v_i , we collect the scores of incident edges and compute",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p008",
+          "text": "where Agg ( ) denotes an aggregation operator over the weighted incident edge scores, and _ src > _ dst 0 assign higher importance to outgoing suspicious communications than incoming ones. In this work, we consider four instantiations of Agg ( ) : mean, max, q-quantile, and top-k mean. Here, q90 denotes the 90th percentile of the weighted incident scores, and top-k mean averages the largest ( 0.1m_i , 1) scores for node v_i , where m_i is the number of weighted incident edges collected for that node. This source-aware weighting reflects our C2-motivated assumption that compromised hosts often initiate suspicious communications, making source-side attribution more appropriate for host-level anomaly detection.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "where Agg ( ) denotes an aggregation operator over the weighted incident edge scores, and _ src > _ dst 0 assign higher importance to outgoing suspicious communications than incoming ones."
+            },
+            {
+              "value": "0",
+              "context": "Here, q90 denotes the 90th percentile of the weighted incident scores, and top-k mean averages the largest ( 0.1m_i , 1) scores for node v_i , where m_i is the number of weighted incident edges collected for that node."
+            },
+            {
+              "value": "90",
+              "context": "Here, q90 denotes the 90th percentile of the weighted incident scores, and top-k mean averages the largest ( 0.1m_i , 1) scores for node v_i , where m_i is the number of weighted incident edges collected for that node."
+            },
+            {
+              "value": "0.1",
+              "context": "Here, q90 denotes the 90th percentile of the weighted incident scores, and top-k mean averages the largest ( 0.1m_i , 1) scores for node v_i , where m_i is the number of weighted incident edges collected for that node."
+            },
+            {
+              "value": "1",
+              "context": "Here, q90 denotes the 90th percentile of the weighted incident scores, and top-k mean averages the largest ( 0.1m_i , 1) scores for node v_i , where m_i is the number of weighted incident edges collected for that node."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p009",
+          "text": "The same aggregation principle can be extended to graph- or window-level scoring when required. However, since is currently evaluated as a host-prioritization system, the experiments in this paper focus on node-level detection rather than direct edge-level ranking metrics.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s013_e001",
+          "raw_latex": "\\begin{equation}\ns^{\\mathrm{reg}}_{ij} =\n\\frac{1}{d_e^{\\mathrm{reg}}}\n\\sum_{k=1}^{d_e^{\\mathrm{reg}}}\n\\left|\n\\hat{y}^{\\mathrm{reg}}_{ij,k} - y^{\\mathrm{reg}}_{ij,k}\n\\right|.\n\\end{equation}",
+          "numbers": [
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s013_e002",
+          "raw_latex": "\\begin{equation}\ns^{\\mathrm{cls}}_{ij} = 1 - p_{ij}(y^{\\mathrm{cls}}_{ij}).\n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s013_e003",
+          "raw_latex": "\\begin{equation}\nz^{\\mathrm{reg}}_{ij}\n=\n\\mathrm{clip}\\!\\left(\n\\frac{s^{\\mathrm{reg}}_{ij} - \\mathrm{med}(s^{\\mathrm{reg}})}\n{\\max(\\mathrm{MAD}(s^{\\mathrm{reg}}), \\tau_{\\mathrm{MAD}})},\n-\\tau_{\\mathrm{clip}}, \\tau_{\\mathrm{clip}}\n\\right),\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s013_e004",
+          "raw_latex": "\\begin{equation}\nz^{\\mathrm{cls}}_{ij}\n=\n\\mathrm{clip}\\!\\left(\n\\frac{s^{\\mathrm{cls}}_{ij} - \\mathrm{med}(s^{\\mathrm{cls}})}\n{\\max(\\mathrm{MAD}(s^{\\mathrm{cls}}), \\tau_{\\mathrm{MAD}})},\n-\\tau_{\\mathrm{clip}}, \\tau_{\\mathrm{clip}}\n\\right).\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s013_e005",
+          "raw_latex": "\\begin{equation}\ns_{ij} = z^{\\mathrm{reg}}_{ij} + \\alpha z^{\\mathrm{cls}}_{ij},\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s013_e006",
+          "raw_latex": "\\begin{equation}\nS(v_i) = \\mathrm{Agg}\\left(\n\\{ \\lambda_{\\mathrm{src}} s_{ij} \\mid (v_i, v_j) \\in E_t \\}\n\\cup\n\\{ \\lambda_{\\mathrm{dst}} s_{ji} \\mid (v_j, v_i) \\in E_t \\}\n\\right),\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s014",
+      "level": "section",
+      "title": "Experiments",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "We evaluate in terms of overall detection performance and the contribution of its key design choices.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "subsection",
+      "title": "Experimental Setup",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "We evaluate on two network intrusion datasets that are widely used in surveys of network-based NIDS benchmarks: CTU-13 and CICIDS2017 . For both datasets, network traffic is converted into attributed communication graphs using the graph construction procedure described in the method section. Benign graph snapshots are ordered chronologically. The earliest 80\\% form the benign training pool, while the remaining 20\\% together with all malicious windows constitute the test set. Node-level evaluation follows the source-centric labeling rule adopted in our graph construction process.",
+          "numbers": [
+            {
+              "value": "13",
+              "context": "We evaluate on two network intrusion datasets that are widely used in surveys of network-based NIDS benchmarks: CTU-13 and CICIDS2017 ."
+            },
+            {
+              "value": "017",
+              "context": "We evaluate on two network intrusion datasets that are widely used in surveys of network-based NIDS benchmarks: CTU-13 and CICIDS2017 ."
+            },
+            {
+              "value": "80",
+              "context": "The earliest 80\\% form the benign training pool, while the remaining 20\\% together with all malicious windows constitute the test set."
+            },
+            {
+              "value": "20",
+              "context": "The earliest 80\\% form the benign training pool, while the remaining 20\\% together with all malicious windows constitute the test set."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p002",
+          "text": "The reported checkpoints use the feature configuration summarized in Table [ref:tab:feature_profile], yielding 51-dimensional node features and 9-dimensional edge features. The model uses a two-layer GINE-based encoder with hidden size 128, reconstructs the three continuous edge statistics (communication count, bytes, and packets), and predicts the three-way destination-port bucket. Training uses dropout 0.2, edge masking ratio 0.2, AdamW with learning rate 10^ -3 , a 10\\% validation split drawn from the benign training graphs, and equal loss weights _ reg = _ cls =1.0 . For score calibration, we use =1.0 , a MAD floor of _ MAD =10^ -3 , and clipped robust scores with _ clip =10.0 . Unless otherwise noted, we assign weight 1.0 to the source endpoint and 0.2 to the destination endpoint, and report the main comparison with q90 node aggregation as a shared default across datasets. We use q90 as the shared default because it preserves a consistent headline configuration across datasets while still delivering a strong cross-dataset balance: under the current manuscript results it retains the strongest PR-AUC on CTU-13 and the best ROC-AUC, PR-AUC, and TPR@1\\%FPR on CICIDS2017, even though other aggregators can be preferable at different operating points. Here, q90 denotes the 90th percentile of the weighted incident scores; top-k mean uses a ratio of 0.1 with a minimum of one edge. Section 4.3 analyzes how alternative aggregation operators shift the operating-point trade-offs. We report node-level ROC-AUC, PR-AUC, and True Positive Rate at strict False Positive Rate limits (TPR@1\\%FPR and TPR@5\\%FPR).",
+          "numbers": [
+            {
+              "value": "51",
+              "context": "The reported checkpoints use the feature configuration summarized in Table [ref:tab:feature_profile], yielding 51-dimensional node features and 9-dimensional edge features."
+            },
+            {
+              "value": "9",
+              "context": "The reported checkpoints use the feature configuration summarized in Table [ref:tab:feature_profile], yielding 51-dimensional node features and 9-dimensional edge features."
+            },
+            {
+              "value": "128",
+              "context": "The model uses a two-layer GINE-based encoder with hidden size 128, reconstructs the three continuous edge statistics (communication count, bytes, and packets), and predicts the three-way destination-port bucket."
+            },
+            {
+              "value": "0.2",
+              "context": "Training uses dropout 0.2, edge masking ratio 0.2, AdamW with learning rate 10^ -3 , a 10\\% validation split drawn from the benign training graphs, and equal loss weights _ reg = _ cls =1.0 ."
+            },
+            {
+              "value": "0.2",
+              "context": "Training uses dropout 0.2, edge masking ratio 0.2, AdamW with learning rate 10^ -3 , a 10\\% validation split drawn from the benign training graphs, and equal loss weights _ reg = _ cls =1.0 ."
+            },
+            {
+              "value": "10",
+              "context": "Training uses dropout 0.2, edge masking ratio 0.2, AdamW with learning rate 10^ -3 , a 10\\% validation split drawn from the benign training graphs, and equal loss weights _ reg = _ cls =1.0 ."
+            },
+            {
+              "value": "-3",
+              "context": "Training uses dropout 0.2, edge masking ratio 0.2, AdamW with learning rate 10^ -3 , a 10\\% validation split drawn from the benign training graphs, and equal loss weights _ reg = _ cls =1.0 ."
+            },
+            {
+              "value": "10",
+              "context": "Training uses dropout 0.2, edge masking ratio 0.2, AdamW with learning rate 10^ -3 , a 10\\% validation split drawn from the benign training graphs, and equal loss weights _ reg = _ cls =1.0 ."
+            },
+            {
+              "value": "1.0",
+              "context": "Training uses dropout 0.2, edge masking ratio 0.2, AdamW with learning rate 10^ -3 , a 10\\% validation split drawn from the benign training graphs, and equal loss weights _ reg = _ cls =1.0 ."
+            },
+            {
+              "value": "1.0",
+              "context": "For score calibration, we use =1.0 , a MAD floor of _ MAD =10^ -3 , and clipped robust scores with _ clip =10.0 ."
+            },
+            {
+              "value": "10",
+              "context": "For score calibration, we use =1.0 , a MAD floor of _ MAD =10^ -3 , and clipped robust scores with _ clip =10.0 ."
+            },
+            {
+              "value": "-3",
+              "context": "For score calibration, we use =1.0 , a MAD floor of _ MAD =10^ -3 , and clipped robust scores with _ clip =10.0 ."
+            },
+            {
+              "value": "10.0",
+              "context": "For score calibration, we use =1.0 , a MAD floor of _ MAD =10^ -3 , and clipped robust scores with _ clip =10.0 ."
+            },
+            {
+              "value": "1.0",
+              "context": "Unless otherwise noted, we assign weight 1.0 to the source endpoint and 0.2 to the destination endpoint, and report the main comparison with q90 node aggregation as a shared default across datasets."
+            },
+            {
+              "value": "0.2",
+              "context": "Unless otherwise noted, we assign weight 1.0 to the source endpoint and 0.2 to the destination endpoint, and report the main comparison with q90 node aggregation as a shared default across datasets."
+            },
+            {
+              "value": "0",
+              "context": "Unless otherwise noted, we assign weight 1.0 to the source endpoint and 0.2 to the destination endpoint, and report the main comparison with q90 node aggregation as a shared default across datasets."
+            },
+            {
+              "value": "0",
+              "context": "We use q90 as the shared default because it preserves a consistent headline configuration across datasets while still delivering a strong cross-dataset balance: under the current manuscript results it retains the strongest PR-AUC on CTU-13 and the best ROC-AUC, PR-AUC, and TPR@1\\%FPR on CICIDS2017, even though other aggregators can be preferable at different operating points."
+            },
+            {
+              "value": "13",
+              "context": "We use q90 as the shared default because it preserves a consistent headline configuration across datasets while still delivering a strong cross-dataset balance: under the current manuscript results it retains the strongest PR-AUC on CTU-13 and the best ROC-AUC, PR-AUC, and TPR@1\\%FPR on CICIDS2017, even though other aggregators can be preferable at different operating points."
+            },
+            {
+              "value": "1",
+              "context": "We use q90 as the shared default because it preserves a consistent headline configuration across datasets while still delivering a strong cross-dataset balance: under the current manuscript results it retains the strongest PR-AUC on CTU-13 and the best ROC-AUC, PR-AUC, and TPR@1\\%FPR on CICIDS2017, even though other aggregators can be preferable at different operating points."
+            },
+            {
+              "value": "017",
+              "context": "We use q90 as the shared default because it preserves a consistent headline configuration across datasets while still delivering a strong cross-dataset balance: under the current manuscript results it retains the strongest PR-AUC on CTU-13 and the best ROC-AUC, PR-AUC, and TPR@1\\%FPR on CICIDS2017, even though other aggregators can be preferable at different operating points."
+            },
+            {
+              "value": "0",
+              "context": "Here, q90 denotes the 90th percentile of the weighted incident scores; top-k mean uses a ratio of 0.1 with a minimum of one edge."
+            },
+            {
+              "value": "90",
+              "context": "Here, q90 denotes the 90th percentile of the weighted incident scores; top-k mean uses a ratio of 0.1 with a minimum of one edge."
+            },
+            {
+              "value": "0.1",
+              "context": "Here, q90 denotes the 90th percentile of the weighted incident scores; top-k mean uses a ratio of 0.1 with a minimum of one edge."
+            },
+            {
+              "value": "4.3",
+              "context": "Section 4.3 analyzes how alternative aggregation operators shift the operating-point trade-offs."
+            },
+            {
+              "value": "1",
+              "context": "We report node-level ROC-AUC, PR-AUC, and True Positive Rate at strict False Positive Rate limits (TPR@1\\%FPR and TPR@5\\%FPR)."
+            },
+            {
+              "value": "5",
+              "context": "We report node-level ROC-AUC, PR-AUC, and True Positive Rate at strict False Positive Rate limits (TPR@1\\%FPR and TPR@5\\%FPR)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p003",
+          "text": "All baselines use the same chronological split and the same source-centric node labeling protocol. Isolation Forest is fit with 200 trees on node features from the constructed graph snapshots. The Autoencoder baseline uses the same node features after standardization and trains a two-layer MLP autoencoder (hidden size 128, latent size 32) for 30 epochs with Adam at learning rate 10^ -3 and batch size 1024; node scores are mean absolute reconstruction error. GraphSAGE+IF uses the same graph snapshots and node features, trains a two-layer GraphSAGE encoder (hidden size 64, output size 64, dropout 0.2) for 20 epochs with self-supervised link prediction, and then fits an Isolation Forest with 200 trees on benign node embeddings. Kitsune follows a KitNET-style ensemble with maximum autoencoder size 10 on standardized node features. Our Anomal-E baseline uses the same graph snapshots, trains an edge-aware DGI-style encoder with hidden and output size 64, dropout 0.2, and Adam at learning rate 10^ -3 , fits an Isolation Forest with 200 trees on benign edge embeddings, and converts edge scores to node scores with max incident-edge aggregation. Unless otherwise noted, all reported results use a single random seed.",
+          "numbers": [
+            {
+              "value": "200",
+              "context": "Isolation Forest is fit with 200 trees on node features from the constructed graph snapshots."
+            },
+            {
+              "value": "128",
+              "context": "The Autoencoder baseline uses the same node features after standardization and trains a two-layer MLP autoencoder (hidden size 128, latent size 32) for 30 epochs with Adam at learning rate 10^ -3 and batch size 1024; node scores are mean absolute reconstruction error."
+            },
+            {
+              "value": "32",
+              "context": "The Autoencoder baseline uses the same node features after standardization and trains a two-layer MLP autoencoder (hidden size 128, latent size 32) for 30 epochs with Adam at learning rate 10^ -3 and batch size 1024; node scores are mean absolute reconstruction error."
+            },
+            {
+              "value": "30",
+              "context": "The Autoencoder baseline uses the same node features after standardization and trains a two-layer MLP autoencoder (hidden size 128, latent size 32) for 30 epochs with Adam at learning rate 10^ -3 and batch size 1024; node scores are mean absolute reconstruction error."
+            },
+            {
+              "value": "10",
+              "context": "The Autoencoder baseline uses the same node features after standardization and trains a two-layer MLP autoencoder (hidden size 128, latent size 32) for 30 epochs with Adam at learning rate 10^ -3 and batch size 1024; node scores are mean absolute reconstruction error."
+            },
+            {
+              "value": "-3",
+              "context": "The Autoencoder baseline uses the same node features after standardization and trains a two-layer MLP autoencoder (hidden size 128, latent size 32) for 30 epochs with Adam at learning rate 10^ -3 and batch size 1024; node scores are mean absolute reconstruction error."
+            },
+            {
+              "value": "1024",
+              "context": "The Autoencoder baseline uses the same node features after standardization and trains a two-layer MLP autoencoder (hidden size 128, latent size 32) for 30 epochs with Adam at learning rate 10^ -3 and batch size 1024; node scores are mean absolute reconstruction error."
+            },
+            {
+              "value": "64",
+              "context": "GraphSAGE+IF uses the same graph snapshots and node features, trains a two-layer GraphSAGE encoder (hidden size 64, output size 64, dropout 0.2) for 20 epochs with self-supervised link prediction, and then fits an Isolation Forest with 200 trees on benign node embeddings."
+            },
+            {
+              "value": "64",
+              "context": "GraphSAGE+IF uses the same graph snapshots and node features, trains a two-layer GraphSAGE encoder (hidden size 64, output size 64, dropout 0.2) for 20 epochs with self-supervised link prediction, and then fits an Isolation Forest with 200 trees on benign node embeddings."
+            },
+            {
+              "value": "0.2",
+              "context": "GraphSAGE+IF uses the same graph snapshots and node features, trains a two-layer GraphSAGE encoder (hidden size 64, output size 64, dropout 0.2) for 20 epochs with self-supervised link prediction, and then fits an Isolation Forest with 200 trees on benign node embeddings."
+            },
+            {
+              "value": "20",
+              "context": "GraphSAGE+IF uses the same graph snapshots and node features, trains a two-layer GraphSAGE encoder (hidden size 64, output size 64, dropout 0.2) for 20 epochs with self-supervised link prediction, and then fits an Isolation Forest with 200 trees on benign node embeddings."
+            },
+            {
+              "value": "200",
+              "context": "GraphSAGE+IF uses the same graph snapshots and node features, trains a two-layer GraphSAGE encoder (hidden size 64, output size 64, dropout 0.2) for 20 epochs with self-supervised link prediction, and then fits an Isolation Forest with 200 trees on benign node embeddings."
+            },
+            {
+              "value": "10",
+              "context": "Kitsune follows a KitNET-style ensemble with maximum autoencoder size 10 on standardized node features."
+            },
+            {
+              "value": "64",
+              "context": "Our Anomal-E baseline uses the same graph snapshots, trains an edge-aware DGI-style encoder with hidden and output size 64, dropout 0.2, and Adam at learning rate 10^ -3 , fits an Isolation Forest with 200 trees on benign edge embeddings, and converts edge scores to node scores with max incident-edge aggregation."
+            },
+            {
+              "value": "0.2",
+              "context": "Our Anomal-E baseline uses the same graph snapshots, trains an edge-aware DGI-style encoder with hidden and output size 64, dropout 0.2, and Adam at learning rate 10^ -3 , fits an Isolation Forest with 200 trees on benign edge embeddings, and converts edge scores to node scores with max incident-edge aggregation."
+            },
+            {
+              "value": "10",
+              "context": "Our Anomal-E baseline uses the same graph snapshots, trains an edge-aware DGI-style encoder with hidden and output size 64, dropout 0.2, and Adam at learning rate 10^ -3 , fits an Isolation Forest with 200 trees on benign edge embeddings, and converts edge scores to node scores with max incident-edge aggregation."
+            },
+            {
+              "value": "-3",
+              "context": "Our Anomal-E baseline uses the same graph snapshots, trains an edge-aware DGI-style encoder with hidden and output size 64, dropout 0.2, and Adam at learning rate 10^ -3 , fits an Isolation Forest with 200 trees on benign edge embeddings, and converts edge scores to node scores with max incident-edge aggregation."
+            },
+            {
+              "value": "200",
+              "context": "Our Anomal-E baseline uses the same graph snapshots, trains an edge-aware DGI-style encoder with hidden and output size 64, dropout 0.2, and Adam at learning rate 10^ -3 , fits an Isolation Forest with 200 trees on benign edge embeddings, and converts edge scores to node scores with max incident-edge aggregation."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "subsection",
+      "title": "Overall Performance",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "Table [ref:tab:main_results] reports the main node-level detection results of and all baselines on CTU-13 and CICIDS2017. For , the reported results use the shared default setting described above: source-weighted edge-to-node attribution with =1.0 and q90 node aggregation. We use this shared configuration to keep the headline comparison fixed across datasets, while Table [ref:tab:agg_ablation] later compares alternative aggregation operators and their dataset-specific trade-offs.",
+          "numbers": [
+            {
+              "value": "13",
+              "context": "Table [ref:tab:main_results] reports the main node-level detection results of and all baselines on CTU-13 and CICIDS2017."
+            },
+            {
+              "value": "017",
+              "context": "Table [ref:tab:main_results] reports the main node-level detection results of and all baselines on CTU-13 and CICIDS2017."
+            },
+            {
+              "value": "1.0",
+              "context": "For , the reported results use the shared default setting described above: source-weighted edge-to-node attribution with =1.0 and q90 node aggregation."
+            },
+            {
+              "value": "0",
+              "context": "For , the reported results use the shared default setting described above: source-weighted edge-to-node attribution with =1.0 and q90 node aggregation."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p002",
+          "text": "On CTU-13, achieves the best ROC-AUC (0.9804) and TPR@5\\%FPR (0.9647) among the evaluated methods. It also attains competitive PR-AUC (0.1618), second only to Kitsune (0.1713), but it does not achieve the best TPR@1\\%FPR, where Anomal-E remains slightly higher (0.0403 versus 0.0302). This pattern suggests that is strongest as a host-ranking method around the 5\\% FPR operating point, while its advantage is less uniform at the strictest threshold.",
+          "numbers": [
+            {
+              "value": "13",
+              "context": "On CTU-13, achieves the best ROC-AUC (0.9804) and TPR@5\\%FPR (0.9647) among the evaluated methods."
+            },
+            {
+              "value": "0.9804",
+              "context": "On CTU-13, achieves the best ROC-AUC (0.9804) and TPR@5\\%FPR (0.9647) among the evaluated methods."
+            },
+            {
+              "value": "5",
+              "context": "On CTU-13, achieves the best ROC-AUC (0.9804) and TPR@5\\%FPR (0.9647) among the evaluated methods."
+            },
+            {
+              "value": "0.9647",
+              "context": "On CTU-13, achieves the best ROC-AUC (0.9804) and TPR@5\\%FPR (0.9647) among the evaluated methods."
+            },
+            {
+              "value": "0.1618",
+              "context": "It also attains competitive PR-AUC (0.1618), second only to Kitsune (0.1713), but it does not achieve the best TPR@1\\%FPR, where Anomal-E remains slightly higher (0.0403 versus 0.0302)."
+            },
+            {
+              "value": "0.1713",
+              "context": "It also attains competitive PR-AUC (0.1618), second only to Kitsune (0.1713), but it does not achieve the best TPR@1\\%FPR, where Anomal-E remains slightly higher (0.0403 versus 0.0302)."
+            },
+            {
+              "value": "1",
+              "context": "It also attains competitive PR-AUC (0.1618), second only to Kitsune (0.1713), but it does not achieve the best TPR@1\\%FPR, where Anomal-E remains slightly higher (0.0403 versus 0.0302)."
+            },
+            {
+              "value": "0.0403",
+              "context": "It also attains competitive PR-AUC (0.1618), second only to Kitsune (0.1713), but it does not achieve the best TPR@1\\%FPR, where Anomal-E remains slightly higher (0.0403 versus 0.0302)."
+            },
+            {
+              "value": "0.0302",
+              "context": "It also attains competitive PR-AUC (0.1618), second only to Kitsune (0.1713), but it does not achieve the best TPR@1\\%FPR, where Anomal-E remains slightly higher (0.0403 versus 0.0302)."
+            },
+            {
+              "value": "5",
+              "context": "This pattern suggests that is strongest as a host-ranking method around the 5\\% FPR operating point, while its advantage is less uniform at the strictest threshold."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p003",
+          "text": "On CICIDS2017, achieves the best performance among the evaluated methods on all reported metrics, including ROC-AUC (0.9753), PR-AUC (0.3175), TPR@1\\%FPR (0.4463), and TPR@5\\%FPR (0.8569). The margin at the strict false-positive operating points is substantial, indicating that can rank suspicious hosts more effectively than both classical feature-based methods and the compared graph-based baselines when the alert budget is limited.",
+          "numbers": [
+            {
+              "value": "017",
+              "context": "On CICIDS2017, achieves the best performance among the evaluated methods on all reported metrics, including ROC-AUC (0.9753), PR-AUC (0.3175), TPR@1\\%FPR (0.4463), and TPR@5\\%FPR (0.8569)."
+            },
+            {
+              "value": "0.9753",
+              "context": "On CICIDS2017, achieves the best performance among the evaluated methods on all reported metrics, including ROC-AUC (0.9753), PR-AUC (0.3175), TPR@1\\%FPR (0.4463), and TPR@5\\%FPR (0.8569)."
+            },
+            {
+              "value": "0.3175",
+              "context": "On CICIDS2017, achieves the best performance among the evaluated methods on all reported metrics, including ROC-AUC (0.9753), PR-AUC (0.3175), TPR@1\\%FPR (0.4463), and TPR@5\\%FPR (0.8569)."
+            },
+            {
+              "value": "1",
+              "context": "On CICIDS2017, achieves the best performance among the evaluated methods on all reported metrics, including ROC-AUC (0.9753), PR-AUC (0.3175), TPR@1\\%FPR (0.4463), and TPR@5\\%FPR (0.8569)."
+            },
+            {
+              "value": "0.4463",
+              "context": "On CICIDS2017, achieves the best performance among the evaluated methods on all reported metrics, including ROC-AUC (0.9753), PR-AUC (0.3175), TPR@1\\%FPR (0.4463), and TPR@5\\%FPR (0.8569)."
+            },
+            {
+              "value": "5",
+              "context": "On CICIDS2017, achieves the best performance among the evaluated methods on all reported metrics, including ROC-AUC (0.9753), PR-AUC (0.3175), TPR@1\\%FPR (0.4463), and TPR@5\\%FPR (0.8569)."
+            },
+            {
+              "value": "0.8569",
+              "context": "On CICIDS2017, achieves the best performance among the evaluated methods on all reported metrics, including ROC-AUC (0.9753), PR-AUC (0.3175), TPR@1\\%FPR (0.4463), and TPR@5\\%FPR (0.8569)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p004",
+          "text": "Taken together, these results indicate that modeling structure-conditioned edge semantics can improve benign-only host ranking under strict false-positive constraints, although the gains depend on the dataset and the operating point.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s016_t001",
+          "caption": "Node-level anomaly detection performance on CTU-13 and CICIDS2017. Bold denotes the best performance.",
+          "label": "tab:main_results",
+          "raw_latex": "\\begin{table*}[t]\n\\centering\n\\caption{Node-level anomaly detection performance on CTU-13 and CICIDS2017. Bold denotes the best performance.}\n\\label{tab:main_results}\n\\resizebox{\\textwidth}{!}{\n\\begin{tabular}{l|cccc|cccc}\n\\toprule\n\\multirow{2}{*}{Method} \n& \\multicolumn{4}{c|}{CTU-13} \n& \\multicolumn{4}{c}{CICIDS2017} \\\\\n\\cline{2-9}\n& ROC-AUC $\\uparrow$ & PR-AUC $\\uparrow$ & TPR@1\\%FPR $\\uparrow$ & TPR@5\\%FPR $\\uparrow$\n& ROC-AUC $\\uparrow$ & PR-AUC $\\uparrow$ & TPR@1\\%FPR $\\uparrow$ & TPR@5\\%FPR $\\uparrow$ \\\\\n\\midrule\nIsolation Forest \n& 0.8750 & 0.0473 & 0.0216 & 0.0550 \n& 0.8890 & 0.1511 & 0.1471 & 0.5252 \\\\\n\nAutoencoder \n& 0.9443 & 0.1126 & 0.0234 & 0.6419 \n& 0.9285 & 0.2983 & 0.3869 & 0.5960 \\\\\n\nGraphSAGE + IF \n& 0.7636 & 0.0254 & 0.0017 & 0.0300 \n& 0.5350 & 0.0141 & 0.0150 & 0.0974 \\\\\n\nKitsune \n& 0.9508 & \\textbf{0.1713} & 0.0147 & 0.7566 \n& 0.7493 & 0.1427 & 0.1519 & 0.4802 \\\\\n\nAnomal-E \n& 0.7661 & 0.0300 & \\textbf{0.0403} & 0.1032 \n& 0.8728 & 0.0820 & 0.1315 & 0.3951 \\\\\n\n\\midrule\n\\SystemName{} (Ours)\n& \\textbf{0.9804} & 0.1618 & 0.0302 & \\textbf{0.9647}\n& \\textbf{0.9753} & \\textbf{0.3175} & \\textbf{0.4463} & \\textbf{0.8569} \\\\\n\n\\bottomrule\n\\end{tabular}\n}\n\\end{table*}",
+          "table_text": "caption: Node-level anomaly detection performance on CTU-13 and CICIDS2017. Bold denotes the best performance.\nMethod | CTU-13 | CICIDS2017\nROC-AUC | PR-AUC | TPR@1\\%FPR | TPR@5\\%FPR | ROC-AUC | PR-AUC | TPR@1\\%FPR | TPR@5\\%FPR\nIsolation Forest | 0.8750 | 0.0473 | 0.0216 | 0.0550 | 0.8890 | 0.1511 | 0.1471 | 0.5252\nAutoencoder | 0.9443 | 0.1126 | 0.0234 | 0.6419 | 0.9285 | 0.2983 | 0.3869 | 0.5960\nGraphSAGE + IF | 0.7636 | 0.0254 | 0.0017 | 0.0300 | 0.5350 | 0.0141 | 0.0150 | 0.0974\nKitsune | 0.9508 | 0.1713 | 0.0147 | 0.7566 | 0.7493 | 0.1427 | 0.1519 | 0.4802\nAnomal-E | 0.7661 | 0.0300 | 0.0403 | 0.1032 | 0.8728 | 0.0820 | 0.1315 | 0.3951\n(Ours) | 0.9804 | 0.1618 | 0.0302 | 0.9647 | 0.9753 | 0.3175 | 0.4463 | 0.8569",
+          "rows": [
+            [
+              "Method",
+              "CTU-13",
+              "CICIDS2017"
+            ],
+            [
+              "ROC-AUC",
+              "PR-AUC",
+              "TPR@1\\%FPR",
+              "TPR@5\\%FPR",
+              "ROC-AUC",
+              "PR-AUC",
+              "TPR@1\\%FPR",
+              "TPR@5\\%FPR"
+            ],
+            [
+              "Isolation Forest",
+              "0.8750",
+              "0.0473",
+              "0.0216",
+              "0.0550",
+              "0.8890",
+              "0.1511",
+              "0.1471",
+              "0.5252"
+            ],
+            [
+              "Autoencoder",
+              "0.9443",
+              "0.1126",
+              "0.0234",
+              "0.6419",
+              "0.9285",
+              "0.2983",
+              "0.3869",
+              "0.5960"
+            ],
+            [
+              "GraphSAGE + IF",
+              "0.7636",
+              "0.0254",
+              "0.0017",
+              "0.0300",
+              "0.5350",
+              "0.0141",
+              "0.0150",
+              "0.0974"
+            ],
+            [
+              "Kitsune",
+              "0.9508",
+              "0.1713",
+              "0.0147",
+              "0.7566",
+              "0.7493",
+              "0.1427",
+              "0.1519",
+              "0.4802"
+            ],
+            [
+              "Anomal-E",
+              "0.7661",
+              "0.0300",
+              "0.0403",
+              "0.1032",
+              "0.8728",
+              "0.0820",
+              "0.1315",
+              "0.3951"
+            ],
+            [
+              "(Ours)",
+              "0.9804",
+              "0.1618",
+              "0.0302",
+              "0.9647",
+              "0.9753",
+              "0.3175",
+              "0.4463",
+              "0.8569"
+            ]
+          ],
+          "numbers": [
+            "13",
+            "017",
+            "2",
+            "4",
+            "13",
+            "4",
+            "017",
+            "2",
+            "-9",
+            "1",
+            "5",
+            "1",
+            "5",
+            "0.8750",
+            "0.0473",
+            "0.0216",
+            "0.0550",
+            "0.8890",
+            "0.1511",
+            "0.1471",
+            "0.5252",
+            "0.9443",
+            "0.1126",
+            "0.0234",
+            "0.6419",
+            "0.9285",
+            "0.2983",
+            "0.3869",
+            "0.5960",
+            "0.7636",
+            "0.0254",
+            "0.0017",
+            "0.0300",
+            "0.5350",
+            "0.0141",
+            "0.0150",
+            "0.0974",
+            "0.9508",
+            "0.1713",
+            "0.0147",
+            "0.7566",
+            "0.7493",
+            "0.1427",
+            "0.1519",
+            "0.4802",
+            "0.7661",
+            "0.0300",
+            "0.0403",
+            "0.1032",
+            "0.8728",
+            "0.0820",
+            "0.1315",
+            "0.3951",
+            "0.9804",
+            "0.1618",
+            "0.0302",
+            "0.9647",
+            "0.9753",
+            "0.3175",
+            "0.4463",
+            "0.8569"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "subsection",
+      "title": "Ablation Studies",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "Raw reconstruction errors can vary substantially across different graph neighborhoods, making raw scores unreliable for global ranking. Table [ref:tab:mad_ablation] compares raw reconstruction scores against MAD-calibrated scores on both datasets. On CTU-13, calibration substantially improves ROC-AUC, PR-AUC, and TPR@5\\%FPR, although TPR@1\\%FPR decreases slightly. On CICIDS2017, calibration consistently improves all reported metrics. Overall, these results indicate that robust MAD calibration is important for translating edge-level reconstruction discrepancies into stable node-level anomaly rankings under strict false positive constraints.",
+          "numbers": [
+            {
+              "value": "13",
+              "context": "On CTU-13, calibration substantially improves ROC-AUC, PR-AUC, and TPR@5\\%FPR, although TPR@1\\%FPR decreases slightly."
+            },
+            {
+              "value": "5",
+              "context": "On CTU-13, calibration substantially improves ROC-AUC, PR-AUC, and TPR@5\\%FPR, although TPR@1\\%FPR decreases slightly."
+            },
+            {
+              "value": "1",
+              "context": "On CTU-13, calibration substantially improves ROC-AUC, PR-AUC, and TPR@5\\%FPR, although TPR@1\\%FPR decreases slightly."
+            },
+            {
+              "value": "017",
+              "context": "On CICIDS2017, calibration consistently improves all reported metrics."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p002",
+          "text": "Because evaluates individual communication edges, edge-level scores must be aggregated to identify compromised hosts. Table [ref:tab:agg_ablation] compares four aggregation operators introduced in Section 3.5: mean, q90, max, and top-k mean. To keep the headline comparison fixed, the q90 row matches the shared-default result reported in Table [ref:tab:main_results], while the remaining rows report additional runs with alternative node aggregation operators under the same source-weighted setting. On CTU-13, the aggregation choice changes which operating point is favored. The fixed q90 default yields the strongest PR-AUC, top-k mean yields the highest TPR@1\\%FPR, and both max and top-k mean reach the highest TPR@5\\%FPR, with max also producing the best ROC-AUC. On CICIDS2017, q90 remains best on ROC-AUC, PR-AUC, and TPR@1\\%FPR, while max provides a small TPR@5\\%FPR gain. These results reinforce that the optimal aggregation strategy is dataset- and operating-point-dependent.",
+          "numbers": [
+            {
+              "value": "3.5",
+              "context": "Table [ref:tab:agg_ablation] compares four aggregation operators introduced in Section 3.5: mean, q90, max, and top-k mean."
+            },
+            {
+              "value": "0",
+              "context": "Table [ref:tab:agg_ablation] compares four aggregation operators introduced in Section 3.5: mean, q90, max, and top-k mean."
+            },
+            {
+              "value": "0",
+              "context": "To keep the headline comparison fixed, the q90 row matches the shared-default result reported in Table [ref:tab:main_results], while the remaining rows report additional runs with alternative node aggregation operators under the same source-weighted setting."
+            },
+            {
+              "value": "13",
+              "context": "On CTU-13, the aggregation choice changes which operating point is favored."
+            },
+            {
+              "value": "0",
+              "context": "The fixed q90 default yields the strongest PR-AUC, top-k mean yields the highest TPR@1\\%FPR, and both max and top-k mean reach the highest TPR@5\\%FPR, with max also producing the best ROC-AUC."
+            },
+            {
+              "value": "1",
+              "context": "The fixed q90 default yields the strongest PR-AUC, top-k mean yields the highest TPR@1\\%FPR, and both max and top-k mean reach the highest TPR@5\\%FPR, with max also producing the best ROC-AUC."
+            },
+            {
+              "value": "5",
+              "context": "The fixed q90 default yields the strongest PR-AUC, top-k mean yields the highest TPR@1\\%FPR, and both max and top-k mean reach the highest TPR@5\\%FPR, with max also producing the best ROC-AUC."
+            },
+            {
+              "value": "017",
+              "context": "On CICIDS2017, q90 remains best on ROC-AUC, PR-AUC, and TPR@1\\%FPR, while max provides a small TPR@5\\%FPR gain."
+            },
+            {
+              "value": "0",
+              "context": "On CICIDS2017, q90 remains best on ROC-AUC, PR-AUC, and TPR@1\\%FPR, while max provides a small TPR@5\\%FPR gain."
+            },
+            {
+              "value": "1",
+              "context": "On CICIDS2017, q90 remains best on ROC-AUC, PR-AUC, and TPR@1\\%FPR, while max provides a small TPR@5\\%FPR gain."
+            },
+            {
+              "value": "5",
+              "context": "On CICIDS2017, q90 remains best on ROC-AUC, PR-AUC, and TPR@1\\%FPR, while max provides a small TPR@5\\%FPR gain."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s017_t001",
+          "caption": "Effect of robust MAD calibration on node-level detection performance. For each dataset, ``raw'' denotes uncalibrated reconstruction scores and ``calibrated'' denotes the final calibrated setting used by",
+          "label": "tab:mad_ablation",
+          "raw_latex": "\\begin{table*}[t]\n\\centering\n\\caption{Effect of robust MAD calibration on node-level detection performance. For each dataset, ``raw'' denotes uncalibrated reconstruction scores and ``calibrated'' denotes the final calibrated setting used by \\SystemName{}. Bold denotes the better result within each dataset and metric.}\n\\label{tab:mad_ablation}\n\\resizebox{\\textwidth}{!}{\n\\begin{tabular}{l|l|cccc}\n\\toprule\nDataset & Setting & ROC-AUC $\\uparrow$ & PR-AUC $\\uparrow$ & TPR@1\\%FPR $\\uparrow$ & TPR@5\\%FPR $\\uparrow$ \\\\\n\\midrule\n\\multirow{2}{*}{CTU-13}\n& raw        & 0.8855 & 0.0815 & \\textbf{0.0428} & 0.4506 \\\\\n& calibrated & \\textbf{0.9804} & \\textbf{0.1618} & 0.0302 & \\textbf{0.9647} \\\\\n\\midrule\n\\multirow{2}{*}{CICIDS2017}\n& raw        & 0.9115 & 0.2659 & 0.3379 & 0.5177 \\\\\n& calibrated & \\textbf{0.9753} & \\textbf{0.3175} & \\textbf{0.4463} & \\textbf{0.8569} \\\\\n\\bottomrule\n\\end{tabular}\n}\n\\end{table*}",
+          "table_text": "caption: Effect of robust MAD calibration on node-level detection performance. For each dataset, ``raw'' denotes uncalibrated reconstruction scores and ``calibrated'' denotes the final calibrated setting used by\nDataset | Setting | ROC-AUC | PR-AUC | TPR@1\\%FPR | TPR@5\\%FPR\nCTU-13 | raw | 0.8855 | 0.0815 | 0.0428 | 0.4506\ncalibrated | 0.9804 | 0.1618 | 0.0302 | 0.9647\nCICIDS2017 | raw | 0.9115 | 0.2659 | 0.3379 | 0.5177\ncalibrated | 0.9753 | 0.3175 | 0.4463 | 0.8569",
+          "rows": [
+            [
+              "Dataset",
+              "Setting",
+              "ROC-AUC",
+              "PR-AUC",
+              "TPR@1\\%FPR",
+              "TPR@5\\%FPR"
+            ],
+            [
+              "CTU-13",
+              "raw",
+              "0.8855",
+              "0.0815",
+              "0.0428",
+              "0.4506"
+            ],
+            [
+              "calibrated",
+              "0.9804",
+              "0.1618",
+              "0.0302",
+              "0.9647"
+            ],
+            [
+              "CICIDS2017",
+              "raw",
+              "0.9115",
+              "0.2659",
+              "0.3379",
+              "0.5177"
+            ],
+            [
+              "calibrated",
+              "0.9753",
+              "0.3175",
+              "0.4463",
+              "0.8569"
+            ]
+          ],
+          "numbers": [
+            "1",
+            "5",
+            "2",
+            "13",
+            "0.8855",
+            "0.0815",
+            "0.0428",
+            "0.4506",
+            "0.9804",
+            "0.1618",
+            "0.0302",
+            "0.9647",
+            "2",
+            "017",
+            "0.9115",
+            "0.2659",
+            "0.3379",
+            "0.5177",
+            "0.9753",
+            "0.3175",
+            "0.4463",
+            "0.8569"
+          ]
+        },
+        {
+          "table_id": "s017_t002",
+          "caption": "Effect of edge-to-node aggregation strategy on node-level detection performance. The q90 row matches the shared-default",
+          "label": "tab:agg_ablation",
+          "raw_latex": "\\begin{table*}[t]\n\\centering\n\\caption{Effect of edge-to-node aggregation strategy on node-level detection performance. The q90 row matches the shared-default \\SystemName{} result reported in Table~\\ref{tab:main_results}; the remaining rows use alternative node aggregation operators under the same source-weighted setting. Bold denotes the best performance for each dataset and metric.}\n\\label{tab:agg_ablation}\n\\resizebox{\\textwidth}{!}{\n\\begin{tabular}{l|cccc|cccc}\n\\toprule\n\\multirow{2}{*}{Aggregation}\n& \\multicolumn{4}{c|}{CTU-13}\n& \\multicolumn{4}{c}{CICIDS2017} \\\\\n\\cline{2-9}\n& ROC-AUC $\\uparrow$ & PR-AUC $\\uparrow$ & TPR@1\\%FPR $\\uparrow$ & TPR@5\\%FPR $\\uparrow$\n& ROC-AUC $\\uparrow$ & PR-AUC $\\uparrow$ & TPR@1\\%FPR $\\uparrow$ & TPR@5\\%FPR $\\uparrow$ \\\\\n\\midrule\nmean\n& 0.9691 & 0.1068 & 0.0251 & 0.9506\n& 0.9664 & 0.2531 & 0.3917 & 0.8350 \\\\\n\nq90\n& 0.9804 & \\textbf{0.1618} & 0.0302 & 0.9647\n& \\textbf{0.9753} & \\textbf{0.3175} & \\textbf{0.4463} & 0.8569 \\\\\n\nmax\n& \\textbf{0.9860} & 0.1166 & 0.0283 & \\textbf{0.9929}\n& 0.9731 & 0.1892 & 0.3052 & \\textbf{0.8668} \\\\\n\ntop-k mean\n& 0.9854 & 0.0159 & \\textbf{0.1294} & \\textbf{0.9929}\n& 0.9744 & 0.2181 & 0.3280 & 0.8588 \\\\\n\\bottomrule\n\\end{tabular}\n}\n\\end{table*}",
+          "table_text": "caption: Effect of edge-to-node aggregation strategy on node-level detection performance. The q90 row matches the shared-default\nAggregation | CTU-13 | CICIDS2017\nROC-AUC | PR-AUC | TPR@1\\%FPR | TPR@5\\%FPR | ROC-AUC | PR-AUC | TPR@1\\%FPR | TPR@5\\%FPR\nmean | 0.9691 | 0.1068 | 0.0251 | 0.9506 | 0.9664 | 0.2531 | 0.3917 | 0.8350\nq90 | 0.9804 | 0.1618 | 0.0302 | 0.9647 | 0.9753 | 0.3175 | 0.4463 | 0.8569\nmax | 0.9860 | 0.1166 | 0.0283 | 0.9929 | 0.9731 | 0.1892 | 0.3052 | 0.8668\ntop-k mean | 0.9854 | 0.0159 | 0.1294 | 0.9929 | 0.9744 | 0.2181 | 0.3280 | 0.8588",
+          "rows": [
+            [
+              "Aggregation",
+              "CTU-13",
+              "CICIDS2017"
+            ],
+            [
+              "ROC-AUC",
+              "PR-AUC",
+              "TPR@1\\%FPR",
+              "TPR@5\\%FPR",
+              "ROC-AUC",
+              "PR-AUC",
+              "TPR@1\\%FPR",
+              "TPR@5\\%FPR"
+            ],
+            [
+              "mean",
+              "0.9691",
+              "0.1068",
+              "0.0251",
+              "0.9506",
+              "0.9664",
+              "0.2531",
+              "0.3917",
+              "0.8350"
+            ],
+            [
+              "q90",
+              "0.9804",
+              "0.1618",
+              "0.0302",
+              "0.9647",
+              "0.9753",
+              "0.3175",
+              "0.4463",
+              "0.8569"
+            ],
+            [
+              "max",
+              "0.9860",
+              "0.1166",
+              "0.0283",
+              "0.9929",
+              "0.9731",
+              "0.1892",
+              "0.3052",
+              "0.8668"
+            ],
+            [
+              "top-k mean",
+              "0.9854",
+              "0.0159",
+              "0.1294",
+              "0.9929",
+              "0.9744",
+              "0.2181",
+              "0.3280",
+              "0.8588"
+            ]
+          ],
+          "numbers": [
+            "0",
+            "2",
+            "4",
+            "13",
+            "4",
+            "017",
+            "2",
+            "-9",
+            "1",
+            "5",
+            "1",
+            "5",
+            "0.9691",
+            "0.1068",
+            "0.0251",
+            "0.9506",
+            "0.9664",
+            "0.2531",
+            "0.3917",
+            "0.8350",
+            "0",
+            "0.9804",
+            "0.1618",
+            "0.0302",
+            "0.9647",
+            "0.9753",
+            "0.3175",
+            "0.4463",
+            "0.8569",
+            "0.9860",
+            "0.1166",
+            "0.0283",
+            "0.9929",
+            "0.9731",
+            "0.1892",
+            "0.3052",
+            "0.8668",
+            "0.9854",
+            "0.0159",
+            "0.1294",
+            "0.9929",
+            "0.9744",
+            "0.2181",
+            "0.3280",
+            "0.8588"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "section",
+      "title": "Discussion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "The experiments support three main observations. First, is most compelling as a host-ranking method under constrained false-positive budgets rather than a universally dominant detector. On CTU-13 it achieves the best ROC-AUC and TPR@5\\%FPR and also delivers competitive PR-AUC, but it does not lead at TPR@1\\%FPR. On CICIDS2017, by contrast, leads on all reported metrics. Second, MAD calibration materially changes the ranking behavior of reconstruction scores. The gain is especially large on CTU-13, where calibration sharply improves ROC-AUC, PR-AUC, and TPR@5\\%FPR while slightly reducing TPR@1\\%FPR. Third, edge-to-node aggregation is not a cosmetic post-processing step. On CTU-13, different operators favor different alert budgets: q90 preserves the strongest PR-AUC, top-k mean achieves the highest TPR@1\\%FPR, and max and top-k mean achieve the highest TPR@5\\%FPR, with max also producing the strongest ROC-AUC. On CICIDS2017, q90 remains best on ROC-AUC, PR-AUC, and TPR@1\\%FPR, while max gives a small TPR@5\\%FPR gain. These patterns suggest that 's benefits depend on how edge-level inconsistencies are normalized and mapped to host-level alerts. In our framework, we adopted source-centric node labeling and attribution. This choice is justified by our motivating threat model, where compromised hosts actively initiate C2 communications. In contrast, while symmetric attribution is common in general graph anomaly detection, it has drawbacks such as diluting the anomaly score of the actual attacker, and was therefore not used as our default.",
+          "numbers": [
+            {
+              "value": "13",
+              "context": "On CTU-13 it achieves the best ROC-AUC and TPR@5\\%FPR and also delivers competitive PR-AUC, but it does not lead at TPR@1\\%FPR."
+            },
+            {
+              "value": "5",
+              "context": "On CTU-13 it achieves the best ROC-AUC and TPR@5\\%FPR and also delivers competitive PR-AUC, but it does not lead at TPR@1\\%FPR."
+            },
+            {
+              "value": "1",
+              "context": "On CTU-13 it achieves the best ROC-AUC and TPR@5\\%FPR and also delivers competitive PR-AUC, but it does not lead at TPR@1\\%FPR."
+            },
+            {
+              "value": "017",
+              "context": "On CICIDS2017, by contrast, leads on all reported metrics."
+            },
+            {
+              "value": "13",
+              "context": "The gain is especially large on CTU-13, where calibration sharply improves ROC-AUC, PR-AUC, and TPR@5\\%FPR while slightly reducing TPR@1\\%FPR."
+            },
+            {
+              "value": "5",
+              "context": "The gain is especially large on CTU-13, where calibration sharply improves ROC-AUC, PR-AUC, and TPR@5\\%FPR while slightly reducing TPR@1\\%FPR."
+            },
+            {
+              "value": "1",
+              "context": "The gain is especially large on CTU-13, where calibration sharply improves ROC-AUC, PR-AUC, and TPR@5\\%FPR while slightly reducing TPR@1\\%FPR."
+            },
+            {
+              "value": "13",
+              "context": "On CTU-13, different operators favor different alert budgets: q90 preserves the strongest PR-AUC, top-k mean achieves the highest TPR@1\\%FPR, and max and top-k mean achieve the highest TPR@5\\%FPR, with max also producing the strongest ROC-AUC."
+            },
+            {
+              "value": "0",
+              "context": "On CTU-13, different operators favor different alert budgets: q90 preserves the strongest PR-AUC, top-k mean achieves the highest TPR@1\\%FPR, and max and top-k mean achieve the highest TPR@5\\%FPR, with max also producing the strongest ROC-AUC."
+            },
+            {
+              "value": "1",
+              "context": "On CTU-13, different operators favor different alert budgets: q90 preserves the strongest PR-AUC, top-k mean achieves the highest TPR@1\\%FPR, and max and top-k mean achieve the highest TPR@5\\%FPR, with max also producing the strongest ROC-AUC."
+            },
+            {
+              "value": "5",
+              "context": "On CTU-13, different operators favor different alert budgets: q90 preserves the strongest PR-AUC, top-k mean achieves the highest TPR@1\\%FPR, and max and top-k mean achieve the highest TPR@5\\%FPR, with max also producing the strongest ROC-AUC."
+            },
+            {
+              "value": "017",
+              "context": "On CICIDS2017, q90 remains best on ROC-AUC, PR-AUC, and TPR@1\\%FPR, while max gives a small TPR@5\\%FPR gain."
+            },
+            {
+              "value": "0",
+              "context": "On CICIDS2017, q90 remains best on ROC-AUC, PR-AUC, and TPR@1\\%FPR, while max gives a small TPR@5\\%FPR gain."
+            },
+            {
+              "value": "1",
+              "context": "On CICIDS2017, q90 remains best on ROC-AUC, PR-AUC, and TPR@1\\%FPR, while max gives a small TPR@5\\%FPR gain."
+            },
+            {
+              "value": "5",
+              "context": "On CICIDS2017, q90 remains best on ROC-AUC, PR-AUC, and TPR@1\\%FPR, while max gives a small TPR@5\\%FPR gain."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p002",
+          "text": "Limitations. We acknowledge several constraints in our current evaluation. First, our findings rely on single-seed offline benchmarks and historical traffic traces rather than live, real-time deployments. Second, although is motivated as an edge-centric model, the evidence reported here is host-level: we do not yet include direct edge-level ranking metrics or analyst-facing case studies for suspicious communications. Third, our host labels and aggregation rule are explicitly source-centric. We mark only the initiator of a malicious flow as anomalous and use source-weighted edge aggregation, which reflects a C2-motivated threat model but may not transfer unchanged to settings where destination-side evidence or symmetric attribution is equally important. However, a key consideration is that currently processes static time windows sequentially. This reset of state between windows potentially limits the detection of ultra-slow, cross-window beaconing. Future research could be directed towards online updating and streaming GNN architectures to address this. Finally, long-term deployment in dynamic enterprise environments will inevitably encounter concept drift, where the benign baseline shifts over time. Addressing such shifts would require periodic retraining or incremental recalibration of the MAD statistics. Future work should, therefore, consider online updating, streaming inference, edge-level validation, and evaluation under long-term non-stationary traffic.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "section",
+      "title": "Related Work",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s019_p001",
+          "text": "-Based Detection. Traditional intrusion detection has long relied on supervised learning over flow-level or packet-level features, using models such as Random Forests, Support Vector Machines, and Multi-Layer Perceptrons trained on labeled traffic traces . These methods are often effective for known attack signatures and benchmark settings, but their performance can degrade when attack behaviors evolve or when labeled malicious traffic is scarce. This limitation is especially relevant when suspicious communications are intentionally designed to resemble benign traffic and may therefore be underrepresented in historical attack datasets.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p002",
+          "text": "-Based Detection. To reduce reliance on attack labels, a large body of work has explored unsupervised anomaly detection for network traffic. Classical approaches such as Isolation Forest and related outlier detection methods aim to identify deviations from dominant traffic patterns . Reconstruction-based models further learn a compact representation of normal traffic and detect anomalies through reconstruction error. Autoencoder-based methods follow this paradigm, while systems such as Kitsune employ an ensemble of autoencoders to model packet- or flow-level statistics in an online setting. Studies of encrypted traffic further show that TLS metadata, contextual side information, and careful feature engineering can provide strong detection signal without decryption . Although these methods are attractive in benign-only scenarios, they typically operate on independent traffic records and do not explicitly capture relational communication structure among hosts.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p003",
+          "text": "-Based Detection. Security researchers exploited correlation and structure in botnet traffic well before the recent wave of graph neural intrusion detection. BotSniffer used spatial-temporal correlation to detect botnet C2 channels , BotMiner correlated communication and malicious activity clusters to recover bots independent of protocol and structure , and BotGrep localized P2P bots from structured overlay communication patterns . More recent work has introduced graph-based representations to better model dependencies among communicating entities. Early graph-based intrusion detection approaches apply GraphSAGE-, GCN-, or embedding-based models to host interaction graphs, learning node- or graph-level representations from neighborhood connectivity . Beyond security-specific systems, generic graph anomaly detectors such as DOMINANT , CoLA , and ANEMONE show that reconstruction- and contrastive-learning objectives can identify anomalous nodes or substructures in attributed graphs. Other studies extend graph learning to encrypted or malware-oriented settings by modeling traffic as spatial-temporal graphs and applying supervised graph learning to identify malicious activity despite protocol obfuscation . Temporal and streaming graph methods further emphasize continuous monitoring and low-latency anomaly tracking in dynamic graph streams . More recently, self-supervised graph methods such as Anomal-E have shown that edge-aware graph representation learning can improve intrusion detection without requiring attack labels.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p004",
+          "text": "differs from these lines of work in three concrete ways. Compared with Kitsune-style reconstruction, it conditions each communication on graph context rather than treating traffic records independently. Compared with GraphSAGE-style host embeddings, it treats the communication edge rather than the host as the primary detection object. Compared with Anomal-E, which learns edge-aware embeddings for downstream anomaly detection, reconstructs explicit edge semantics and calibrates the resulting discrepancies with MAD before host-level ranking. The method therefore targets a narrower question: whether a specific communication is compatible with the structural role implied by its local neighborhood.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s020",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s020_p001",
+          "text": "Benign-only detection from flow logs remains challenging when suspicious communications are designed to resemble normal traffic. We presented , a graph-based framework that models network activity as attributed communication graphs and detects anomalies through structure-conditioned edge semantic reconstruction. By reconstructing both continuous and discrete edge semantics from structural context, identifies communications whose observed behavior does not match their local graph role. To the best of our knowledge, is the first framework to formulate benign-only flow-log intrusion detection explicitly through structure-conditioned edge semantic reconstruction. Our evaluations on CTU-13 and CICIDS2017 show that is most convincing under constrained false-positive budgets, with especially strong performance on CICIDS2017 and a favorable ranking profile on CTU-13, including the best ROC-AUC and TPR@5\\%FPR together with competitive PR-AUC. The results do not establish a universal advantage across datasets or operating points, but they do show that edge-level semantic reconstruction, robust calibration, and careful aggregation can materially improve host ranking in benign-only flow-log intrusion detection. Future work will investigate online updating, temporal graph modeling, and adaptive calibration under concept drift to extend toward continuous streaming environments.",
+          "numbers": [
+            {
+              "value": "13",
+              "context": "Our evaluations on CTU-13 and CICIDS2017 show that is most convincing under constrained false-positive budgets, with especially strong performance on CICIDS2017 and a favorable ranking profile on CTU-13, including the best ROC-AUC and TPR@5\\%FPR together with competitive PR-AUC."
+            },
+            {
+              "value": "017",
+              "context": "Our evaluations on CTU-13 and CICIDS2017 show that is most convincing under constrained false-positive budgets, with especially strong performance on CICIDS2017 and a favorable ranking profile on CTU-13, including the best ROC-AUC and TPR@5\\%FPR together with competitive PR-AUC."
+            },
+            {
+              "value": "017",
+              "context": "Our evaluations on CTU-13 and CICIDS2017 show that is most convincing under constrained false-positive budgets, with especially strong performance on CICIDS2017 and a favorable ranking profile on CTU-13, including the best ROC-AUC and TPR@5\\%FPR together with competitive PR-AUC."
+            },
+            {
+              "value": "13",
+              "context": "Our evaluations on CTU-13 and CICIDS2017 show that is most convincing under constrained false-positive budgets, with especially strong performance on CICIDS2017 and a favorable ranking profile on CTU-13, including the best ROC-AUC and TPR@5\\%FPR together with competitive PR-AUC."
+            },
+            {
+              "value": "5",
+              "context": "Our evaluations on CTU-13 and CICIDS2017 show that is most convincing under constrained false-positive budgets, with especially strong performance on CICIDS2017 and a favorable ranking profile on CTU-13, including the best ROC-AUC and TPR@5\\%FPR together with competitive PR-AUC."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p002",
+          "text": "thebibliography 26 ref_c2_evasion Parssegny, C., Mazel, J., Levillain, O., Chifflier, P.: Striking Back at Cobalt: Using Network Traffic Metadata to Detect Cobalt Strike Masquerading Command and Control Channels. In: Dalla Preda, M., Schrittwieser, S., Naessens, V., De Sutter, B. (eds.) Availability, Reliability and Security. ARES 2025. Lecture Notes in Computer Science, vol. 15992, pp. 163--185. Springer, Cham (2025)",
+          "numbers": [
+            {
+              "value": "26",
+              "context": "thebibliography 26 ref_c2_evasion Parssegny, C., Mazel, J., Levillain, O., Chifflier, P.: Striking Back at Cobalt: Using Network Traffic Metadata to Detect Cobalt Strike Masquerading Command and Control Channels."
+            },
+            {
+              "value": "2025",
+              "context": "ARES 2025."
+            },
+            {
+              "value": "15992",
+              "context": "15992, pp."
+            },
+            {
+              "value": "163",
+              "context": "163--185."
+            },
+            {
+              "value": "-185",
+              "context": "163--185."
+            },
+            {
+              "value": "2025",
+              "context": "Springer, Cham (2025)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p003",
+          "text": "ref_ids_survey Khraisat, A., Gondal, I., Vamplew, P., Kamruzzaman, J.: Survey of Intrusion Detection Systems: Techniques, Datasets and Challenges. Cybersecurity 2, 20 (2019)",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Cybersecurity 2, 20 (2019)"
+            },
+            {
+              "value": "20",
+              "context": "Cybersecurity 2, 20 (2019)"
+            },
+            {
+              "value": "2019",
+              "context": "Cybersecurity 2, 20 (2019)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p004",
+          "text": "ref_buczak Buczak, A.L., Guven, E.: A Survey of Data Mining and Machine Learning Methods for Cyber Security Intrusion Detection. IEEE Communications Surveys \\& Tutorials 18(2), 1153--1176 (2016)",
+          "numbers": [
+            {
+              "value": "18",
+              "context": "IEEE Communications Surveys \\& Tutorials 18(2), 1153--1176 (2016)"
+            },
+            {
+              "value": "2",
+              "context": "IEEE Communications Surveys \\& Tutorials 18(2), 1153--1176 (2016)"
+            },
+            {
+              "value": "1153",
+              "context": "IEEE Communications Surveys \\& Tutorials 18(2), 1153--1176 (2016)"
+            },
+            {
+              "value": "-1176",
+              "context": "IEEE Communications Surveys \\& Tutorials 18(2), 1153--1176 (2016)"
+            },
+            {
+              "value": "2016",
+              "context": "IEEE Communications Surveys \\& Tutorials 18(2), 1153--1176 (2016)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p005",
+          "text": "ref_supervised_limits Sommer, R., Paxson, V.: Outside the Closed World: On Using Machine Learning for Network Intrusion Detection. In: IEEE Symposium on Security and Privacy (S\\&P), pp. 305--316. IEEE (2010)",
+          "numbers": [
+            {
+              "value": "305",
+              "context": "305--316."
+            },
+            {
+              "value": "-316",
+              "context": "305--316."
+            },
+            {
+              "value": "2010",
+              "context": "IEEE (2010)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p006",
+          "text": "ref_anomaly_survey Patcha, A., Park, J.-M.: An Overview of Anomaly Detection Techniques: Existing Solutions and Latest Technological Trends. Computer Networks 51(12), 3448--3470 (2007)",
+          "numbers": [
+            {
+              "value": "51",
+              "context": "Computer Networks 51(12), 3448--3470 (2007)"
+            },
+            {
+              "value": "12",
+              "context": "Computer Networks 51(12), 3448--3470 (2007)"
+            },
+            {
+              "value": "3448",
+              "context": "Computer Networks 51(12), 3448--3470 (2007)"
+            },
+            {
+              "value": "-3470",
+              "context": "Computer Networks 51(12), 3448--3470 (2007)"
+            },
+            {
+              "value": "2007",
+              "context": "Computer Networks 51(12), 3448--3470 (2007)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p007",
+          "text": "ref_kitsune Mirsky, Y., Doitshman, T., Elovici, Y., Shabtai, A.: Kitsune: An Ensemble of Autoencoders for Online Network Intrusion Detection. In: Network and Distributed System Security Symposium (NDSS). Internet Society (2018)",
+          "numbers": [
+            {
+              "value": "2018",
+              "context": "Internet Society (2018)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p008",
+          "text": "ref_graph_based Akoglu, L., Tong, H., Koutra, D.: Graph-based Anomaly Detection and Description: A Survey. Data Mining and Knowledge Discovery 29(3), 626--688 (2015)",
+          "numbers": [
+            {
+              "value": "29",
+              "context": "Data Mining and Knowledge Discovery 29(3), 626--688 (2015)"
+            },
+            {
+              "value": "3",
+              "context": "Data Mining and Knowledge Discovery 29(3), 626--688 (2015)"
+            },
+            {
+              "value": "626",
+              "context": "Data Mining and Knowledge Discovery 29(3), 626--688 (2015)"
+            },
+            {
+              "value": "-688",
+              "context": "Data Mining and Knowledge Discovery 29(3), 626--688 (2015)"
+            },
+            {
+              "value": "2015",
+              "context": "Data Mining and Knowledge Discovery 29(3), 626--688 (2015)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p009",
+          "text": "ref_ctu13 Garcia, S., Grill, M., Stiborek, J., Zunino, A.: An empirical comparison of botnet detection methods. Computers \\& Security 45, 100--123 (2014)",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "ref_ctu13 Garcia, S., Grill, M., Stiborek, J., Zunino, A.: An empirical comparison of botnet detection methods."
+            },
+            {
+              "value": "45",
+              "context": "Computers \\& Security 45, 100--123 (2014)"
+            },
+            {
+              "value": "100",
+              "context": "Computers \\& Security 45, 100--123 (2014)"
+            },
+            {
+              "value": "-123",
+              "context": "Computers \\& Security 45, 100--123 (2014)"
+            },
+            {
+              "value": "2014",
+              "context": "Computers \\& Security 45, 100--123 (2014)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p010",
+          "text": "ref_cicids Sharafaldin, I., Lashkari, A.H., Ghorbani, A.A.: Toward Generating a New Intrusion Detection Dataset and Intrusion Traffic Characterization. In: ICISSP, pp. 108--116. SciTePress (2018)",
+          "numbers": [
+            {
+              "value": "108",
+              "context": "108--116."
+            },
+            {
+              "value": "-116",
+              "context": "108--116."
+            },
+            {
+              "value": "2018",
+              "context": "SciTePress (2018)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p011",
+          "text": "ref_dataset_survey Ring, M., Wunderlich, S., Scheuring, D., Landes, D., Hotho, A.: A Survey of Network-Based Intrusion Detection Data Sets. Computers \\& Security 86, 147--167 (2019)",
+          "numbers": [
+            {
+              "value": "86",
+              "context": "Computers \\& Security 86, 147--167 (2019)"
+            },
+            {
+              "value": "147",
+              "context": "Computers \\& Security 86, 147--167 (2019)"
+            },
+            {
+              "value": "-167",
+              "context": "Computers \\& Security 86, 147--167 (2019)"
+            },
+            {
+              "value": "2019",
+              "context": "Computers \\& Security 86, 147--167 (2019)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p012",
+          "text": "ref_if Liu, F.T., Ting, K.M., Zhou, Z.H.: Isolation Forest. In: ICDM, pp. 413--422. IEEE (2008)",
+          "numbers": [
+            {
+              "value": "413",
+              "context": "413--422."
+            },
+            {
+              "value": "-422",
+              "context": "413--422."
+            },
+            {
+              "value": "2008",
+              "context": "IEEE (2008)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p013",
+          "text": "ref_graphsage Hamilton, W.L., Ying, Z., Leskovec, J.: Inductive Representation Learning on Large Graphs. In: NIPS, pp. 1024--1034 (2017)",
+          "numbers": [
+            {
+              "value": "1024",
+              "context": "1024--1034 (2017)"
+            },
+            {
+              "value": "-1034",
+              "context": "1024--1034 (2017)"
+            },
+            {
+              "value": "2017",
+              "context": "1024--1034 (2017)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p014",
+          "text": "ref_gine Hu, W., Liu, B., Gomes, J., Zitnik, J., Liang, P., Pande, V., Leskovec, J.: Strategies for Pre-training Graph Neural Networks. In: ICLR (2020)",
+          "numbers": [
+            {
+              "value": "2020",
+              "context": "In: ICLR (2020)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p015",
+          "text": "ref_dominant Ding, K., Li, J., Bhanushali, R., Liu, H.: Deep Anomaly Detection on Attributed Networks. In: Proceedings of the 2019 SIAM International Conference on Data Mining (SDM), pp. 594--602. SIAM (2019)",
+          "numbers": [
+            {
+              "value": "2019",
+              "context": "In: Proceedings of the 2019 SIAM International Conference on Data Mining (SDM), pp."
+            },
+            {
+              "value": "594",
+              "context": "594--602."
+            },
+            {
+              "value": "-602",
+              "context": "594--602."
+            },
+            {
+              "value": "2019",
+              "context": "SIAM (2019)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p016",
+          "text": "ref_cola Liu, Y., Li, Z., Pan, S., Gong, C., Zhou, C., Karypis, G.: Anomaly Detection on Attributed Networks via Contrastive Self-Supervised Learning. IEEE Transactions on Neural Networks and Learning Systems 33(6), 2378--2392 (2022)",
+          "numbers": [
+            {
+              "value": "33",
+              "context": "IEEE Transactions on Neural Networks and Learning Systems 33(6), 2378--2392 (2022)"
+            },
+            {
+              "value": "6",
+              "context": "IEEE Transactions on Neural Networks and Learning Systems 33(6), 2378--2392 (2022)"
+            },
+            {
+              "value": "2378",
+              "context": "IEEE Transactions on Neural Networks and Learning Systems 33(6), 2378--2392 (2022)"
+            },
+            {
+              "value": "-2392",
+              "context": "IEEE Transactions on Neural Networks and Learning Systems 33(6), 2378--2392 (2022)"
+            },
+            {
+              "value": "2022",
+              "context": "IEEE Transactions on Neural Networks and Learning Systems 33(6), 2378--2392 (2022)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p017",
+          "text": "ref_anemone Jin, M., Liu, Y., Zheng, Y., Chi, L., Li, Y.-F., Pan, S.: ANEMONE: Graph Anomaly Detection with Multi-Scale Contrastive Learning. In: Proceedings of the 30th ACM International Conference on Information \\& Knowledge Management (CIKM), pp. 3122--3126. ACM (2021)",
+          "numbers": [
+            {
+              "value": "30",
+              "context": "In: Proceedings of the 30th ACM International Conference on Information \\& Knowledge Management (CIKM), pp."
+            },
+            {
+              "value": "3122",
+              "context": "3122--3126."
+            },
+            {
+              "value": "-3126",
+              "context": "3122--3126."
+            },
+            {
+              "value": "2021",
+              "context": "ACM (2021)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p018",
+          "text": "ref_tls_context Anderson, B., McGrew, D.A.: Identifying Encrypted Malware Traffic with Contextual Flow Data. In: Proceedings of the 2016 ACM Workshop on Artificial Intelligence and Security (AISec), pp. 35--46. ACM (2016)",
+          "numbers": [
+            {
+              "value": "2016",
+              "context": "In: Proceedings of the 2016 ACM Workshop on Artificial Intelligence and Security (AISec), pp."
+            },
+            {
+              "value": "35",
+              "context": "35--46."
+            },
+            {
+              "value": "-46",
+              "context": "35--46."
+            },
+            {
+              "value": "2016",
+              "context": "ACM (2016)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p019",
+          "text": "ref_tls_nonstationary Anderson, B., McGrew, D.A.: Machine Learning for Encrypted Malware Traffic Classification: Accounting for Noisy Labels and Non-Stationarity. In: Proceedings of the 23rd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining (KDD), pp. 1723--1732. ACM (2017)",
+          "numbers": [
+            {
+              "value": "23",
+              "context": "In: Proceedings of the 23rd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining (KDD), pp."
+            },
+            {
+              "value": "1723",
+              "context": "1723--1732."
+            },
+            {
+              "value": "-1732",
+              "context": "1723--1732."
+            },
+            {
+              "value": "2017",
+              "context": "ACM (2017)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p020",
+          "text": "ref_tls_usage Anderson, B., Paul, S., McGrew, D.: Deciphering Malware's Use of TLS (Without Decryption). Journal of Computer Virology and Hacking Techniques 14(3), 195--211 (2018)",
+          "numbers": [
+            {
+              "value": "14",
+              "context": "Journal of Computer Virology and Hacking Techniques 14(3), 195--211 (2018)"
+            },
+            {
+              "value": "3",
+              "context": "Journal of Computer Virology and Hacking Techniques 14(3), 195--211 (2018)"
+            },
+            {
+              "value": "195",
+              "context": "Journal of Computer Virology and Hacking Techniques 14(3), 195--211 (2018)"
+            },
+            {
+              "value": "-211",
+              "context": "Journal of Computer Virology and Hacking Techniques 14(3), 195--211 (2018)"
+            },
+            {
+              "value": "2018",
+              "context": "Journal of Computer Virology and Hacking Techniques 14(3), 195--211 (2018)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p021",
+          "text": "ref_anomale Caville, E., Lo, W.W., Layeghy, S., Portmann, M.: Anomal-E: A Self-Supervised Network Intrusion Detection System Based on Graph Neural Networks. Knowledge-Based Systems 258, 110030 (2022)",
+          "numbers": [
+            {
+              "value": "258",
+              "context": "Knowledge-Based Systems 258, 110030 (2022)"
+            },
+            {
+              "value": "110030",
+              "context": "Knowledge-Based Systems 258, 110030 (2022)"
+            },
+            {
+              "value": "2022",
+              "context": "Knowledge-Based Systems 258, 110030 (2022)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p022",
+          "text": "ref_pr_curve Saito, T., Rehmsmeier, M.: The Precision-Recall Plot Is More Informative than the ROC Plot When Evaluating Binary Classifiers on Imbalanced Datasets. PLoS ONE 10(3), e0118432 (2015)",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "PLoS ONE 10(3), e0118432 (2015)"
+            },
+            {
+              "value": "3",
+              "context": "PLoS ONE 10(3), e0118432 (2015)"
+            },
+            {
+              "value": "118432",
+              "context": "PLoS ONE 10(3), e0118432 (2015)"
+            },
+            {
+              "value": "2015",
+              "context": "PLoS ONE 10(3), e0118432 (2015)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p023",
+          "text": "ref_botsniffer Gu, G., Zhang, J., Lee, W.: BotSniffer: Detecting Botnet Command and Control Channels in Network Traffic. In: Proceedings of the Network and Distributed System Security Symposium (NDSS). Internet Society (2008)",
+          "numbers": [
+            {
+              "value": "2008",
+              "context": "Internet Society (2008)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p024",
+          "text": "ref_botminer Gu, G., Perdisci, R., Zhang, J., Lee, W.: BotMiner: Clustering Analysis of Network Traffic for Protocol- and Structure-Independent Botnet Detection. In: Proceedings of the 17th USENIX Security Symposium, pp. 139--154. USENIX Association (2008)",
+          "numbers": [
+            {
+              "value": "17",
+              "context": "In: Proceedings of the 17th USENIX Security Symposium, pp."
+            },
+            {
+              "value": "139",
+              "context": "139--154."
+            },
+            {
+              "value": "-154",
+              "context": "139--154."
+            },
+            {
+              "value": "2008",
+              "context": "USENIX Association (2008)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p025",
+          "text": "ref_botgrep Nagaraja, S., Mittal, P., Hong, C.-Y., Caesar, M., Borisov, N.: BotGrep: Finding P2P Bots with Structured Graph Analysis. In: Proceedings of the 19th USENIX Security Symposium, pp. 95--110. USENIX Association (2010)",
+          "numbers": [
+            {
+              "value": "19",
+              "context": "In: Proceedings of the 19th USENIX Security Symposium, pp."
+            },
+            {
+              "value": "95",
+              "context": "95--110."
+            },
+            {
+              "value": "-110",
+              "context": "95--110."
+            },
+            {
+              "value": "2010",
+              "context": "USENIX Association (2010)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p026",
+          "text": "ref_maldiscovery Hong, Y., Li, Q., Yang, Y., Shen, M.: Graph based Encrypted Malicious Traffic Detection with Hybrid Analysis of Multi-view Features. Information Sciences 644, 119229 (2023)",
+          "numbers": [
+            {
+              "value": "644",
+              "context": "Information Sciences 644, 119229 (2023)"
+            },
+            {
+              "value": "119229",
+              "context": "Information Sciences 644, 119229 (2023)"
+            },
+            {
+              "value": "2023",
+              "context": "Information Sciences 644, 119229 (2023)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p027",
+          "text": "ref_stgraph Fu, Z., Liu, M., Qin, Y., Zhang, J., Zou, Y., Yin, Q., Li, Q., Duan, H.: Encrypted Malware Traffic Detection via Graph-based Network Analysis. In: Proceedings of the 25th International Symposium on Research in Attacks, Intrusions and Defenses (RAID), pp. 495--509. ACM (2022)",
+          "numbers": [
+            {
+              "value": "25",
+              "context": "In: Proceedings of the 25th International Symposium on Research in Attacks, Intrusions and Defenses (RAID), pp."
+            },
+            {
+              "value": "495",
+              "context": "495--509."
+            },
+            {
+              "value": "-509",
+              "context": "495--509."
+            },
+            {
+              "value": "2022",
+              "context": "ACM (2022)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p028",
+          "text": "ref_edgetorrent King, I.J., Shu, X., Jang, J., Eykholt, K., Lee, T., Huang, H.H.: EdgeTorrent: Real-time Temporal Graph Representations for Intrusion Detection. In: Proceedings of the 26th International Symposium on Research in Attacks, Intrusions and Defenses (RAID), pp. 77--91. ACM (2023) thebibliography document",
+          "numbers": [
+            {
+              "value": "26",
+              "context": "In: Proceedings of the 26th International Symposium on Research in Attacks, Intrusions and Defenses (RAID), pp."
+            },
+            {
+              "value": "77",
+              "context": "77--91."
+            },
+            {
+              "value": "-91",
+              "context": "77--91."
+            },
+            {
+              "value": "2023",
+              "context": "ACM (2023) thebibliography document"
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s003",
+    "s014",
+    "s015",
+    "s017"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 20,
+    "result_section_count": 4,
+    "paragraph_count": 106,
+    "table_count": 4,
+    "equation_count": 17,
+    "number_mention_count": 230
+  }
+}

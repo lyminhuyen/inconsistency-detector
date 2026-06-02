@@ -1,0 +1,1419 @@
+{
+  "paper_id": "2603.13365v1",
+  "metadata": {
+    "arxiv_id": "2603.13365v1",
+    "title": "WaveComm: Lightweight Communication for Collaborative Perception via Wavelet Feature Distillation",
+    "authors": [
+      "Erdemt Bao",
+      "Jin Yang"
+    ],
+    "published": "2026-03-09T12:01:37Z",
+    "updated": "2026-03-09T12:01:37Z",
+    "summary": "In multi-agent collaborative sensing systems, substantial communication overhead from information exchange significantly limits scalability and real-time performance, especially in bandwidth-constrained environments. This often results in degraded performance and reduced reliability. To address this challenge, we propose WaveComm, a wavelet-based communication framework that drastically reduces transmission loads while preserving sensing performance in low-bandwidth scenarios. The core innovation of WaveComm lies in decomposing feature maps using Discrete Wavelet Transform (DWT), transmitting only compact low-frequency components to minimize communication overhead. High-frequency details are omitted, and their effects are reconstructed at the receiver side using a lightweight generator. A Multi-Scale Distillation (MSD) Loss is employed to optimize the reconstruction quality across pixel, structural, semantic, and distributional levels. Experiments on the OPV2V and DAIR-V2X datasets for LiDAR-based and camera-based perception tasks demonstrate that WaveComm maintains state-of-the-art performance even when the communication volume is reduced to 86.3% and 87.0% of the original, respectively. Compared to existing approaches, WaveComm achieves competitive improvements in both communication efficiency and perception accuracy. Ablation studies further validate the effectiveness of its key components.",
+    "categories": [
+      "cs.CV",
+      "cs.AI"
+    ],
+    "primary_category": "cs.CV",
+    "pdf_url": "https://arxiv.org/pdf/2603.13365v1",
+    "abs_url": "https://arxiv.org/abs/2603.13365v1",
+    "source_url": "https://arxiv.org/e-print/2603.13365",
+    "matched_query": "cat:cs.CV AND all:\"mAP\" AND all:\"ablation study\"",
+    "candidate_score": 12,
+    "matched_keywords": [
+      "ablation",
+      "accuracy",
+      "experiments",
+      "map",
+      "percentage_pattern",
+      "results",
+      "significant"
+    ]
+  },
+  "source_archive": "paper_collection/source/2603.13365v1.tar.gz",
+  "main_tex": "root.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "INTRODUCTION",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Collaborative perception enables multiple agents to overcome inherent limitations of single viewpoints (e.g., occlusion, restricted sensing range) by exchanging complementary information through communication. This paradigm has been widely applied in connected and automated vehicles (CAVs), supported by Vehicle-to-Vehicle (V2V) and vehicle-to-infrastructure (V2I) technologies, significantly enhancing safety and efficiency in complex traffic environments .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "However, the benefits of collaboration come at the cost of substantial communication overhead. Raw sensor sharing or dense feature map exchange generates extremely high bandwidth demands, which are impractical in real-world deployments . Even compression-oriented strategies (e.g., feature sparsification , learned transmission ) face trade-offs. They often lead to excessive bandwidth consumption under dense traffic, and transmit redundant or noisy information that does not contribute to downstream tasks, thereby reducing system efficiency.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "A key limitation of existing approaches is that they operate solely in the spatial domain, where redundancy is reduced by compressing or selecting feature maps, as shown in Figure [ref:fig:introduction](a). While such strategies can reduce redundancy, they overlook the inherent frequency structure of perceptual signals. In the frequency domain, signals naturally decompose into complementary components: low-frequency bands that capture global semantics and structural contexts, and high-frequency bands that provide some details such as edges and textures. This inherent separation offers a principled way to design communication schemes that are both compact and information-preserving.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "Based on this insight, we propose WaveComm, a wavelet-based collaborative perception framework that achieves communication efficiency by explicitly operating in the spatial frequency domain, similar in spirit to JPEG-style frequency-domain processing, as illustrated in Figure [ref:fig:introduction](b). Specifically, WaveComm decomposes intermediate features using the Discrete Wavelet Transform (DWT) and transmits only the compact low-frequency components. Although high-frequency components encode edges, textures, and contour sharpness, their incremental contribution to collaborative perception is small relative to their communication cost. We therefore omit them from transmission and instead reconstruct their effects at the receiver side. At the receiver side, instead of applying the Inverse Discrete Wavelet Transform (IDWT) to recover the original features, we design a lightweight generator that reconstructs full feature maps directly from the transmitted low-frequency components. The generator is optimized using a combination of reconstruction loss, perceptual loss, structural similarity loss, and adversarial loss, ensuring that the reconstructed features remain both semantically consistent and task-aligned.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "Through the above design, WaveComm realizes a principled frequency-aware communication scheme that reduces bandwidth while preserving task-critical semantics. Moreover, the decomposition into low-frequency components is compatible with existing compression and feature selection strategies, making it easy to integrate WaveComm with prior frameworks for further improvements. Furthermore, we extend our design with multi-level wavelet decomposition, which enables progressive transmission and reconstruction at different resolutions, further enhancing flexibility under varying bandwidth constraints.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p006",
+          "text": "We summarize the contributions of this work as follows:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p007",
+          "text": "We introduce a wavelet-based framework that reduces communication cost by selectively transmitting low-frequency components while retaining sufficient information for downstream tasks.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p008",
+          "text": "We design a Wavelet Feature Distillation Module to reconstruct full features from transmitted low-frequency components and optimize it with a hybrid objective.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p009",
+          "text": "Extensive experiments show that WaveComm achieves a superior efficiency–accuracy trade-off. Ablation studies further confirm the effectiveness of its modules.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "RELATED WORK",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "Communication-Efficient Cooperative Perception",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "To reduce communication costs, a variety of communication-efficient methods have recently been proposed. Methods like Where2comm and CodeFilling selectively transmit critical features using spatial confidence or codebook representations, balancing efficiency and performance, though requiring prior single-agent perception that increases latency. CMiMC maximizes mutual information to preserve discriminative data. How2Comm , ERMVP , and FFNet exploit spatial sparsity of foreground objects or temporal correlations for downsampling and flow-based transmission. Fast2comm uses bounding box priors to minimize noise and adapt to localization errors. DiscoNet applies matrix-valued weights and teacher-student frameworks for interactions. Transformer methods include V2X-ViT for V2X cooperation, CoBEVT for BEV segmentation, and HM-ViT with sparse heterogeneous attentions for multi-agent multi-camera 3D detection and hetero-modal perception. Recent approaches like CoCMT and CoopDETR leverage object queries for efficient transmission, while Which2comm integrates semantic detection boxes for sparse, object-level sharing.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "Transformer methods include V2X-ViT for V2X cooperation, CoBEVT for BEV segmentation, and HM-ViT with sparse heterogeneous attentions for multi-agent multi-camera 3D detection and hetero-modal perception."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "Current research on communication-efficient cooperative perception focuses heavily on spatial domain techniques, often overlooking the frequency domain's potential. Frequency-based methods allow precise control over data transmission, prioritizing key components to reduce redundancy while improving computational efficiency.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Wavelet Transforms in Feature Processing",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "Wavelet transforms are widely applied in image processing to enhance visual quality, computational efficiency, and feature representation. In generative models, SWAGAN integrates wavelets into GANs to improve image quality and performance, while Wavelet-srnet predicts wavelet coefficients for super-resolution image reconstruction. Wavelet-based methods like CWNN-MRF and Wavelet-Pooling replace pooling operators in CNNs, using dual-tree complex wavelet transforms or learned wavelet bases to enhance performance without compression. For compression, wavelet-based approaches optimize neural network efficiency. Efficient Wavelet-Based Linear Layers learn wavelet basis functions to compress linear layer weights, unlike activation compression. WCC uses Haar-wavelet transforms to compress feature maps, integrating with point-wise convolutions to reduce costs in image-to-image tasks. Masked Wavelet NeRF applies wavelets to grid-based neural fields for efficient parameter compression, maintaining data structure benefits. HL-RSCompNet employs Discrete Wavelet Transform (DWT) to split features into high- and low-frequency components, enhancing compression via frequency domain encoding-decoding. Similarly, UGDiff uses wavelets for high-frequency compression in diffusion models, predicting high frequencies and compressing residuals to improve fidelity.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "Despite these advances, the use of frequency domain wavelet transforms in multi-agent collaborative perception remains limited. To address this gap, this work explores feature processing in the frequency domain and proposes a novel decomposition and reconstruction mechanism.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "section",
+      "title": "PROBLEM FORMULATION",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "We investigate a cooperative perception framework comprising N agents, each undertaking distinct detection tasks. In this setup, each agent simultaneously serves as a contributor, sharing perceptual data with others, and as a recipient, leveraging data received from peers. Let X _i denote the sensory input (e.g., from LiDAR or cameras) collected by the i -th agent, and let G ^0_i represent the corresponding ground-truth annotations for 3D object detection. The goal is to optimize the detection model parameters to maximize the aggregate detection performance, subject to a total communication budget C . Specifically, the optimization problem is formulated as:",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Let X _i denote the sensory input (e.g., from LiDAR or cameras) collected by the i -th agent, and let G ^0_i represent the corresponding ground-truth annotations for 3D object detection."
+            },
+            {
+              "value": "3",
+              "context": "Let X _i denote the sensory input (e.g., from LiDAR or cameras) collected by the i -th agent, and let G ^0_i represent the corresponding ground-truth annotations for 3D object detection."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "where _ is the 3D object detection model parameterized by , P _ j i represents the message transmitted from agent j to agent i , h( , ) is the evaluation metric for detection performance, and c( ) quantifies the communication cost of the messages. The primary challenge lies in designing the messages P _ j i to be both informative for enhancing detection and compact to satisfy the communication constraint.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "where _ is the 3D object detection model parameterized by , P _ j i represents the message transmitted from agent j to agent i , h( , ) is the evaluation metric for detection performance, and c( ) quantifies the communication cost of the messages."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p003",
+          "text": "Communication volume. We follow the communication volume definition from Where2comm , but use float32 or float16 instead of a fixed 32-bit representation. For the message sent from the i -th to the j -th agent, the binary selection matrix M _ i j R ^ H W represents the spatial grid, with H and W as height and width. The communication volume is:",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "We follow the communication volume definition from Where2comm , but use float32 or float16 instead of a fixed 32-bit representation."
+            },
+            {
+              "value": "6",
+              "context": "We follow the communication volume definition from Where2comm , but use float32 or float16 instead of a fixed 32-bit representation."
+            },
+            {
+              "value": "32",
+              "context": "We follow the communication volume definition from Where2comm , but use float32 or float16 instead of a fixed 32-bit representation."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p004",
+          "text": "where | | denotes the L0 norm, indicating the count of non-zero entries in the binary selection matrix (i.e., the total spatial grids transmitted), D represents the channel dimension, n_L corresponds to the float32 or float16 data type, and dividing by 8 converts the result to bytes.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "where | | denotes the L0 norm, indicating the count of non-zero entries in the binary selection matrix (i.e., the total spatial grids transmitted), D represents the channel dimension, n_L corresponds to the float32 or float16 data type, and dividing by 8 converts the result to bytes."
+            },
+            {
+              "value": "6",
+              "context": "where | | denotes the L0 norm, indicating the count of non-zero entries in the binary selection matrix (i.e., the total spatial grids transmitted), D represents the channel dimension, n_L corresponds to the float32 or float16 data type, and dividing by 8 converts the result to bytes."
+            },
+            {
+              "value": "8",
+              "context": "where | | denotes the L0 norm, indicating the count of non-zero entries in the binary selection matrix (i.e., the total spatial grids transmitted), D represents the channel dimension, n_L corresponds to the float32 or float16 data type, and dividing by 8 converts the result to bytes."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s005_e001",
+          "raw_latex": "\\begin{equation}\n\\begin{aligned}\n\\underset{\\theta,\\mathcal{P}}{\\text{argmax}} \\sum_{i=1}^N h \\left( \\Phi_{\\theta} \\left( \\mathcal{X}_i, \\{ \\mathcal{P}_{j \\to i} \\}_{j=1}^N \\right), \\mathcal{G}^0_i \\right),  \\\\\n\\text{s.t.} \\quad \\sum_{\\substack{i,j=1 \\\\ j \\neq i}}^N c(\\mathcal{P}_{j \\to i}) \\leq C \\label{eq:setup}\n\\end{aligned}\n\\end{equation}",
+          "numbers": [
+            "1",
+            "1",
+            "0",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s005_e002",
+          "raw_latex": "\\begin{equation}\n\\log_2 \\left( |\\mathbf{M}_{i \\to j}| \\times D \\times n_L/8 \\right)\n\\label{eq:communication_volume}\n\\end{equation}",
+          "numbers": [
+            "2",
+            "8"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s006",
+      "level": "section",
+      "title": "METHODOLOGY",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Overview of WaveComm Architecture",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "The architecture of WaveComm is shown in Figure [ref:fig:framework]. Blue represents the ego vehicle, green denotes collaborative Connected Autonomous Vehicles (CAVs) or Road-Side Units (RSUs). Multiple agents uniformly process their individual observations, denoted as X _i , through a Bird's-Eye-View (BEV) feature encoder to extract corresponding feature maps F _i . These feature maps F _i are further processed to generate the target features Z _i for transmission. The features Z _i are decomposed using DWT into low-frequency and high-frequency components. To enhance communication efficiency in collaborative perception, only the low-frequency components are transmitted across the collaboration link.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "At the receiving end, the Wavelet Feature Distillation module reconstructs the original Z _i by recovering the missing high-frequency details. This process begins with the compressed low-frequency component processed through IDWT to yield restored features Z '_i , which serve as a supervisory signal. Next, a Generator module, using data priors and adversarial learning with a Discriminator, produces reconstructed features Z _i . The Discriminator, combined with a Multi-Scale Distillation (MSD) Loss, evaluates the authenticity of the reconstructed features, ensuring high-fidelity reconstruction and close resemblance to the original features. All reconstructed Z _i from participating agents are then fused by the Pyramid Fusion network . During feature fusion, each agent’s reconstructed BEV feature Z _i is warped into the ego coordinate frame using pairwise affine transformations, and a per-cell softmax-weighted sum across agents is computed to obtain the fused BEV feature, which is finally fed into the detection head.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "BEV Feature Encoder",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "For each agent, the input data X _i , which may consist of RGB images or 3D point clouds, is converted into a BEV feature representation. This method allows all agents to project their individual sensory inputs into a unified global coordinate system, streamlining collaboration by removing the need for intricate coordinate transformations. The BEV encoder processes the input to produce a feature map F _i R ^ H W C , where H , W , and C denote the height, width, and number of channels, respectively. By sharing a common BEV coordinate system, agents can efficiently integrate and process data from either RGB images or point clouds, fostering seamless multi-agent cooperation. We use the term “feature” to refer to these learned CNN feature maps rather than raw occupancy counts, and in this work the BEV features are computed per frame without temporal aggregation.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "For each agent, the input data X _i , which may consist of RGB images or 3D point clouds, is converted into a BEV feature representation."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsection",
+      "title": "Wavelet Feature Distillation Module",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "The Wavelet Feature Distillation Module consists of two parts: feature decomposition and feature reconstruction. We use DWT for feature decomposition, breaking down BEV features into low-frequency and high-frequency components. Low-frequency components retain most semantic information and global structure, and are the core basis for perception tasks. High-frequency components, on the other hand, primarily contain local details such as edges, textures, and contours. While they offer limited gains in perception accuracy, they incur additional communication overhead. Therefore, we only transmit low-frequency components during inter-vehicle communication to reduce bandwidth and computing resource consumption. Distinct from naive spatial downsampling which uniformly discards information, DWT preserves the global spatial structure while removing high-frequency details.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "For feature reconstruction, the most direct approach is to use IDWT. However, since missing high-frequency components must be zeroed out, the resulting features are often overly smooth and fail to meet the discriminative feature requirements of downstream detection networks. To address this, we propose a Wavelet Generator that directly generates complete features from low-frequency components. Using data priors to infer missing high-frequency information, the resulting features are optimized through a series of loss functions. This ensures that the generated features maintain global consistency while recovering richer details and semantics, effectively improving downstream perception performance while ensuring communication efficiency. The Wavelet Generator is divided into three main modules: the Decoder, Upsample, and Output stages, as illustrated in Figure [ref:fig:G_D]. The Decoder consists of two 3 3 convolutional layers with batch normalization (BN) and ReLU activation, processing the input low-frequency component into intermediate features. The Upsample module employs a 4 4 transposed convolutional layer (ConvTranspose) with stride 2, BN, and ReLU to upscale the features, doubling the spatial dimensions. The Output stage includes two additional 3 3 convolutional layers with BN and ReLU, producing the reconstructed features Z _i .",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "The Decoder consists of two 3 3 convolutional layers with batch normalization (BN) and ReLU activation, processing the input low-frequency component into intermediate features."
+            },
+            {
+              "value": "3",
+              "context": "The Decoder consists of two 3 3 convolutional layers with batch normalization (BN) and ReLU activation, processing the input low-frequency component into intermediate features."
+            },
+            {
+              "value": "4",
+              "context": "The Upsample module employs a 4 4 transposed convolutional layer (ConvTranspose) with stride 2, BN, and ReLU to upscale the features, doubling the spatial dimensions."
+            },
+            {
+              "value": "4",
+              "context": "The Upsample module employs a 4 4 transposed convolutional layer (ConvTranspose) with stride 2, BN, and ReLU to upscale the features, doubling the spatial dimensions."
+            },
+            {
+              "value": "2",
+              "context": "The Upsample module employs a 4 4 transposed convolutional layer (ConvTranspose) with stride 2, BN, and ReLU to upscale the features, doubling the spatial dimensions."
+            },
+            {
+              "value": "3",
+              "context": "The Output stage includes two additional 3 3 convolutional layers with BN and ReLU, producing the reconstructed features Z _i ."
+            },
+            {
+              "value": "3",
+              "context": "The Output stage includes two additional 3 3 convolutional layers with BN and ReLU, producing the reconstructed features Z _i ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p003",
+          "text": "In addition, we further introduce the Wavelet Discriminator, which constrains the generator output through adversarial learning, making it not only globally consistent with the low-frequency input but also closer to the true features in terms of distribution. Specifically, the discriminator is trained to distinguish features recovered by the generator from true features, while the generator tries to fool the discriminator by minimizing the adversarial loss, thereby learning a sharper and more semantically consistent representation. The Wavelet Discriminator comprises a single Decoder module with three 4 4 convolutional layers, each with stride 2, interspersed with LeakyReLU activation and BN, as illustrated in Figure [ref:fig:G_D], culminating in a Sigmoid activation to output a probability map P for authenticity assessment.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "The Wavelet Discriminator comprises a single Decoder module with three 4 4 convolutional layers, each with stride 2, interspersed with LeakyReLU activation and BN, as illustrated in Figure [ref:fig:G_D], culminating in a Sigmoid activation to output a probability map P for authenticity assessment."
+            },
+            {
+              "value": "4",
+              "context": "The Wavelet Discriminator comprises a single Decoder module with three 4 4 convolutional layers, each with stride 2, interspersed with LeakyReLU activation and BN, as illustrated in Figure [ref:fig:G_D], culminating in a Sigmoid activation to output a probability map P for authenticity assessment."
+            },
+            {
+              "value": "2",
+              "context": "The Wavelet Discriminator comprises a single Decoder module with three 4 4 convolutional layers, each with stride 2, interspersed with LeakyReLU activation and BN, as illustrated in Figure [ref:fig:G_D], culminating in a Sigmoid activation to output a probability map P for authenticity assessment."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Multi-Scale Distillation Loss",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "During training, we use features derived from low-frequency components via an IDWT as the generator's supervisory signal. While the IDWT reconstruction results appear too smooth due to the lack of high-frequency components and are therefore unsuitable as the final output for direct perception tasks, they are physically identical to the transmitted low-frequency components, providing a stable and reasonable learning target for the generator. Directly using the original features as supervision would force the model to recover high-frequency information that was never transmitted during communication, making the training objective unattainable. In contrast, the IDWT results provide the generator with a baseline that complies with frequency domain constraints. While maintaining low-frequency consistency, the generator further recovers detailed and discriminative features through Multi- Scale Distillation (MSD) Loss combined with the following four levels of loss, thereby reconstructing features that are both physically reasonable and useful for downstream tasks.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "Pixel-Level, Reconstruction Loss: Ensures element-by-element numerical similarity through L1 loss. Structural-Level, SSIM Loss: Focuses on structural, brightness, and contrast similarity of feature maps through SSIM loss. Semantic-Level, Perceptual Loss: Emphasizes high-level semantic similarity through perceptual loss. Distributional-Level, Adversarial Loss: Ensures that the distribution of the generated features is close to the real features through adversarial loss.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p003",
+          "text": "The “multi-scale” nature of the MSD loss is evident in its hierarchical constraints across low- to high-level features, potentially supporting applications such as feature compression and cooperative perception.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p004",
+          "text": "For a given agent, we denote its IDWT-restored features Z ' as f and its generator-reconstructed features Z as f for brevity. The subscript n indexes individual spatial elements after flattening these feature tensors, with N denoting the total number of elements.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p005",
+          "text": "Reconstruction Loss. The low-frequency component of the wavelet decomposition is reconstructed into the original information to recover one of its original representations. The element-by-element difference between the reconstructed features and the restored features is measured using the L1 loss, which encourages accurate reconstruction at the pixel level, with the reconstructed features being as close as possible to the restored features in terms of value.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p006",
+          "text": "Perceptual Loss. During the reconstruction process, the goal is to ensure that the reconstructed features closely resembles the restored features in terms of high-level semantic content. The perceptual loss measures the feature similarity by computing the mean square error (MSE) between the normalized reconstructed features and the normalized restored features. This encourages semantic consistency in the high-dimensional feature space, beyond mere pixel-level accuracy. The perceptual loss function is defined as:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p007",
+          "text": "\\| f \\|_2 , \\|f\\|_2 : The L2 norm of the reconstructed and restored feature vectors, respectively, used for normalization. f _n \\| f \\|_2 , f_n \\|f\\|_2 : The normalized n -th elements of the reconstructed and restored features, respectively.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "\\| f \\|_2 , \\|f\\|_2 : The L2 norm of the reconstructed and restored feature vectors, respectively, used for normalization."
+            },
+            {
+              "value": "2",
+              "context": "\\| f \\|_2 , \\|f\\|_2 : The L2 norm of the reconstructed and restored feature vectors, respectively, used for normalization."
+            },
+            {
+              "value": "2",
+              "context": "f _n \\| f \\|_2 , f_n \\|f\\|_2 : The normalized n -th elements of the reconstructed and restored features, respectively."
+            },
+            {
+              "value": "2",
+              "context": "f _n \\| f \\|_2 , f_n \\|f\\|_2 : The normalized n -th elements of the reconstructed and restored features, respectively."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p008",
+          "text": "Structural Similarity Loss. This loss calculates the structural similarity index (SSIM), which is used to measure the similarity between two feature maps in terms of brightness, contrast, and structure. The structural similarity of feature maps is emphasized to make up for the insensitivity of L1 loss to structural information.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p009",
+          "text": "Adversarial Loss. The generator creates reconstructed features to mimic restored features, aiming to fool the discriminator. The discriminator distinguishes restored features from reconstructed ones, maximizing classification accuracy. The discriminator loss enhances this accuracy, while the generator loss optimizes the generator to produce reconstructed features indistinguishable from restored features.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p010",
+          "text": "D( ) : The discriminator function, outputting a probability that the input feature is real. BCE : The binary cross-entropy loss function.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p011",
+          "text": "Total Loss. The total loss is obtained by taking the weighted sum of the aforementioned losses.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p012",
+          "text": "L _ Recon , L _ SSIM , L _ Percep : The reconstruction, structural similarity, and perceptual loss components, respectively. L _ G , L _ D : The generator and discriminator losses in the adversarial framework, respectively. _ recon , _ adv , , , : Weighting coefficients to balance the contributions of each loss term.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s010_e001",
+          "raw_latex": "\\begin{equation}\n\\mathcal{L}_{\\text{Recon}} = \\frac{1}{N} \\sum_{n=1}^N \\left| \\hat{f}_n - f_n \\right|\n\\end{equation}",
+          "numbers": [
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s010_e002",
+          "raw_latex": "\\begin{equation}\n\\mathcal{L}_{\\text{Percep}} = \\frac{1}{N} \\sum_{n=1}^N \\left( \\frac{\\hat{f}_n}{\\|\\hat{f}\\|_2} - \\frac{f_n}{\\|f\\|_2} \\right)^2\n\\end{equation}",
+          "numbers": [
+            "1",
+            "1",
+            "2",
+            "2",
+            "2"
+          ]
+        },
+        {
+          "equation_id": "s010_e003",
+          "raw_latex": "\\begin{equation}\n\\mathcal{L}_{\\text{SSIM}} = 1 - \\text{SSIM}(\\hat{f}, f) \n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s010_e004",
+          "raw_latex": "\\begin{equation}\n\\begin{aligned}\n\\mathcal{L}_{\\text{D}} &= \\text{BCE}(D(f), 1) + \\text{BCE}(D(\\hat{f}), 0) \\\\\n&= -\\frac{1}{N} \\sum_{n=1}^N \\left[ \\log(D(f_n)) + \\log(1 - D(\\hat{f}_n)) \\right]\n\\end{aligned}\n\\end{equation}",
+          "numbers": [
+            "1",
+            "0",
+            "1",
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s010_e005",
+          "raw_latex": "\\begin{equation}\n\\mathcal{L}_{\\text{G}} = \\text{BCE}(D(\\hat{f}), 1) = -\\frac{1}{N} \\sum_{n=1}^N \\log(D(\\hat{f}_n))\n\\end{equation}",
+          "numbers": [
+            "1",
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s010_e006",
+          "raw_latex": "\\begin{equation}\n\\begin{aligned}\n\\mathcal{L}_{\\text{MSD}} &= \n\\begin{cases}\n\\mathcal{L}_{\\text{ReconTotal}} &= \\lambda_{\\text{recon}} \\cdot \\big( \\alpha \\cdot \\mathcal{L}_{\\text{Recon}} + \\beta \\cdot \\mathcal{L}_{\\text{SSIM}} \\\\\n&\\quad + \\gamma \\cdot \\mathcal{L}_{\\text{Percep}} \\big) \\\\\n\\mathcal{L}_{\\text{Adv}} &= \\lambda_{\\text{adv}} \\cdot \\mathcal{L}_{\\text{G}} \\\\\n\\mathcal{L}_{\\text{D}} &= \\text{BCE}(D(f), 1) + \\text{BCE}(D(\\hat{f}), 0)\n\\end{cases}\n\\end{aligned}\n\\end{equation}",
+          "numbers": [
+            "1",
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s011",
+      "level": "section",
+      "title": "EXPERIMENTAL RESULTS",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "Dataset and Evaluation Metrics",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "Datasets. OPV2V is a simulated dataset designed for V2V collaborative perception. It is constructed using the CARLA simulator and the OpenCDA framework , generating diverse driving scenarios with a particular emphasis on V2V communication for perception tasks. The dataset comprises 12,000 frames spanning eight different towns in CARLA and a digital replica of Culver City, Los Angeles, containing over 232,913 3D vehicle bounding boxes in total. It is designed to replicate complex real-world driving situations, including varying traffic densities and dynamic driving behaviors. In contrast, DAIR-V2X is a real-world collaborative perception dataset consisting of 9,000 frames. Each frame includes synchronized data from one vehicle and one RSU, both equipped with a LiDAR sensor and a 1920×1080 camera. The LiDAR on the RSU has 300 channels, while the vehicle-mounted LiDAR is 40-channel.",
+          "numbers": [
+            {
+              "value": "12,000",
+              "context": "The dataset comprises 12,000 frames spanning eight different towns in CARLA and a digital replica of Culver City, Los Angeles, containing over 232,913 3D vehicle bounding boxes in total."
+            },
+            {
+              "value": "232,913",
+              "context": "The dataset comprises 12,000 frames spanning eight different towns in CARLA and a digital replica of Culver City, Los Angeles, containing over 232,913 3D vehicle bounding boxes in total."
+            },
+            {
+              "value": "3",
+              "context": "The dataset comprises 12,000 frames spanning eight different towns in CARLA and a digital replica of Culver City, Los Angeles, containing over 232,913 3D vehicle bounding boxes in total."
+            },
+            {
+              "value": "9,000",
+              "context": "In contrast, DAIR-V2X is a real-world collaborative perception dataset consisting of 9,000 frames."
+            },
+            {
+              "value": "1920",
+              "context": "Each frame includes synchronized data from one vehicle and one RSU, both equipped with a LiDAR sensor and a 1920×1080 camera."
+            },
+            {
+              "value": "1080",
+              "context": "Each frame includes synchronized data from one vehicle and one RSU, both equipped with a LiDAR sensor and a 1920×1080 camera."
+            },
+            {
+              "value": "300",
+              "context": "The LiDAR on the RSU has 300 channels, while the vehicle-mounted LiDAR is 40-channel."
+            },
+            {
+              "value": "40",
+              "context": "The LiDAR on the RSU has 300 channels, while the vehicle-mounted LiDAR is 40-channel."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "Evaluation Metrics. We use Average Precision (AP) at Intersection-over-Union (IoU) thresholds of 0.3, 0.5, and 0.7 to evaluate 3D object detection performance. To evaluate the transmission cost, we follow the definition of communication volume in Eq. [ref:eq:communication_volume], which calculates the communication volume by measuring the message size in bytes, expressed in a logarithmic scale with base 2. In other methods, n_L is 32, while in our method, n_L is 16.",
+          "numbers": [
+            {
+              "value": "0.3",
+              "context": "We use Average Precision (AP) at Intersection-over-Union (IoU) thresholds of 0.3, 0.5, and 0.7 to evaluate 3D object detection performance."
+            },
+            {
+              "value": "0.5",
+              "context": "We use Average Precision (AP) at Intersection-over-Union (IoU) thresholds of 0.3, 0.5, and 0.7 to evaluate 3D object detection performance."
+            },
+            {
+              "value": "0.7",
+              "context": "We use Average Precision (AP) at Intersection-over-Union (IoU) thresholds of 0.3, 0.5, and 0.7 to evaluate 3D object detection performance."
+            },
+            {
+              "value": "3",
+              "context": "We use Average Precision (AP) at Intersection-over-Union (IoU) thresholds of 0.3, 0.5, and 0.7 to evaluate 3D object detection performance."
+            },
+            {
+              "value": "2",
+              "context": "[ref:eq:communication_volume], which calculates the communication volume by measuring the message size in bytes, expressed in a logarithmic scale with base 2."
+            },
+            {
+              "value": "32",
+              "context": "In other methods, n_L is 32, while in our method, n_L is 16."
+            },
+            {
+              "value": "16",
+              "context": "In other methods, n_L is 32, while in our method, n_L is 16."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Experimental Setup",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "The experiments were conducted using the OpenCOOD framework on the OPV2V and DAIR-V2X datasets.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "For the LiDAR-based setup, we employ PointPillars as the feature encoder, which takes 64-channel LiDAR data as input. The detection range is set to x, y [-102.4 m , +102.4 m ] . The feature map is downsampled by a factor of 2 and reduced to 64 dimensions to enable efficient communication. The multi-scale feature dimensions used in Pyramid Fusion are [64, 128, 256]. For the camera-based setup, the detection range is defined as x, y [-51.2 m , 51.2 m ] . The BEV feature map is subsequently downsampled by a factor of 2 and compressed to 64 dimensions to facilitate message transmission. The parameters of MSD Loss are =1.0,\\ =1.0,\\ =0.1 .",
+          "numbers": [
+            {
+              "value": "64",
+              "context": "For the LiDAR-based setup, we employ PointPillars as the feature encoder, which takes 64-channel LiDAR data as input."
+            },
+            {
+              "value": "-102.4",
+              "context": "The detection range is set to x, y [-102.4 m , +102.4 m ] ."
+            },
+            {
+              "value": "+102.4",
+              "context": "The detection range is set to x, y [-102.4 m , +102.4 m ] ."
+            },
+            {
+              "value": "2",
+              "context": "The feature map is downsampled by a factor of 2 and reduced to 64 dimensions to enable efficient communication."
+            },
+            {
+              "value": "64",
+              "context": "The feature map is downsampled by a factor of 2 and reduced to 64 dimensions to enable efficient communication."
+            },
+            {
+              "value": "64",
+              "context": "The multi-scale feature dimensions used in Pyramid Fusion are [64, 128, 256]."
+            },
+            {
+              "value": "128",
+              "context": "The multi-scale feature dimensions used in Pyramid Fusion are [64, 128, 256]."
+            },
+            {
+              "value": "256",
+              "context": "The multi-scale feature dimensions used in Pyramid Fusion are [64, 128, 256]."
+            },
+            {
+              "value": "-51.2",
+              "context": "For the camera-based setup, the detection range is defined as x, y [-51.2 m , 51.2 m ] ."
+            },
+            {
+              "value": "51.2",
+              "context": "For the camera-based setup, the detection range is defined as x, y [-51.2 m , 51.2 m ] ."
+            },
+            {
+              "value": "2",
+              "context": "The BEV feature map is subsequently downsampled by a factor of 2 and compressed to 64 dimensions to facilitate message transmission."
+            },
+            {
+              "value": "64",
+              "context": "The BEV feature map is subsequently downsampled by a factor of 2 and compressed to 64 dimensions to facilitate message transmission."
+            },
+            {
+              "value": "1.0",
+              "context": "The parameters of MSD Loss are =1.0,\\ =1.0,\\ =0.1 ."
+            },
+            {
+              "value": "1.0",
+              "context": "The parameters of MSD Loss are =1.0,\\ =1.0,\\ =0.1 ."
+            },
+            {
+              "value": "0.1",
+              "context": "The parameters of MSD Loss are =1.0,\\ =1.0,\\ =0.1 ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "For OPV2V, we trained end-to-end for 30 epochs using the Adam optimizer (learning rate 0.002) with multistep learning rate scheduling, a batch size of 1, on 8 NVIDIA GeForce RTX 4090 GPUs. For DAIR-V2X, we trained for 40 epochs with the same optimizer and scheduler, using a batch size of 2 on 8 RTX 4090 GPUs.",
+          "numbers": [
+            {
+              "value": "30",
+              "context": "For OPV2V, we trained end-to-end for 30 epochs using the Adam optimizer (learning rate 0.002) with multistep learning rate scheduling, a batch size of 1, on 8 NVIDIA GeForce RTX 4090 GPUs."
+            },
+            {
+              "value": "0.002",
+              "context": "For OPV2V, we trained end-to-end for 30 epochs using the Adam optimizer (learning rate 0.002) with multistep learning rate scheduling, a batch size of 1, on 8 NVIDIA GeForce RTX 4090 GPUs."
+            },
+            {
+              "value": "1",
+              "context": "For OPV2V, we trained end-to-end for 30 epochs using the Adam optimizer (learning rate 0.002) with multistep learning rate scheduling, a batch size of 1, on 8 NVIDIA GeForce RTX 4090 GPUs."
+            },
+            {
+              "value": "8",
+              "context": "For OPV2V, we trained end-to-end for 30 epochs using the Adam optimizer (learning rate 0.002) with multistep learning rate scheduling, a batch size of 1, on 8 NVIDIA GeForce RTX 4090 GPUs."
+            },
+            {
+              "value": "4090",
+              "context": "For OPV2V, we trained end-to-end for 30 epochs using the Adam optimizer (learning rate 0.002) with multistep learning rate scheduling, a batch size of 1, on 8 NVIDIA GeForce RTX 4090 GPUs."
+            },
+            {
+              "value": "40",
+              "context": "For DAIR-V2X, we trained for 40 epochs with the same optimizer and scheduler, using a batch size of 2 on 8 RTX 4090 GPUs."
+            },
+            {
+              "value": "2",
+              "context": "For DAIR-V2X, we trained for 40 epochs with the same optimizer and scheduler, using a batch size of 2 on 8 RTX 4090 GPUs."
+            },
+            {
+              "value": "8",
+              "context": "For DAIR-V2X, we trained for 40 epochs with the same optimizer and scheduler, using a batch size of 2 on 8 RTX 4090 GPUs."
+            },
+            {
+              "value": "4090",
+              "context": "For DAIR-V2X, we trained for 40 epochs with the same optimizer and scheduler, using a batch size of 2 on 8 RTX 4090 GPUs."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s013_t001",
+          "caption": "Performance Comparison on OPV2V and DAIR-V2X. Comm denotes the communication volume calculated with Eq. eq:communication_volume",
+          "label": "tab:performance",
+          "raw_latex": "\\begin{table*}[htbp]\n\\centering\n\\caption{Performance Comparison on OPV2V and DAIR-V2X. Comm\n denotes the communication volume calculated with Eq.~\\eqref{eq:communication_volume}.}\n\\label{tab:performance}\n\\small \n\\resizebox{\\textwidth}{!}{\n\\begin{tabular}{l|cccccc|cccccc}\n\\toprule\n\\multicolumn{1}{c|}{Dataset} & \\multicolumn{6}{c|}{OPV2V} & \\multicolumn{6}{c}{DAIR-V2X} \\\\ \\midrule\n\\multicolumn{1}{c|}{\\multirow{2}{*}{Method}} & \\multicolumn{3}{c|}{Camera-based} & \\multicolumn{3}{c|}{LiDAR-based} & \\multicolumn{3}{c|}{Camera-based} & \\multicolumn{3}{c}{LiDAR-based} \\\\\n\\multicolumn{1}{c|}{} & AP50 $\\uparrow$ & AP70 $\\uparrow$ &\\multicolumn{1}{c|}{Comm} & AP50 $\\uparrow$ & AP70 $\\uparrow$ & \\multicolumn{1}{c|}{Comm} & AP30 $\\uparrow$ & AP50 $\\uparrow$ & \\multicolumn{1}{c|}{Comm} & AP30 $\\uparrow$ & \\multicolumn{1}{c}{AP50 $\\uparrow$} & Comm\\\\ \\midrule\nNo Collaboration & 0.405 & 0.216 & \\multicolumn{1}{c|}{0.0} & 0.782 & 0.634 & \\multicolumn{1}{c|}{0.0} & 0.014 & 0.004 & \\multicolumn{1}{c|}{0.0} & 0.421 & \\multicolumn{1}{c}{0.405} & 0.0\\\\ \\midrule\nF-Cooper (2019) & 0.469 & 0.219 & \\multicolumn{1}{c|}{22.0} & 0.763 & 0.481 & \\multicolumn{1}{c|}{24.0} & 0.115 & 0.026 & \\multicolumn{1}{c|}{23.0} & 0.723 & \\multicolumn{1}{c}{0.620} & 23.0\\\\\nDiscoNet (2021) & 0.517 & 0.234 & \\multicolumn{1}{c|}{22.0} & 0.882 & 0.737 & \\multicolumn{1}{c|}{24.0} & 0.083 & 0.017 & \\multicolumn{1}{c|}{23.0} & 0.746 & \\multicolumn{1}{c}{0.685} & 23.0\\\\\nAttFusion (2022) & 0.529 & 0.252 & \\multicolumn{1}{c|}{22.0} & 0.878 & 0.751 & \\multicolumn{1}{c|}{24.0} & 0.094 & 0.021 & \\multicolumn{1}{c|}{23.0} & 0.738 & \\multicolumn{1}{c}{0.673} & 23.0\\\\\nV2X-ViT (2022) & 0.603 & 0.289 & \\multicolumn{1}{c|}{22.0} & 0.917 & 0.790 & \\multicolumn{1}{c|}{24.0} & 0.198 & 0.057 & \\multicolumn{1}{c|}{23.0} & 0.785 & \\multicolumn{1}{c}{0.521} & 23.0\\\\\nCoBEVT (2022) & 0.571 & 0.261 & \\multicolumn{1}{c|}{22.0} & 0.935 & 0.821 & \\multicolumn{1}{c|}{24.0} & 0.182 & 0.042 & \\multicolumn{1}{c|}{23.0} & 0.787 & \\multicolumn{1}{c}{0.692} & 23.0\\\\\nHM-ViT (2023) & 0.643 & 0.370 & \\multicolumn{1}{c|}{22.0} & 0.950 & 0.873 & \\multicolumn{1}{c|}{24.0} & 0.163 & 0.044 & \\multicolumn{1}{c|}{23.0} & 0.818 & \\multicolumn{1}{c}{0.761} & 23.0\\\\ \nWaveComm (ours) & \\textbf{0.681} & \\textbf{0.451} & \\multicolumn{1}{c|}{\\textbf{19.0}} & \\textbf{0.965} & \\textbf{0.926} & \\multicolumn{1}{c|}{\\textbf{21.0}} & \\textbf{0.274} & \\textbf{0.123} & \\multicolumn{1}{c|}{\\textbf{20.0}} & \\textbf{0.831} & \\multicolumn{1}{c}{\\textbf{0.790}} & \\textbf{20.0}\\\\ \\bottomrule\n\\end{tabular}\n}\n\\end{table*}",
+          "table_text": "caption: Performance Comparison on OPV2V and DAIR-V2X. Comm denotes the communication volume calculated with Eq. eq:communication_volume\nDataset | OPV2V | DAIR-V2X\nMethod | Camera-based | LiDAR-based | Camera-based | LiDAR-based\nAP50 | AP70 | Comm | AP50 | AP70 | Comm | AP30 | AP50 | Comm | AP30 | AP50 | Comm\nNo Collaboration | 0.405 | 0.216 | 0.0 | 0.782 | 0.634 | 0.0 | 0.014 | 0.004 | 0.0 | 0.421 | 0.405 | 0.0\nF-Cooper (2019) | 0.469 | 0.219 | 22.0 | 0.763 | 0.481 | 24.0 | 0.115 | 0.026 | 23.0 | 0.723 | 0.620 | 23.0\nDiscoNet (2021) | 0.517 | 0.234 | 22.0 | 0.882 | 0.737 | 24.0 | 0.083 | 0.017 | 23.0 | 0.746 | 0.685 | 23.0\nAttFusion (2022) | 0.529 | 0.252 | 22.0 | 0.878 | 0.751 | 24.0 | 0.094 | 0.021 | 23.0 | 0.738 | 0.673 | 23.0\nV2X-ViT (2022) | 0.603 | 0.289 | 22.0 | 0.917 | 0.790 | 24.0 | 0.198 | 0.057 | 23.0 | 0.785 | 0.521 | 23.0\nCoBEVT (2022) | 0.571 | 0.261 | 22.0 | 0.935 | 0.821 | 24.0 | 0.182 | 0.042 | 23.0 | 0.787 | 0.692 | 23.0\nHM-ViT (2023) | 0.643 | 0.370 | 22.0 | 0.950 | 0.873 | 24.0 | 0.163 | 0.044 | 23.0 | 0.818 | 0.761 | 23.0\nWaveComm (ours) | 0.681 | 0.451 | 1 c| 19.0 | 0.965 | 0.926 | 1 c| 21.0 | 0.274 | 0.123 | 1 c| 20.0 | 0.831 | 1 c 0.790 | 20.0",
+          "rows": [
+            [
+              "Dataset",
+              "OPV2V",
+              "DAIR-V2X"
+            ],
+            [
+              "Method",
+              "Camera-based",
+              "LiDAR-based",
+              "Camera-based",
+              "LiDAR-based"
+            ],
+            [
+              "AP50",
+              "AP70",
+              "Comm",
+              "AP50",
+              "AP70",
+              "Comm",
+              "AP30",
+              "AP50",
+              "Comm",
+              "AP30",
+              "AP50",
+              "Comm"
+            ],
+            [
+              "No Collaboration",
+              "0.405",
+              "0.216",
+              "0.0",
+              "0.782",
+              "0.634",
+              "0.0",
+              "0.014",
+              "0.004",
+              "0.0",
+              "0.421",
+              "0.405",
+              "0.0"
+            ],
+            [
+              "F-Cooper (2019)",
+              "0.469",
+              "0.219",
+              "22.0",
+              "0.763",
+              "0.481",
+              "24.0",
+              "0.115",
+              "0.026",
+              "23.0",
+              "0.723",
+              "0.620",
+              "23.0"
+            ],
+            [
+              "DiscoNet (2021)",
+              "0.517",
+              "0.234",
+              "22.0",
+              "0.882",
+              "0.737",
+              "24.0",
+              "0.083",
+              "0.017",
+              "23.0",
+              "0.746",
+              "0.685",
+              "23.0"
+            ],
+            [
+              "AttFusion (2022)",
+              "0.529",
+              "0.252",
+              "22.0",
+              "0.878",
+              "0.751",
+              "24.0",
+              "0.094",
+              "0.021",
+              "23.0",
+              "0.738",
+              "0.673",
+              "23.0"
+            ],
+            [
+              "V2X-ViT (2022)",
+              "0.603",
+              "0.289",
+              "22.0",
+              "0.917",
+              "0.790",
+              "24.0",
+              "0.198",
+              "0.057",
+              "23.0",
+              "0.785",
+              "0.521",
+              "23.0"
+            ],
+            [
+              "CoBEVT (2022)",
+              "0.571",
+              "0.261",
+              "22.0",
+              "0.935",
+              "0.821",
+              "24.0",
+              "0.182",
+              "0.042",
+              "23.0",
+              "0.787",
+              "0.692",
+              "23.0"
+            ],
+            [
+              "HM-ViT (2023)",
+              "0.643",
+              "0.370",
+              "22.0",
+              "0.950",
+              "0.873",
+              "24.0",
+              "0.163",
+              "0.044",
+              "23.0",
+              "0.818",
+              "0.761",
+              "23.0"
+            ],
+            [
+              "WaveComm (ours)",
+              "0.681",
+              "0.451",
+              "1 c| 19.0",
+              "0.965",
+              "0.926",
+              "1 c| 21.0",
+              "0.274",
+              "0.123",
+              "1 c| 20.0",
+              "0.831",
+              "1 c 0.790",
+              "20.0"
+            ]
+          ],
+          "numbers": [
+            "1",
+            "6",
+            "6",
+            "1",
+            "2",
+            "3",
+            "3",
+            "3",
+            "3",
+            "1",
+            "0",
+            "0",
+            "1",
+            "0",
+            "0",
+            "1",
+            "0",
+            "0",
+            "1",
+            "0",
+            "1",
+            "0",
+            "0.405",
+            "0.216",
+            "1",
+            "0.0",
+            "0.782",
+            "0.634",
+            "1",
+            "0.0",
+            "0.014",
+            "0.004",
+            "1",
+            "0.0",
+            "0.421",
+            "1",
+            "0.405",
+            "0.0",
+            "2019",
+            "0.469",
+            "0.219",
+            "1",
+            "22.0",
+            "0.763",
+            "0.481",
+            "1",
+            "24.0",
+            "0.115",
+            "0.026",
+            "1",
+            "23.0",
+            "0.723",
+            "1",
+            "0.620",
+            "23.0",
+            "2021",
+            "0.517",
+            "0.234",
+            "1",
+            "22.0",
+            "0.882",
+            "0.737",
+            "1",
+            "24.0",
+            "0.083",
+            "0.017",
+            "1",
+            "23.0",
+            "0.746",
+            "1",
+            "0.685",
+            "23.0",
+            "2022",
+            "0.529",
+            "0.252",
+            "1",
+            "22.0",
+            "0.878",
+            "0.751",
+            "1",
+            "24.0",
+            "0.094",
+            "0.021",
+            "1",
+            "23.0",
+            "0.738",
+            "1",
+            "0.673",
+            "23.0",
+            "2022",
+            "0.603",
+            "0.289",
+            "1",
+            "22.0",
+            "0.917",
+            "0.790",
+            "1",
+            "24.0",
+            "0.198",
+            "0.057",
+            "1",
+            "23.0",
+            "0.785",
+            "1",
+            "0.521",
+            "23.0",
+            "2022",
+            "0.571",
+            "0.261",
+            "1",
+            "22.0",
+            "0.935",
+            "0.821",
+            "1",
+            "24.0",
+            "0.182",
+            "0.042",
+            "1",
+            "23.0",
+            "0.787",
+            "1",
+            "0.692",
+            "23.0",
+            "2023",
+            "0.643",
+            "0.370",
+            "1",
+            "22.0",
+            "0.950",
+            "0.873",
+            "1",
+            "24.0",
+            "0.163",
+            "0.044",
+            "1",
+            "23.0",
+            "0.818",
+            "1",
+            "0.761",
+            "23.0",
+            "0.681",
+            "0.451",
+            "1",
+            "19.0",
+            "0.965",
+            "0.926",
+            "1",
+            "21.0",
+            "0.274",
+            "0.123",
+            "1",
+            "20.0",
+            "0.831",
+            "1",
+            "0.790",
+            "20.0"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "subsection",
+      "title": "Quantitative Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "We evaluate the performance of various collaborative 3D object detection models in homogeneous settings using the OPV2V and DAIR-V2X datasets. Figure [ref:fig:result_viz] presents visualization results for both datasets under camera-based and LiDAR-based conditions, highlighting WaveComm's ability to maintain high recall rates with minimal bandwidth usage by transmitting only the low-frequency component. Additionally, WaveComm exhibits superior accuracy, particularly in LiDAR experiments, where it achieves more precise object detections compared to baselines.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "We evaluate the performance of various collaborative 3D object detection models in homogeneous settings using the OPV2V and DAIR-V2X datasets."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p002",
+          "text": "Table [ref:tab:performance] provides a comprehensive quantitative comparison, demonstrating that our proposed WaveComm outperforms state-of-the-art methods, including F-Cooper , DiscoNet , AttFusion , V2X-ViT , CoBEVT , and HM-ViT , across both LiDAR-based and camera-based homogeneous collaboration tasks. Specifically, on the OPV2V dataset for camera-based perception, WaveComm achieves an AP50 of 0.681 and AP70 of 0.451, surpassing HM-ViT's 0.643 and 0.370 by approximately 5.9\\% and 21.9\\%, respectively, while reducing communication volume (Comm) from 22.0 to 19.0. In LiDAR-based OPV2V, WaveComm reaches an AP50 of 0.965 and AP70 of 0.926, improving over HM-ViT's 0.950 and 0.873 by 1.6\\% and 6.1\\%, with Comm lowered from 24.0 to 21.0.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Specifically, on the OPV2V dataset for camera-based perception, WaveComm achieves an AP50 of 0.681 and AP70 of 0.451, surpassing HM-ViT's 0.643 and 0.370 by approximately 5.9\\% and 21.9\\%, respectively, while reducing communication volume (Comm) from 22.0 to 19.0."
+            },
+            {
+              "value": "0.681",
+              "context": "Specifically, on the OPV2V dataset for camera-based perception, WaveComm achieves an AP50 of 0.681 and AP70 of 0.451, surpassing HM-ViT's 0.643 and 0.370 by approximately 5.9\\% and 21.9\\%, respectively, while reducing communication volume (Comm) from 22.0 to 19.0."
+            },
+            {
+              "value": "0",
+              "context": "Specifically, on the OPV2V dataset for camera-based perception, WaveComm achieves an AP50 of 0.681 and AP70 of 0.451, surpassing HM-ViT's 0.643 and 0.370 by approximately 5.9\\% and 21.9\\%, respectively, while reducing communication volume (Comm) from 22.0 to 19.0."
+            },
+            {
+              "value": "0.451",
+              "context": "Specifically, on the OPV2V dataset for camera-based perception, WaveComm achieves an AP50 of 0.681 and AP70 of 0.451, surpassing HM-ViT's 0.643 and 0.370 by approximately 5.9\\% and 21.9\\%, respectively, while reducing communication volume (Comm) from 22.0 to 19.0."
+            },
+            {
+              "value": "0.643",
+              "context": "Specifically, on the OPV2V dataset for camera-based perception, WaveComm achieves an AP50 of 0.681 and AP70 of 0.451, surpassing HM-ViT's 0.643 and 0.370 by approximately 5.9\\% and 21.9\\%, respectively, while reducing communication volume (Comm) from 22.0 to 19.0."
+            },
+            {
+              "value": "0.370",
+              "context": "Specifically, on the OPV2V dataset for camera-based perception, WaveComm achieves an AP50 of 0.681 and AP70 of 0.451, surpassing HM-ViT's 0.643 and 0.370 by approximately 5.9\\% and 21.9\\%, respectively, while reducing communication volume (Comm) from 22.0 to 19.0."
+            },
+            {
+              "value": "5.9",
+              "context": "Specifically, on the OPV2V dataset for camera-based perception, WaveComm achieves an AP50 of 0.681 and AP70 of 0.451, surpassing HM-ViT's 0.643 and 0.370 by approximately 5.9\\% and 21.9\\%, respectively, while reducing communication volume (Comm) from 22.0 to 19.0."
+            },
+            {
+              "value": "21.9",
+              "context": "Specifically, on the OPV2V dataset for camera-based perception, WaveComm achieves an AP50 of 0.681 and AP70 of 0.451, surpassing HM-ViT's 0.643 and 0.370 by approximately 5.9\\% and 21.9\\%, respectively, while reducing communication volume (Comm) from 22.0 to 19.0."
+            },
+            {
+              "value": "22.0",
+              "context": "Specifically, on the OPV2V dataset for camera-based perception, WaveComm achieves an AP50 of 0.681 and AP70 of 0.451, surpassing HM-ViT's 0.643 and 0.370 by approximately 5.9\\% and 21.9\\%, respectively, while reducing communication volume (Comm) from 22.0 to 19.0."
+            },
+            {
+              "value": "19.0",
+              "context": "Specifically, on the OPV2V dataset for camera-based perception, WaveComm achieves an AP50 of 0.681 and AP70 of 0.451, surpassing HM-ViT's 0.643 and 0.370 by approximately 5.9\\% and 21.9\\%, respectively, while reducing communication volume (Comm) from 22.0 to 19.0."
+            },
+            {
+              "value": "0",
+              "context": "In LiDAR-based OPV2V, WaveComm reaches an AP50 of 0.965 and AP70 of 0.926, improving over HM-ViT's 0.950 and 0.873 by 1.6\\% and 6.1\\%, with Comm lowered from 24.0 to 21.0."
+            },
+            {
+              "value": "0.965",
+              "context": "In LiDAR-based OPV2V, WaveComm reaches an AP50 of 0.965 and AP70 of 0.926, improving over HM-ViT's 0.950 and 0.873 by 1.6\\% and 6.1\\%, with Comm lowered from 24.0 to 21.0."
+            },
+            {
+              "value": "0",
+              "context": "In LiDAR-based OPV2V, WaveComm reaches an AP50 of 0.965 and AP70 of 0.926, improving over HM-ViT's 0.950 and 0.873 by 1.6\\% and 6.1\\%, with Comm lowered from 24.0 to 21.0."
+            },
+            {
+              "value": "0.926",
+              "context": "In LiDAR-based OPV2V, WaveComm reaches an AP50 of 0.965 and AP70 of 0.926, improving over HM-ViT's 0.950 and 0.873 by 1.6\\% and 6.1\\%, with Comm lowered from 24.0 to 21.0."
+            },
+            {
+              "value": "0.950",
+              "context": "In LiDAR-based OPV2V, WaveComm reaches an AP50 of 0.965 and AP70 of 0.926, improving over HM-ViT's 0.950 and 0.873 by 1.6\\% and 6.1\\%, with Comm lowered from 24.0 to 21.0."
+            },
+            {
+              "value": "0.873",
+              "context": "In LiDAR-based OPV2V, WaveComm reaches an AP50 of 0.965 and AP70 of 0.926, improving over HM-ViT's 0.950 and 0.873 by 1.6\\% and 6.1\\%, with Comm lowered from 24.0 to 21.0."
+            },
+            {
+              "value": "1.6",
+              "context": "In LiDAR-based OPV2V, WaveComm reaches an AP50 of 0.965 and AP70 of 0.926, improving over HM-ViT's 0.950 and 0.873 by 1.6\\% and 6.1\\%, with Comm lowered from 24.0 to 21.0."
+            },
+            {
+              "value": "6.1",
+              "context": "In LiDAR-based OPV2V, WaveComm reaches an AP50 of 0.965 and AP70 of 0.926, improving over HM-ViT's 0.950 and 0.873 by 1.6\\% and 6.1\\%, with Comm lowered from 24.0 to 21.0."
+            },
+            {
+              "value": "24.0",
+              "context": "In LiDAR-based OPV2V, WaveComm reaches an AP50 of 0.965 and AP70 of 0.926, improving over HM-ViT's 0.950 and 0.873 by 1.6\\% and 6.1\\%, with Comm lowered from 24.0 to 21.0."
+            },
+            {
+              "value": "21.0",
+              "context": "In LiDAR-based OPV2V, WaveComm reaches an AP50 of 0.965 and AP70 of 0.926, improving over HM-ViT's 0.950 and 0.873 by 1.6\\% and 6.1\\%, with Comm lowered from 24.0 to 21.0."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p003",
+          "text": "On the DAIR-V2X dataset, for camera-based tasks, WaveComm attains AP30 of 0.274 and AP50 of 0.123, outperforming V2X-ViT's 0.198 and 0.057 by 38.4\\% and 115.8\\%, respectively, alongside a Comm reduction from 23.0 to 20.0. For LiDAR-based DAIR-V2X, it achieves AP30 of 0.831 and AP50 of 0.790, exceeding HM-ViT's 0.818 and 0.761 by 1.6\\% and 3.8\\%. These results underscore WaveComm's effectiveness in enhancing detection accuracy while significantly minimizing communication overhead, making it particularly suitable for resource-constrained collaborative perception scenarios.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "On the DAIR-V2X dataset, for camera-based tasks, WaveComm attains AP30 of 0.274 and AP50 of 0.123, outperforming V2X-ViT's 0.198 and 0.057 by 38.4\\% and 115.8\\%, respectively, alongside a Comm reduction from 23.0 to 20.0."
+            },
+            {
+              "value": "0.274",
+              "context": "On the DAIR-V2X dataset, for camera-based tasks, WaveComm attains AP30 of 0.274 and AP50 of 0.123, outperforming V2X-ViT's 0.198 and 0.057 by 38.4\\% and 115.8\\%, respectively, alongside a Comm reduction from 23.0 to 20.0."
+            },
+            {
+              "value": "0",
+              "context": "On the DAIR-V2X dataset, for camera-based tasks, WaveComm attains AP30 of 0.274 and AP50 of 0.123, outperforming V2X-ViT's 0.198 and 0.057 by 38.4\\% and 115.8\\%, respectively, alongside a Comm reduction from 23.0 to 20.0."
+            },
+            {
+              "value": "0.123",
+              "context": "On the DAIR-V2X dataset, for camera-based tasks, WaveComm attains AP30 of 0.274 and AP50 of 0.123, outperforming V2X-ViT's 0.198 and 0.057 by 38.4\\% and 115.8\\%, respectively, alongside a Comm reduction from 23.0 to 20.0."
+            },
+            {
+              "value": "0.198",
+              "context": "On the DAIR-V2X dataset, for camera-based tasks, WaveComm attains AP30 of 0.274 and AP50 of 0.123, outperforming V2X-ViT's 0.198 and 0.057 by 38.4\\% and 115.8\\%, respectively, alongside a Comm reduction from 23.0 to 20.0."
+            },
+            {
+              "value": "0.057",
+              "context": "On the DAIR-V2X dataset, for camera-based tasks, WaveComm attains AP30 of 0.274 and AP50 of 0.123, outperforming V2X-ViT's 0.198 and 0.057 by 38.4\\% and 115.8\\%, respectively, alongside a Comm reduction from 23.0 to 20.0."
+            },
+            {
+              "value": "38.4",
+              "context": "On the DAIR-V2X dataset, for camera-based tasks, WaveComm attains AP30 of 0.274 and AP50 of 0.123, outperforming V2X-ViT's 0.198 and 0.057 by 38.4\\% and 115.8\\%, respectively, alongside a Comm reduction from 23.0 to 20.0."
+            },
+            {
+              "value": "115.8",
+              "context": "On the DAIR-V2X dataset, for camera-based tasks, WaveComm attains AP30 of 0.274 and AP50 of 0.123, outperforming V2X-ViT's 0.198 and 0.057 by 38.4\\% and 115.8\\%, respectively, alongside a Comm reduction from 23.0 to 20.0."
+            },
+            {
+              "value": "23.0",
+              "context": "On the DAIR-V2X dataset, for camera-based tasks, WaveComm attains AP30 of 0.274 and AP50 of 0.123, outperforming V2X-ViT's 0.198 and 0.057 by 38.4\\% and 115.8\\%, respectively, alongside a Comm reduction from 23.0 to 20.0."
+            },
+            {
+              "value": "20.0",
+              "context": "On the DAIR-V2X dataset, for camera-based tasks, WaveComm attains AP30 of 0.274 and AP50 of 0.123, outperforming V2X-ViT's 0.198 and 0.057 by 38.4\\% and 115.8\\%, respectively, alongside a Comm reduction from 23.0 to 20.0."
+            },
+            {
+              "value": "0",
+              "context": "For LiDAR-based DAIR-V2X, it achieves AP30 of 0.831 and AP50 of 0.790, exceeding HM-ViT's 0.818 and 0.761 by 1.6\\% and 3.8\\%."
+            },
+            {
+              "value": "0.831",
+              "context": "For LiDAR-based DAIR-V2X, it achieves AP30 of 0.831 and AP50 of 0.790, exceeding HM-ViT's 0.818 and 0.761 by 1.6\\% and 3.8\\%."
+            },
+            {
+              "value": "0",
+              "context": "For LiDAR-based DAIR-V2X, it achieves AP30 of 0.831 and AP50 of 0.790, exceeding HM-ViT's 0.818 and 0.761 by 1.6\\% and 3.8\\%."
+            },
+            {
+              "value": "0.790",
+              "context": "For LiDAR-based DAIR-V2X, it achieves AP30 of 0.831 and AP50 of 0.790, exceeding HM-ViT's 0.818 and 0.761 by 1.6\\% and 3.8\\%."
+            },
+            {
+              "value": "0.818",
+              "context": "For LiDAR-based DAIR-V2X, it achieves AP30 of 0.831 and AP50 of 0.790, exceeding HM-ViT's 0.818 and 0.761 by 1.6\\% and 3.8\\%."
+            },
+            {
+              "value": "0.761",
+              "context": "For LiDAR-based DAIR-V2X, it achieves AP30 of 0.831 and AP50 of 0.790, exceeding HM-ViT's 0.818 and 0.761 by 1.6\\% and 3.8\\%."
+            },
+            {
+              "value": "1.6",
+              "context": "For LiDAR-based DAIR-V2X, it achieves AP30 of 0.831 and AP50 of 0.790, exceeding HM-ViT's 0.818 and 0.761 by 1.6\\% and 3.8\\%."
+            },
+            {
+              "value": "3.8",
+              "context": "For LiDAR-based DAIR-V2X, it achieves AP30 of 0.831 and AP50 of 0.790, exceeding HM-ViT's 0.818 and 0.761 by 1.6\\% and 3.8\\%."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "subsection",
+      "title": "Ablation Studies",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "To evaluate the effectiveness and synergy of the proposed method, we conducted three ablation experiments using the baseline model on the DAIR-V2X dataset in the LiDAR-based setting.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s015_p002",
+          "text": "IDWT and Generator. From the results of the comparative experiments in Table [ref:tab:Ablation1], it can be seen that the performance of using the wavelet generator to reconstruct is better than that of using only the IDWT module.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s015_p003",
+          "text": "The generator enhances feature learning by mapping from a latent space and optimizing a loss function to produce richer, more expressive feature representations tailored to the target task, rather than merely restoring input features like the IDWT. While the IDWT's restored features serve as a supervisory signal, the generator does not fully rely on it; instead, by optimizing its loss function alongside this signal, it effectively recovers high-frequency information lost in compression, resulting in more accurate and robust feature representations.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s015_p004",
+          "text": "Different Component. Ablation studies investigate the impact of combined transmission of different frequency components on the performance of collaborative 3D detection. In the Base setup, only the low-frequency component is input to the decoder for reconstruction. In the Add-Fuse setup, high-frequency components, processed through convolutional and linear layers, are added to the low-frequency component, and the fused result is then input to the decoder. In the Concat-Fuse setup, the low-frequency component is concatenated with the processed high-frequency components in the channel dimension, followed by fusion through an additional convolutional layer before being input to the decoder.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "Ablation studies investigate the impact of combined transmission of different frequency components on the performance of collaborative 3D detection."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p005",
+          "text": "Table [ref:tab:Ablation2] shows that both the Add-Fuse and Concat-Fuse methods achieve slight performance improvements over the Base method. However, these two methods introduce higher network complexity and memory usage. To strike a balance between performance improvement and resource efficiency, this paper chooses to adopt the Base method to avoid additional resource overhead while maintaining reasonable performance.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s015_p006",
+          "text": "Multilevel Wavelet Transform. This ablation study evaluates the impact of multi-level wavelet transform on the performance of collaborative 3D detection. As shown in Table [ref:tab:Ablation3], varying the number of wavelet transform levels significantly affects detection accuracy. The 1-level transform achieves the highest performance, whereas performance progressively declines with higher levels. This is likely due to increased feature loss caused by excessive decomposition.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "This ablation study evaluates the impact of multi-level wavelet transform on the performance of collaborative 3D detection."
+            },
+            {
+              "value": "1",
+              "context": "The 1-level transform achieves the highest performance, whereas performance progressively declines with higher levels."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s015_t001",
+          "caption": "Ablation study results of the IDWT and Generator",
+          "label": "tab:Ablation1",
+          "raw_latex": "\\begin{table}[h]\n\t\\caption{Ablation study results of the IDWT and Generator}\n        \\label{tab:Ablation1}\n\t\\centering\n    \\resizebox{0.8\\linewidth}{!}{\n\t\\begin{tabular}{c|c|c|c}\n\t\t\\toprule[1pt]\n\t\tIDWT & Generator & AP30 $\\uparrow$ & AP50 $\\uparrow$ \\\\\n\t\t\\midrule\n\t\t\\checkmark &  & 0.826 & 0.783 \\\\\n            \\checkmark & \\checkmark & 0.831 & 0.790\\\\\n\t\t\\bottomrule[1pt]\n\t\\end{tabular}\n    }\n\\end{table}",
+          "table_text": "caption: Ablation study results of the IDWT and Generator\nIDWT | Generator | AP30 | AP50\n0.826 | 0.783\n0.831 | 0.790",
+          "rows": [
+            [
+              "IDWT",
+              "Generator",
+              "AP30",
+              "AP50"
+            ],
+            [
+              "0.826",
+              "0.783"
+            ],
+            [
+              "0.831",
+              "0.790"
+            ]
+          ],
+          "numbers": [
+            "0.8",
+            "1",
+            "0",
+            "0",
+            "0.826",
+            "0.783",
+            "0.831",
+            "0.790",
+            "1"
+          ]
+        },
+        {
+          "table_id": "s015_t002",
+          "caption": "Ablation study results of the Different Component",
+          "label": "tab:Ablation2",
+          "raw_latex": "\\begin{table}[h]\n\t\\caption{Ablation study results of the Different Component}\n        \\label{tab:Ablation2}\n\t\\centering\n    \\resizebox{0.7\\linewidth}{!}{\n\t\\begin{tabular}{c|c|c}\n\t\t\\toprule[1pt]\n\t\tComponent & AP30 $\\uparrow$ & AP50 $\\uparrow$\\\\\n\t\t\\midrule\n\t\tBase & 0.826 & 0.783\\\\\n\t\tAdd-Fuse & 0.831 & 0.788\\\\\n            Concat-Fuse & 0.829 & 0.783\\\\\n\t\t\\bottomrule[1pt]\n\t\\end{tabular}\n    }\n\\end{table}",
+          "table_text": "caption: Ablation study results of the Different Component\nComponent | AP30 | AP50\nBase | 0.826 | 0.783\nAdd-Fuse | 0.831 | 0.788\nConcat-Fuse | 0.829 | 0.783",
+          "rows": [
+            [
+              "Component",
+              "AP30",
+              "AP50"
+            ],
+            [
+              "Base",
+              "0.826",
+              "0.783"
+            ],
+            [
+              "Add-Fuse",
+              "0.831",
+              "0.788"
+            ],
+            [
+              "Concat-Fuse",
+              "0.829",
+              "0.783"
+            ]
+          ],
+          "numbers": [
+            "0.7",
+            "1",
+            "0",
+            "0",
+            "0.826",
+            "0.783",
+            "0.831",
+            "0.788",
+            "0.829",
+            "0.783",
+            "1"
+          ]
+        },
+        {
+          "table_id": "s015_t003",
+          "caption": "Ablation study results of the Multilevel Wavelet Transform",
+          "label": "tab:Ablation3",
+          "raw_latex": "\\begin{table}[h]\n\t\\caption{Ablation study results of the Multilevel Wavelet Transform}\n        \\label{tab:Ablation3}\n\t\\centering\n    \\resizebox{0.8\\linewidth}{!}{\n\t\\begin{tabular}{c|c|c|c}\n\t\t\\toprule[1pt]\n\t\t Multilevel  & AP30 $\\uparrow$ & AP50 $\\uparrow$ & Comm\\\\\n\t\t\\midrule\n\t\t1-level & 0.831 & 0.790 & 20.0\\\\\n\t\t2-level & 0.825 & 0.768 & 18.0\\\\\n            3-level & 0.801 & 0.721 & 18.0\\\\\n\t\t\\bottomrule[1pt]\n\t\\end{tabular}\n    }\n\\end{table}",
+          "table_text": "caption: Ablation study results of the Multilevel Wavelet Transform\nMultilevel | AP30 | AP50 | Comm\n1-level | 0.831 | 0.790 | 20.0\n2-level | 0.825 | 0.768 | 18.0\n3-level | 0.801 | 0.721 | 18.0",
+          "rows": [
+            [
+              "Multilevel",
+              "AP30",
+              "AP50",
+              "Comm"
+            ],
+            [
+              "1-level",
+              "0.831",
+              "0.790",
+              "20.0"
+            ],
+            [
+              "2-level",
+              "0.825",
+              "0.768",
+              "18.0"
+            ],
+            [
+              "3-level",
+              "0.801",
+              "0.721",
+              "18.0"
+            ]
+          ],
+          "numbers": [
+            "0.8",
+            "1",
+            "0",
+            "0",
+            "1",
+            "0.831",
+            "0.790",
+            "20.0",
+            "2",
+            "0.825",
+            "0.768",
+            "18.0",
+            "3",
+            "0.801",
+            "0.721",
+            "18.0",
+            "1"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "section",
+      "title": "CONCLUSIONS",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "In this paper, we propose WaveComm, a lightweight collaborative perception framework leveraging wavelet feature distillation to address excessive communication overhead. We design a wavelet-based compression–reconstruction mechanism: feature maps are decomposed into low- and high-frequency components, only compact low-frequency parts are transmitted, and a lightweight generator reconstructs missing details at the receiver. A multi-loss optimization further improves reconstruction fidelity under low communication cost. Experiments on multiple datasets show that WaveComm achieves strong detection accuracy with significantly reduced bandwidth. Future work will study WaveComm's robustness under more realistic V2X conditions, including heterogeneous agents and unreliable communication.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s011",
+    "s012",
+    "s013",
+    "s014",
+    "s015"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 16,
+    "result_section_count": 5,
+    "paragraph_count": 50,
+    "table_count": 4,
+    "equation_count": 8,
+    "number_mention_count": 106
+  }
+}

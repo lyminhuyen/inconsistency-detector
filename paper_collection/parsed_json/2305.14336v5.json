@@ -1,0 +1,3022 @@
+{
+  "paper_id": "2305.14336v5",
+  "metadata": {
+    "arxiv_id": "2305.14336v5",
+    "title": "Schema-Driven Information Extraction from Heterogeneous Tables",
+    "authors": [
+      "Fan Bai",
+      "Junmo Kang",
+      "Gabriel Stanovsky",
+      "Dayne Freitag",
+      "Mark Dredze",
+      "Alan Ritter"
+    ],
+    "published": "2023-05-23T17:58:10Z",
+    "updated": "2024-11-20T20:13:31Z",
+    "summary": "In this paper, we explore the question of whether large language models can support cost-efficient information extraction from tables. We introduce schema-driven information extraction, a new task that transforms tabular data into structured records following a human-authored schema. To assess various LLM's capabilities on this task, we present a benchmark comprised of tables from four diverse domains: machine learning papers, chemistry literature, material science journals, and webpages. We use this collection of annotated tables to evaluate the ability of open-source and API-based language models to extract information from tables covering diverse domains and data formats. Our experiments demonstrate that surprisingly competitive performance can be achieved without requiring task-specific pipelines or labels, achieving F1 scores ranging from 74.2 to 96.1, while maintaining cost efficiency. Moreover, through detailed ablation studies and analyses, we investigate the factors contributing to model success and validate the practicality of distilling compact models to reduce API reliance.",
+    "categories": [
+      "cs.CL"
+    ],
+    "primary_category": "cs.CL",
+    "pdf_url": "https://arxiv.org/pdf/2305.14336v5",
+    "abs_url": "https://arxiv.org/abs/2305.14336v5",
+    "source_url": "https://arxiv.org/e-print/2305.14336",
+    "matched_query": "cat:cs.CL AND all:\"F1\" AND all:\"ablation study\"",
+    "candidate_score": 7,
+    "matched_keywords": [
+      "ablation",
+      "experiments",
+      "f1",
+      "table"
+    ]
+  },
+  "source_archive": "paper_collection/source/2305.14336v5.tar.gz",
+  "main_tex": "acl_latex_arr_2406_arxiv.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Vast quantities of experimental data are locked away in tables found in scientific literature.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "These tables are primarily designed for visual presentation, and the underlying data is typically not available in any structured format, such as a relational or graph database. Some table collections have simple or uniform structures , making them easy to convert to relational data, for example, Wikipedia tables , however a lot of information is stored in tables with complex and varied layouts, such as tables of results in papers found on arXiv.org .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "Prior work on extracting data from tables has focused on developing custom pipelines for each new table format or domain, for example extracting machine learning leaderboards from result tables .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "Importantly, the development of these specialized pipelines necessitates domain-specific labeled data, which not only incurs a significant cost in collection for every new extraction task but also constrains their applicability outside the originating domain.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "In this paper, we show how LLMs can enable accurate domain-independent extraction of data from heterogeneous tables.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p006",
+          "text": "We present a new formulation of the table extraction problem, which we refer to as Schema-Driven Information Extraction.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p007",
+          "text": "In Schema-Driven IE, the only human supervision provided is a schema that describes the data model, including the target attributes and their data types, formulated in a JSON format. JSON is chosen as the output format for two main reasons: 1) its widespread use ensures a significant representation in the LLM's pre-training corpus, which is crucial for optimizing model performance; and 2) its simplicity in parsing and processing, especially its support for one-line output, makes it advantageous for outputs spanning multiple cells, offering a clear benefit over indent-based formats like YAML. Given an extraction schema, and a table as input, the model then outputs a sequence of JSON objects, each of which describes a table cell. For example, as demonstrated in Figure [ref:fig:task], a domain expert outlines the attributes of interest related to result cells in a machine learning table, and the model extracts JSON objects following this schema.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "JSON is chosen as the output format for two main reasons: 1) its widespread use ensures a significant representation in the LLM's pre-training corpus, which is crucial for optimizing model performance; and 2) its simplicity in parsing and processing, especially its support for one-line output, makes it advantageous for outputs spanning multiple cells, offering a clear benefit over indent-based formats like YAML."
+            },
+            {
+              "value": "2",
+              "context": "JSON is chosen as the output format for two main reasons: 1) its widespread use ensures a significant representation in the LLM's pre-training corpus, which is crucial for optimizing model performance; and 2) its simplicity in parsing and processing, especially its support for one-line output, makes it advantageous for outputs spanning multiple cells, offering a clear benefit over indent-based formats like YAML."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p008",
+          "text": "To evaluate the ability of LLMs to perform Schema-Driven IE, we introduce a new benchmark consisting of table extraction datasets in four diverse domains: machine learning papers, chemistry literature, material science journals, and webpages - each of which has a different data format ( , XML, CSV, and HTML, respectively). We curate and annotate new datasets for the first two domains, while adapting existing datasets for the latter two.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p009",
+          "text": "Using this newly developed benchmark, we analyze the performance of open-source and proprietary LLMs. We find that state-of-the-art proprietary models are capable of accurately extracting data from diverse domains and table formats without supervision. For example, GPT-4 and code-davinci , are capable of accurate table extraction (ranging from 74.2 to 96.1 F 1 ), given only a relevant data schema as input to define the task. This performance is comparable to fully supervised models, which operate at an F 1 range of about 64.1 to 96.1. We also present a number of analyses on various factors that are key to achieving good performance while minimizing inference costs, including retrieving text from outside the table, in addition to an iterative error recovery strategy. Moreover, we demonstrate the utility of Schema-Driven IE by evaluating performance on the downstream task of leaderboard extraction from machine learning papers .",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "For example, GPT-4 and code-davinci , are capable of accurate table extraction (ranging from 74.2 to 96.1 F 1 ), given only a relevant data schema as input to define the task."
+            },
+            {
+              "value": "74.2",
+              "context": "For example, GPT-4 and code-davinci , are capable of accurate table extraction (ranging from 74.2 to 96.1 F 1 ), given only a relevant data schema as input to define the task."
+            },
+            {
+              "value": "96.1",
+              "context": "For example, GPT-4 and code-davinci , are capable of accurate table extraction (ranging from 74.2 to 96.1 F 1 ), given only a relevant data schema as input to define the task."
+            },
+            {
+              "value": "1",
+              "context": "For example, GPT-4 and code-davinci , are capable of accurate table extraction (ranging from 74.2 to 96.1 F 1 ), given only a relevant data schema as input to define the task."
+            },
+            {
+              "value": "1",
+              "context": "This performance is comparable to fully supervised models, which operate at an F 1 range of about 64.1 to 96.1."
+            },
+            {
+              "value": "64.1",
+              "context": "This performance is comparable to fully supervised models, which operate at an F 1 range of about 64.1 to 96.1."
+            },
+            {
+              "value": "96.1",
+              "context": "This performance is comparable to fully supervised models, which operate at an F 1 range of about 64.1 to 96.1."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Schema-Driven Information Extraction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "We now describe Schema-Driven IE, a new task that extracts structured records from tables with minimal supervision. As shown in Figure [ref:fig:task], the task input contains two elements: 1) a table with numerous cells, optionally supplemented with contextual text, e.g., retrieved paragraphs from the same document; and 2) an extraction schema that outlines target attributes and their data types for various record types (implemented as JSON templates). Given the input, the model generates a sequence of JSON objects, where each object corresponds to a cell in the table and contains key-value pairs for the pre-defined attributes of a specific record type.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "As shown in Figure [ref:fig:task], the task input contains two elements: 1) a table with numerous cells, optionally supplemented with contextual text, e.g., retrieved paragraphs from the same document; and 2) an extraction schema that outlines target attributes and their data types for various record types (implemented as JSON templates)."
+            },
+            {
+              "value": "2",
+              "context": "As shown in Figure [ref:fig:task], the task input contains two elements: 1) a table with numerous cells, optionally supplemented with contextual text, e.g., retrieved paragraphs from the same document; and 2) an extraction schema that outlines target attributes and their data types for various record types (implemented as JSON templates)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p002",
+          "text": "Consider a table in an ML paper that displays various models' results. Our proposed task enables the extraction of result records from each cell in the table. These records include relevant attributes such as the evaluation metric, task, etc, which are structured in corresponding JSON objects and could facilitate meta-analysis of experiments or support research on reproducibility.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p003",
+          "text": "To demonstrate the feasibility of Schema-Driven IE on tables, we introduce , a method to extract structured records from a broad range of semi-structured data, using only task-specific instructions. uses a template-based approach to information extraction , where the extraction schema is represented as a series of JSON templates. The underlying LLM is instructed to select the appropriate template and populate it with extracted values for each cell in an input table, following a specified cell traversal order. As illustrated in Figure [ref:fig:method] (left), the prompt used by consists of four key components: an input table (optionally) supplemented with contextual text, an extraction schema, task-specific instructions, and an initial record for starting the process.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p004",
+          "text": "Despite explicit instructions, we found that models often fail to generate JSON records for all the cells in a single inference pass. Instead, models often deviate from the instructed cell traversal order, leading to partial extraction of the input table's cells. To mitigate this, we use an iterative error recovery strategy. As shown on the right side of Figure [ref:fig:method], we detect deviations from the instructed left-right, top-down order by comparing predicted cell values with those from a rule-based cell detector. Then, we truncate the LLM’s output to the point of deviation, and re-prompt the model with the truncated sequence, adding the value of the next target cell. This process is repeated until all records are generated.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p005",
+          "text": "Using identified cells as a scaffold, this strategy helps the model adhere to the instructed order, significantly improving performance despite potential propagated errors in cell identification.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p006",
+          "text": "In Section [ref:sec:ablation], we show that our approach is much more cost-efficient than cell-by-cell prompting while achieving similar performance. For more details on , including prompt formulation and cell detectors, please refer to Appendix [ref:sec:promp_appendix].",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p007",
+          "text": "We now present the details of our benchmark, , which is designed to assess the capabilities of LLMs to extract data from tables, adhering to a predefined schema. This benchmark contains tables from four domains: machine learning papers, chemistry literature, materials science journals, and webpages. Each domain features a unique textual format, namely, , XML, CSV, and HTML, requiring models to generalize across domains and formats. For ML tables, we add relevant paragraphs from the same documents to provide additional context, testing the models' capacity to jointly understand tabular and textual data. We manually annotate datasets for the first two domains and adapt pre-existing datasets into our unified format for the latter two. Statistics of the four datasets are summarized in Table [ref:tab:dataset_stat].",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p008",
+          "text": "arXiv Machine Learning Tables We create a manually annotated dataset focused on tables from arXiv ML papers, emphasizing numeric cells that are classified into four categories: Results, Hyper-parameters, Data Statistics, or Other. Extraction attributes are pre-defined for the first three categories; for instance, result records incorporate textual attributes such as evaluation metric (e.g., F 1 ) and dataset (e.g., SQuAD), as shown in Figure [ref:fig:task].",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Extraction attributes are pre-defined for the first three categories; for instance, result records incorporate textual attributes such as evaluation metric (e.g., F 1 ) and dataset (e.g., SQuAD), as shown in Figure [ref:fig:task]."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p009",
+          "text": "To avoid data contamination with top models like GPT-4 (0613), According to OpenAI https://platform.openai.com/docs/models/gpt-4-turbo-and-gpt-4 website , GPT-4 (0613) was trained on data until Sep. 2021. we collected papers published after the knowledge cutoff (between October and November 2022) from three subfields: Machine Learning, Computer Vision, and Natural Language Processing. Five tables were randomly selected from each paper, including appendices.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "To avoid data contamination with top models like GPT-4 (0613), According to OpenAI https://platform.openai.com/docs/models/gpt-4-turbo-and-gpt-4 website , GPT-4 (0613) was trained on data until Sep."
+            },
+            {
+              "value": "0613",
+              "context": "To avoid data contamination with top models like GPT-4 (0613), According to OpenAI https://platform.openai.com/docs/models/gpt-4-turbo-and-gpt-4 website , GPT-4 (0613) was trained on data until Sep."
+            },
+            {
+              "value": "4",
+              "context": "To avoid data contamination with top models like GPT-4 (0613), According to OpenAI https://platform.openai.com/docs/models/gpt-4-turbo-and-gpt-4 website , GPT-4 (0613) was trained on data until Sep."
+            },
+            {
+              "value": "4",
+              "context": "To avoid data contamination with top models like GPT-4 (0613), According to OpenAI https://platform.openai.com/docs/models/gpt-4-turbo-and-gpt-4 website , GPT-4 (0613) was trained on data until Sep."
+            },
+            {
+              "value": "4",
+              "context": "To avoid data contamination with top models like GPT-4 (0613), According to OpenAI https://platform.openai.com/docs/models/gpt-4-turbo-and-gpt-4 website , GPT-4 (0613) was trained on data until Sep."
+            },
+            {
+              "value": "0613",
+              "context": "To avoid data contamination with top models like GPT-4 (0613), According to OpenAI https://platform.openai.com/docs/models/gpt-4-turbo-and-gpt-4 website , GPT-4 (0613) was trained on data until Sep."
+            },
+            {
+              "value": "2021",
+              "context": "2021."
+            },
+            {
+              "value": "2022",
+              "context": "we collected papers published after the knowledge cutoff (between October and November 2022) from three subfields: Machine Learning, Computer Vision, and Natural Language Processing."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p010",
+          "text": "We employ computer scientists with ML backgrounds for annotation, and evaluate inter-annotator agreement (IAA) score by calculating F 1 (see Section [ref:sec:eval_metric] for details) on double-annotated tables, treating one set of annotations as gold labels and the other as predictions. This method yields an F 1 score of 96.6 when applying thresholded token-level F 1 for attribute matching. For additional information on ML tables, including predefined attributes and the annotation process, please refer to Appendix [ref:sec:mltab_appendix].",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We employ computer scientists with ML backgrounds for annotation, and evaluate inter-annotator agreement (IAA) score by calculating F 1 (see Section [ref:sec:eval_metric] for details) on double-annotated tables, treating one set of annotations as gold labels and the other as predictions."
+            },
+            {
+              "value": "1",
+              "context": "This method yields an F 1 score of 96.6 when applying thresholded token-level F 1 for attribute matching."
+            },
+            {
+              "value": "96.6",
+              "context": "This method yields an F 1 score of 96.6 when applying thresholded token-level F 1 for attribute matching."
+            },
+            {
+              "value": "1",
+              "context": "This method yields an F 1 score of 96.6 when applying thresholded token-level F 1 for attribute matching."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p011",
+          "text": "PubMed Chemistry Tables We also annotate a new dataset of PubMed tables describing the physical properties of chemical compounds. The automated extraction of physical properties from such tables could provide substantial real-world benefits, for example collecting much-needed data for training ML models that can support inverse molecular design and thus accelerating the drug design process . Here, we focus on cells concerning five important physical properties identified by chemists: , EC , GI , CC , and MIC. https://www.sciencedirect.com/topics/pharmacology-toxicology-and-pharmaceutical-science/ic50 Three common attributes are manually extracted from tables for all properties: unit, treatment (experimental compound), and target (measured biological entity, e.g., a gene expression). Similar to the ML tables, domain experts annotate JSON records for relevant cells, and Table-F 1 calculated on double-annotated tables is used as the IAA score. A Table-F 1 score of 91.0 underscores the reliability of the dataset.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "https://www.sciencedirect.com/topics/pharmacology-toxicology-and-pharmaceutical-science/ic50 Three common attributes are manually extracted from tables for all properties: unit, treatment (experimental compound), and target (measured biological entity, e.g., a gene expression)."
+            },
+            {
+              "value": "1",
+              "context": "Similar to the ML tables, domain experts annotate JSON records for relevant cells, and Table-F 1 calculated on double-annotated tables is used as the IAA score."
+            },
+            {
+              "value": "1",
+              "context": "A Table-F 1 score of 91.0 underscores the reliability of the dataset."
+            },
+            {
+              "value": "91.0",
+              "context": "A Table-F 1 score of 91.0 underscores the reliability of the dataset."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p012",
+          "text": "We experiment with , a dataset focusing on glass composition tables from Elsevier material science journals. The task is to extract tuples comprising (material, constituent, percentage, unit) from given tables. We adapt to fit our Schema-Driven IE framework by grounding the percentage element to numeric cells in the table and considering the other elements as attributes. The model is tasked to identify numeric cells representing constituent percentages and predict the associated three attributes.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p013",
+          "text": "We refer readers to for more details of . In the released corpus, tables are represented as matrices; we, therefore, transform them into CSV tables (using the pipe symbol \"|\" as the delimiter) prior to feeding them into LLMs.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p014",
+          "text": "SWDE Finally, we add SWDE (Structured Web Data Extraction) as a fourth dataset, aimed at extracting pre-defined attributes from HTML webpages. This dataset comprises roughly 124K pages gathered from eight distinct verticals, such as Auto, Book, and Movie. Each vertical includes ten unique websites and is associated with a set of 3 to 5 target attributes. For instance, the Movie vertical seeks to extract attributes such as title, director, and genre.",
+          "numbers": [
+            {
+              "value": "124",
+              "context": "This dataset comprises roughly 124K pages gathered from eight distinct verticals, such as Auto, Book, and Movie."
+            },
+            {
+              "value": "3",
+              "context": "Each vertical includes ten unique websites and is associated with a set of 3 to 5 target attributes."
+            },
+            {
+              "value": "5",
+              "context": "Each vertical includes ten unique websites and is associated with a set of 3 to 5 target attributes."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s002_t001",
+          "caption": "tab:dataset_stat",
+          "label": "tab:dataset_stat",
+          "raw_latex": "\\begin{table}[tb!]\n\\begin{center}\n\\scalebox{0.73}{\n\\begin{tabular}{lrrrr}\n\\toprule\n   & \\textbf{ML}  & \\textbf{Chemistry} & \\textbf{\\discomat{}} & \\textbf{\\textsc{SWDE}}  \\\\\n\n & {(ours)}  & {(ours)} & {(\\citeyear{gupta2022discomat})} & (\\citeyear{swde}) \\\\\n  \\midrule\n\n\\normalsize{Textual format} & \\normalsize{\\LaTeX} & \\normalsize{XML} & \\normalsize{CSV} & \\normalsize{HTML} \\\\\n\\normalsize{\\# cell types} & \\normalsize{4} & \\normalsize{6} & \\normalsize{2} & \\normalsize{8} \\\\\n\\normalsize{\\# attr. types} & \\normalsize{11} & \\normalsize{4} & \\normalsize{4} & \\normalsize{32} \\\\\n\n\\normalsize{\\# papers (web.)} & \\normalsize{25} & \\normalsize{16} & \\normalsize{656} & \\normalsize{80} \\\\ \n\\normalsize{\\# tables (pages)} & \\normalsize{122} & \\normalsize{26} & \\normalsize{1,031} & \\normalsize{1,600}  \\\\\n\\normalsize{\\# anno. records} & \\normalsize{3,792} & \\normalsize{1,498} & \\normalsize{9,036} & \\normalsize{1,600} \\\\\n\n\\normalsize{\\# records / table} & \\normalsize{31.1} & \\normalsize{57.6} & \\normalsize{8.8} & \\normalsize{1} \\\\\n\\bottomrule\n\\end{tabular}\n}\n\\end{center}\n\\caption{\\label{tab:dataset_stat} Dataset statistics of four datasets in our \\task{} benchmark. \n}\n\\end{table}",
+          "table_text": "caption: tab:dataset_stat\nML | Chemistry | SWDE\n(ours) | (ours) | ( gupta2022discomat ) | ( swde )\nTextual format | XML | CSV | HTML\n\\# cell types | 4 | 6 | 2 | 8\n\\# attr. types | 11 | 4 | 4 | 32\n\\# papers (web.) | 25 | 16 | 656 | 80\n\\# tables (pages) | 122 | 26 | 1,031 | 1,600\n\\# anno. records | 3,792 | 1,498 | 9,036 | 1,600\n\\# records / table | 31.1 | 57.6 | 8.8 | 1",
+          "rows": [
+            [
+              "ML",
+              "Chemistry",
+              "SWDE"
+            ],
+            [
+              "(ours)",
+              "(ours)",
+              "( gupta2022discomat )",
+              "( swde )"
+            ],
+            [
+              "Textual format",
+              "XML",
+              "CSV",
+              "HTML"
+            ],
+            [
+              "\\# cell types",
+              "4",
+              "6",
+              "2",
+              "8"
+            ],
+            [
+              "\\# attr. types",
+              "11",
+              "4",
+              "4",
+              "32"
+            ],
+            [
+              "\\# papers (web.)",
+              "25",
+              "16",
+              "656",
+              "80"
+            ],
+            [
+              "\\# tables (pages)",
+              "122",
+              "26",
+              "1,031",
+              "1,600"
+            ],
+            [
+              "\\# anno. records",
+              "3,792",
+              "1,498",
+              "9,036",
+              "1,600"
+            ],
+            [
+              "\\# records / table",
+              "31.1",
+              "57.6",
+              "8.8",
+              "1"
+            ]
+          ],
+          "numbers": [
+            "0.73",
+            "022",
+            "4",
+            "6",
+            "2",
+            "8",
+            "11",
+            "4",
+            "4",
+            "32",
+            "25",
+            "16",
+            "656",
+            "80",
+            "122",
+            "26",
+            "1,031",
+            "1,600",
+            "3,792",
+            "1,498",
+            "9,036",
+            "1,600",
+            "31.1",
+            "57.6",
+            "8.8",
+            "1"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "section",
+      "title": "Experiments",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "We evaluate the capability of various LLMs to perform Schema-Driven IE, in addition to full fine-tuning using our benchmark. For ML and chemistry tables, we use a subset of 10 and 7 randomly sampled papers separately for model development, which facilitates the training of supervised baselines. For the two pre-existing datasets, we follow the data splits used in the original experiments.",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "For ML and chemistry tables, we use a subset of 10 and 7 randomly sampled papers separately for model development, which facilitates the training of supervised baselines."
+            },
+            {
+              "value": "7",
+              "context": "For ML and chemistry tables, we use a subset of 10 and 7 randomly sampled papers separately for model development, which facilitates the training of supervised baselines."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Evaluation",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "To evaluate predicted JSON records, we report Table-F 1 , a reference-based metric gauging attribute prediction performance within a table. Table-F 1 represents the harmonic mean of precision and recall, with precision being the ratio of correctly predicted attributes to total predicted attributes.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "To evaluate predicted JSON records, we report Table-F 1 , a reference-based metric gauging attribute prediction performance within a table."
+            },
+            {
+              "value": "1",
+              "context": "Table-F 1 represents the harmonic mean of precision and recall, with precision being the ratio of correctly predicted attributes to total predicted attributes."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "At the attribute level, we report results using exact match (EM), in addition to a threshold-based token-level similarity. The threshold is tuned on dev data to maximize alignment between our estimated model performance and performance measured using human judgments (see Appendix [ref:sec:eval_metric_app] for more details).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p003",
+          "text": "We macro-average Table-F 1 , given the wide variance in table sizes.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We macro-average Table-F 1 , given the wide variance in table sizes."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p004",
+          "text": "For and SWDE, we use similar metrics specified in their original papers to support comparison with prior work. We report Tuple-F 1 ( gupta2022discomat ) for , where a predicted 4-element tuple is considered correct only if it exactly matches the gold tuple. For SWDE, we report Page-F 1 , which measures the number of pages where the attributes are accurately predicted. Notably, SWDE primarily focuses on identifying textual HTML nodes containing attribute values rather than exact text spans, so we use token-level F 1 to identify the most relevant HTML node for each extracted attribute.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We report Tuple-F 1 ( gupta2022discomat ) for , where a predicted 4-element tuple is considered correct only if it exactly matches the gold tuple."
+            },
+            {
+              "value": "022",
+              "context": "We report Tuple-F 1 ( gupta2022discomat ) for , where a predicted 4-element tuple is considered correct only if it exactly matches the gold tuple."
+            },
+            {
+              "value": "4",
+              "context": "We report Tuple-F 1 ( gupta2022discomat ) for , where a predicted 4-element tuple is considered correct only if it exactly matches the gold tuple."
+            },
+            {
+              "value": "1",
+              "context": "For SWDE, we report Page-F 1 , which measures the number of pages where the attributes are accurately predicted."
+            },
+            {
+              "value": "1",
+              "context": "Notably, SWDE primarily focuses on identifying textual HTML nodes containing attribute values rather than exact text spans, so we use token-level F 1 to identify the most relevant HTML node for each extracted attribute."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p005",
+          "text": "To further validate our conclusions, we also present the results of full human evaluation of model outputs in [ref:sec:performance_analysis].",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Baselines \\& Implementation Details",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "We evaluate the capability of multiple LLMs to perform Schema-Driven IE, including API-based GPT-4 and GPT-3.5 models and open-source models, such as Llama3-8B-Instruct , Llama2-Chat-13B , CodeLlama-instruct-13B , StarCoder-15.5B , LLaMA-7B , and Alpaca-7B .",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "We evaluate the capability of multiple LLMs to perform Schema-Driven IE, including API-based GPT-4 and GPT-3.5 models and open-source models, such as Llama3-8B-Instruct , Llama2-Chat-13B , CodeLlama-instruct-13B , StarCoder-15.5B , LLaMA-7B , and Alpaca-7B ."
+            },
+            {
+              "value": "3.5",
+              "context": "We evaluate the capability of multiple LLMs to perform Schema-Driven IE, including API-based GPT-4 and GPT-3.5 models and open-source models, such as Llama3-8B-Instruct , Llama2-Chat-13B , CodeLlama-instruct-13B , StarCoder-15.5B , LLaMA-7B , and Alpaca-7B ."
+            },
+            {
+              "value": "-8",
+              "context": "We evaluate the capability of multiple LLMs to perform Schema-Driven IE, including API-based GPT-4 and GPT-3.5 models and open-source models, such as Llama3-8B-Instruct , Llama2-Chat-13B , CodeLlama-instruct-13B , StarCoder-15.5B , LLaMA-7B , and Alpaca-7B ."
+            },
+            {
+              "value": "13",
+              "context": "We evaluate the capability of multiple LLMs to perform Schema-Driven IE, including API-based GPT-4 and GPT-3.5 models and open-source models, such as Llama3-8B-Instruct , Llama2-Chat-13B , CodeLlama-instruct-13B , StarCoder-15.5B , LLaMA-7B , and Alpaca-7B ."
+            },
+            {
+              "value": "13",
+              "context": "We evaluate the capability of multiple LLMs to perform Schema-Driven IE, including API-based GPT-4 and GPT-3.5 models and open-source models, such as Llama3-8B-Instruct , Llama2-Chat-13B , CodeLlama-instruct-13B , StarCoder-15.5B , LLaMA-7B , and Alpaca-7B ."
+            },
+            {
+              "value": "15.5",
+              "context": "We evaluate the capability of multiple LLMs to perform Schema-Driven IE, including API-based GPT-4 and GPT-3.5 models and open-source models, such as Llama3-8B-Instruct , Llama2-Chat-13B , CodeLlama-instruct-13B , StarCoder-15.5B , LLaMA-7B , and Alpaca-7B ."
+            },
+            {
+              "value": "7",
+              "context": "We evaluate the capability of multiple LLMs to perform Schema-Driven IE, including API-based GPT-4 and GPT-3.5 models and open-source models, such as Llama3-8B-Instruct , Llama2-Chat-13B , CodeLlama-instruct-13B , StarCoder-15.5B , LLaMA-7B , and Alpaca-7B ."
+            },
+            {
+              "value": "7",
+              "context": "We evaluate the capability of multiple LLMs to perform Schema-Driven IE, including API-based GPT-4 and GPT-3.5 models and open-source models, such as Llama3-8B-Instruct , Llama2-Chat-13B , CodeLlama-instruct-13B , StarCoder-15.5B , LLaMA-7B , and Alpaca-7B ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "We also frame Schema-Driven IE as a TableQA problem, applying multi-choice and extractive QA prompts for template selection and cell attribute prediction, respectively.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p003",
+          "text": "Furthermore, we also evaluate T5-11B and TaPas , a table-specialized LM. For implementation details of and other methods, see Appendix [ref:sec:implement_details]. We developed a rule-based method for chemistry tables based on the training set, which only achieved a Table-F 1 score of 51.3, significantly lower than our proposed InstrucTE. Due to the substantial effort required to create specialized rule-based systems for each domain and the performance gap, we decided not to pursue this approach further.",
+          "numbers": [
+            {
+              "value": "-11",
+              "context": "Furthermore, we also evaluate T5-11B and TaPas , a table-specialized LM."
+            },
+            {
+              "value": "1",
+              "context": "We developed a rule-based method for chemistry tables based on the training set, which only achieved a Table-F 1 score of 51.3, significantly lower than our proposed InstrucTE."
+            },
+            {
+              "value": "51.3",
+              "context": "We developed a rule-based method for chemistry tables based on the training set, which only achieved a Table-F 1 score of 51.3, significantly lower than our proposed InstrucTE."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p004",
+          "text": "For and SWDE, we compare with established baselines, which either design task-specific architectures, such as FreeDom and LANTERN , or use LMs pretrained on tables or web pages, like TaPas , TaBERT , and MarkupLM .",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Main Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "Figure [ref:fig:main_results] presents the main results from the comparison between and other methods on our benchmark. We observe that , in conjunction with API-based models, achieves strong performance across domains and input formats, without any domain-specific labels. With GPT-4, can outperform fine-tuned models on ML and chemistry tables. However, a substantial disparity remains compared to human performance, e.g., the Table-F 1 on double-annotated examples for ML tables stands at 96.6 when applying thresholded token-level F 1 for attribute matching, which is 22.4 F 1 points higher than GPT-4.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "With GPT-4, can outperform fine-tuned models on ML and chemistry tables."
+            },
+            {
+              "value": "1",
+              "context": "However, a substantial disparity remains compared to human performance, e.g., the Table-F 1 on double-annotated examples for ML tables stands at 96.6 when applying thresholded token-level F 1 for attribute matching, which is 22.4 F 1 points higher than GPT-4."
+            },
+            {
+              "value": "96.6",
+              "context": "However, a substantial disparity remains compared to human performance, e.g., the Table-F 1 on double-annotated examples for ML tables stands at 96.6 when applying thresholded token-level F 1 for attribute matching, which is 22.4 F 1 points higher than GPT-4."
+            },
+            {
+              "value": "1",
+              "context": "However, a substantial disparity remains compared to human performance, e.g., the Table-F 1 on double-annotated examples for ML tables stands at 96.6 when applying thresholded token-level F 1 for attribute matching, which is 22.4 F 1 points higher than GPT-4."
+            },
+            {
+              "value": "22.4",
+              "context": "However, a substantial disparity remains compared to human performance, e.g., the Table-F 1 on double-annotated examples for ML tables stands at 96.6 when applying thresholded token-level F 1 for attribute matching, which is 22.4 F 1 points higher than GPT-4."
+            },
+            {
+              "value": "1",
+              "context": "However, a substantial disparity remains compared to human performance, e.g., the Table-F 1 on double-annotated examples for ML tables stands at 96.6 when applying thresholded token-level F 1 for attribute matching, which is 22.4 F 1 points higher than GPT-4."
+            },
+            {
+              "value": "4",
+              "context": "However, a substantial disparity remains compared to human performance, e.g., the Table-F 1 on double-annotated examples for ML tables stands at 96.6 when applying thresholded token-level F 1 for attribute matching, which is 22.4 F 1 points higher than GPT-4."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "For and SWDE, GPT-4 performs on par or slightly trails behind the fully supervised state-of-the-art methods, signifying the potential of LLMs to act as flexible, powerful tools for extracting information from tables across diverse data formats and domains.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "For and SWDE, GPT-4 performs on par or slightly trails behind the fully supervised state-of-the-art methods, signifying the potential of LLMs to act as flexible, powerful tools for extracting information from tables across diverse data formats and domains."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p003",
+          "text": "Despite a noticeable gap compared to API-based LLMs, open-source models show promising results across several domains. For example, CodeLlama-instruct-13B achieves 60.0 Table-F 1 and 91.7 Page-F 1 on ML tables and SWDE, respectively. Llama3-8B achieves 74.5 Table-F 1 on chemistry tables.",
+          "numbers": [
+            {
+              "value": "13",
+              "context": "For example, CodeLlama-instruct-13B achieves 60.0 Table-F 1 and 91.7 Page-F 1 on ML tables and SWDE, respectively."
+            },
+            {
+              "value": "60.0",
+              "context": "For example, CodeLlama-instruct-13B achieves 60.0 Table-F 1 and 91.7 Page-F 1 on ML tables and SWDE, respectively."
+            },
+            {
+              "value": "1",
+              "context": "For example, CodeLlama-instruct-13B achieves 60.0 Table-F 1 and 91.7 Page-F 1 on ML tables and SWDE, respectively."
+            },
+            {
+              "value": "91.7",
+              "context": "For example, CodeLlama-instruct-13B achieves 60.0 Table-F 1 and 91.7 Page-F 1 on ML tables and SWDE, respectively."
+            },
+            {
+              "value": "1",
+              "context": "For example, CodeLlama-instruct-13B achieves 60.0 Table-F 1 and 91.7 Page-F 1 on ML tables and SWDE, respectively."
+            },
+            {
+              "value": "-8",
+              "context": "Llama3-8B achieves 74.5 Table-F 1 on chemistry tables."
+            },
+            {
+              "value": "74.5",
+              "context": "Llama3-8B achieves 74.5 Table-F 1 on chemistry tables."
+            },
+            {
+              "value": "1",
+              "context": "Llama3-8B achieves 74.5 Table-F 1 on chemistry tables."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Ablation Studies",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "We assess the impact of different components of InstrucTE , including task formulation and error recovery, using ML tables.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "In Table [ref:tab:test], we compare different LLMs, leading to two principal observations. First, code models show strong performance on Schema-Driven IE. This is evident from several key comparisons, such as the performance similarity between code-davinci-002 and GPT-4, the superior performance of code-davinci-002 compared to other GPT-3.5 models, and the fact that CodeLlama-instruct-13B significantly outperforms Llama2-chat-13B, approaching the performance of gpt-3.5-turbo. This superiority of code models might be attributed to their alignment with Schema-Driven IE, which involves converting table source code into JSON records. Second, non-code open-source models with similar sizes (for instance, those in the 6-7B range) tend to achieve comparable fine-tuning performance, though they might exhibit variations in prompting performance.",
+          "numbers": [
+            {
+              "value": "002",
+              "context": "This is evident from several key comparisons, such as the performance similarity between code-davinci-002 and GPT-4, the superior performance of code-davinci-002 compared to other GPT-3.5 models, and the fact that CodeLlama-instruct-13B significantly outperforms Llama2-chat-13B, approaching the performance of gpt-3.5-turbo."
+            },
+            {
+              "value": "4",
+              "context": "This is evident from several key comparisons, such as the performance similarity between code-davinci-002 and GPT-4, the superior performance of code-davinci-002 compared to other GPT-3.5 models, and the fact that CodeLlama-instruct-13B significantly outperforms Llama2-chat-13B, approaching the performance of gpt-3.5-turbo."
+            },
+            {
+              "value": "002",
+              "context": "This is evident from several key comparisons, such as the performance similarity between code-davinci-002 and GPT-4, the superior performance of code-davinci-002 compared to other GPT-3.5 models, and the fact that CodeLlama-instruct-13B significantly outperforms Llama2-chat-13B, approaching the performance of gpt-3.5-turbo."
+            },
+            {
+              "value": "3.5",
+              "context": "This is evident from several key comparisons, such as the performance similarity between code-davinci-002 and GPT-4, the superior performance of code-davinci-002 compared to other GPT-3.5 models, and the fact that CodeLlama-instruct-13B significantly outperforms Llama2-chat-13B, approaching the performance of gpt-3.5-turbo."
+            },
+            {
+              "value": "13",
+              "context": "This is evident from several key comparisons, such as the performance similarity between code-davinci-002 and GPT-4, the superior performance of code-davinci-002 compared to other GPT-3.5 models, and the fact that CodeLlama-instruct-13B significantly outperforms Llama2-chat-13B, approaching the performance of gpt-3.5-turbo."
+            },
+            {
+              "value": "13",
+              "context": "This is evident from several key comparisons, such as the performance similarity between code-davinci-002 and GPT-4, the superior performance of code-davinci-002 compared to other GPT-3.5 models, and the fact that CodeLlama-instruct-13B significantly outperforms Llama2-chat-13B, approaching the performance of gpt-3.5-turbo."
+            },
+            {
+              "value": "3.5",
+              "context": "This is evident from several key comparisons, such as the performance similarity between code-davinci-002 and GPT-4, the superior performance of code-davinci-002 compared to other GPT-3.5 models, and the fact that CodeLlama-instruct-13B significantly outperforms Llama2-chat-13B, approaching the performance of gpt-3.5-turbo."
+            },
+            {
+              "value": "6",
+              "context": "Second, non-code open-source models with similar sizes (for instance, those in the 6-7B range) tend to achieve comparable fine-tuning performance, though they might exhibit variations in prompting performance."
+            },
+            {
+              "value": "-7",
+              "context": "Second, non-code open-source models with similar sizes (for instance, those in the 6-7B range) tend to achieve comparable fine-tuning performance, though they might exhibit variations in prompting performance."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "Subsequently, we compare three task formulations: , TableQA, and Function Calling, which is a feature provided by the OpenAI API. https://platform.openai.com/docs/guides/function-calling In Function Calling, the schema is formatted as function definitions with attributes serving as arguments. The LM is then tasked with selecting the function and generating JSON objects for extracted arguments on a cell-by-cell basis. From the T5-11B fine-tuning experiments, we observe that attains better performance than TableQA, demonstrating the value of integrating task-specific instructions and extraction schema in the input. Function Calling with gpt-3.5-turbo shows limited effectiveness, and error analysis suggests that this shortfall primarily stems from the model's struggle in selecting the correct function. This finding is supported by a marked performance increase to 63.8 Table-F 1 when the gold function is pre-specified. As each function call yields only one JSON object, this method requires cell-by-cell prompting, which is cost-intensive with GPT-4. Due to API budget constraints, our experiments are limited to gpt-3.5-turbo.",
+          "numbers": [
+            {
+              "value": "-11",
+              "context": "From the T5-11B fine-tuning experiments, we observe that attains better performance than TableQA, demonstrating the value of integrating task-specific instructions and extraction schema in the input."
+            },
+            {
+              "value": "3.5",
+              "context": "Function Calling with gpt-3.5-turbo shows limited effectiveness, and error analysis suggests that this shortfall primarily stems from the model's struggle in selecting the correct function."
+            },
+            {
+              "value": "63.8",
+              "context": "This finding is supported by a marked performance increase to 63.8 Table-F 1 when the gold function is pre-specified."
+            },
+            {
+              "value": "1",
+              "context": "This finding is supported by a marked performance increase to 63.8 Table-F 1 when the gold function is pre-specified."
+            },
+            {
+              "value": "4",
+              "context": "As each function call yields only one JSON object, this method requires cell-by-cell prompting, which is cost-intensive with GPT-4."
+            },
+            {
+              "value": "3.5",
+              "context": "Due to API budget constraints, our experiments are limited to gpt-3.5-turbo."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p004",
+          "text": "Prompt Components \\& Error Recovery Figure [ref:fig:ablation] shows 's performance subject to the exclusion of varying prompt components. We use code-davinci-002 for these experiments considering API budget limitations and its resemblance to GPT-4 in terms of performance and context length. We observe that removing supplementary text degrades performance. Table headers contribute positively as expected, while captions surprisingly do not. Further analysis on table captions is provided in Appendix [ref:sec:error_analysis_of_caption], which suggests that unclear captions can sometimes mislead the model, resulting in inaccurate predictions. Notably, discarding the extraction schema, specifically JSON templates, causes a substantial performance decline, primarily due to attribute name mismatches in the evaluation. Lastly, we show that 's performance drops significantly without error recovery. Compared to cell-by-cell prompting, error recovery offers similar performance at a fraction of the API cost (\\ 100 v.s. \\ 670 on Azure). The pricing for code-davinci-002 on https://azure.microsoft.com/en-us/pricing/details/cognitive-services/openai-service/ Azure is \\ 0.1 per 1,000 tokens as of June 23rd, 2023.",
+          "numbers": [
+            {
+              "value": "002",
+              "context": "We use code-davinci-002 for these experiments considering API budget limitations and its resemblance to GPT-4 in terms of performance and context length."
+            },
+            {
+              "value": "4",
+              "context": "We use code-davinci-002 for these experiments considering API budget limitations and its resemblance to GPT-4 in terms of performance and context length."
+            },
+            {
+              "value": "100",
+              "context": "Compared to cell-by-cell prompting, error recovery offers similar performance at a fraction of the API cost (\\ 100 v.s."
+            },
+            {
+              "value": "670",
+              "context": "\\ 670 on Azure)."
+            },
+            {
+              "value": "002",
+              "context": "The pricing for code-davinci-002 on https://azure.microsoft.com/en-us/pricing/details/cognitive-services/openai-service/ Azure is \\ 0.1 per 1,000 tokens as of June 23rd, 2023."
+            },
+            {
+              "value": "0.1",
+              "context": "The pricing for code-davinci-002 on https://azure.microsoft.com/en-us/pricing/details/cognitive-services/openai-service/ Azure is \\ 0.1 per 1,000 tokens as of June 23rd, 2023."
+            },
+            {
+              "value": "1,000",
+              "context": "The pricing for code-davinci-002 on https://azure.microsoft.com/en-us/pricing/details/cognitive-services/openai-service/ Azure is \\ 0.1 per 1,000 tokens as of June 23rd, 2023."
+            },
+            {
+              "value": "23",
+              "context": "The pricing for code-davinci-002 on https://azure.microsoft.com/en-us/pricing/details/cognitive-services/openai-service/ Azure is \\ 0.1 per 1,000 tokens as of June 23rd, 2023."
+            },
+            {
+              "value": "2023",
+              "context": "The pricing for code-davinci-002 on https://azure.microsoft.com/en-us/pricing/details/cognitive-services/openai-service/ Azure is \\ 0.1 per 1,000 tokens as of June 23rd, 2023."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s007_t001",
+          "caption": "Test",
+          "label": "tab:test",
+          "raw_latex": "\\begin{table}[!t]\n\\centering\n\\resizebox{1.0\\linewidth}{!}{\n\\begin{tabular}{cclcc}\n\\toprule\n\\textbf{Exp. Setup} & \\textbf{Formulation} & \\textbf{Model} & \\textbf{Token-F\\textsubscript{1}} & \\textbf{EM} \\\\\n\\midrule\n\n\\multirow{6}{*}{\\makecell{Fine-tuning \\\\ (\\# Train=1169)}}\n& \\multirow{2}{*}{TableQA} & TaPas (large) & 27.7 & 21.6 \\\\ \n&          & T5 (11B) & 61.2 & 46.2 \\\\ \n  \\cmidrule(l){2-5}\n\n& \\multirow{4}{*}{\\textsc{Sche2JSON}}\n& GPT-J (6B) & 49.6 & 38.4 \\\\\n& & LLaMA (7B) & 51.3 & 38.0 \\\\\n& & Alpaca (7B) & 50.2 & 39.4 \\\\\n& & T5 (11B) & 64.1 & 50.2 \\\\ \n\n\\midrule\n\n\\multirow{13}{*}{\\makecell{No Fine-tuning}} & TableQA & Flan-T5 (11B) & 36.9 & 27.7 \\\\ \n \\cmidrule(l){2-5}\n\n \n& \\multirow{1}{*}{Func. Calling}\n& \\texttt{gpt-3.5-turbo (0613)} & 22.4 & 18.4 \\\\\n\n\\cmidrule(l){2-5}\n\n\n\n& \\multirow{10}{*}{\\textsc{Sche2JSON}}\n& GPT-J (6B) & 18.6 & 16.2 \\\\\n\n& & LLaMA (7B) & 13.5 & 11.5 \\\\\n& & Alpaca (7B) & 26.8 & 21.1 \\\\\n\n& & Llama2-chat (13B) & 31.5 & 23.0 \\\\\n& & Llama3-instruct (8B) & 41.0 & 32.4 \\\\\n& & StarCoder (15.5B) & 41.2 & 32.3 \\\\\n& & CodeLlama-instruct (13B) & 60.0 & 44.0 \\\\\n& & \\texttt{gpt-3.5-turbo (0613)} & 64.1 & 47.9 \\\\\n& & \\texttt{text-davinci-003} & 67.4 & 50.4 \\\\\n\n& & \\texttt{code-davinci-002} & 72.3 & 57.6 \\\\\n& & \\texttt{gpt-4 (0613)} & \\textbf{74.2} & \\textbf{58.1} \\\\\n\n\\bottomrule\n\\end{tabular}\n}\n\\caption{\n    \\textsc{Test} set performance on ML tables with different LLMs and task formulations. \n    \n   }\n\\label{tab:test}\n\\end{table}",
+          "table_text": "caption: Test\nExp. Setup | Formulation | Model | Token-F 1 | EM\n6 * Fine-tuning\n(\\# Train=1169) | TableQA | TaPas (large) | 27.7 | 21.6\nT5 (11B) | 61.2 | 46.2\n(l) 2-5 | 4 * Sche2JSON | GPT-J (6B) | 49.6 | 38.4\nLLaMA (7B) | 51.3 | 38.0\nAlpaca (7B) | 50.2 | 39.4\nT5 (11B) | 64.1 | 50.2\n13 * No Fine-tuning | TableQA | Flan-T5 (11B) | 36.9 | 27.7\n(l) 2-5 | Func. Calling | gpt-3.5-turbo (0613) | 22.4 | 18.4\n(l) 2-5 | 10 * Sche2JSON | GPT-J (6B) | 18.6 | 16.2\nLLaMA (7B) | 13.5 | 11.5",
+          "rows": [
+            [
+              "Exp. Setup",
+              "Formulation",
+              "Model",
+              "Token-F 1",
+              "EM"
+            ],
+            [
+              "6 * Fine-tuning"
+            ],
+            [
+              "(\\# Train=1169)",
+              "TableQA",
+              "TaPas (large)",
+              "27.7",
+              "21.6"
+            ],
+            [
+              "T5 (11B)",
+              "61.2",
+              "46.2"
+            ],
+            [
+              "(l) 2-5",
+              "4 * Sche2JSON",
+              "GPT-J (6B)",
+              "49.6",
+              "38.4"
+            ],
+            [
+              "LLaMA (7B)",
+              "51.3",
+              "38.0"
+            ],
+            [
+              "Alpaca (7B)",
+              "50.2",
+              "39.4"
+            ],
+            [
+              "T5 (11B)",
+              "64.1",
+              "50.2"
+            ],
+            [
+              "13 * No Fine-tuning",
+              "TableQA",
+              "Flan-T5 (11B)",
+              "36.9",
+              "27.7"
+            ],
+            [
+              "(l) 2-5",
+              "Func. Calling",
+              "gpt-3.5-turbo (0613)",
+              "22.4",
+              "18.4"
+            ],
+            [
+              "(l) 2-5",
+              "10 * Sche2JSON",
+              "GPT-J (6B)",
+              "18.6",
+              "16.2"
+            ],
+            [
+              "LLaMA (7B)",
+              "13.5",
+              "11.5"
+            ],
+            [
+              "Alpaca (7B)",
+              "26.8",
+              "21.1"
+            ],
+            [
+              "Llama2-chat (13B)",
+              "31.5",
+              "23.0"
+            ],
+            [
+              "Llama3-instruct (8B)",
+              "41.0",
+              "32.4"
+            ],
+            [
+              "StarCoder (15.5B)",
+              "41.2",
+              "32.3"
+            ],
+            [
+              "CodeLlama-instruct (13B)",
+              "60.0",
+              "44.0"
+            ],
+            [
+              "gpt-3.5-turbo (0613)",
+              "64.1",
+              "47.9"
+            ],
+            [
+              "text-davinci-003",
+              "67.4",
+              "50.4"
+            ],
+            [
+              "code-davinci-002",
+              "72.3",
+              "57.6"
+            ],
+            [
+              "gpt-4 (0613)",
+              "74.2",
+              "58.1"
+            ]
+          ],
+          "numbers": [
+            "1.0",
+            "1",
+            "6",
+            "1169",
+            "2",
+            "27.7",
+            "21.6",
+            "11",
+            "61.2",
+            "46.2",
+            "2",
+            "-5",
+            "4",
+            "6",
+            "49.6",
+            "38.4",
+            "7",
+            "51.3",
+            "38.0",
+            "7",
+            "50.2",
+            "39.4",
+            "11",
+            "64.1",
+            "50.2",
+            "13",
+            "11",
+            "36.9",
+            "27.7",
+            "2",
+            "-5",
+            "1",
+            "3.5",
+            "0613",
+            "22.4",
+            "18.4",
+            "2",
+            "-5",
+            "10",
+            "6",
+            "18.6",
+            "16.2",
+            "7",
+            "13.5",
+            "11.5",
+            "7",
+            "26.8",
+            "21.1",
+            "13",
+            "31.5",
+            "23.0",
+            "8",
+            "41.0",
+            "32.4",
+            "15.5",
+            "41.2",
+            "32.3",
+            "13",
+            "60.0",
+            "44.0",
+            "3.5",
+            "0613",
+            "64.1",
+            "47.9",
+            "003",
+            "67.4",
+            "50.4",
+            "002",
+            "72.3",
+            "57.6",
+            "4",
+            "0613",
+            "74.2",
+            "58.1"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Performance Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "To further verify our main conclusions from automatic evaluation and gain deeper insights into ’s performance, we conduct a human evaluation and discuss a set of key questions.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "What errors are made by ? To understand where struggles, we conduct error analysis on GPT-4 predictions for ML tables. We sample 10 tables from the test set and 10 records for each table, comparing each attribute with the gold value. In total, we find 154 errors out of 591 attributes. We group errors into one of eight categories, listed in Table [ref:tab:sota], with examples presented in Appendix [ref:sec:error_examples]. For instance, one type of false positive error is when the gold attribute value is present in the table caption, but the model is distracted by a table header. Table [ref:tab:sota] provides a detailed breakdown and includes the top three affected attributes within each error category. We find that the most common error occurs when the model fails to identify attributes present in the table (31.2\\%), particularly for experimental settings like 5-shot in Result records. Another major error is when attributes present in the accompanying text lead to either null predictions (14.9\\%) or incorrectly predicting a table header (19.5\\%). These errors highlight the challenges of Schema-Driven IE, where the model must understand nuances of table layouts and also effectively integrate information from surrounding text.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "To understand where struggles, we conduct error analysis on GPT-4 predictions for ML tables."
+            },
+            {
+              "value": "10",
+              "context": "We sample 10 tables from the test set and 10 records for each table, comparing each attribute with the gold value."
+            },
+            {
+              "value": "10",
+              "context": "We sample 10 tables from the test set and 10 records for each table, comparing each attribute with the gold value."
+            },
+            {
+              "value": "154",
+              "context": "In total, we find 154 errors out of 591 attributes."
+            },
+            {
+              "value": "591",
+              "context": "In total, we find 154 errors out of 591 attributes."
+            },
+            {
+              "value": "31.2",
+              "context": "We find that the most common error occurs when the model fails to identify attributes present in the table (31.2\\%), particularly for experimental settings like 5-shot in Result records."
+            },
+            {
+              "value": "5",
+              "context": "We find that the most common error occurs when the model fails to identify attributes present in the table (31.2\\%), particularly for experimental settings like 5-shot in Result records."
+            },
+            {
+              "value": "14.9",
+              "context": "Another major error is when attributes present in the accompanying text lead to either null predictions (14.9\\%) or incorrectly predicting a table header (19.5\\%)."
+            },
+            {
+              "value": "19.5",
+              "context": "Another major error is when attributes present in the accompanying text lead to either null predictions (14.9\\%) or incorrectly predicting a table header (19.5\\%)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p003",
+          "text": "How does the data format impact 's performance? The variation in model performance across datasets from different domains with unique formats raises questions about the influence of format differences. To address this, we conducted experiments converting ML tables from to HTML and chemistry tables from XML to CSV, utilizing both commercial (tableconvert https://tableconvert.com/api/ ) and open-source (TeX4ht https://tug.org/tex4ht/ ) tools, and selecting the one with the highest conversion accuracy. Despite tableconvert showing superior conversion quality, residual code from the original formats in the converted tables, e.g., commands in HTML tables, presents a novel \"code-switching\" challenge for . Performance evaluation with GPT-4 reveals a minimal drop for ML tables (from 74.2 to 74.1 in Table-F 1 ) and a more significant decrease for chemistry tables (from 83.4 to 78.1 in Table-F 1 ). Both conversion noise and the model's format-specific processing capabilities could contribute to these differences. The optimal performance on original formats underlines the necessity of developing models adept at handling diverse data formats directly, rather than relying on format conversion tools.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "Performance evaluation with GPT-4 reveals a minimal drop for ML tables (from 74.2 to 74.1 in Table-F 1 ) and a more significant decrease for chemistry tables (from 83.4 to 78.1 in Table-F 1 )."
+            },
+            {
+              "value": "74.2",
+              "context": "Performance evaluation with GPT-4 reveals a minimal drop for ML tables (from 74.2 to 74.1 in Table-F 1 ) and a more significant decrease for chemistry tables (from 83.4 to 78.1 in Table-F 1 )."
+            },
+            {
+              "value": "74.1",
+              "context": "Performance evaluation with GPT-4 reveals a minimal drop for ML tables (from 74.2 to 74.1 in Table-F 1 ) and a more significant decrease for chemistry tables (from 83.4 to 78.1 in Table-F 1 )."
+            },
+            {
+              "value": "1",
+              "context": "Performance evaluation with GPT-4 reveals a minimal drop for ML tables (from 74.2 to 74.1 in Table-F 1 ) and a more significant decrease for chemistry tables (from 83.4 to 78.1 in Table-F 1 )."
+            },
+            {
+              "value": "83.4",
+              "context": "Performance evaluation with GPT-4 reveals a minimal drop for ML tables (from 74.2 to 74.1 in Table-F 1 ) and a more significant decrease for chemistry tables (from 83.4 to 78.1 in Table-F 1 )."
+            },
+            {
+              "value": "78.1",
+              "context": "Performance evaluation with GPT-4 reveals a minimal drop for ML tables (from 74.2 to 74.1 in Table-F 1 ) and a more significant decrease for chemistry tables (from 83.4 to 78.1 in Table-F 1 )."
+            },
+            {
+              "value": "1",
+              "context": "Performance evaluation with GPT-4 reveals a minimal drop for ML tables (from 74.2 to 74.1 in Table-F 1 ) and a more significant decrease for chemistry tables (from 83.4 to 78.1 in Table-F 1 )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p004",
+          "text": "Human Evaluation Similar to our error analysis on ML tables, we manually inspect attribute predictions for 100 cell records for chemistry tables and DisCoMat, as well as 160 pages for SWDE, and report the prediction precision. Half of the sampled data are double-annotated, with the inter-annotator agreement score calculated as the F1 score between the two annotations. The statistics and results are provided in Table [ref:tab:human_eval] in the appendix. The results show that achieves high precision across different datasets, ranging from 73.9 to 96.4, aligning with the performance under automatic metrics. Additionally, the high inter-annotator agreement scores (all above 90) indicate that the human evaluation is reliable and consistent.",
+          "numbers": [
+            {
+              "value": "100",
+              "context": "Human Evaluation Similar to our error analysis on ML tables, we manually inspect attribute predictions for 100 cell records for chemistry tables and DisCoMat, as well as 160 pages for SWDE, and report the prediction precision."
+            },
+            {
+              "value": "160",
+              "context": "Human Evaluation Similar to our error analysis on ML tables, we manually inspect attribute predictions for 100 cell records for chemistry tables and DisCoMat, as well as 160 pages for SWDE, and report the prediction precision."
+            },
+            {
+              "value": "73.9",
+              "context": "The results show that achieves high precision across different datasets, ranging from 73.9 to 96.4, aligning with the performance under automatic metrics."
+            },
+            {
+              "value": "96.4",
+              "context": "The results show that achieves high precision across different datasets, ranging from 73.9 to 96.4, aligning with the performance under automatic metrics."
+            },
+            {
+              "value": "90",
+              "context": "Additionally, the high inter-annotator agreement scores (all above 90) indicate that the human evaluation is reliable and consistent."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s008_t001",
+          "caption": "Error analysis of",
+          "label": "tab:sota",
+          "raw_latex": "\\begin{table*}[!ht]\n\\centering\n\\resizebox{1\\textwidth}{!}{\n\\begin{tabular}{lclp{10cm}}\n\\toprule\n\\textbf{Category} & \\textbf{\\% (\\#)} & \\textbf{Fine-grained Error Types} & \\textbf{Top 3 Affected Attributes} \\\\\n\\midrule\n\n\n& 31.2 (48) & gold answer in table, not predicted & \"Result:experimental\\_settings\" (39.6\\%), \"Result:training\\_data\" (39.6\\%), \"Result:model\\_settings\" (20.8\\%) \\\\\nFalse Negative & 14.9 (23) & gold answer in main text, not predicted & \"Result:training\\_data\" (39.1\\%), \"Hyper-parameter:model\" (26.1\\%), \"Hyper-parameter:dataset\" (26.1\\%), \\\\\n & 6.5 (10) & gold answer predicted, wrong attribute & \"Result:experimental\\_settings\" (100\\%) \\\\\n\n\\midrule\n\n\n & 19.5 (30) & gold answer in main text, table header predicted & \"Result:training\\_data\" (33.3\\%), \"Result:task\" (33.3\\%), \"Result:model\" (33.3\\%), \\\\\n False Positive & 11.7 (18) & partial match, but misses important details & \"Result:test\\_data\" (100\\%) \\\\\n & 6.5 (10) & gold answer in table caption, table header predicted & \"Result:metric\" (100\\%) \\\\\n & 6.5 (10) & complete mismatch & \"Result:experimental\\_settings\" (100\\%) \\\\\n\n\\midrule\n\nPropagated Errors & 3.2 (5) & select wrong record template & \"Other:type\" (100\\%) \\\\\n\n\\bottomrule\n\\end{tabular}\n}\n\\caption{Error analysis of \\method{} (w/ GPT-4) for ML tables, inspecting 591 attribute predictions from 100 cell records sampled from 10 tables. For each fine-grained error type, we provide the error percentage, detailed error sources, and the top three affected attributes.}\n\\label{tab:sota}\n\\end{table*}",
+          "table_text": "caption: Error analysis of",
+          "rows": [],
+          "numbers": [
+            "1",
+            "10",
+            "3",
+            "31.2",
+            "48",
+            "39.6",
+            "39.6",
+            "20.8",
+            "14.9",
+            "23",
+            "39.1",
+            "26.1",
+            "26.1",
+            "6.5",
+            "10",
+            "100",
+            "19.5",
+            "30",
+            "33.3",
+            "33.3",
+            "33.3",
+            "11.7",
+            "18",
+            "100",
+            "6.5",
+            "10",
+            "100",
+            "6.5",
+            "10",
+            "100",
+            "3.2",
+            "5",
+            "100",
+            "4",
+            "591",
+            "100",
+            "10"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsection",
+      "title": "Knowledge Distillation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "sec:distill Considering the strong performance of API-based models on Schema-Driven IE, we now show that it is possible to use knowledge distillation to build a cost-efficient compact model, using ML tables as a demonstration. Specifically, this process first generates synthetic data by performing inference on unlabeled tables using code-davinci-002, followed by fine-tuning a smaller model (e.g., 7B parameters) using the synthetic data. We compile a collection of 979 arXiv ML papers, submitted between 2008 and 2019, yielding 3,434 tables (containing a total of 100K cells). In Table [ref:tab:distillation], we can see that LLaMA-7B and Alpaca-7B demonstrate similar performance as seen in the fine-tuning results (Table [ref:tab:test]). While fine-tuning LLaMA with LoRA presents noticeable computational efficiency, full-parameter fine-tuning of T5-11B matches the teacher model's performance.",
+          "numbers": [
+            {
+              "value": "002",
+              "context": "Specifically, this process first generates synthetic data by performing inference on unlabeled tables using code-davinci-002, followed by fine-tuning a smaller model (e.g., 7B parameters) using the synthetic data."
+            },
+            {
+              "value": "7",
+              "context": "Specifically, this process first generates synthetic data by performing inference on unlabeled tables using code-davinci-002, followed by fine-tuning a smaller model (e.g., 7B parameters) using the synthetic data."
+            },
+            {
+              "value": "979",
+              "context": "We compile a collection of 979 arXiv ML papers, submitted between 2008 and 2019, yielding 3,434 tables (containing a total of 100K cells)."
+            },
+            {
+              "value": "2008",
+              "context": "We compile a collection of 979 arXiv ML papers, submitted between 2008 and 2019, yielding 3,434 tables (containing a total of 100K cells)."
+            },
+            {
+              "value": "2019",
+              "context": "We compile a collection of 979 arXiv ML papers, submitted between 2008 and 2019, yielding 3,434 tables (containing a total of 100K cells)."
+            },
+            {
+              "value": "3,434",
+              "context": "We compile a collection of 979 arXiv ML papers, submitted between 2008 and 2019, yielding 3,434 tables (containing a total of 100K cells)."
+            },
+            {
+              "value": "100",
+              "context": "We compile a collection of 979 arXiv ML papers, submitted between 2008 and 2019, yielding 3,434 tables (containing a total of 100K cells)."
+            },
+            {
+              "value": "7",
+              "context": "In Table [ref:tab:distillation], we can see that LLaMA-7B and Alpaca-7B demonstrate similar performance as seen in the fine-tuning results (Table [ref:tab:test])."
+            },
+            {
+              "value": "7",
+              "context": "In Table [ref:tab:distillation], we can see that LLaMA-7B and Alpaca-7B demonstrate similar performance as seen in the fine-tuning results (Table [ref:tab:test])."
+            },
+            {
+              "value": "-11",
+              "context": "While fine-tuning LLaMA with LoRA presents noticeable computational efficiency, full-parameter fine-tuning of T5-11B matches the teacher model's performance."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "The improvement over the teacher model is not significant (p-value is 42.3\\%, berg-kirkpatrick-etal-2012-empirical ).",
+          "numbers": [
+            {
+              "value": "42.3",
+              "context": "The improvement over the teacher model is not significant (p-value is 42.3\\%, berg-kirkpatrick-etal-2012-empirical )."
+            },
+            {
+              "value": "2012",
+              "context": "The improvement over the teacher model is not significant (p-value is 42.3\\%, berg-kirkpatrick-etal-2012-empirical )."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s009_t001",
+          "caption": "Experimental results for knowledge distillation on the ML tables. Student models are trained on 3,434 tables labeled by the teacher model. GPU hours",
+          "label": "tab:distillation",
+          "raw_latex": "\\begin{table}[!t]\n\\centering\n\\resizebox{1.0\\linewidth}{!}{\n\\begin{tabular}{clcccccc}\n\\toprule\n\\multirow{2}{*}{} & \\multirow{2}{*}{\\textbf{Model (\\texttt{GPU hours})}} & \\multicolumn{3}{c}{\\textbf{Token-Level F\\textsubscript{1}}} & \\multicolumn{3}{c}{\\textbf{EM}} \\\\\n  \\cmidrule(l){3-5} \\cmidrule(l){6-8} \n& & \\textbf{P} & \\textbf{R} & \\textbf{F\\textsubscript{1}} & \\textbf{P} & \\textbf{R} & \\textbf{F\\textsubscript{1}} \\\\ \n\\midrule\n\n\\multirow{1}{*}{\\makecell{Teacher}}\n& \\texttt{code-davinci-002} & 74.1 & 71.8 & 72.3 & 59.4 & 56.9 & 57.6 \\\\\n\n\\midrule\n\n\\multirow{3}{*}{\\makecell{Student}}\n& LLaMA-7B (\\texttt{50h}) & 74.1 & 67.6 & 69.1 & 56.8 & 53.4 & 54.3 \\\\\n& Alpaca-7B (\\texttt{50h}) & 72.7 & 64.8 & 67.5 & 56.1 & 50.0 & 52.0 \\\\\n& T5-11B (\\texttt{380h}) & 75.8 & 71.4 & 73.2 & 60.3 & 56.7 & 58.1 \\\\ \n\n\\bottomrule\n\\end{tabular}\n}\n\\caption{\n    Experimental results for knowledge distillation on the ML tables. Student models are trained on 3,434 tables labeled by the teacher model. \\texttt{GPU hours} refers to the training time ($\\times$ number of GPUs) of student models for one epoch. \n}\n\\label{tab:distillation}\n\\end{table}",
+          "table_text": "caption: Experimental results for knowledge distillation on the ML tables. Student models are trained on 3,434 tables labeled by the teacher model. GPU hours\n2 * Model (GPU hours) | 3 c Token-Level F 1 | 3 c EM\n(l) 3-5 (l) 6-8 | P | R | F 1 | P | R | F 1\n1 * Teacher | code-davinci-002 | 74.1 | 71.8 | 72.3 | 59.4 | 56.9 | 57.6\n3 * Student | LLaMA-7B (50h) | 74.1 | 67.6 | 69.1 | 56.8 | 53.4 | 54.3\nAlpaca-7B (50h) | 72.7 | 64.8 | 67.5 | 56.1 | 50.0 | 52.0\nT5-11B (380h) | 75.8 | 71.4 | 73.2 | 60.3 | 56.7 | 58.1",
+          "rows": [
+            [
+              "2 * Model (GPU hours)",
+              "3 c Token-Level F 1",
+              "3 c EM"
+            ],
+            [
+              "(l) 3-5 (l) 6-8",
+              "P",
+              "R",
+              "F 1",
+              "P",
+              "R",
+              "F 1"
+            ],
+            [
+              "1 * Teacher",
+              "code-davinci-002",
+              "74.1",
+              "71.8",
+              "72.3",
+              "59.4",
+              "56.9",
+              "57.6"
+            ],
+            [
+              "3 * Student",
+              "LLaMA-7B (50h)",
+              "74.1",
+              "67.6",
+              "69.1",
+              "56.8",
+              "53.4",
+              "54.3"
+            ],
+            [
+              "Alpaca-7B (50h)",
+              "72.7",
+              "64.8",
+              "67.5",
+              "56.1",
+              "50.0",
+              "52.0"
+            ],
+            [
+              "T5-11B (380h)",
+              "75.8",
+              "71.4",
+              "73.2",
+              "60.3",
+              "56.7",
+              "58.1"
+            ]
+          ],
+          "numbers": [
+            "1.0",
+            "2",
+            "2",
+            "3",
+            "1",
+            "3",
+            "3",
+            "-5",
+            "6",
+            "-8",
+            "1",
+            "1",
+            "1",
+            "002",
+            "74.1",
+            "71.8",
+            "72.3",
+            "59.4",
+            "56.9",
+            "57.6",
+            "3",
+            "7",
+            "50",
+            "74.1",
+            "67.6",
+            "69.1",
+            "56.8",
+            "53.4",
+            "54.3",
+            "7",
+            "50",
+            "72.7",
+            "64.8",
+            "67.5",
+            "56.1",
+            "50.0",
+            "52.0",
+            "-11",
+            "380",
+            "75.8",
+            "71.4",
+            "73.2",
+            "60.3",
+            "56.7",
+            "58.1",
+            "3,434"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Leaderboards and Image Extraction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "To further validate InstrucTE 's practicality, we integrate it with multi-modal models, like GPT4-V, for extracting data from table images. In an initial study with ML tables, it yields a Table-F 1 of 70.2, approaching the 74.2 Table-F 1 achieved with the original text inputs. Additionally, we explore InstrucTE 's application to the task of Leaderboard Extraction, where it shows competitive performance against leading supervised systems. Due to space constraints, details on these explorations are provided in Appendix [ref:sec:pos_extern].",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "In an initial study with ML tables, it yields a Table-F 1 of 70.2, approaching the 74.2 Table-F 1 achieved with the original text inputs."
+            },
+            {
+              "value": "70.2",
+              "context": "In an initial study with ML tables, it yields a Table-F 1 of 70.2, approaching the 74.2 Table-F 1 achieved with the original text inputs."
+            },
+            {
+              "value": "74.2",
+              "context": "In an initial study with ML tables, it yields a Table-F 1 of 70.2, approaching the 74.2 Table-F 1 achieved with the original text inputs."
+            },
+            {
+              "value": "1",
+              "context": "In an initial study with ML tables, it yields a Table-F 1 of 70.2, approaching the 74.2 Table-F 1 achieved with the original text inputs."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "section",
+      "title": "Related Work",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "Table Understanding in NLP Research Recently there have been many research efforts involving tables, particularly, table-to-text generation . For example, ToTTo introduced the task of open-domain table-to-text generation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "In contrast, our work transforms tables into structured JSON records, where a data schema is the only supervision provided.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p003",
+          "text": "TaPas and TaBERT pre-train on linearized tables with a specialized cell index embedding. TABBIE employs dual transformers for separate row and column encoding.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p004",
+          "text": "Similarly, TabLLM uses general-purpose LLMs to process tables, but we focus on schema-driven IE rather than table classification or question answering.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p005",
+          "text": "Information extraction from semi-structured data has gained increasing interest .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p006",
+          "text": "OpenCeres and ZeroShotCeres highlight open-domain extraction from web data, while AxCell and TDMS-IE focus on leaderboard extraction from ML tables. DisCoMat showcases material composition extraction from scientific tables. Unlike most existing methods requiring supervised datasets for fine-tuning, our approach stands out by using LLMs to accurately extract data across various domains using an extraction schema.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "This paper explores the capabilities of LLMs for extracting structured data from heterogeneous tables. We introduce a new task, Schema-Driven Information Extraction, which converts tables into structured records guided by a human-authored data schema. To facilitate this task, we present a benchmark, comprised of tables from four diverse domains, and evaluate various LLMs through our proposed method . The experiments reveal that while API-based models excel across domains and formats, open-source models display significant potential in specific areas. Moreover, we conduct detailed ablation studies and analyses to investigate the factors for model success, and validate the feasibility of building compact models through distillation to reduce dependency on APIs.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "section",
+      "title": "Limitations",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "While showcases strong performance as an instruction-based prompting approach, it encounters specific challenges. Firstly, similar to other prompting methods, its performance could be sensitive to the phrasing of the prompt.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "Despite offering guidelines for crafting prompts in Appendix [ref:sec:promp_appendix], such as emphasizing clear attribute names, developing robust extraction schemas for new domains often relies on iterative experimentation. Future work could explore automatic prompt optimization to reduce the need for human trial-and-error. Additionally, the model's varying performance across different domains and formats is difficult to interpret, possibly due to biases in the pretraining corpus, a factor we cannot fully analyze due to the opaque nature of the pre-training process. InstrucTE also faces difficulties with dataset-specific nuances, as it operates on general task descriptions without detailed examples, making it challenging to navigate boundary cases effectively.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "Beyond the model's inherent limitations, the availability of specific API-based backbones like GPT-4 and code-davinci-002 may change, impacting reliance on these resources. To reduce this dependency, we include results from open-source models and investigate knowledge distillation as a viable alternative, showing promising results. Our benchmark aims to facilitate future research focused on enhancing smaller, openly accessible models, recognizing the importance of such developments for practical application and broader accessibility.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "Beyond the model's inherent limitations, the availability of specific API-based backbones like GPT-4 and code-davinci-002 may change, impacting reliance on these resources."
+            },
+            {
+              "value": "002",
+              "context": "Beyond the model's inherent limitations, the availability of specific API-based backbones like GPT-4 and code-davinci-002 may change, impacting reliance on these resources."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "section",
+      "title": "Ethical Considerations",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "Our use of OpenAI's API-based models to distill open-source table extractors complies with OpenAI's terms of service, as we do not ``use the output from the Services to develop models that compete with OpenAI'' . Regarding licenses of four datasets in our benchmark, the arXiv ML tables align with the licenses of their original papers. The PubMed Chemistry tables, sourced from the PMC Open Access Subset, conform to Creative Commons or equivalent licenses. For the other two datasets, we adapt pre-existing datasets released by the NLP research community, abiding by their respective original licenses.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "section",
+      "title": "Acknowledgments",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "We would like to thank Azure’s Accelerate Foundation Models Research Program and OpenAI’s Researcher Access Program for graciously providing access to API-based models, such as GPT-4. This research is supported in part by the NSF (IIS-2052498), ODNI and IARPA via the HIATUS program (2022-22072200004), and the Defense Advanced Research Projects Agency (DARPA) under Contract No. HR001119C0108. The views, opinions, and/or findings expressed are those of the author(s) and should not be interpreted as representing the official views or policies of the Department of Defense or the U.S. Government. This work is approved for Public Release, Distribution Unlimited.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "We would like to thank Azure’s Accelerate Foundation Models Research Program and OpenAI’s Researcher Access Program for graciously providing access to API-based models, such as GPT-4."
+            },
+            {
+              "value": "2052498",
+              "context": "This research is supported in part by the NSF (IIS-2052498), ODNI and IARPA via the HIATUS program (2022-22072200004), and the Defense Advanced Research Projects Agency (DARPA) under Contract No."
+            },
+            {
+              "value": "2022",
+              "context": "This research is supported in part by the NSF (IIS-2052498), ODNI and IARPA via the HIATUS program (2022-22072200004), and the Defense Advanced Research Projects Agency (DARPA) under Contract No."
+            },
+            {
+              "value": "-22072200004",
+              "context": "This research is supported in part by the NSF (IIS-2052498), ODNI and IARPA via the HIATUS program (2022-22072200004), and the Defense Advanced Research Projects Agency (DARPA) under Contract No."
+            },
+            {
+              "value": "01119",
+              "context": "HR001119C0108."
+            },
+            {
+              "value": "108",
+              "context": "HR001119C0108."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p002",
+          "text": "Prompt Formulation Our proposed prompt consists of four components: 1) ``Input Table (w/ supp. text)'' includes the table source code paired with supplementary text from the document; 2) ``Extraction Schema'' defines the JSON formats for extracted records, encompassing the record type, attribute names, and associated data types; 3) ``Task-specific Instructions'' outline the task execution process, addressing both the extraction process from individual cells and the traversal strategy across cells, such as ``left-right, top-down''; 4) ``Initial Record'' is used to jump-start the prompting process, including the partial record of the first cell.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Prompt Formulation Our proposed prompt consists of four components: 1) ``Input Table (w/ supp."
+            },
+            {
+              "value": "2",
+              "context": "text)'' includes the table source code paired with supplementary text from the document; 2) ``Extraction Schema'' defines the JSON formats for extracted records, encompassing the record type, attribute names, and associated data types; 3) ``Task-specific Instructions'' outline the task execution process, addressing both the extraction process from individual cells and the traversal strategy across cells, such as ``left-right, top-down''; 4) ``Initial Record'' is used to jump-start the prompting process, including the partial record of the first cell."
+            },
+            {
+              "value": "3",
+              "context": "text)'' includes the table source code paired with supplementary text from the document; 2) ``Extraction Schema'' defines the JSON formats for extracted records, encompassing the record type, attribute names, and associated data types; 3) ``Task-specific Instructions'' outline the task execution process, addressing both the extraction process from individual cells and the traversal strategy across cells, such as ``left-right, top-down''; 4) ``Initial Record'' is used to jump-start the prompting process, including the partial record of the first cell."
+            },
+            {
+              "value": "4",
+              "context": "text)'' includes the table source code paired with supplementary text from the document; 2) ``Extraction Schema'' defines the JSON formats for extracted records, encompassing the record type, attribute names, and associated data types; 3) ``Task-specific Instructions'' outline the task execution process, addressing both the extraction process from individual cells and the traversal strategy across cells, such as ``left-right, top-down''; 4) ``Initial Record'' is used to jump-start the prompting process, including the partial record of the first cell."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p003",
+          "text": "For ``Input Table (w/ supp. text)'', we employ the BM25 algorithm to retrieve the most relevant paragraphs for each table. For ``Extraction Schema'', we propose two guidelines for schema design: 1) Attribute names should be specific, which decreases the probability of the model generating incorrect attributes, or hallucinations. For instance, when extracting relevant attributes about a movie from a movie webpage, it's advisable to use specific terms such as ``movie name'' or ``director name'', rather than the generic ``name''; 2) Attributes should be strategically ordered, placing simpler attributes ahead of more complex ones as errors in preceding attributes can adversely affect the prediction of subsequent ones due to the autoaggressive nature of LMs. The exact prompts used in our experiments are shown in Table [ref:tab:full_prompt_ml_chem] and Table [ref:tab:full_prompt_mat_swde].",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "text)'', we employ the BM25 algorithm to retrieve the most relevant paragraphs for each table."
+            },
+            {
+              "value": "1",
+              "context": "For ``Extraction Schema'', we propose two guidelines for schema design: 1) Attribute names should be specific, which decreases the probability of the model generating incorrect attributes, or hallucinations."
+            },
+            {
+              "value": "2",
+              "context": "For instance, when extracting relevant attributes about a movie from a movie webpage, it's advisable to use specific terms such as ``movie name'' or ``director name'', rather than the generic ``name''; 2) Attributes should be strategically ordered, placing simpler attributes ahead of more complex ones as errors in preceding attributes can adversely affect the prediction of subsequent ones due to the autoaggressive nature of LMs."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p004",
+          "text": "Cell Detector We develop a rule-based method to identify numeric cells for both the ML and chemistry tables. Specifically, for the ML tables, we use the row separator `` '' and the column separator ``\\&'' to divide the table into cells. We then loop over each cell, checking for numeric values after stripping away any stylized text. In cases, where a cell contains multiple numeric values, such as `` 0 0 '', we consistently choose the first numeric value. For the chemistry tables, the parsing process is more straightforward, owing to the structured XML format of the table. Here, we iterate over each cell, verifying if it contains a numeric value once stylized text has been removed. The performance of our rule-based cell detector on two datasets is presented in Table [ref:tab:cell_detect]. In the case of , we use the cell detector provided by the original paper .",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "In cases, where a cell contains multiple numeric values, such as `` 0 0 '', we consistently choose the first numeric value."
+            },
+            {
+              "value": "0",
+              "context": "In cases, where a cell contains multiple numeric values, such as `` 0 0 '', we consistently choose the first numeric value."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s015_t001",
+          "caption": "tab:cell_detect",
+          "label": "tab:cell_detect",
+          "raw_latex": "\\begin{table}[h!]\n\\small\n\\begin{center}\n\n\\begin{tabular}{lcccc}\n\\toprule\n\\textbf{Dataset} & \\textbf{Split} & \\textbf{P} & \\textbf{R} & \\textbf{F\\textsubscript{1}} \\\\\n \n\\midrule\n\n\\multirow{2}{*}{ML Tables} & Dev & 100.0 & 97.0 & 98.0 \\\\\n & Test & 99.9 & 99.6 & 99.7 \\\\\n\n\\midrule\n\n\\multirow{2}{*}{Chem. Tables} & Dev & 100.0 & 100.0 & 100.0 \\\\\n & Test & 100.0 & 98.3 & 99.2 \\\\\n\n\\bottomrule\n\\end{tabular}\n\n\\end{center}\n\\caption{\\label{tab:cell_detect} Results of (numeric) cell detection on ML and chemistry tables.\n}\n\\end{table}",
+          "table_text": "caption: tab:cell_detect\nDataset | Split | P | R | F 1\nML Tables | Dev | 100.0 | 97.0 | 98.0\nTest | 99.9 | 99.6 | 99.7\nChem. Tables | Dev | 100.0 | 100.0 | 100.0\nTest | 100.0 | 98.3 | 99.2",
+          "rows": [
+            [
+              "Dataset",
+              "Split",
+              "P",
+              "R",
+              "F 1"
+            ],
+            [
+              "ML Tables",
+              "Dev",
+              "100.0",
+              "97.0",
+              "98.0"
+            ],
+            [
+              "Test",
+              "99.9",
+              "99.6",
+              "99.7"
+            ],
+            [
+              "Chem. Tables",
+              "Dev",
+              "100.0",
+              "100.0",
+              "100.0"
+            ],
+            [
+              "Test",
+              "100.0",
+              "98.3",
+              "99.2"
+            ]
+          ],
+          "numbers": [
+            "1",
+            "2",
+            "100.0",
+            "97.0",
+            "98.0",
+            "99.9",
+            "99.6",
+            "99.7",
+            "2",
+            "100.0",
+            "100.0",
+            "100.0",
+            "100.0",
+            "98.3",
+            "99.2"
+          ]
+        },
+        {
+          "table_id": "s015_t002",
+          "caption": "tab:full_prompt_ml_chem",
+          "label": "tab:full_prompt_ml_chem",
+          "raw_latex": "\\begin{table*}[th!]\n\\small\n\\centering\n\\scalebox{1}{\n\\begin{tabular}{lL{13cm}}\n\n\\toprule \n\n \\textbf{Dataset} & \\textbf{Full Prompt}  \\\\\n \n\\midrule\n\nML Tables & \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\\includegraphics[width=0.8\\textwidth]{figures/prompt_mltables.pdf}\n\n\\\\ \n\n\n\\midrule\n\nChem. Tables & \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\\includegraphics[width=0.8\\textwidth]{figures/prompt_chemtables.pdf}\n\n\\\\ \n\n \\bottomrule\n\\end{tabular}\n\n}\n\n\\caption{\\label{tab:full_prompt_ml_chem} \\method{} prompts used for ML and chemistry tables.\n}\n\\end{table*}",
+          "table_text": "caption: tab:full_prompt_ml_chem",
+          "rows": [],
+          "numbers": [
+            "1",
+            "13",
+            "0.8",
+            "0.8"
+          ]
+        },
+        {
+          "table_id": "s015_t003",
+          "caption": "tab:full_prompt_mat_swde",
+          "label": "tab:full_prompt_mat_swde",
+          "raw_latex": "\\begin{table*}[th!]\n\\small\n\\centering\n\\scalebox{1}{\n\\begin{tabular}{lL{13cm}}\n\n\\toprule \n\n \\textbf{Dataset} & \\textbf{Full Prompt}  \\\\\n \n\\midrule\n\n\\discomat{} & \n\n\n\n\n\n\n\n\n\n\n\n\n\\includegraphics[width=0.8\\textwidth]{figures/prompt_discomat.pdf}\n\n\\\\ \n\n\n\\midrule\n\nSWDE-auto & \n\n\n\n\n\n\n\n\n\n\\includegraphics[width=0.8\\textwidth]{figures/prompt_swde.pdf}\n\n\\\\ \n\n \\bottomrule\n\\end{tabular}\n\n}\n\n\\caption{\\label{tab:full_prompt_mat_swde} \\method{} prompts used for \\discomat{} and SWDE. For SWDE, we use the ``Auto'' vertical as an illustrative example, and the prompts for other verticals differ only in attribute names (refer to Table \\ref{tab:swde_stats} for the attributes of each vertical).\n}\n\\end{table*}",
+          "table_text": "caption: tab:full_prompt_mat_swde",
+          "rows": [],
+          "numbers": [
+            "1",
+            "13",
+            "0.8",
+            "0.8"
+          ]
+        },
+        {
+          "table_id": "s015_t004",
+          "caption": "SWDE statistics.",
+          "label": "tab:swde_stats",
+          "raw_latex": "\\begin{table}[ht]\n\\centering\n\\scalebox{0.6}{\n\\begin{tabular}{cccc}\n\\toprule \n\\textbf{Vertical} & \\textbf{\\# Sites} & \\textbf{\\# Pages} & \\textbf{Attributes} \\\\ \n\\midrule\nAuto & 10 & 17,923 & \\texttt{model, price, engine, fuel-economy} \\\\ \\hline\nBook & 10 & 20,000 & \\texttt{\\makecell{title, author, ISBN-13,\\\\ publisher, publish-date}} \\\\ \\hline\nCamera & 10 & 5,258 & \\texttt{model, price, manufacturer} \\\\ \\hline\nJob & 10 & 20,000 & \\texttt{title, company, location, date} \\\\ \\hline\nMovie & 10 & 20,000 & \\texttt{title, director, genre, rating} \\\\ \\hline\nNBA Player & 10 & 4,405 & \\texttt{name, team, height, weight} \\\\ \\hline\nRestaurant & 10 & 20,000 & \\texttt{name, address, phone, cuisine} \\\\ \\hline\nUniversity & 10 & 16,705 & \\texttt{name, phone, website, type} \\\\\n\\bottomrule\n\\end{tabular}\n}\n\\caption{SWDE statistics. } \n\\label{tab:swde_stats}\n\\end{table}",
+          "table_text": "caption: SWDE statistics.\nVertical | \\# Sites | \\# Pages | Attributes\nAuto | 10 | 17,923 | model, price, engine, fuel-economy\nBook | 10 | 20,000 | title, author, ISBN-13,\npublisher, publish-date\nCamera | 10 | 5,258 | model, price, manufacturer\nJob | 10 | 20,000 | title, company, location, date\nMovie | 10 | 20,000 | title, director, genre, rating\nNBA Player | 10 | 4,405 | name, team, height, weight\nRestaurant | 10 | 20,000 | name, address, phone, cuisine\nUniversity | 10 | 16,705 | name, phone, website, type",
+          "rows": [
+            [
+              "Vertical",
+              "\\# Sites",
+              "\\# Pages",
+              "Attributes"
+            ],
+            [
+              "Auto",
+              "10",
+              "17,923",
+              "model, price, engine, fuel-economy"
+            ],
+            [
+              "Book",
+              "10",
+              "20,000",
+              "title, author, ISBN-13,"
+            ],
+            [
+              "publisher, publish-date"
+            ],
+            [
+              "Camera",
+              "10",
+              "5,258",
+              "model, price, manufacturer"
+            ],
+            [
+              "Job",
+              "10",
+              "20,000",
+              "title, company, location, date"
+            ],
+            [
+              "Movie",
+              "10",
+              "20,000",
+              "title, director, genre, rating"
+            ],
+            [
+              "NBA Player",
+              "10",
+              "4,405",
+              "name, team, height, weight"
+            ],
+            [
+              "Restaurant",
+              "10",
+              "20,000",
+              "name, address, phone, cuisine"
+            ],
+            [
+              "University",
+              "10",
+              "16,705",
+              "name, phone, website, type"
+            ]
+          ],
+          "numbers": [
+            "0.6",
+            "10",
+            "17,923",
+            "10",
+            "20,000",
+            "13",
+            "10",
+            "5,258",
+            "10",
+            "20,000",
+            "10",
+            "20,000",
+            "10",
+            "4,405",
+            "10",
+            "20,000",
+            "10",
+            "16,705"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "section",
+      "title": "arXiv Machine Learning Tables",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "Extraction Attributes We design a set of extraction attributes for each of the three primary types of numeric cells in ML tables: ``Result'', ``Hyper-parameter'', and ``Data Statistics''. These attributes are outlined in detail below.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s016_p002",
+          "text": "[parsep=3pt,leftmargin=0.5cm] ``Result'' includes seven attributes: training data, test data, task, metric, model, model settings and experimental settings. The first five attributes are fixed, with answers being text spans in the paper. The last two attributes, model settings and experimental settings, are free-form attributes, with answers being JSON objects. For example, the experimental settings attribute may be \\ ``number of training examples'': ``0'' \\ for a zero-shot setting. This scheme is more detailed than previous approaches and can accommodate a broader range of ML paradigms and provide more granular information.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "[parsep=3pt,leftmargin=0.5cm] ``Result'' includes seven attributes: training data, test data, task, metric, model, model settings and experimental settings."
+            },
+            {
+              "value": "0.5",
+              "context": "[parsep=3pt,leftmargin=0.5cm] ``Result'' includes seven attributes: training data, test data, task, metric, model, model settings and experimental settings."
+            },
+            {
+              "value": "0",
+              "context": "For example, the experimental settings attribute may be \\ ``number of training examples'': ``0'' \\ for a zero-shot setting."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p003",
+          "text": "``Hyper-parameter'' includes optimization parameters like learning rate and batch size, as well as numeric descriptions of model architectures such as layer count. The three fixed attributes for this category are: model, parameter/architecture, and dataset.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s016_p004",
+          "text": "``Data Stat.'' covers four attributes: dataset, dataset attribute, sub-set/group, and dataset features. The sub-set/group specifies a dataset subset (e.g., ``train'' or ``test''), while dataset features, a free-form attribute, captures various dataset characteristics like the language or domain.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s016_p005",
+          "text": "Annotation Process We sample 10 papers from each of three pertinent arXiv fields: Machine Learning, Computer Vision, and Natural Language Processing. After removing papers without source code or any tables, a total of 25 papers are covered in our dataset. To optimize the annotation budget and the dataset diversity, we cap the number of annotated tables to five per paper. Recognizing the domain-specific expertise needed, we employ expert annotators with backgrounds in ML research, who are provided with tables in both and PDF formats and encouraged to thoroughly read the paper before annotation. The annotation process comprises two steps: 1) identifying the numeric cells and their record types, and 2) filling in the slots of pre-determined attributes, forming a JSON record with keys as attribute names and values as extracted content, in a text editor. Consequently, the dataset contains 122 tables, with 3,792 cells and 21K attributes annotated.",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "Annotation Process We sample 10 papers from each of three pertinent arXiv fields: Machine Learning, Computer Vision, and Natural Language Processing."
+            },
+            {
+              "value": "25",
+              "context": "After removing papers without source code or any tables, a total of 25 papers are covered in our dataset."
+            },
+            {
+              "value": "1",
+              "context": "The annotation process comprises two steps: 1) identifying the numeric cells and their record types, and 2) filling in the slots of pre-determined attributes, forming a JSON record with keys as attribute names and values as extracted content, in a text editor."
+            },
+            {
+              "value": "2",
+              "context": "The annotation process comprises two steps: 1) identifying the numeric cells and their record types, and 2) filling in the slots of pre-determined attributes, forming a JSON record with keys as attribute names and values as extracted content, in a text editor."
+            },
+            {
+              "value": "122",
+              "context": "Consequently, the dataset contains 122 tables, with 3,792 cells and 21K attributes annotated."
+            },
+            {
+              "value": "3,792",
+              "context": "Consequently, the dataset contains 122 tables, with 3,792 cells and 21K attributes annotated."
+            },
+            {
+              "value": "21",
+              "context": "Consequently, the dataset contains 122 tables, with 3,792 cells and 21K attributes annotated."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s016_t001",
+          "caption": "tab:human_eval",
+          "label": "tab:human_eval",
+          "raw_latex": "\\begin{table}[h!]\n\\small\n\\begin{center}\n\\scalebox{0.9}{\n\\begin{tabular}{lcccc}\n\\toprule\n\\textbf{Dataset} & \\textbf{\\# Records} & \\textbf{\\# Attr.} & \\textbf{Precision} & \\textbf{IAA} \\\\\n  \n\\midrule\n\nML Tables & 100 & 591 & 73.9 & 95.7 \\\\\nChem. Tables & 100 & 380 & 95.3 & 100\\\\\n\\textsc{DisCoMat} & 100 & 201 & 92.5 & 99.4 \\\\\nSWDE & 160 & 640 & 96.4 & 98.2 \\\\\n\n\\bottomrule\n\\end{tabular}\n}\n\\end{center}\n\\caption{\\label{tab:human_eval} Statistics and results of attribute-level human evaluation on four datasets. The inter-annotator agreement score (IAA) is calculated as the F1 score between the two annotations\n}\n\\end{table}",
+          "table_text": "caption: tab:human_eval\nDataset | \\# Records | \\# Attr. | Precision | IAA\nML Tables | 100 | 591 | 73.9 | 95.7\nChem. Tables | 100 | 380 | 95.3 | 100\nDisCoMat | 100 | 201 | 92.5 | 99.4\nSWDE | 160 | 640 | 96.4 | 98.2",
+          "rows": [
+            [
+              "Dataset",
+              "\\# Records",
+              "\\# Attr.",
+              "Precision",
+              "IAA"
+            ],
+            [
+              "ML Tables",
+              "100",
+              "591",
+              "73.9",
+              "95.7"
+            ],
+            [
+              "Chem. Tables",
+              "100",
+              "380",
+              "95.3",
+              "100"
+            ],
+            [
+              "DisCoMat",
+              "100",
+              "201",
+              "92.5",
+              "99.4"
+            ],
+            [
+              "SWDE",
+              "160",
+              "640",
+              "96.4",
+              "98.2"
+            ]
+          ],
+          "numbers": [
+            "0.9",
+            "100",
+            "591",
+            "73.9",
+            "95.7",
+            "100",
+            "380",
+            "95.3",
+            "100",
+            "100",
+            "201",
+            "92.5",
+            "99.4",
+            "160",
+            "640",
+            "96.4",
+            "98.2"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "section",
+      "title": "Evaluation Metrics",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "Comparing an LLM-predicted JSON object with a gold JSON object is a non-trivial task, as those generative LLMs may produce text spans that do not exactly exist in the input table. Consequently, we devote substantial effort to examining various metrics to determine the one best suited for our task using ML tables. Here, we consider three metrics: the standard token-level F 1 to capture the level of lexical overlap between the predicted and gold attributes, and two semantic similarity metrics, SBERT and BERTScore , to identify semantically similar expressions (e.g., \\# params vs. the number of parameters).",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Here, we consider three metrics: the standard token-level F 1 to capture the level of lexical overlap between the predicted and gold attributes, and two semantic similarity metrics, SBERT and BERTScore , to identify semantically similar expressions (e.g., \\# params vs."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p002",
+          "text": "Meta Evaluation To assess how accurate each metric is compared to human evaluation, we manually annotated predicted-gold attribute pairs as to whether or not each pair matches. We consider a given pair to ``match'' if they are semantically equivalent, meaning they can be used interchangeably. For attributes that encapsulated multiple sub-attributes, we consider a pair to match if at least half of the sub-attributes are matched (i.e., F 1 score 0.5), with the decision for each sub-attribute being based on the same as in the text-span attributes. For the set of pairs to annotate and use as a test set, we sample a total of 100 cell pairs (i.e., 677 attribute pairs) according to the following process: 1) we first uniformly sample a table from the development set (containing 10 papers); and 2) we then sample a random cell from the table, ensuring there were no duplicate cells. For each pair of predicted-gold attributes, each metric's decision (1 or 0) is made using a specific threshold. For example, if the token-level F 1 's score for paired attributes is 0.4 and the threshold is 0.5, then the decision would be 0, indicating no match. The decisions over the test set containing 677 attribute pairs are then compared to human evaluation. In this binary classification problem, F 1 is used to evaluate the performance of the metrics.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "For attributes that encapsulated multiple sub-attributes, we consider a pair to match if at least half of the sub-attributes are matched (i.e., F 1 score 0.5), with the decision for each sub-attribute being based on the same as in the text-span attributes."
+            },
+            {
+              "value": "0.5",
+              "context": "For attributes that encapsulated multiple sub-attributes, we consider a pair to match if at least half of the sub-attributes are matched (i.e., F 1 score 0.5), with the decision for each sub-attribute being based on the same as in the text-span attributes."
+            },
+            {
+              "value": "100",
+              "context": "For the set of pairs to annotate and use as a test set, we sample a total of 100 cell pairs (i.e., 677 attribute pairs) according to the following process: 1) we first uniformly sample a table from the development set (containing 10 papers); and 2) we then sample a random cell from the table, ensuring there were no duplicate cells."
+            },
+            {
+              "value": "677",
+              "context": "For the set of pairs to annotate and use as a test set, we sample a total of 100 cell pairs (i.e., 677 attribute pairs) according to the following process: 1) we first uniformly sample a table from the development set (containing 10 papers); and 2) we then sample a random cell from the table, ensuring there were no duplicate cells."
+            },
+            {
+              "value": "1",
+              "context": "For the set of pairs to annotate and use as a test set, we sample a total of 100 cell pairs (i.e., 677 attribute pairs) according to the following process: 1) we first uniformly sample a table from the development set (containing 10 papers); and 2) we then sample a random cell from the table, ensuring there were no duplicate cells."
+            },
+            {
+              "value": "10",
+              "context": "For the set of pairs to annotate and use as a test set, we sample a total of 100 cell pairs (i.e., 677 attribute pairs) according to the following process: 1) we first uniformly sample a table from the development set (containing 10 papers); and 2) we then sample a random cell from the table, ensuring there were no duplicate cells."
+            },
+            {
+              "value": "2",
+              "context": "For the set of pairs to annotate and use as a test set, we sample a total of 100 cell pairs (i.e., 677 attribute pairs) according to the following process: 1) we first uniformly sample a table from the development set (containing 10 papers); and 2) we then sample a random cell from the table, ensuring there were no duplicate cells."
+            },
+            {
+              "value": "1",
+              "context": "For each pair of predicted-gold attributes, each metric's decision (1 or 0) is made using a specific threshold."
+            },
+            {
+              "value": "0",
+              "context": "For each pair of predicted-gold attributes, each metric's decision (1 or 0) is made using a specific threshold."
+            },
+            {
+              "value": "1",
+              "context": "For example, if the token-level F 1 's score for paired attributes is 0.4 and the threshold is 0.5, then the decision would be 0, indicating no match."
+            },
+            {
+              "value": "0.4",
+              "context": "For example, if the token-level F 1 's score for paired attributes is 0.4 and the threshold is 0.5, then the decision would be 0, indicating no match."
+            },
+            {
+              "value": "0.5",
+              "context": "For example, if the token-level F 1 's score for paired attributes is 0.4 and the threshold is 0.5, then the decision would be 0, indicating no match."
+            },
+            {
+              "value": "0",
+              "context": "For example, if the token-level F 1 's score for paired attributes is 0.4 and the threshold is 0.5, then the decision would be 0, indicating no match."
+            },
+            {
+              "value": "677",
+              "context": "The decisions over the test set containing 677 attribute pairs are then compared to human evaluation."
+            },
+            {
+              "value": "1",
+              "context": "In this binary classification problem, F 1 is used to evaluate the performance of the metrics."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p003",
+          "text": "In Table [ref:tab:metrics], we present the performances of each metric with the optimal threshold for each. Surprisingly, we find that the token-level F 1 (with a threshold of 0.25) decision aligns nearly perfectly with human judgment, and performs the best among all metrics for our task. This might suggest that discerning subtle differences is more crucial than identifying different phrases with the same meaning for this task. Based on these empirical findings, we opt for the token-level F 1 for automatic evaluation at the attribute level. This choice is highly desirable not only because of its high accuracy but also due to its simplicity.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Surprisingly, we find that the token-level F 1 (with a threshold of 0.25) decision aligns nearly perfectly with human judgment, and performs the best among all metrics for our task."
+            },
+            {
+              "value": "0.25",
+              "context": "Surprisingly, we find that the token-level F 1 (with a threshold of 0.25) decision aligns nearly perfectly with human judgment, and performs the best among all metrics for our task."
+            },
+            {
+              "value": "1",
+              "context": "Based on these empirical findings, we opt for the token-level F 1 for automatic evaluation at the attribute level."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s017_t001",
+          "caption": "Results of comparing various metrics, including token-level F 1",
+          "label": "tab:metrics",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\scalebox{0.75}{\n\\begin{tabular}{lccc}\n\\toprule \n & \\textbf{token-level F\\textsubscript{1}} & \\textbf{SBERT} & \\textbf{BERTScore} \\\\ \n\\midrule\nMeta Eval. F\\textsubscript{1} & 97.0 & 95.6 & 96.7 \\\\\nThreshold & 0.25 & 0.55 & 0.85 \\\\\n\\bottomrule\n\\end{tabular}\n}\n\\caption{ \nResults of comparing various metrics, including token-level F\\textsubscript{1}, SBERT, and BERTScore, to human judgment on ML tables. \nNumbers are computed over 677 sampled attributes that are paired with gold references. The highest achieved F\\textsubscript{1} scores are displayed alongside the thresholds. A complete illustration of results, sorted by thresholds, can be found in Figure \\ref{fig:metrics} in Appendix.\n}\n\\label{tab:metrics}\n\\end{table}",
+          "table_text": "caption: Results of comparing various metrics, including token-level F 1\ntoken-level F 1 | SBERT | BERTScore\nMeta Eval. F 1 | 97.0 | 95.6 | 96.7\nThreshold | 0.25 | 0.55 | 0.85",
+          "rows": [
+            [
+              "token-level F 1",
+              "SBERT",
+              "BERTScore"
+            ],
+            [
+              "Meta Eval. F 1",
+              "97.0",
+              "95.6",
+              "96.7"
+            ],
+            [
+              "Threshold",
+              "0.25",
+              "0.55",
+              "0.85"
+            ]
+          ],
+          "numbers": [
+            "0.75",
+            "1",
+            "1",
+            "97.0",
+            "95.6",
+            "96.7",
+            "0.25",
+            "0.55",
+            "0.85",
+            "1",
+            "677",
+            "1"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "section",
+      "title": "Implementation Details",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "Considering the lengthy source code for tables, we employ different strategies to encode the input table and perform Schema-Driven IE, based on the context length of the chosen LLM. For LLMs with a larger context length, such as GPT-4, code-davinci-002, and CodeLlama, we input the full table and conduct the proposed error recovery process. For LLMs with a more limited context length, such as LLaMA and T5-11B, we query each target cell individually. The input table is condensed by rows, retaining the first two rows, typically containing headers, and the row with the query cell, with the token <select> pinpointing the position of the query cell. We use greedy decoding to maximize the reproducibility of our results.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "For LLMs with a larger context length, such as GPT-4, code-davinci-002, and CodeLlama, we input the full table and conduct the proposed error recovery process."
+            },
+            {
+              "value": "002",
+              "context": "For LLMs with a larger context length, such as GPT-4, code-davinci-002, and CodeLlama, we input the full table and conduct the proposed error recovery process."
+            },
+            {
+              "value": "-11",
+              "context": "For LLMs with a more limited context length, such as LLaMA and T5-11B, we query each target cell individually."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p002",
+          "text": "For the TableQA setting, we divide the problem into two steps: selecting the record type and predicting the relevant attributes. For T5 and Flan-T5, the first step is modeled as a multi-choice QA problem, where the model chooses the type of the query cell from a list of provided options. The second step is modeled as an extractive QA task, asking the model to pinpoint the answer spans for the attributes associated with the selected type. For TaPas, the initial step is treated as a classification problem, whereas the latter one is handled as a cell selection problem. The hyper-parameters used for fine-tuning T5 and TaPas are presented in Table [ref:tab:hyperparam_ft].",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s018_t001",
+          "caption": "Hyper-parameters used for fine-tuning T5 and TaPas.",
+          "label": "tab:hyperparam_ft",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\scalebox{0.75}{\n\\begin{tabular}{lcc}\n\\toprule \n & \\textbf{T5 (11B)} & \\textbf{TaPas}  \\\\ \n\\midrule\nlearning rate & 1e-4 & 5e-5  \\\\\nbatch size & 8 & 32  \\\\\n\\# epoches  & 5 & 10 \\\\\n\\bottomrule\n\\end{tabular}\n}\n\\caption{Hyper-parameters used for fine-tuning T5 and TaPas.\n}\n\\label{tab:hyperparam_ft}\n\\end{table}",
+          "table_text": "caption: Hyper-parameters used for fine-tuning T5 and TaPas.\nT5 (11B) | TaPas\nlearning rate | 1e-4 | 5e-5\nbatch size | 8 | 32\n\\# epoches | 5 | 10",
+          "rows": [
+            [
+              "T5 (11B)",
+              "TaPas"
+            ],
+            [
+              "learning rate",
+              "1e-4",
+              "5e-5"
+            ],
+            [
+              "batch size",
+              "8",
+              "32"
+            ],
+            [
+              "\\# epoches",
+              "5",
+              "10"
+            ]
+          ],
+          "numbers": [
+            "0.75",
+            "11",
+            "1",
+            "4",
+            "5",
+            "5",
+            "8",
+            "32",
+            "5",
+            "10"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "section",
+      "title": "Error Analysis of Caption",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s019_p001",
+          "text": "In Section [ref:sec:ablation], we observe an unexpected finding that table captions do not enhance performance, but rather seem to detract from it, which is counterintuitive. To delve deeper into this observation, we conduct an error analysis. This involves comparing the performances of our InstrucTE system with and without captions at the table level. This analysis uncovers a few outliers (3 out of 68) where including a caption leads to a 0 F 1 score, whereas the score is near perfect when the caption is excluded. For instance, as depicted in Figure [ref:fig:analysis_of_caption], the predictions all fall into the ``Other'' category when a caption is included, leading to a 0 F 1 score in these outlier instances. Conversely, removing the caption results in an F 1 score of 89.3. This high score is due to the fact that retrieved paragraphs provide ample contextual information (e.g., ``hate speech detection'') without the presence of a caption.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "This analysis uncovers a few outliers (3 out of 68) where including a caption leads to a 0 F 1 score, whereas the score is near perfect when the caption is excluded."
+            },
+            {
+              "value": "68",
+              "context": "This analysis uncovers a few outliers (3 out of 68) where including a caption leads to a 0 F 1 score, whereas the score is near perfect when the caption is excluded."
+            },
+            {
+              "value": "0",
+              "context": "This analysis uncovers a few outliers (3 out of 68) where including a caption leads to a 0 F 1 score, whereas the score is near perfect when the caption is excluded."
+            },
+            {
+              "value": "1",
+              "context": "This analysis uncovers a few outliers (3 out of 68) where including a caption leads to a 0 F 1 score, whereas the score is near perfect when the caption is excluded."
+            },
+            {
+              "value": "0",
+              "context": "For instance, as depicted in Figure [ref:fig:analysis_of_caption], the predictions all fall into the ``Other'' category when a caption is included, leading to a 0 F 1 score in these outlier instances."
+            },
+            {
+              "value": "1",
+              "context": "For instance, as depicted in Figure [ref:fig:analysis_of_caption], the predictions all fall into the ``Other'' category when a caption is included, leading to a 0 F 1 score in these outlier instances."
+            },
+            {
+              "value": "1",
+              "context": "Conversely, removing the caption results in an F 1 score of 89.3."
+            },
+            {
+              "value": "89.3",
+              "context": "Conversely, removing the caption results in an F 1 score of 89.3."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p002",
+          "text": "We hypothesize that the model's inclination to predict ``Other'' in the presence of a caption may be a consequence of the captions' lack of specificity with respect to the attributes relevant to the table cells (for example, ``hate speech detection''). This lack of explicit, relevant details could create confusion in associating the caption with the retrieved paragraphs, thereby misleading the model. To test our hypothesis, we manually adjust the captions to include more specific attributes, such as ``hate speech detection'' and ``T5-Base.'' As a result, we observe an improvement in the model's performance with the revised caption, with the total F 1 score even exceeding that achieved without a caption. This outcome partially supports our hypothesis and suggests that carefully crafted captions could indeed be beneficial, aligning with our initial expectations. However, this investigation also points to the fact that the model currently lacks robustness in handling these outlier scenarios.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "To test our hypothesis, we manually adjust the captions to include more specific attributes, such as ``hate speech detection'' and ``T5-Base.'' As a result, we observe an improvement in the model's performance with the revised caption, with the total F 1 score even exceeding that achieved without a caption."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p003",
+          "text": "This section presents examples of 's errors (w/ GPT-4) on ML tables, illustrating each of the eight fine-grained error types.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "This section presents examples of 's errors (w/ GPT-4) on ML tables, illustrating each of the eight fine-grained error types."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s020",
+      "level": "subsection",
+      "title": "False Negative: gold answer in table, not predicted",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s020_p001",
+          "text": "(Table 5 of arXiv paper 2210.00044v1) -70pt",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "(Table 5 of arXiv paper 2210.00044v1) -70pt"
+            },
+            {
+              "value": "2210.00044",
+              "context": "(Table 5 of arXiv paper 2210.00044v1) -70pt"
+            },
+            {
+              "value": "-70",
+              "context": "(Table 5 of arXiv paper 2210.00044v1) -70pt"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p002",
+          "text": "Records xleftmargin=1em lstlisting [] \"value\": \"83.48\", ..., \"model/method settings\": \"xx\": \"yy\" , ... \"value\": \"62.81\", ..., \"model/method settings\": \"xx\": \"yy\" , ... ... \"value\": \"94.32\", ..., \"model/method settings\": \"xx\": \"yy\" , ... ... lstlisting",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Records xleftmargin=1em lstlisting [] \"value\": \"83.48\", ..., \"model/method settings\": \"xx\": \"yy\" , ..."
+            },
+            {
+              "value": "83.48",
+              "context": "Records xleftmargin=1em lstlisting [] \"value\": \"83.48\", ..., \"model/method settings\": \"xx\": \"yy\" , ..."
+            },
+            {
+              "value": "62.81",
+              "context": "\"value\": \"62.81\", ..., \"model/method settings\": \"xx\": \"yy\" , ..."
+            },
+            {
+              "value": "94.32",
+              "context": "\"value\": \"94.32\", ..., \"model/method settings\": \"xx\": \"yy\" , ..."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p003",
+          "text": "lstlisting [] \"value\": \"83.48\", ..., \"model/method settings\": \"w/o Pretraining\": \"true\" , ... \"value\": \"62.81\", ..., \"model/method settings\": \"w/o Pretraining\": \"true\" , ... ... \"value\": \"94.32\", ..., \"model/method settings\": \"w Pretraining\": \"true\" , ... ... lstlisting",
+          "numbers": [
+            {
+              "value": "83.48",
+              "context": "lstlisting [] \"value\": \"83.48\", ..., \"model/method settings\": \"w/o Pretraining\": \"true\" , ..."
+            },
+            {
+              "value": "62.81",
+              "context": "\"value\": \"62.81\", ..., \"model/method settings\": \"w/o Pretraining\": \"true\" , ..."
+            },
+            {
+              "value": "94.32",
+              "context": "\"value\": \"94.32\", ..., \"model/method settings\": \"w Pretraining\": \"true\" , ..."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s021",
+      "level": "subsection",
+      "title": "False Negative: gold answer in main text, not predicted",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s021_p001",
+          "text": "(Table 4 of arXiv paper 2210.00193v1) -90pt",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "(Table 4 of arXiv paper 2210.00193v1) -90pt"
+            },
+            {
+              "value": "2210.00193",
+              "context": "(Table 4 of arXiv paper 2210.00193v1) -90pt"
+            },
+            {
+              "value": "-90",
+              "context": "(Table 4 of arXiv paper 2210.00193v1) -90pt"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s021_p002",
+          "text": "-1cm figures/error/fn2_text.pdf -160pt -3cm figures/error/fn2_table.pdf -70pt",
+          "numbers": [
+            {
+              "value": "-1",
+              "context": "-1cm figures/error/fn2_text.pdf -160pt -3cm figures/error/fn2_table.pdf -70pt"
+            },
+            {
+              "value": "-160",
+              "context": "-1cm figures/error/fn2_text.pdf -160pt -3cm figures/error/fn2_table.pdf -70pt"
+            },
+            {
+              "value": "-3",
+              "context": "-1cm figures/error/fn2_text.pdf -160pt -3cm figures/error/fn2_table.pdf -70pt"
+            },
+            {
+              "value": "-70",
+              "context": "-1cm figures/error/fn2_text.pdf -160pt -3cm figures/error/fn2_table.pdf -70pt"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s021_p003",
+          "text": "lstlisting [] \"value\": \"51.2\", ..., \"training data/set\": \"xx\", ... \"value\": \"50.9\", ..., \"training data/set\": \"xx\", ... ... \"value\": \"66.7\", ..., \"training data/set\": \"xx\", ... ... lstlisting",
+          "numbers": [
+            {
+              "value": "51.2",
+              "context": "lstlisting [] \"value\": \"51.2\", ..., \"training data/set\": \"xx\", ..."
+            },
+            {
+              "value": "50.9",
+              "context": "\"value\": \"50.9\", ..., \"training data/set\": \"xx\", ..."
+            },
+            {
+              "value": "66.7",
+              "context": "\"value\": \"66.7\", ..., \"training data/set\": \"xx\", ..."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s021_p004",
+          "text": "lstlisting [] \"value\": \"51.2\", ..., \"training data/set\": \"a mixture of monolingual and parallel data from 112 languages mined from the web\", ... \"value\": \"50.9\", ..., \"training data/set\": \"a mixture of monolingual and parallel data from 112 languages mined from the web\", ... ... \"value\": \"66.7\", ..., \"training data/set\": \"a mixture of monolingual and parallel data from 112 languages mined from the web\", ... ... lstlisting",
+          "numbers": [
+            {
+              "value": "51.2",
+              "context": "lstlisting [] \"value\": \"51.2\", ..., \"training data/set\": \"a mixture of monolingual and parallel data from 112 languages mined from the web\", ..."
+            },
+            {
+              "value": "112",
+              "context": "lstlisting [] \"value\": \"51.2\", ..., \"training data/set\": \"a mixture of monolingual and parallel data from 112 languages mined from the web\", ..."
+            },
+            {
+              "value": "50.9",
+              "context": "\"value\": \"50.9\", ..., \"training data/set\": \"a mixture of monolingual and parallel data from 112 languages mined from the web\", ..."
+            },
+            {
+              "value": "112",
+              "context": "\"value\": \"50.9\", ..., \"training data/set\": \"a mixture of monolingual and parallel data from 112 languages mined from the web\", ..."
+            },
+            {
+              "value": "66.7",
+              "context": "\"value\": \"66.7\", ..., \"training data/set\": \"a mixture of monolingual and parallel data from 112 languages mined from the web\", ..."
+            },
+            {
+              "value": "112",
+              "context": "\"value\": \"66.7\", ..., \"training data/set\": \"a mixture of monolingual and parallel data from 112 languages mined from the web\", ..."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s022",
+      "level": "subsection",
+      "title": "False Negative: gold answer predicted, wrong attribute",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s022_p001",
+          "text": "(Table 5 of arXiv paper 2210.00044v1) -70pt",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "(Table 5 of arXiv paper 2210.00044v1) -70pt"
+            },
+            {
+              "value": "2210.00044",
+              "context": "(Table 5 of arXiv paper 2210.00044v1) -70pt"
+            },
+            {
+              "value": "-70",
+              "context": "(Table 5 of arXiv paper 2210.00044v1) -70pt"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p002",
+          "text": "lstlisting [] \"value\": \"83.48\", ..., \"model\": \"EWC\", \"experimental settings\": \"xx\": \"yy\" , ... \"value\": \"62.81\", ..., \"model\": \"EWC\", \"experimental settings\": \"xx\": \"yy\" , ... ... \"value\": \"94.32\", ..., \"model\": \"EWC\", \"experimental settings\": \"xx\": \"yy\" , ... ... lstlisting",
+          "numbers": [
+            {
+              "value": "83.48",
+              "context": "lstlisting [] \"value\": \"83.48\", ..., \"model\": \"EWC\", \"experimental settings\": \"xx\": \"yy\" , ..."
+            },
+            {
+              "value": "62.81",
+              "context": "\"value\": \"62.81\", ..., \"model\": \"EWC\", \"experimental settings\": \"xx\": \"yy\" , ..."
+            },
+            {
+              "value": "94.32",
+              "context": "\"value\": \"94.32\", ..., \"model\": \"EWC\", \"experimental settings\": \"xx\": \"yy\" , ..."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p003",
+          "text": "lstlisting [] \"value\": \"83.48\", ..., \"experimental settings\": \"Method\": \"EWC\" , ... \"value\": \"62.81\", ..., \"experimental settings\": \"Method\": \"EWC\" , ... ... \"value\": \"94.32\", ..., \"experimental settings\": \"Method\": \"EWC\" , ... ... lstlisting",
+          "numbers": [
+            {
+              "value": "83.48",
+              "context": "lstlisting [] \"value\": \"83.48\", ..., \"experimental settings\": \"Method\": \"EWC\" , ..."
+            },
+            {
+              "value": "62.81",
+              "context": "\"value\": \"62.81\", ..., \"experimental settings\": \"Method\": \"EWC\" , ..."
+            },
+            {
+              "value": "94.32",
+              "context": "\"value\": \"94.32\", ..., \"experimental settings\": \"Method\": \"EWC\" , ..."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s023",
+      "level": "subsection",
+      "title": "False Positive: gold answer in main text, table header predicted",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s023_p001",
+          "text": "(Table 5 of arXiv paper 2210.00044v1) -90pt",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "(Table 5 of arXiv paper 2210.00044v1) -90pt"
+            },
+            {
+              "value": "2210.00044",
+              "context": "(Table 5 of arXiv paper 2210.00044v1) -90pt"
+            },
+            {
+              "value": "-90",
+              "context": "(Table 5 of arXiv paper 2210.00044v1) -90pt"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s023_p002",
+          "text": "-1cm figures/error/fp1_text.pdf -180pt -2cm figures/error/fn1.pdf -70pt",
+          "numbers": [
+            {
+              "value": "-1",
+              "context": "-1cm figures/error/fp1_text.pdf -180pt -2cm figures/error/fn1.pdf -70pt"
+            },
+            {
+              "value": "-180",
+              "context": "-1cm figures/error/fp1_text.pdf -180pt -2cm figures/error/fn1.pdf -70pt"
+            },
+            {
+              "value": "-2",
+              "context": "-1cm figures/error/fp1_text.pdf -180pt -2cm figures/error/fn1.pdf -70pt"
+            },
+            {
+              "value": "-70",
+              "context": "-1cm figures/error/fp1_text.pdf -180pt -2cm figures/error/fn1.pdf -70pt"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s023_p003",
+          "text": "lstlisting [] \"value\": \"83.48\", ..., \"training data/set\": \"What room\", ... \"value\": \"62.81\", ..., \"training data/set\": \"What sport\", ... ... \"value\": \"94.32\", ..., \"training data/set\": \"What room\", ... ... lstlisting",
+          "numbers": [
+            {
+              "value": "83.48",
+              "context": "lstlisting [] \"value\": \"83.48\", ..., \"training data/set\": \"What room\", ..."
+            },
+            {
+              "value": "62.81",
+              "context": "\"value\": \"62.81\", ..., \"training data/set\": \"What sport\", ..."
+            },
+            {
+              "value": "94.32",
+              "context": "\"value\": \"94.32\", ..., \"training data/set\": \"What room\", ..."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s023_p004",
+          "text": "lstlisting [] \"value\": \"83.48\", ..., \"training data/set\": \"VQA-v2\", ... \"value\": \"62.81\", ..., \"training data/set\": \"VQA-v2\", ... ... \"value\": \"94.32\", ..., \"training data/set\": \"VQA-v2\", ... ... lstlisting",
+          "numbers": [
+            {
+              "value": "83.48",
+              "context": "lstlisting [] \"value\": \"83.48\", ..., \"training data/set\": \"VQA-v2\", ..."
+            },
+            {
+              "value": "62.81",
+              "context": "\"value\": \"62.81\", ..., \"training data/set\": \"VQA-v2\", ..."
+            },
+            {
+              "value": "94.32",
+              "context": "\"value\": \"94.32\", ..., \"training data/set\": \"VQA-v2\", ..."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s024",
+      "level": "subsection",
+      "title": "False Positive: partial match, but misses important details",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s024_p001",
+          "text": "(Table 4 of arXiv paper 2210.00193v1) -30pt",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "(Table 4 of arXiv paper 2210.00193v1) -30pt"
+            },
+            {
+              "value": "2210.00193",
+              "context": "(Table 4 of arXiv paper 2210.00193v1) -30pt"
+            },
+            {
+              "value": "-30",
+              "context": "(Table 4 of arXiv paper 2210.00193v1) -30pt"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s024_p002",
+          "text": "-0.5cm figures/error/fn2_table.pdf -50pt",
+          "numbers": [
+            {
+              "value": "-0.5",
+              "context": "-0.5cm figures/error/fn2_table.pdf -50pt"
+            },
+            {
+              "value": "-50",
+              "context": "-0.5cm figures/error/fn2_table.pdf -50pt"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s024_p003",
+          "text": "lstlisting [] \"value\": \"51.2\", ..., \"test data/set\": \"FRMT test\", ... \"value\": \"50.9\", ..., \"test data/set\": \"FRMT test\", ... ... \"value\": \"66.7\", ..., \"test data/set\": \"FRMT test\", ... ... lstlisting",
+          "numbers": [
+            {
+              "value": "51.2",
+              "context": "lstlisting [] \"value\": \"51.2\", ..., \"test data/set\": \"FRMT test\", ..."
+            },
+            {
+              "value": "50.9",
+              "context": "\"value\": \"50.9\", ..., \"test data/set\": \"FRMT test\", ..."
+            },
+            {
+              "value": "66.7",
+              "context": "\"value\": \"66.7\", ..., \"test data/set\": \"FRMT test\", ..."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s024_p004",
+          "text": "lstlisting [] \"value\": \"51.2\", ..., \"test data/set\": \"FRMT pt\", ... \"value\": \"50.9\", ..., \"test data/set\": \"FRMT zh\", ... ... \"value\": \"66.7\", ..., \"test data/set\": \"FRMT pt\", ... ... lstlisting",
+          "numbers": [
+            {
+              "value": "51.2",
+              "context": "lstlisting [] \"value\": \"51.2\", ..., \"test data/set\": \"FRMT pt\", ..."
+            },
+            {
+              "value": "50.9",
+              "context": "\"value\": \"50.9\", ..., \"test data/set\": \"FRMT zh\", ..."
+            },
+            {
+              "value": "66.7",
+              "context": "\"value\": \"66.7\", ..., \"test data/set\": \"FRMT pt\", ..."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s025",
+      "level": "subsection",
+      "title": "False Positive: gold answer in table caption, table header predicted",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s025_p001",
+          "text": "(Table 3 of arXiv paper 2210.00740v1) -35pt",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "(Table 3 of arXiv paper 2210.00740v1) -35pt"
+            },
+            {
+              "value": "2210.00740",
+              "context": "(Table 3 of arXiv paper 2210.00740v1) -35pt"
+            },
+            {
+              "value": "-35",
+              "context": "(Table 3 of arXiv paper 2210.00740v1) -35pt"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s025_p002",
+          "text": "lstlisting [] \"value\": \"97.2\", ..., \"metric\": \"Hea\", ... \"value\": \"86.7\", ..., \"metric\": \"Wri\", ... ... \"value\": \"82.3\", ..., \"metric: \"Ank\", ... ... lstlisting",
+          "numbers": [
+            {
+              "value": "97.2",
+              "context": "lstlisting [] \"value\": \"97.2\", ..., \"metric\": \"Hea\", ..."
+            },
+            {
+              "value": "86.7",
+              "context": "\"value\": \"86.7\", ..., \"metric\": \"Wri\", ..."
+            },
+            {
+              "value": "82.3",
+              "context": "\"value\": \"82.3\", ..., \"metric: \"Ank\", ..."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s025_p003",
+          "text": "lstlisting [] \"value\": \"97.2\", ..., \"metric\": \"AP\", ... \"value\": \"86.7\", ..., \"metric\": \"AP\", ... ... \"value\": \"82.3\", ..., \"metric\": \"AP\", ... ... lstlisting",
+          "numbers": [
+            {
+              "value": "97.2",
+              "context": "lstlisting [] \"value\": \"97.2\", ..., \"metric\": \"AP\", ..."
+            },
+            {
+              "value": "86.7",
+              "context": "\"value\": \"86.7\", ..., \"metric\": \"AP\", ..."
+            },
+            {
+              "value": "82.3",
+              "context": "\"value\": \"82.3\", ..., \"metric\": \"AP\", ..."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s026",
+      "level": "subsection",
+      "title": "False Positive: complete mismatch",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s026_p001",
+          "text": "(Table 3 of arXiv paper 2210.00740v1) -35pt",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "(Table 3 of arXiv paper 2210.00740v1) -35pt"
+            },
+            {
+              "value": "2210.00740",
+              "context": "(Table 3 of arXiv paper 2210.00740v1) -35pt"
+            },
+            {
+              "value": "-35",
+              "context": "(Table 3 of arXiv paper 2210.00740v1) -35pt"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s026_p002",
+          "text": "lstlisting [] \"value\": \"97.2\", ..., \"experimental settings\": \"Venue\": \"CVPR 2020\" , ... \"value\": \"86.7\", ..., \"experimental settings\": \"Venue\": \"CVPR 2020\" , ... ... \"value\": \"82.3\", ..., \"experimental settings\": \"Venue\": \"ICCV 2021\" , ... ... lstlisting",
+          "numbers": [
+            {
+              "value": "97.2",
+              "context": "lstlisting [] \"value\": \"97.2\", ..., \"experimental settings\": \"Venue\": \"CVPR 2020\" , ..."
+            },
+            {
+              "value": "2020",
+              "context": "lstlisting [] \"value\": \"97.2\", ..., \"experimental settings\": \"Venue\": \"CVPR 2020\" , ..."
+            },
+            {
+              "value": "86.7",
+              "context": "\"value\": \"86.7\", ..., \"experimental settings\": \"Venue\": \"CVPR 2020\" , ..."
+            },
+            {
+              "value": "2020",
+              "context": "\"value\": \"86.7\", ..., \"experimental settings\": \"Venue\": \"CVPR 2020\" , ..."
+            },
+            {
+              "value": "82.3",
+              "context": "\"value\": \"82.3\", ..., \"experimental settings\": \"Venue\": \"ICCV 2021\" , ..."
+            },
+            {
+              "value": "2021",
+              "context": "\"value\": \"82.3\", ..., \"experimental settings\": \"Venue\": \"ICCV 2021\" , ..."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s026_p003",
+          "text": "lstlisting [] \"value\": \"97.2\", ..., \"experimental settings\": \"xx\": \"yy\" , ... \"value\": \"86.7\", ..., \"experimental settings\": \"xx\": \"yy\" , ... ... \"value\": \"82.3\", ..., \"experimental settings\": \"xx\": \"yy\" , ... ... lstlisting",
+          "numbers": [
+            {
+              "value": "97.2",
+              "context": "lstlisting [] \"value\": \"97.2\", ..., \"experimental settings\": \"xx\": \"yy\" , ..."
+            },
+            {
+              "value": "86.7",
+              "context": "\"value\": \"86.7\", ..., \"experimental settings\": \"xx\": \"yy\" , ..."
+            },
+            {
+              "value": "82.3",
+              "context": "\"value\": \"82.3\", ..., \"experimental settings\": \"xx\": \"yy\" , ..."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s027",
+      "level": "subsection",
+      "title": "Propagated Errors: select a wrong record template",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s027_p001",
+          "text": "(Table 7 of arXiv paper 2210.00627v1) -20pt",
+          "numbers": [
+            {
+              "value": "7",
+              "context": "(Table 7 of arXiv paper 2210.00627v1) -20pt"
+            },
+            {
+              "value": "2210.00627",
+              "context": "(Table 7 of arXiv paper 2210.00627v1) -20pt"
+            },
+            {
+              "value": "-20",
+              "context": "(Table 7 of arXiv paper 2210.00627v1) -20pt"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s027_p002",
+          "text": "lstlisting [] \"value\": \"3\", \"type\": \"Hyper-parameter\", ... \"value\": \"6\", \"type\": \"Hyper-parameter\", ... ... \"value\": \"14\", \"type\": \"Hyper-parameter\", ... lstlisting",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "lstlisting [] \"value\": \"3\", \"type\": \"Hyper-parameter\", ..."
+            },
+            {
+              "value": "6",
+              "context": "\"value\": \"6\", \"type\": \"Hyper-parameter\", ..."
+            },
+            {
+              "value": "14",
+              "context": "\"value\": \"14\", \"type\": \"Hyper-parameter\", ..."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s027_p003",
+          "text": "lstlisting [] \"value\": \"3\", \"type\": \"Other\" \"value\": \"6\", \"type\": \"Other\" ... \"value\": \"14\", \"type\": \"Other\" lstlisting",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "lstlisting [] \"value\": \"3\", \"type\": \"Other\" \"value\": \"6\", \"type\": \"Other\" ..."
+            },
+            {
+              "value": "6",
+              "context": "lstlisting [] \"value\": \"3\", \"type\": \"Other\" \"value\": \"6\", \"type\": \"Other\" ..."
+            },
+            {
+              "value": "14",
+              "context": "\"value\": \"14\", \"type\": \"Other\" lstlisting"
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s028",
+      "level": "section",
+      "title": "Extracting Leaderboards from Table Images",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s029",
+      "level": "subsection",
+      "title": "Extraction from Table Images",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s029_p001",
+          "text": "One practical challenge with is the need for tables in a textual format, while many tables are available only as PDFs or images. To address this, we integrate with multi-modal models to extract structured data from table images. Specifically, we experiment with two strategies: 1) direct extraction from table images, and 2) a pipeline that first employs multi-modal models to transform table images into text, and then run InstrucTE on the textual tables.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Specifically, we experiment with two strategies: 1) direct extraction from table images, and 2) a pipeline that first employs multi-modal models to transform table images into text, and then run InstrucTE on the textual tables."
+            },
+            {
+              "value": "2",
+              "context": "Specifically, we experiment with two strategies: 1) direct extraction from table images, and 2) a pipeline that first employs multi-modal models to transform table images into text, and then run InstrucTE on the textual tables."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s029_p002",
+          "text": "In a preliminary study with ML tables, we use GPT-4V as the backbone for . We find that the pipeline method yields a Table-F 1 score of 70.2 from image inputs, approaching the 74.2 Table-F 1 achieved with the original text inputs. It outperforms direct extraction using GPT-4V, which attains only a Table-F 1 score of 46.4, as the pipeline can capitalize on InstrucTE 's error recovery capabilities, resulting in more thorough and accurate extractions.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "In a preliminary study with ML tables, we use GPT-4V as the backbone for ."
+            },
+            {
+              "value": "1",
+              "context": "We find that the pipeline method yields a Table-F 1 score of 70.2 from image inputs, approaching the 74.2 Table-F 1 achieved with the original text inputs."
+            },
+            {
+              "value": "70.2",
+              "context": "We find that the pipeline method yields a Table-F 1 score of 70.2 from image inputs, approaching the 74.2 Table-F 1 achieved with the original text inputs."
+            },
+            {
+              "value": "74.2",
+              "context": "We find that the pipeline method yields a Table-F 1 score of 70.2 from image inputs, approaching the 74.2 Table-F 1 achieved with the original text inputs."
+            },
+            {
+              "value": "1",
+              "context": "We find that the pipeline method yields a Table-F 1 score of 70.2 from image inputs, approaching the 74.2 Table-F 1 achieved with the original text inputs."
+            },
+            {
+              "value": "4",
+              "context": "It outperforms direct extraction using GPT-4V, which attains only a Table-F 1 score of 46.4, as the pipeline can capitalize on InstrucTE 's error recovery capabilities, resulting in more thorough and accurate extractions."
+            },
+            {
+              "value": "1",
+              "context": "It outperforms direct extraction using GPT-4V, which attains only a Table-F 1 score of 46.4, as the pipeline can capitalize on InstrucTE 's error recovery capabilities, resulting in more thorough and accurate extractions."
+            },
+            {
+              "value": "46.4",
+              "context": "It outperforms direct extraction using GPT-4V, which attains only a Table-F 1 score of 46.4, as the pipeline can capitalize on InstrucTE 's error recovery capabilities, resulting in more thorough and accurate extractions."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s029_p003",
+          "text": "Additionally, we test IDEFICS-80b-instruct , a leading open-source multi-modal model, which unfortunately could not perform the table-text conversion or direct extraction. The IDEFICS-80b-instruct model either produces unrelated content or simply output \"I am sorry, but I cannot generate LaTeX code from the table.\" This suggests a clear avenue for future research to enhance multi-modal models' ability to accurately process image-based tables.",
+          "numbers": [
+            {
+              "value": "80",
+              "context": "Additionally, we test IDEFICS-80b-instruct , a leading open-source multi-modal model, which unfortunately could not perform the table-text conversion or direct extraction."
+            },
+            {
+              "value": "80",
+              "context": "The IDEFICS-80b-instruct model either produces unrelated content or simply output \"I am sorry, but I cannot generate LaTeX code from the table.\" This suggests a clear avenue for future research to enhance multi-modal models' ability to accurately process image-based tables."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s030",
+      "level": "subsection",
+      "title": "Leaderboard Extraction from ML Papers",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s030_p001",
+          "text": "Task Definition \\& SOTA Methods The task of leaderboard extraction entails extracting leaderboard tuples (task, dataset, metric, score) from tables in ML papers. Unlike our proposed Schema-Driven IE, which requires open-domain span identification, leaderboard extraction presumes prior knowledge of all leaderboards, represented as pre-defined (task, dataset, metric) tuples, and centers on linking numeric cells to these leaderboards.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s030_p002",
+          "text": "The state-of-the-art leaderboard extraction method, , is a comprehensive pipeline system comprising four components: Table Type Classification, Table Segmentation, Cell Linking, and Filtering. For each component, except the last one, employs a supervised model. It starts with table type classification to identify result-related tables, which are then passed to the table segmenter responsible for annotating the header cells of the table. Following this step, a retrieval model links numeric cells in the table to pre-defined leaderboards using human-engineered features. Lastly, filters and selects the best record based on the leaderboard taxonomy criteria, such as retaining higher values for \"Accuracy\" and lower ones for \"error rate\".",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s030_p003",
+          "text": "To extract leaderboards from an ML paper, we consider all tables that contain numeric cells, instead of selecting tables via a trained classifier as in . For each table, we run using a customized leaderboard extraction JSON template. This template resembles the ML-table template with two additional fixed attributes: eval split and eval class in the ``Result'' cell template. We add the eval split attribute because the evaluated split is essential information for this task; for instance, ``dev F 1 '' and ``test F 1 '' are treated as different metrics in the leaderboard taxonomy.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We add the eval split attribute because the evaluated split is essential information for this task; for instance, ``dev F 1 '' and ``test F 1 '' are treated as different metrics in the leaderboard taxonomy."
+            },
+            {
+              "value": "1",
+              "context": "We add the eval split attribute because the evaluated split is essential information for this task; for instance, ``dev F 1 '' and ``test F 1 '' are treated as different metrics in the leaderboard taxonomy."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s030_p004",
+          "text": "The eval class attribute is used to exclude sub-set or sub-class results that are typically present in analysis tables. After generating all predicted cell descriptions, we filter them based on three criteria: 1) the type attribute must be ``Result''; 2) the eval class attribute must be ``all'' or ``Null'' as observed on the development set; and 3) the cell must be bolded in the table, as this usually indicates its superior performance and possible relevance to the leaderboard. For papers without any bolded cells, we experiment with two strategies: 1) include all the remaining cells in the table that meet the first two criteria; 2) use cells selected by , as its engineered features for cell selection may be useful. This hybrid system is referred to as +. We then use the predicted task, dataset, and metric attributes in each JSON record to match with the pre-defined leaderboards using token-level F 1 , and we select the leaderboard with the highest average score over three attributes. Finally, following , we choose the best record based on the leaderboard taxonomy criteria, e.g., retaining higher values for \"Accuracy\" and lower ones for \"error rate\".",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "After generating all predicted cell descriptions, we filter them based on three criteria: 1) the type attribute must be ``Result''; 2) the eval class attribute must be ``all'' or ``Null'' as observed on the development set; and 3) the cell must be bolded in the table, as this usually indicates its superior performance and possible relevance to the leaderboard."
+            },
+            {
+              "value": "2",
+              "context": "After generating all predicted cell descriptions, we filter them based on three criteria: 1) the type attribute must be ``Result''; 2) the eval class attribute must be ``all'' or ``Null'' as observed on the development set; and 3) the cell must be bolded in the table, as this usually indicates its superior performance and possible relevance to the leaderboard."
+            },
+            {
+              "value": "3",
+              "context": "After generating all predicted cell descriptions, we filter them based on three criteria: 1) the type attribute must be ``Result''; 2) the eval class attribute must be ``all'' or ``Null'' as observed on the development set; and 3) the cell must be bolded in the table, as this usually indicates its superior performance and possible relevance to the leaderboard."
+            },
+            {
+              "value": "1",
+              "context": "For papers without any bolded cells, we experiment with two strategies: 1) include all the remaining cells in the table that meet the first two criteria; 2) use cells selected by , as its engineered features for cell selection may be useful."
+            },
+            {
+              "value": "2",
+              "context": "For papers without any bolded cells, we experiment with two strategies: 1) include all the remaining cells in the table that meet the first two criteria; 2) use cells selected by , as its engineered features for cell selection may be useful."
+            },
+            {
+              "value": "1",
+              "context": "We then use the predicted task, dataset, and metric attributes in each JSON record to match with the pre-defined leaderboards using token-level F 1 , and we select the leaderboard with the highest average score over three attributes."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s030_p005",
+          "text": "Results We compare with on PWC Leaderboards , the largest dataset for leaderboard extraction. For , we use code-davinci-002 given its excellent performance on . Table [ref:tab:pwd_results] presents the results of both methods. We can see that achieves competitive performance compared to the supervised , highlighting the efficacy of our proposed approach. When we enhance with 's cell selection capabilities to create +, it outperforms , demonstrating the promising potential of combining these two approaches.",
+          "numbers": [
+            {
+              "value": "002",
+              "context": "For , we use code-davinci-002 given its excellent performance on ."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s030_t001",
+          "caption": "Leaderboard extraction results on the PWC Leaderboards",
+          "label": "tab:pwd_results",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\scalebox{0.7}{\n\\begin{tabular}{lcccccc}\n\\toprule \n\\multirow{2}{*}{\\textbf{Method}} & \\multicolumn{3}{c}{\\textbf{Micro-Average}} & \\multicolumn{3}{c}{\\textbf{Macro-Average}} \\\\\n\\cmidrule(l){2-4} \\cmidrule(l){5-7} \n& \\textbf{P} & \\textbf{R} & \\textbf{F\\textsubscript{1}} & \\textbf{P} & \\textbf{R} & \\textbf{F\\textsubscript{1}} \\\\ \n\\midrule\n\\axcell{} & \\textbf{25.4} & 18.4 & 21.3 & \\textbf{21.5} & 21.5 & 20.0 \\\\\n\\method{} & 20.1 & 20.8 & 20.5 & 20.3 & 23.1 & 19.6 \\\\\n\\method{}+ & 23.9 & \\textbf{21.2} & \\textbf{22.4} & 21.2 & \\textbf{23.7} & \\textbf{20.5} \\\\\n\\bottomrule\n\\end{tabular}\n}\n\\caption{Leaderboard extraction results on the \\textsc{PWC Leaderboards} dataset. \n\n}\n\\label{tab:pwd_results}\n\\end{table}",
+          "table_text": "caption: Leaderboard extraction results on the PWC Leaderboards\n2 * Method | 3 c Micro-Average | 3 c Macro-Average\n(l) 2-4 (l) 5-7 | P | R | F 1 | P | R | F 1\n25.4 | 18.4 | 21.3 | 21.5 | 21.5 | 20.0\n20.1 | 20.8 | 20.5 | 20.3 | 23.1 | 19.6\n+ | 23.9 | 21.2 | 22.4 | 21.2 | 23.7 | 20.5",
+          "rows": [
+            [
+              "2 * Method",
+              "3 c Micro-Average",
+              "3 c Macro-Average"
+            ],
+            [
+              "(l) 2-4 (l) 5-7",
+              "P",
+              "R",
+              "F 1",
+              "P",
+              "R",
+              "F 1"
+            ],
+            [
+              "25.4",
+              "18.4",
+              "21.3",
+              "21.5",
+              "21.5",
+              "20.0"
+            ],
+            [
+              "20.1",
+              "20.8",
+              "20.5",
+              "20.3",
+              "23.1",
+              "19.6"
+            ],
+            [
+              "+",
+              "23.9",
+              "21.2",
+              "22.4",
+              "21.2",
+              "23.7",
+              "20.5"
+            ]
+          ],
+          "numbers": [
+            "0.7",
+            "2",
+            "3",
+            "3",
+            "2",
+            "-4",
+            "5",
+            "-7",
+            "1",
+            "1",
+            "25.4",
+            "18.4",
+            "21.3",
+            "21.5",
+            "21.5",
+            "20.0",
+            "20.1",
+            "20.8",
+            "20.5",
+            "20.3",
+            "23.1",
+            "19.6",
+            "23.9",
+            "21.2",
+            "22.4",
+            "21.2",
+            "23.7",
+            "20.5"
+          ]
+        }
+      ],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s003",
+    "s004",
+    "s006",
+    "s007",
+    "s017"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 30,
+    "result_section_count": 5,
+    "paragraph_count": 110,
+    "table_count": 12,
+    "equation_count": 0,
+    "number_mention_count": 298
+  }
+}

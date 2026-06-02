@@ -1,0 +1,692 @@
+{
+  "paper_id": "2505.00422v1",
+  "metadata": {
+    "arxiv_id": "2505.00422v1",
+    "title": "Toward Automated Regulatory Decision-Making: Trustworthy Medical Device Risk Classification with Multimodal Transformers and Self-Training",
+    "authors": [
+      "Yu Han",
+      "Aaron Ceross",
+      "Jeroen H. M. Bergmann"
+    ],
+    "published": "2025-05-01T09:41:41Z",
+    "updated": "2025-05-01T09:41:41Z",
+    "summary": "Accurate classification of medical device risk levels is essential for regulatory oversight and clinical safety. We present a Transformer-based multimodal framework that integrates textual descriptions and visual information to predict device regulatory classification. The model incorporates a cross-attention mechanism to capture intermodal dependencies and employs a self-training strategy for improved generalization under limited supervision. Experiments on a real-world regulatory dataset demonstrate that our approach achieves up to 90.4% accuracy and 97.9% AUROC, significantly outperforming text-only (77.2%) and image-only (54.8%) baselines. Compared to standard multimodal fusion, the self-training mechanism improved SVM performance by 3.3 percentage points in accuracy (from 87.1% to 90.4%) and 1.4 points in macro-F1, suggesting that pseudo-labeling can effectively enhance generalization under limited supervision. Ablation studies further confirm the complementary benefits of both cross-modal attention and self-training.",
+    "categories": [
+      "cs.LG",
+      "cs.CL"
+    ],
+    "primary_category": "cs.LG",
+    "pdf_url": "https://arxiv.org/pdf/2505.00422v1",
+    "abs_url": "https://arxiv.org/abs/2505.00422v1",
+    "source_url": "https://arxiv.org/e-print/2505.00422",
+    "matched_query": "cat:cs.CL AND all:\"F1\" AND all:\"ablation study\"",
+    "candidate_score": 11,
+    "matched_keywords": [
+      "ablation",
+      "accuracy",
+      "experiments",
+      "f1",
+      "percentage_pattern",
+      "significant"
+    ]
+  },
+  "source_archive": "paper_collection/source/2505.00422v1.tar.gz",
+  "main_tex": "sections/model.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Methodology",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "subsection",
+      "title": "Problem Definition",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "Let D = \\ (x_i^T, x_i^I, y_i)\\ _ i=1 ^N denote the dataset, where x_i^T and x_i^I represent the textual and image inputs respectively, and y_i \\ 1, 2, 3\\ denotes the regulatory risk class.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Let D = \\ (x_i^T, x_i^I, y_i)\\ _ i=1 ^N denote the dataset, where x_i^T and x_i^I represent the textual and image inputs respectively, and y_i \\ 1, 2, 3\\ denotes the regulatory risk class."
+            },
+            {
+              "value": "1",
+              "context": "Let D = \\ (x_i^T, x_i^I, y_i)\\ _ i=1 ^N denote the dataset, where x_i^T and x_i^I represent the textual and image inputs respectively, and y_i \\ 1, 2, 3\\ denotes the regulatory risk class."
+            },
+            {
+              "value": "2",
+              "context": "Let D = \\ (x_i^T, x_i^I, y_i)\\ _ i=1 ^N denote the dataset, where x_i^T and x_i^I represent the textual and image inputs respectively, and y_i \\ 1, 2, 3\\ denotes the regulatory risk class."
+            },
+            {
+              "value": "3",
+              "context": "Let D = \\ (x_i^T, x_i^I, y_i)\\ _ i=1 ^N denote the dataset, where x_i^T and x_i^I represent the textual and image inputs respectively, and y_i \\ 1, 2, 3\\ denotes the regulatory risk class."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p002",
+          "text": "Our goal is to learn a classifier f that predicts the correct class label based on both modalities:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p003",
+          "text": "that accurately predicts the risk class from multimodal inputs.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "Dataset and Preprocessing",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "Our dataset is curated from publicly available records maintained by the National Medical Products Administration (NMPA). Each record includes a unique registration number and a product narrative description (denoted as cpms). Since regulatory authorities do not currently mandate the submission of product images, we supplemented the dataset by identifying and retrieving associated images from manufacturers’ official websites, linking each image to its corresponding registry entry. To establish a multimodal learning corpus, we parsed 1,000 medical device entries, matched with corresponding product images named using a unique identifier (No-*.jpg), and extracted structured metadata fields where available.",
+          "numbers": [
+            {
+              "value": "1,000",
+              "context": "To establish a multimodal learning corpus, we parsed 1,000 medical device entries, matched with corresponding product images named using a unique identifier (No-*.jpg), and extracted structured metadata fields where available."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "The target variable for classification—the device’s regulatory risk class (Class I, II, or III)—was inferred from the ninth character of the NMPA registration number (zczbhhzbapzbh), following the NMPA’s internal encoding scheme. Entries with missing, malformed, or ambiguous codes were excluded. We also filtered out underrepresented classes with fewer than three valid samples to ensure statistical significance during training. The final dataset includes both textual and visual modalities aligned across 1000 devices.",
+          "numbers": [
+            {
+              "value": "1000",
+              "context": "The final dataset includes both textual and visual modalities aligned across 1000 devices."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Textual Preprocessing and Semantic Embedding",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "Medical device descriptions are typically sparse, domain-specific, and highly variable in both length and vocabulary. To enhance feature robustness and improve model generalization, we designed a three-stage textual feature extraction pipeline.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "The raw text was first preprocessed and tokenized using Jieba, a widely used Chinese word segmentation tool . To enhance lexical diversity and simulate natural variation in expression, we applied domain-specific synonym replacement—for example, substituting terms like \"device\" with semantically similar alternatives such as \"instrument\" or \"apparatus.\" We explored shallow semantic features by extracting term frequency-inverse document frequency (TF-IDF) vectors and applying Latent Semantic Analysis (LSA) for low-rank dimensionality reduction. This provided interpretable, coarse-grained representations of term co-occurrence patterns.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p003",
+          "text": "Next, we generated deep contextual embeddings using the bert-base-chinese model . Each device description was tokenized, passed through the model, and represented by averaging its final hidden states to form a dense sentence-level embedding. Although both shallow (TF-IDF/LSA) and deep (BERT) features were considered during preliminary exploration, only the BERT-based representations were used in downstream training due to their superior ability to capture nuanced semantics in sparse and domain-specific inputs.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p004",
+          "text": "All extracted feature vectors were standardized using StandardScaler to facilitate stable convergence in subsequent classifiers. These are later concatenated and standardized to form the final textual representation h^T R ^ d_T , optionally perturbed with Gaussian noise .",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Image Preprocessing and Feature Extraction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "Device images were sourced from a curated archive of product photographs, encompassing frontal views, schematic diagrams, and contextual usage scenes. To standardize input dimensions and enhance model robustness, all images were initially resized to 256 256 pixels and then randomly cropped to 224 224 . A range of data augmentation techniques was employed to simulate real-world variability, including horizontal and vertical flipping, affine transformations, grayscale conversion, brightness and contrast jittering, and Gaussian blur. These augmentations help the model generalize better across device images that differ in orientation, lighting, or presentation. Following augmentation, images were normalized using the mean and standard deviation of the ImageNet dataset to align with the input distribution expected by pre-trained convolutional neural networks.",
+          "numbers": [
+            {
+              "value": "256",
+              "context": "To standardize input dimensions and enhance model robustness, all images were initially resized to 256 256 pixels and then randomly cropped to 224 224 ."
+            },
+            {
+              "value": "256",
+              "context": "To standardize input dimensions and enhance model robustness, all images were initially resized to 256 256 pixels and then randomly cropped to 224 224 ."
+            },
+            {
+              "value": "224",
+              "context": "To standardize input dimensions and enhance model robustness, all images were initially resized to 256 256 pixels and then randomly cropped to 224 224 ."
+            },
+            {
+              "value": "224",
+              "context": "To standardize input dimensions and enhance model robustness, all images were initially resized to 256 256 pixels and then randomly cropped to 224 224 ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "Feature extraction was performed using a fine-tuned EfficientNet-B4 architecture , enhanced with spatial and channel-wise attention modules to emphasize salient regions. The original classification head was removed and replaced with a 64-dimensional bottleneck layer, which served as the final image embedding. The model was trained on the subset of samples with valid image entries using cross-entropy loss , the Adam optimizer , and a learning rate scheduler. The resulting image representation is denoted as h^I R ^ d_I and is extracted from the penultimate layer of the network.",
+          "numbers": [
+            {
+              "value": "64",
+              "context": "The original classification head was removed and replaced with a 64-dimensional bottleneck layer, which served as the final image embedding."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Multimodal Model Architecture",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "To construct a high-quality aligned multimodal dataset, we ensured that only entries with both valid textual descriptions and matched image files were retained. Sample identifiers were cross-verified using filename patterns against the No column in the structured dataset. Entries failing to meet alignment or preprocessing requirements were discarded. After filtering, the resulting corpus aligned multimodal samples with class-distributed labels.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "All features—textual and visual—were independently standardized and optionally reduced in dimensionality via PCA for downstream fusion and classification tasks. This preprocessing pipeline allows us to retain rich semantic and visual signals while mitigating noise and modality imbalance.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p003",
+          "text": "To effectively integrate heterogeneous modalities for regulatory classification of medical devices, we propose a transformer-based multimodal architecture that performs joint semantic fusion of textual and visual representations. The model consists of three main components: (1) modality-specific projection layers, (2) a cross-modal Transformer encoder, and (3) a hierarchical feed-forward classifier. This design enables flexible information exchange across modalities while preserving domain-specific signal fidelity.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "The model consists of three main components: (1) modality-specific projection layers, (2) a cross-modal Transformer encoder, and (3) a hierarchical feed-forward classifier."
+            },
+            {
+              "value": "2",
+              "context": "The model consists of three main components: (1) modality-specific projection layers, (2) a cross-modal Transformer encoder, and (3) a hierarchical feed-forward classifier."
+            },
+            {
+              "value": "3",
+              "context": "The model consists of three main components: (1) modality-specific projection layers, (2) a cross-modal Transformer encoder, and (3) a hierarchical feed-forward classifier."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Modality-Specific Projections",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "To map heterogeneous modalities into a common representational space, we apply modality-specific projection networks to the raw text and image embeddings. Sentence-level textual embeddings derived from a pre-trained BERT encoder are first passed through a linear projection layer, followed by batch normalization, GELU activation, and dropout regularization. This process transforms the input into a fixed-length vector T R ^ 1 d , where d is the shared hidden dimension. Similarly, visual features extracted from the EfficientNet-B4 backbone—originally 64-dimensional—are projected through an identical transformation pipeline to yield image embeddings I R ^ 1 d . This parallel design ensures that both modalities are aligned in the same latent space, enabling effective joint reasoning. In our implementation, the hidden dimension d is set to 1024, providing sufficient capacity for capturing complex cross-modal interactions.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "This process transforms the input into a fixed-length vector T R ^ 1 d , where d is the shared hidden dimension."
+            },
+            {
+              "value": "64",
+              "context": "Similarly, visual features extracted from the EfficientNet-B4 backbone—originally 64-dimensional—are projected through an identical transformation pipeline to yield image embeddings I R ^ 1 d ."
+            },
+            {
+              "value": "1",
+              "context": "Similarly, visual features extracted from the EfficientNet-B4 backbone—originally 64-dimensional—are projected through an identical transformation pipeline to yield image embeddings I R ^ 1 d ."
+            },
+            {
+              "value": "1024",
+              "context": "In our implementation, the hidden dimension d is set to 1024, providing sufficient capacity for capturing complex cross-modal interactions."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Cross-Modal Transformer Encoder",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "We concatenate the projected text and image tokens into a sequence X = [T; I] R ^ 2 d and feed it into a stack of L Transformer encoder layers. Each encoder layer contains multi-head self-attention and position-wise feed-forward sublayers, with residual connections and layer normalization, following the original Transformer design . Unlike classical text transformers, our encoder performs full cross-modal attention across tokens, allowing contextual information from one modality to modulate the representation of the other.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "We concatenate the projected text and image tokens into a sequence X = [T; I] R ^ 2 d and feed it into a stack of L Transformer encoder layers."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "Formally, given token sequence X R ^ N d , each self-attention head computes:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p003",
+          "text": "\\[ Attention (Q, K, V) = softmax ( QK^ d_k )V \\]",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p004",
+          "text": "where Q , K , and V are linear transformations of X , and d_k = d / h is the dimension of each attention head.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p005",
+          "text": "The cross-modal attention enables the model to attend to complementary information, improving disambiguation over ambiguous samples.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsection",
+      "title": "Multimodal Classifier Head",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "The output tokens from the final Transformer layer are flattened and concatenated to form a fused representation F R ^ 2d . This vector is passed through a feed-forward classification head comprising three fully connected layers with intermediate GELU activations, batch normalization, and dropout. The final output layer maps to C=3 classes (Class I, II, III) via a softmax function:",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "The output tokens from the final Transformer layer are flattened and concatenated to form a fused representation F R ^ 2d ."
+            },
+            {
+              "value": "3",
+              "context": "The final output layer maps to C=3 classes (Class I, II, III) via a softmax function:"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "\\[ y = softmax (W_3 GELU (W_2 GELU (W_1 F))) \\]",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "\\[ y = softmax (W_3 GELU (W_2 GELU (W_1 F))) \\]"
+            },
+            {
+              "value": "2",
+              "context": "\\[ y = softmax (W_3 GELU (W_2 GELU (W_1 F))) \\]"
+            },
+            {
+              "value": "1",
+              "context": "\\[ y = softmax (W_3 GELU (W_2 GELU (W_1 F))) \\]"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p003",
+          "text": "where W_1, W_2, W_3 are learnable weight matrices. The model is optimized end-to-end using cross-entropy loss between y and the ground-truth label y .",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "where W_1, W_2, W_3 are learnable weight matrices."
+            },
+            {
+              "value": "2",
+              "context": "where W_1, W_2, W_3 are learnable weight matrices."
+            },
+            {
+              "value": "3",
+              "context": "where W_1, W_2, W_3 are learnable weight matrices."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p004",
+          "text": "To handle data scarcity and label imbalance, we employ stratified sampling and oversampling during training. The model is trained for 20 epochs using the Adagrad optimizer (initial learning rate 0.01 , decay 1e - 4 ), with a StepLR scheduler ( =0.1 every 5 epochs). Mixed precision training is enabled via PyTorch’s AMP module to accelerate convergence and reduce memory usage.",
+          "numbers": [
+            {
+              "value": "20",
+              "context": "The model is trained for 20 epochs using the Adagrad optimizer (initial learning rate 0.01 , decay 1e - 4 ), with a StepLR scheduler ( =0.1 every 5 epochs)."
+            },
+            {
+              "value": "0.01",
+              "context": "The model is trained for 20 epochs using the Adagrad optimizer (initial learning rate 0.01 , decay 1e - 4 ), with a StepLR scheduler ( =0.1 every 5 epochs)."
+            },
+            {
+              "value": "1",
+              "context": "The model is trained for 20 epochs using the Adagrad optimizer (initial learning rate 0.01 , decay 1e - 4 ), with a StepLR scheduler ( =0.1 every 5 epochs)."
+            },
+            {
+              "value": "4",
+              "context": "The model is trained for 20 epochs using the Adagrad optimizer (initial learning rate 0.01 , decay 1e - 4 ), with a StepLR scheduler ( =0.1 every 5 epochs)."
+            },
+            {
+              "value": "0.1",
+              "context": "The model is trained for 20 epochs using the Adagrad optimizer (initial learning rate 0.01 , decay 1e - 4 ), with a StepLR scheduler ( =0.1 every 5 epochs)."
+            },
+            {
+              "value": "5",
+              "context": "The model is trained for 20 epochs using the Adagrad optimizer (initial learning rate 0.01 , decay 1e - 4 ), with a StepLR scheduler ( =0.1 every 5 epochs)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p005",
+          "text": "Our architectural choices are motivated by three key considerations. First, explicit token-level fusion via Transformer layers facilitates context-aware alignment, outperforming implicit early fusion. Second, modality-specific projection ensures representation homogeneity, mitigating modality dominance. Third, the deep feed-forward classifier enables hierarchical feature abstraction, capturing fine-grained distinctions between subtle risk indicators (e.g., ICU-capable vs. home-use variants). This model forms the foundation for our multimodal classification framework and is further enhanced by a self-training strategy described in the following section.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Self-Training Strategy",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "Self-training is a semi-supervised learning paradigm wherein a model is first trained on labeled data, then used to generate pseudo-labels for unlabeled samples. High-confidence predictions are selected and treated as ground truth in subsequent training rounds. This iterative bootstrapping mechanism allows the model to expand its effective training set and refine its decision boundaries .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "To improve the reliability of pseudo-labeling, we adopt an ensemble-based strategy that integrates predictions from multiple base classifiers. Specifically, support vector machines (SVM), logistic regression, and random forest models are trained on the current labeled dataset and then applied to the unlabeled samples. For each sample, we gather the predicted class labels and associated confidence scores from each model. A pseudo-label is retained only if it satisfies two stringent conditions: (i) the average confidence score across all models exceeds a threshold (set to 0.95 in our experiments), and (ii) all models unanimously agree on the predicted class. These dual criteria are designed to ensure the inclusion of only high-quality pseudo-labels, thereby reducing the risk of propagating label noise and mitigating overfitting in subsequent training rounds.",
+          "numbers": [
+            {
+              "value": "0.95",
+              "context": "A pseudo-label is retained only if it satisfies two stringent conditions: (i) the average confidence score across all models exceeds a threshold (set to 0.95 in our experiments), and (ii) all models unanimously agree on the predicted class."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Iterative Augmentation Protocol",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "Let (X_l, y_l) denote the initial labeled set and X_u the unlabeled set. The self-training algorithm proceeds as follows:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "Train all models \\ f_i\\ on (X_l, y_l) . For each x X_u , compute \\ f_i(x)\\ and the confidence _i P_i(x) . Select a subset X_s X_u that meets both confidence and consistency conditions. Form (X_ l ^ + , y_ l ^ + ) by adding (X_s, y ) to (X_l, y_l) . Repeat the process for R rounds (we use R=3 ).",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "Repeat the process for R rounds (we use R=3 )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p003",
+          "text": "In each round, we randomly sample 20\\% --- 30\\% of the consistent subset to prevent premature overfitting to low-diversity pseudo-labels. The combined dataset is then re-used for model re-training. This strategy is illustrated in Algorithm below.",
+          "numbers": [
+            {
+              "value": "20",
+              "context": "In each round, we randomly sample 20\\% --- 30\\% of the consistent subset to prevent premature overfitting to low-diversity pseudo-labels."
+            },
+            {
+              "value": "30",
+              "context": "In each round, we randomly sample 20\\% --- 30\\% of the consistent subset to prevent premature overfitting to low-diversity pseudo-labels."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p004",
+          "text": "algorithm Self-Training with Model Consistency Filtering algorithmic [1] Initial labeled data (X_l, y_l) ; unlabeled data X_u ; base models \\ f_i\\ ; threshold ; max rounds R r = 1 to R each model f_i Train f_i on (X_l, y_l) Predict labels and confidence scores on X_u Filter samples where confidence > and all model predictions agree Select subset (X_s, y _s) and augment X_l X_l X_s , y_l y_l y _s Final model trained on expanded (X_l, y_l) algorithmic algorithm",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "algorithm Self-Training with Model Consistency Filtering algorithmic [1] Initial labeled data (X_l, y_l) ; unlabeled data X_u ; base models \\ f_i\\ ; threshold ; max rounds R r = 1 to R each model f_i Train f_i on (X_l, y_l) Predict labels and confidence scores on X_u Filter samples where confidence > and all model predictions agree Select subset (X_s, y _s) and augment X_l X_l X_s , y_l y_l y _s Final model trained on expanded (X_l, y_l) algorithmic algorithm"
+            },
+            {
+              "value": "1",
+              "context": "algorithm Self-Training with Model Consistency Filtering algorithmic [1] Initial labeled data (X_l, y_l) ; unlabeled data X_u ; base models \\ f_i\\ ; threshold ; max rounds R r = 1 to R each model f_i Train f_i on (X_l, y_l) Predict labels and confidence scores on X_u Filter samples where confidence > and all model predictions agree Select subset (X_s, y _s) and augment X_l X_l X_s , y_l y_l y _s Final model trained on expanded (X_l, y_l) algorithmic algorithm"
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "Self-Training with Pseudo-Labeling",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "To stabilize training, we use a lightweight StackingClassifier as f_ ^* , combining a Random Forest, with a logistic regression meta-learner. This strategy provides more robust pseudo-labels during early training rounds. The student model is iteratively updated using newly added pseudo-labeled data, and the student is promoted to the new teacher in the next round.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "To ensure the validity of our self-training procedure, we strictly separated the training and evaluation datasets. The self-training loop was conducted exclusively on the labeled training set, where pseudo-labels were generated using the Stacking model and applied only to unlabeled training samples. A confidence threshold of 0.9 was used to select high-confidence pseudo-labeled samples, which were then added to the training set for the next round. No samples from the held-out test set were used in any form—neither for pseudo-labeling, model fitting, nor evaluation—thus maintaining a clear separation between training and evaluation phases. During evaluation, we employed 5-fold stratified cross-validation solely on the (labeled + pseudo-labeled) training data to assess model performance. The reported metrics (Accuracy, F1-score, Precision, Recall, AUROC) are averaged across the folds and computed strictly on validation subsets that were not seen during training. This setup adheres to standard semi-supervised learning protocols and avoids any form of data leakage.",
+          "numbers": [
+            {
+              "value": "0.9",
+              "context": "A confidence threshold of 0.9 was used to select high-confidence pseudo-labeled samples, which were then added to the training set for the next round."
+            },
+            {
+              "value": "5",
+              "context": "During evaluation, we employed 5-fold stratified cross-validation solely on the (labeled + pseudo-labeled) training data to assess model performance."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p003",
+          "text": "We adopt self-training with the following procedure:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p004",
+          "text": "Train model on labeled data D _L Predict on unlabeled set D _U Select samples with confidence (p(y)) > = 0.9 Add them to D _L with predicted labels Retrain for R=3 rounds",
+          "numbers": [
+            {
+              "value": "0.9",
+              "context": "Train model on labeled data D _L Predict on unlabeled set D _U Select samples with confidence (p(y)) > = 0.9 Add them to D _L with predicted labels Retrain for R=3 rounds"
+            },
+            {
+              "value": "3",
+              "context": "Train model on labeled data D _L Predict on unlabeled set D _U Select samples with confidence (p(y)) > = 0.9 Add them to D _L with predicted labels Retrain for R=3 rounds"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p005",
+          "text": "Inspired by Noisy Student Training , we design a self-training loop that leverages multimodal features and stacking-based pseudo-labeling. Let the labeled dataset be defined as D _L = \\ ( x _i^ (t) , x _i^ (v) , y_i)\\ _ i=1 ^ n , where x _i^ (t) and x _i^ (v) denote textual and visual features respectively. Let D _U = \\ ( x _j^ (t) , x _j^ (v) )\\ _ j=1 ^ m be the unlabeled dataset.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Let the labeled dataset be defined as D _L = \\ ( x _i^ (t) , x _i^ (v) , y_i)\\ _ i=1 ^ n , where x _i^ (t) and x _i^ (v) denote textual and visual features respectively."
+            },
+            {
+              "value": "1",
+              "context": "Let D _U = \\ ( x _j^ (t) , x _j^ (v) )\\ _ j=1 ^ m be the unlabeled dataset."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p006",
+          "text": "At each iteration of self-training, a teacher model f_ ^* is trained on the labeled data. Pseudo-labels are generated for the unlabeled data using:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p007",
+          "text": "where f_ ^* ^ (k) ( ) denotes the predicted probability for class k , and is a fixed confidence threshold (e.g., =0.9 ). Only samples with high-confidence predictions are included in the pseudo-labeled dataset.",
+          "numbers": [
+            {
+              "value": "0.9",
+              "context": "where f_ ^* ^ (k) ( ) denotes the predicted probability for class k , and is a fixed confidence threshold (e.g., =0.9 )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p008",
+          "text": "The student model f_ is then trained to minimize a combined loss on both labeled and pseudo-labeled data:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p009",
+          "text": "Here, ( ) denotes the cross-entropy loss, and Aug ( ) represents optional input perturbation such as dropout or feature masking. We set =1 in our experiments.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We set =1 in our experiments."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s012_e001",
+          "raw_latex": "\\begin{equation}\n\\tilde{y}_j = \\arg\\max_k f_{\\theta^*}^{(k)}(\\tilde{\\mathbf{x}}_j^{(t)}, \\tilde{\\mathbf{x}}_j^{(v)}), \\quad \\text{subject to } \\max_k f_{\\theta^*}^{(k)}(\\cdot) > \\tau\n\\label{eq:pseudo-label}\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s012_e002",
+          "raw_latex": "\\begin{equation}\n\\mathcal{L}_{\\text{total}}(\\theta) = \\frac{1}{n} \\sum_{i=1}^{n} \\ell\\left(y_i, f_{\\theta}(\\text{Aug}(\\mathbf{x}_i^{(t)}, \\mathbf{x}_i^{(v)}))\\right) + \\lambda \\cdot \\frac{1}{m} \\sum_{j=1}^{m} \\ell\\left(\\tilde{y}_j, f_{\\theta}(\\text{Aug}(\\tilde{\\mathbf{x}}_j^{(t)}, \\tilde{\\mathbf{x}}_j^{(v)}))\\right)\n\\label{eq:total-loss}\n\\end{equation}",
+          "numbers": [
+            "1",
+            "1",
+            "1",
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Implementation Details",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "All models are implemented in PyTorch. Textual preprocessing is conducted using Scikit-learn for TF-IDF and LSA extraction, and the SentenceTransformers library for Sentence-BERT embeddings. Image feature extraction utilizes EfficientNet-B4 from the efficientnet\\_pytorch package.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "The Transformer encoder used in multimodal fusion consists of L=4 layers, each with 16 attention heads, a hidden dimension of 1024 , a feedforward expansion factor of 4 , and dropout rates of 0.2 in the attention and feedforward blocks. Cross-modal representations are first projected to a d=1024 latent space before fusion.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "The Transformer encoder used in multimodal fusion consists of L=4 layers, each with 16 attention heads, a hidden dimension of 1024 , a feedforward expansion factor of 4 , and dropout rates of 0.2 in the attention and feedforward blocks."
+            },
+            {
+              "value": "16",
+              "context": "The Transformer encoder used in multimodal fusion consists of L=4 layers, each with 16 attention heads, a hidden dimension of 1024 , a feedforward expansion factor of 4 , and dropout rates of 0.2 in the attention and feedforward blocks."
+            },
+            {
+              "value": "1024",
+              "context": "The Transformer encoder used in multimodal fusion consists of L=4 layers, each with 16 attention heads, a hidden dimension of 1024 , a feedforward expansion factor of 4 , and dropout rates of 0.2 in the attention and feedforward blocks."
+            },
+            {
+              "value": "4",
+              "context": "The Transformer encoder used in multimodal fusion consists of L=4 layers, each with 16 attention heads, a hidden dimension of 1024 , a feedforward expansion factor of 4 , and dropout rates of 0.2 in the attention and feedforward blocks."
+            },
+            {
+              "value": "0.2",
+              "context": "The Transformer encoder used in multimodal fusion consists of L=4 layers, each with 16 attention heads, a hidden dimension of 1024 , a feedforward expansion factor of 4 , and dropout rates of 0.2 in the attention and feedforward blocks."
+            },
+            {
+              "value": "1024",
+              "context": "Cross-modal representations are first projected to a d=1024 latent space before fusion."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "Training is performed using the Adam optimizer with an initial learning rate of 3 10^ -4 , a batch size of 32 , and early stopping with a patience of 10 epochs, up to a maximum of 50 epochs. For self-training, an ensemble comprising Support Vector Machine (SVM), Logistic Regression, and Random Forest classifiers is employed. Pseudo-labels are accepted if the average confidence across models exceeds a threshold of 0.95 and predictions are consistent.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "Training is performed using the Adam optimizer with an initial learning rate of 3 10^ -4 , a batch size of 32 , and early stopping with a patience of 10 epochs, up to a maximum of 50 epochs."
+            },
+            {
+              "value": "10",
+              "context": "Training is performed using the Adam optimizer with an initial learning rate of 3 10^ -4 , a batch size of 32 , and early stopping with a patience of 10 epochs, up to a maximum of 50 epochs."
+            },
+            {
+              "value": "-4",
+              "context": "Training is performed using the Adam optimizer with an initial learning rate of 3 10^ -4 , a batch size of 32 , and early stopping with a patience of 10 epochs, up to a maximum of 50 epochs."
+            },
+            {
+              "value": "32",
+              "context": "Training is performed using the Adam optimizer with an initial learning rate of 3 10^ -4 , a batch size of 32 , and early stopping with a patience of 10 epochs, up to a maximum of 50 epochs."
+            },
+            {
+              "value": "10",
+              "context": "Training is performed using the Adam optimizer with an initial learning rate of 3 10^ -4 , a batch size of 32 , and early stopping with a patience of 10 epochs, up to a maximum of 50 epochs."
+            },
+            {
+              "value": "50",
+              "context": "Training is performed using the Adam optimizer with an initial learning rate of 3 10^ -4 , a batch size of 32 , and early stopping with a patience of 10 epochs, up to a maximum of 50 epochs."
+            },
+            {
+              "value": "0.95",
+              "context": "Pseudo-labels are accepted if the average confidence across models exceeds a threshold of 0.95 and predictions are consistent."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p004",
+          "text": "Data augmentation for images includes random resized cropping (to 224 224 ), horizontal and vertical flipping, random rotation (up to 45^ ), color jittering, random grayscaling with probability 0.2 , Gaussian blurring, and random perspective distortion.",
+          "numbers": [
+            {
+              "value": "224",
+              "context": "Data augmentation for images includes random resized cropping (to 224 224 ), horizontal and vertical flipping, random rotation (up to 45^ ), color jittering, random grayscaling with probability 0.2 , Gaussian blurring, and random perspective distortion."
+            },
+            {
+              "value": "224",
+              "context": "Data augmentation for images includes random resized cropping (to 224 224 ), horizontal and vertical flipping, random rotation (up to 45^ ), color jittering, random grayscaling with probability 0.2 , Gaussian blurring, and random perspective distortion."
+            },
+            {
+              "value": "45",
+              "context": "Data augmentation for images includes random resized cropping (to 224 224 ), horizontal and vertical flipping, random rotation (up to 45^ ), color jittering, random grayscaling with probability 0.2 , Gaussian blurring, and random perspective distortion."
+            },
+            {
+              "value": "0.2",
+              "context": "Data augmentation for images includes random resized cropping (to 224 224 ), horizontal and vertical flipping, random rotation (up to 45^ ), color jittering, random grayscaling with probability 0.2 , Gaussian blurring, and random perspective distortion."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [],
+  "stats": {
+    "tex_file_count": 6,
+    "section_count": 13,
+    "result_section_count": 0,
+    "paragraph_count": 44,
+    "table_count": 0,
+    "equation_count": 2,
+    "number_mention_count": 64
+  }
+}

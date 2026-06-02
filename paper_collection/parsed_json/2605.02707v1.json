@@ -1,0 +1,3238 @@
+{
+  "paper_id": "2605.02707v1",
+  "metadata": {
+    "arxiv_id": "2605.02707v1",
+    "title": "SAIL: Structure-Aware Interpretable Learning for Anatomy-Aligned Post-hoc Explanations in OCT",
+    "authors": [
+      "Tienyu Chang",
+      "Tianhao Li",
+      "Ruogu Fang",
+      "Jiang Bian",
+      "Yu Huang"
+    ],
+    "published": "2026-05-04T15:13:47Z",
+    "updated": "2026-05-04T15:13:47Z",
+    "summary": "Optical coherence tomography (OCT), a commonly used retinal imaging modality, plays a central role in retinal disease diagnosis by providing high-resolution visualization of retinal layers. While deep learning (DL) has achieved expert-level accuracy in OCT-based retinal disease detection, its \"black box\" nature poses challenges for clinical adoption, where explainability is essential for clinical trust and regulatory approval. Existing post-hoc explainable AI (XAI) methods often struggle to delineate fine-grained lesion structures, respect anatomical boundaries, or suppress noise, limiting the trustworthiness of their explanations. To bridge these gaps, we propose a Structure-Aware Interpretable Learning (SAIL) framework that integrates retinal anatomical priors at the representation level and couples them with semantic features via a fusion design. Without modifying standard post-hoc explainability methods, this representation yields sharper and more anatomically aligned attribution maps. Comprehensive experiments on diverse OCT datasets demonstrate that our structure-aware method consistently enhances interpretability, producing clinically meaningful and anatomy-aware explanations. Ablation studies further show that strong interpretability requires both structural priors and semantic features, and that properly fusing the two is critical to achieve the best explanation quality. Together, these results highlight structure-aware representations as a key step toward reliable explainability in OCT.",
+    "categories": [
+      "cs.CV",
+      "cs.AI"
+    ],
+    "primary_category": "cs.CV",
+    "pdf_url": "https://arxiv.org/pdf/2605.02707v1",
+    "abs_url": "https://arxiv.org/abs/2605.02707v1",
+    "source_url": "https://arxiv.org/e-print/2605.02707",
+    "matched_query": "cat:cs.CV AND all:\"mAP\" AND all:\"ablation study\"",
+    "candidate_score": 9,
+    "matched_keywords": [
+      "ablation",
+      "accuracy",
+      "experiments",
+      "map",
+      "results",
+      "table"
+    ]
+  },
+  "source_archive": "paper_collection/source/2605.02707v1.tar.gz",
+  "main_tex": "sample-sigconf.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Vision impairment and retinal diseases continue to impose a growing global health burden, underscoring the importance of early diagnosis and adequate follow-up . Retinal imaging is central to ophthalmic diagnosis and monitoring . Optical coherence tomography (OCT) has become the clinical workhorse and a gold standard of initial assessment in many conditions (e.g., age-related macular degeneration [AMD], diabetic macular edema [DME], Epiretinal Membrane [ERM]) , because it offers high-resolution visualization of retinal microstructure and supports precise evaluation of retinal thickness and structural integrity . Yet, the growth in OCT use has outpaced the availability of specialist capacity, motivating automated methods that can support screening and scan interpretation . Artificial intelligence (AI), particularly deep learning (DL), offers a promising scalable approach to automate OCT analysis for accurate and efficient eye disease diagnosis .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "DL has demonstrated strong performance across various retinal image diagnosis tasks, in some settings reaching expert-level accuracy . Yet, high predictive accuracy alone is insufficient for clinical adoption, and limited model trustworthiness can undermine clinical reliability. Explainable AI (XAI) methods aim to bridge this gap by providing human-understandable rationales for model predictions; in retinal image analysis, they are often visualized as attribution (saliency) maps . Several studies in OCT-based ocular disease detection have applied XAI to interpret DL models and assess whether highlighted regions align with clinically meaningful structures . Notably, Yoshida et al. recruited retinal specialists to assess the clinical relevance of saliency regions from XAI, identifying two known disease signs suggesting potentially novel cues. These findings underscore the potential of integrating XAI with high-performing DL models to enhance both clinical interpretability and scientific discovery.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "Despite this promise, widely used XAI methods (e.g., Grad-CAM) were developed for natural images and are often applied to OCT without accounting for retinal-specific structure and artifacts. OCT exhibits strong anatomical organization (e.g., layered boundaries), modality-specific noise (e.g., speckle and shadowing), and pathology that is typically confined to particular layers rather than arbitrary regions. Yet most classification backbones are optimized for image-level prediction accuracy and do not encode such anatomy. Consequently, their post-hoc attribution maps are often diffuse, anatomy-agnostic, or artifact-sensitive, limiting their interpretability and clinical reliability. More broadly, evaluation studies in medical imaging report that popular XAI methods can fall short of expert expectations , especially for small or morphologically complex findings, motivating explanations that better respect anatomy and image-formation characteristics. From a representation learning perspective, this issue reflects a mismatch between features optimized for disease discrimination and the structural priors required for anatomically faithful explanations .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "To address these limitations, we propose the Structure-Aware Interpretable Learning (SAIL) framework that incorporates OCT anatomical priors into the model training pipeline to maintain competitive diagnostic performance while improving anatomical alignment. The key idea is to first learn the intrinsic anatomical structural properties (e.g., retinal layer segmentation) through segmentation-based pretraining and then transfer this structural knowledge to disease diagnosis. By combining anatomical representations with diagnosis semantics, the model is encouraged to focus on clinically meaningful retinal regions while suppressing spurious background signals, yielding explanations that are more aligned with retinal anatomy. We leverage a segmentation backbone pretrained for OCT layer segmentation to produce anatomically informed features that are then adapted for disease classification. We introduce a fusion module that links classification decisions to expert-defined retinal layer structure, enabling layer-aware attribution. To evaluate explanation quality, we introduce Relevance Mass Accuracy and Relevance Rank Accuracy metrics to measure where attribution mass lies within retinal tissue.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "Overall, our framework effectively addresses two practical challenges in OCT-based analysis: (1) OCT B-scan images contain substantial background and spatially heterogeneous artifacts that can distract standard models and lead to spurious explanations, and (2) clinically meaningful interpretation often depends on understanding which retinal layers drive a decision. Our segmentation-based anatomical priors and encoder–decoder fusion offer clinically interpretable and quantitative explanations for model decisions with common XAI methods.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Overall, our framework effectively addresses two practical challenges in OCT-based analysis: (1) OCT B-scan images contain substantial background and spatially heterogeneous artifacts that can distract standard models and lead to spurious explanations, and (2) clinically meaningful interpretation often depends on understanding which retinal layers drive a decision."
+            },
+            {
+              "value": "2",
+              "context": "Overall, our framework effectively addresses two practical challenges in OCT-based analysis: (1) OCT B-scan images contain substantial background and spatially heterogeneous artifacts that can distract standard models and lead to spurious explanations, and (2) clinically meaningful interpretation often depends on understanding which retinal layers drive a decision."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p006",
+          "text": "In summary, our work makes the following contributions:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p007",
+          "text": "We introduce SAIL, a structure-aware learning framework that uses retinal layer segmentation supervision to learn anatomy-preserving features and injects this structural information into the classification representation at prediction, encouraging post-hoc attribution maps to align with retinal anatomy rather than artifacts. We propose a segmentation-guided fusion module that couples semantic features with anatomy-preserving structural features through a gated fusion. This produces an attribution target that jointly encodes semantics and structure, improving anatomical fidelity of attribution maps without changing the post-hoc explanation method. We propose an anatomy-aware evaluation protocol with pixel and layer-level analyses: RMA/RRA quantify retina-confined attribution, and layer-wise attribution links salient layers to established clinical evidence. We evaluate SAIL on two public benchmarks and a large-scale real-world cohort, demonstrating consistent gains in anatomy alignment and clinically plausible attribution maps under unchanged XAI methods. We further isolate the source of improvements via feature-source and fusion ablations and complement quantitative results with a qualitative analysis.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Related Work",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "Explainable AI for Imaging",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "Within XAI, most visual explanation methods produce attribution maps that highlight input regions deemed important for a model’s prediction . Common families include attribution, perturbation, and attention-based approaches. In attribution methods, gradient-based approaches, such as Grad-CAM , Grad-CAM++ , and HiResCAM , use backpropagation gradient information to localize discriminative regions. Relevance-propagation methods, such as Layer-wise Relevance Propagation (LRP) and Concept Relevance Propagation (CRP) , back-propagate relevance scores through the network to assign pixel-level attributions. Perturbation-based methods explain predictions by measuring output changes under controlled input modifications. For example, LIME locally approximates the model with an interpretable surrogate trained on perturbed samples, and RISE randomly samples binary masks to construct pixel-wise attribution maps. For attention-based models (e.g., Transformer), explanation is often derived from attention weights or combinations of attention and gradients . However, directly applying generic XAI methods to medical images can be problematic. In modalities such as OCT, explanations may be sensitive to acquisition artifacts and may not align with anatomical structure, particularly for small or morphologically complex findings .",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Explainable AI Methods for OCT Imaging",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "In OCT analysis, early explainability efforts often relied on handcrafted features paired with interpretable models (e.g., linear models) or feature-attribution tools (e.g., SHAP ). While these pipelines are able to align with clinical concepts, they typically compress spatial structure into summary features and do not directly support localized, anatomy-aware explanations. With the advent of deep learning, OCT-based disease detection has increasingly adopted convolutional neural network (CNN)- and transformer-based models with generic post-hoc XAI (e.g., Grad-CAM, LIME, or attention maps) to visualize evidence regions . More recently, Yoshida et al. leveraged the foundation model, RETFound , for diabetic retinopathy classification and employed RELPROP to generate attribution maps. Such clinician-facing evaluations further confirm that attribution maps may correspond to known biomarkers and may highlight additional cues.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "However, most OCT-XAI practice inherits XAI methods developed for natural images without modeling the OCT-specific structure. OCT has layered anatomy and modality-specific artifacts, and pathology is often layer-constrained; thus, generic XAI methods may yield anatomy-agnostic or artifact-driven attributions. Prior OCT-XAI work largely adopts natural-image XAI methods without injecting anatomical priors during training.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "section",
+      "title": "Method",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Scientific Objective",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "Retinal OCT is interpreted through layered anatomy: many markers (e.g., fluid) and pathological signs (e.g., lesion patterns) are meaningful in relation to retinal anatomy. For DL models to be scientifically and clinically useful, explanations should therefore be anatomy-resolved, and they should indicate where evidence lies in a way that respects retinal structure and be robust to OCT-specific nuisance factors (speckle, shadowing, background region correlations) . Our goal is to obtain anatomy-consistent explanations. Instead of modifying XAI methods, we design the SAIL framework whose internal representation makes anatomy-aware attribution maps arise naturally when post-hoc XAI methods are applied.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "Key idea. Unlike the standard pipeline (Figure [ref:fig:sail_framework]-a), which attaches a post-hoc XAI method to a trained backbone and typically probes a single target layer (e.g., the last layer before the prediction head), our approach injects anatomical priors directly into model representation. Concretely, we leverage semantic and structural cues already learned by the backbone (Figure [ref:fig:sail_framework]-b) and transfer the structural information from retinal layer segmentation into the feature map used by the classifier for decision-making. This turns anatomy alignment into a property of the model representation, not just a post-hoc visualization regularization.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Problem Setup",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "Let I R ^ H W denote an OCT B-scan and y \\ 1, , K\\ denote the corresponding disease label. During segmentation pretraining, we assume access to a retinal layer annotation map S \\ 1, , L\\ ^ H W , where L denotes the number of retinal layer classes.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Let I R ^ H W denote an OCT B-scan and y \\ 1, , K\\ denote the corresponding disease label."
+            },
+            {
+              "value": "1",
+              "context": "During segmentation pretraining, we assume access to a retinal layer annotation map S \\ 1, , L\\ ^ H W , where L denotes the number of retinal layer classes."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "Given a trained model f( ) , a post-hoc explanation method produces an attribution map A R ^ H W highlighting regions that contribute to the predicted class. Our goal is to learn a classifier whose internal representation is structure-aware, such that attribution maps derived from f( ) are spatially precise and anatomically consistent.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "SAIL Model Architecture",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "We instantiate the SAIL backbone f using an encoder-decoder architecture with a fusion module (Figure [ref:fig:sail_framework]-c). The backbone follows a U-Net--style encoder--decoder architecture f_ U-Net = f_ enc f_ dec . We adopt this architecture as it is designed for pixel-wise prediction. The contracting path captures multi-scale semantic context, while the expanding path recovers fine spatial detail needed for precise anatomical boundary localization (e.g., retinal layer boundary, lesion area). Specifically, encoder features provide increasingly abstract, context-rich representations (semantic cues) as resolution decreases, while the decoder restores spatial precision through upsampling and skip-connected fusion with high-resolution encoder features, emphasizing anatomical structure (i.e., boundaries) in the final prediction.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsubsection",
+      "title": "Encoder–Decoder Feature Extraction.",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "Given an input OCT B-scan I , the encoder extracts hierarchical semantic features: \\[ F_ enc = f_ enc (I), \\] and the decoder produces spatially detailed representations: \\[ F_ dec = f_ dec (F_ enc ). \\] We extract features from designated encoder and decoder stages: F_ enc R ^ B C_e H_e W_e and F_ dec R ^ B C_d H_d W_d , where B denotes the batch size, and (C, H, W) represent the number of channels, height, and width of the feature representations, respectively. The actual values of encoder and decoder channels, heights, and widths are specified in the implementation details.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsubsection",
+      "title": "Fusion Module.",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "The encoder feature F_ enc captures class discriminative semantics but is spatially coarse, whereas the segmentation pretrained decoder feature F_ dec preserves retinal-layer geometry but is less class discriminative. We fuse them into F_f , so both prediction and Grad-CAM attributions are computed in the same structure-aware feature space.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "Spatial alignment. Since encoder and decoder features have different resolutions (Figure [ref:fig:fusion_head]), we align them to a common spatial size (H,W) using a deterministic resize operator R( ) : \\[ F _ enc = R(F_ enc ), F _ dec = R(F_ dec ), \\] where F _ enc R ^ B C_e H W and F _ dec R ^ B C_d H W . In practice, we upsample F_ enc using bilinear interpolation and downsample F_ dec using adaptive average pooling.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p003",
+          "text": "Channel projection. The 1 1 convolutions are parameter-efficient and spatially preserving, enabling channel alignment without altering spatial structure. We then project both aligned tensors F _ enc , F _ dec to a shared channel dimension C using 1 1 convolutions : \\[ F _ enc = _ enc ( F _ enc ), F _ dec = _ dec ( F _ dec ), \\] where F _ enc , F _ dec R ^ B C H W . Here, C , H , and W denote the final channel number, height, and width, respectively.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "The 1 1 convolutions are parameter-efficient and spatially preserving, enabling channel alignment without altering spatial structure."
+            },
+            {
+              "value": "1",
+              "context": "The 1 1 convolutions are parameter-efficient and spatially preserving, enabling channel alignment without altering spatial structure."
+            },
+            {
+              "value": "1",
+              "context": "We then project both aligned tensors F _ enc , F _ dec to a shared channel dimension C using 1 1 convolutions : \\[ F _ enc = _ enc ( F _ enc ), F _ dec = _ dec ( F _ dec ), \\] where F _ enc , F _ dec R ^ B C H W ."
+            },
+            {
+              "value": "1",
+              "context": "We then project both aligned tensors F _ enc , F _ dec to a shared channel dimension C using 1 1 convolutions : \\[ F _ enc = _ enc ( F _ enc ), F _ dec = _ dec ( F _ dec ), \\] where F _ enc , F _ dec R ^ B C H W ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p004",
+          "text": "Gated linear fusion. General Class Activation Mapping (CAM) methods assume an approximately linear readout from a feature map to the class score (often via global pooling). Linear mixing maintains a clear decomposition between semantic and structural evidence, yields stable gradients for CAM methods, and keeps the fusion mechanism inspectable. Next, we fuse semantic and structural features using a gated linear fusion: \\[ F_f = F _ enc + (1 - ) F _ dec , = (w) (0,1), \\] where \\(w\\) is a learnable scalar, \\( ( )\\) is the sigmoid function, and the resulting gate \\( \\) is shared across all spatial locations and channels. Learned jointly with the classification objective, \\( \\) adaptively balances class-discriminative semantic features and anatomy-preserving structural features while introducing minimal additional parameters.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Next, we fuse semantic and structural features using a gated linear fusion: \\[ F_f = F _ enc + (1 - ) F _ dec , = (w) (0,1), \\] where \\(w\\) is a learnable scalar, \\( ( )\\) is the sigmoid function, and the resulting gate \\( \\) is shared across all spatial locations and channels."
+            },
+            {
+              "value": "0,1",
+              "context": "Next, we fuse semantic and structural features using a gated linear fusion: \\[ F_f = F _ enc + (1 - ) F _ dec , = (w) (0,1), \\] where \\(w\\) is a learnable scalar, \\( ( )\\) is the sigmoid function, and the resulting gate \\( \\) is shared across all spatial locations and channels."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p005",
+          "text": "Prediction head. Finally, we compute prediction y from the fused map using a lightweight head ( ) followed by global average pooling and softmax function: \\[ z = GAP ( (F_f) ), y = Softmax ( z ). \\]",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Stage-wise Training Paradigm",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "We train the model in two stages: (1) segmentation pretraining to learn retinal layer structure, and (2) classification fine-tuning using the pretrained encoder--decoder augmented with the proposed fusion module.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We train the model in two stages: (1) segmentation pretraining to learn retinal layer structure, and (2) classification fine-tuning using the pretrained encoder--decoder augmented with the proposed fusion module."
+            },
+            {
+              "value": "2",
+              "context": "We train the model in two stages: (1) segmentation pretraining to learn retinal layer structure, and (2) classification fine-tuning using the pretrained encoder--decoder augmented with the proposed fusion module."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsubsection",
+      "title": "Stage I: Segmentation Pretraining.",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "This pretraining stage encourages the model to learn anatomically meaningful representations, including retinal layer boundaries and layer-specific texture patterns. We pretrain the encoder--decoder network on OCT retinal layer segmentation: \\[ S = f_ seg ( f_ U-Net (I) ), \\] where f_ U-Net denotes the U-Net backbone and f_ seg is the segmentation head producing the final output mask.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "During segmentation pretraining, we optimize a hybrid segmentation loss that combines Dice loss and cross-entropy loss: \\[ L _ seg = L _ Dice ( S , S) + \\, L _ CE ( S , S), \\] where S is the ground-truth retinal layer mask, L _ Dice denotes the Dice loss, L _ CE denotes the cross-entropy loss, and controls the contribution of the cross-entropy term.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsubsection",
+      "title": "Stage II: Classification Fine-tuning.",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "After segmentation pretraining, we initialize the classification backbone with the pretrained encoder and decoder weights, and attach the fusion module and classification head. Although no explicit structural regularization is imposed during this stage, structural constraints are implicitly enforced through the fused representation used for classification. The overall forward computation is given by \\[ z = f_ head ( f_ enc (I),\\; f_ dec (f_ enc (I) ) ), y = Softmax ( z ). \\]",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "The model is trained using the standard cross-entropy loss: \\[ L _ cls = - _ k=1 ^ K y_k y _k, \\] where y_k denotes the one-hot ground-truth label and y _k denotes the predicted probability for class k .",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "The model is trained using the standard cross-entropy loss: \\[ L _ cls = - _ k=1 ^ K y_k y _k, \\] where y_k denotes the one-hot ground-truth label and y _k denotes the predicted probability for class k ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "subsection",
+      "title": "Explanation Generation and Anatomy-Guided Evaluation",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "We apply unchanged post-hoc XAI methods (i.e., Grad-CAM and related approaches) to the trained classifier. The improved localization of the resulting attribution maps arises naturally from the anatomy-informed feature representation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s014_p002",
+          "text": "When retinal layer masks are available, attribution maps can be summarized in a layer-wise manner. Let _l denote the set of pixels corresponding to retinal layer l . Given an attribution map A R ^ H W , the layer-wise relevance mass is defined as \\[ m (l) = _ (i,j) _l A(i,j), \\] and the normalized relevance distribution over layers is given by \\[ m (l) = m (l) _ l' = 1 ^ L m (l') . \\]",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Given an attribution map A R ^ H W , the layer-wise relevance mass is defined as \\[ m (l) = _ (i,j) _l A(i,j), \\] and the normalized relevance distribution over layers is given by \\[ m (l) = m (l) _ l' = 1 ^ L m (l') ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p003",
+          "text": "This formulation enables quantitative evaluation of the anatomical faithfulness and consistency of explanations, while preserving standard post-hoc XAI pipelines and avoiding the need for additional supervision.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "section",
+      "title": "Experimental Setup",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "subsection",
+      "title": "Datasets",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "We evaluate our proposed method and baselines on two public OCT classification benchmarks and a large real-world private UF cohort, covering both large- and small-scale settings. We also use two public datasets for retinal-layer segmentation pretraining.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s016_p002",
+          "text": "UF (private RWD cohort): Data are from the University of Florida (UF) Health System. We include patients who underwent eye-related procedures or ophthalmology visits involving retinal imaging between Jan 1, 2012, and Jan 1, 2024. We study four classification tasks: DME, AMD, Glaucoma, and ERM. The cohort contains 5,498 control patients (14,649 DICOM) with no retinal disease and 16,538 disease patients (115,134 DICOM). Cohort construction and detailed statistics are provided in Appendix [ref:app:uf_process].",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We include patients who underwent eye-related procedures or ophthalmology visits involving retinal imaging between Jan 1, 2012, and Jan 1, 2024."
+            },
+            {
+              "value": "2012",
+              "context": "We include patients who underwent eye-related procedures or ophthalmology visits involving retinal imaging between Jan 1, 2012, and Jan 1, 2024."
+            },
+            {
+              "value": "1",
+              "context": "We include patients who underwent eye-related procedures or ophthalmology visits involving retinal imaging between Jan 1, 2012, and Jan 1, 2024."
+            },
+            {
+              "value": "2024",
+              "context": "We include patients who underwent eye-related procedures or ophthalmology visits involving retinal imaging between Jan 1, 2012, and Jan 1, 2024."
+            },
+            {
+              "value": "5,498",
+              "context": "The cohort contains 5,498 control patients (14,649 DICOM) with no retinal disease and 16,538 disease patients (115,134 DICOM)."
+            },
+            {
+              "value": "14,649",
+              "context": "The cohort contains 5,498 control patients (14,649 DICOM) with no retinal disease and 16,538 disease patients (115,134 DICOM)."
+            },
+            {
+              "value": "16,538",
+              "context": "The cohort contains 5,498 control patients (14,649 DICOM) with no retinal disease and 16,538 disease patients (115,134 DICOM)."
+            },
+            {
+              "value": "115,134",
+              "context": "The cohort contains 5,498 control patients (14,649 DICOM) with no retinal disease and 16,538 disease patients (115,134 DICOM)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p003",
+          "text": "OCTDL : OCTDL includes 1,231 AMD, 147 DME, 155 ERM, 332 normal OCT B-scans, plus other retinal conditions (e.g., RAO, RVO, VMI disease). We use DME, AMD, and ERM for disease classification in this work.",
+          "numbers": [
+            {
+              "value": "1,231",
+              "context": "OCTDL : OCTDL includes 1,231 AMD, 147 DME, 155 ERM, 332 normal OCT B-scans, plus other retinal conditions (e.g., RAO, RVO, VMI disease)."
+            },
+            {
+              "value": "147",
+              "context": "OCTDL : OCTDL includes 1,231 AMD, 147 DME, 155 ERM, 332 normal OCT B-scans, plus other retinal conditions (e.g., RAO, RVO, VMI disease)."
+            },
+            {
+              "value": "155",
+              "context": "OCTDL : OCTDL includes 1,231 AMD, 147 DME, 155 ERM, 332 normal OCT B-scans, plus other retinal conditions (e.g., RAO, RVO, VMI disease)."
+            },
+            {
+              "value": "332",
+              "context": "OCTDL : OCTDL includes 1,231 AMD, 147 DME, 155 ERM, 332 normal OCT B-scans, plus other retinal conditions (e.g., RAO, RVO, VMI disease)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p004",
+          "text": "OCT2017 : OCT2017 contains 108,312 OCT B-scans from 4,686 patients (CNV, DME, drusen, normal) with a held-out test set of 1,000 B-scans (250 B-scans per class) from 633 patients. We use DME for disease classification in this work.",
+          "numbers": [
+            {
+              "value": "017",
+              "context": "OCT2017 : OCT2017 contains 108,312 OCT B-scans from 4,686 patients (CNV, DME, drusen, normal) with a held-out test set of 1,000 B-scans (250 B-scans per class) from 633 patients."
+            },
+            {
+              "value": "017",
+              "context": "OCT2017 : OCT2017 contains 108,312 OCT B-scans from 4,686 patients (CNV, DME, drusen, normal) with a held-out test set of 1,000 B-scans (250 B-scans per class) from 633 patients."
+            },
+            {
+              "value": "108,312",
+              "context": "OCT2017 : OCT2017 contains 108,312 OCT B-scans from 4,686 patients (CNV, DME, drusen, normal) with a held-out test set of 1,000 B-scans (250 B-scans per class) from 633 patients."
+            },
+            {
+              "value": "4,686",
+              "context": "OCT2017 : OCT2017 contains 108,312 OCT B-scans from 4,686 patients (CNV, DME, drusen, normal) with a held-out test set of 1,000 B-scans (250 B-scans per class) from 633 patients."
+            },
+            {
+              "value": "1,000",
+              "context": "OCT2017 : OCT2017 contains 108,312 OCT B-scans from 4,686 patients (CNV, DME, drusen, normal) with a held-out test set of 1,000 B-scans (250 B-scans per class) from 633 patients."
+            },
+            {
+              "value": "250",
+              "context": "OCT2017 : OCT2017 contains 108,312 OCT B-scans from 4,686 patients (CNV, DME, drusen, normal) with a held-out test set of 1,000 B-scans (250 B-scans per class) from 633 patients."
+            },
+            {
+              "value": "633",
+              "context": "OCT2017 : OCT2017 contains 108,312 OCT B-scans from 4,686 patients (CNV, DME, drusen, normal) with a held-out test set of 1,000 B-scans (250 B-scans per class) from 633 patients."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p005",
+          "text": "DUKE DME (segmentation) : DUKE DME dataset contains 110 SD-OCT B-scans from 10 DME patients with expert annotations for 7 retinal layers, fluid, and background.",
+          "numbers": [
+            {
+              "value": "110",
+              "context": "DUKE DME (segmentation) : DUKE DME dataset contains 110 SD-OCT B-scans from 10 DME patients with expert annotations for 7 retinal layers, fluid, and background."
+            },
+            {
+              "value": "10",
+              "context": "DUKE DME (segmentation) : DUKE DME dataset contains 110 SD-OCT B-scans from 10 DME patients with expert annotations for 7 retinal layers, fluid, and background."
+            },
+            {
+              "value": "7",
+              "context": "DUKE DME (segmentation) : DUKE DME dataset contains 110 SD-OCT B-scans from 10 DME patients with expert annotations for 7 retinal layers, fluid, and background."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p006",
+          "text": "NR206 (segmentation) : NR206 dataset contains 206 B-scans of healthy eyes (from OCTID), annotated into 8 retinal layers and background.",
+          "numbers": [
+            {
+              "value": "06",
+              "context": "NR206 (segmentation) : NR206 dataset contains 206 B-scans of healthy eyes (from OCTID), annotated into 8 retinal layers and background."
+            },
+            {
+              "value": "06",
+              "context": "NR206 (segmentation) : NR206 dataset contains 206 B-scans of healthy eyes (from OCTID), annotated into 8 retinal layers and background."
+            },
+            {
+              "value": "206",
+              "context": "NR206 (segmentation) : NR206 dataset contains 206 B-scans of healthy eyes (from OCTID), annotated into 8 retinal layers and background."
+            },
+            {
+              "value": "8",
+              "context": "NR206 (segmentation) : NR206 dataset contains 206 B-scans of healthy eyes (from OCTID), annotated into 8 retinal layers and background."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "subsection",
+      "title": "Baseline Models \\& XAI",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "We benchmark SAIL against representative CNN and transformer models, including ResNet-50 (ResNet) , EfficientNet-B4 (EfficientNet) , Vision Transformer (ViT) , and RETFound , an OCT-pretrained foundation model.",
+          "numbers": [
+            {
+              "value": "50",
+              "context": "We benchmark SAIL against representative CNN and transformer models, including ResNet-50 (ResNet) , EfficientNet-B4 (EfficientNet) , Vision Transformer (ViT) , and RETFound , an OCT-pretrained foundation model."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p002",
+          "text": "For our method, we evaluate two variants in the main experiments. SAIL denotes the full model described in Section [ref:sec:method]. SAIL-enc is a reduced variant that only uses the segmentation-pretrained encoder features. Comparing SAIL and SAIL-enc isolates the contribution of segmentation-guided fusion beyond structure-aware encoder representations alone.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p003",
+          "text": "For explainability, we focus on gradient-based CAM variants that are widely used in medical imaging. We adopt Grad-CAM , Grad-CAM++ , and HiResCAM as our testing XAI methods. We do not include perturbation-based explanation methods (e.g., RISE ), as they rely primarily on input perturbations rather than model-internal representations and are therefore less suitable for analyzing the effects of structure-aware feature design.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "subsection",
+      "title": "Implementation Details",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "subsubsection",
+      "title": "Segmentation Pretraining.",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s019_p001",
+          "text": "We pretrain a retinal-layer segmentation model on Duke DME and NR206 datasets using a U-Net (ResNet-50 encoder) with data augmentations. We follow the original dataset training and validation splits and report Dice and Intersection over Union (IoU) score. The full preprocessing, training, and experimental results are in Appendix [ref:app:segmentation].",
+          "numbers": [
+            {
+              "value": "06",
+              "context": "We pretrain a retinal-layer segmentation model on Duke DME and NR206 datasets using a U-Net (ResNet-50 encoder) with data augmentations."
+            },
+            {
+              "value": "50",
+              "context": "We pretrain a retinal-layer segmentation model on Duke DME and NR206 datasets using a U-Net (ResNet-50 encoder) with data augmentations."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s020",
+      "level": "subsubsection",
+      "title": "Disease Classification.",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s020_p001",
+          "text": "We train all of the models under a unified setup. RETFound uses the official public checkpoint; other baselines use ImageNet initialization. SAIL is initialized from the segmentation checkpoint and fine-tuned in different settings. The fusion height, width, and channel are 32, 32, and 8. We use the middle B-scan from each OCT series as input. All inputs are resized to 224×224 and ImageNet-normalized. Models are trained for 50 epochs with AdamW (learning rate 5 10 ^ -4 , weight decay 0.05) and cosine schedule with 10-epoch warmup. We select the best checkpoint by means of F1, AUROC, and Cohen’s kappa on validation as RETFound, then evaluate on a held-out test set. The same test set is used for XAI evaluation.",
+          "numbers": [
+            {
+              "value": "32",
+              "context": "The fusion height, width, and channel are 32, 32, and 8."
+            },
+            {
+              "value": "32",
+              "context": "The fusion height, width, and channel are 32, 32, and 8."
+            },
+            {
+              "value": "8",
+              "context": "The fusion height, width, and channel are 32, 32, and 8."
+            },
+            {
+              "value": "224",
+              "context": "All inputs are resized to 224×224 and ImageNet-normalized."
+            },
+            {
+              "value": "224",
+              "context": "All inputs are resized to 224×224 and ImageNet-normalized."
+            },
+            {
+              "value": "50",
+              "context": "Models are trained for 50 epochs with AdamW (learning rate 5 10 ^ -4 , weight decay 0.05) and cosine schedule with 10-epoch warmup."
+            },
+            {
+              "value": "5",
+              "context": "Models are trained for 50 epochs with AdamW (learning rate 5 10 ^ -4 , weight decay 0.05) and cosine schedule with 10-epoch warmup."
+            },
+            {
+              "value": "10",
+              "context": "Models are trained for 50 epochs with AdamW (learning rate 5 10 ^ -4 , weight decay 0.05) and cosine schedule with 10-epoch warmup."
+            },
+            {
+              "value": "-4",
+              "context": "Models are trained for 50 epochs with AdamW (learning rate 5 10 ^ -4 , weight decay 0.05) and cosine schedule with 10-epoch warmup."
+            },
+            {
+              "value": "0.05",
+              "context": "Models are trained for 50 epochs with AdamW (learning rate 5 10 ^ -4 , weight decay 0.05) and cosine schedule with 10-epoch warmup."
+            },
+            {
+              "value": "10",
+              "context": "Models are trained for 50 epochs with AdamW (learning rate 5 10 ^ -4 , weight decay 0.05) and cosine schedule with 10-epoch warmup."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s021",
+      "level": "subsection",
+      "title": "Evaluation Metrics",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s021_p001",
+          "text": "We report standard classification metrics to provide each model's performance before analyzing explanations. We use AUROC as the primary metric. Additionally, we report AUPRC, accuracy, precision, recall (sensitivity), F1, and Cohen’s kappa in Appendix [ref:app:full_class_perf]",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s021_p002",
+          "text": "To quantify the faithfulness of attribution maps, we use insertion and deletion AUC . For each test image, pixels are perturbed in descending attribution score order, and the model confidence curve is summarized by AUC. In deletion, it progressively removes top-attribution pixels; lower AUC is better. In insertion, it starts from a blurred baseline and progressively reveals top-attribution pixels; higher AUC is better.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s021_p003",
+          "text": "For explainability aligned with domain knowledge, we assess whether the attribution lies within retinal tissue using OCTExplorer layer segmentation as the reference retinal-layer masks. We then compute Relevance Mass Accuracy (RMA) and Relevance Rank Accuracy (RRA) . Let A denote the attribution map, denote the set of all pixels, and G denote the set of retinal pixels obtained from OCTExplorer (ground-truth). We define",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s021_p004",
+          "text": "where A_p is the relevance value at pixel p , and P _ top K is the set of the top- K pixels ranked by relevance value (largest A_p ), with K = | G | . RMA captures the fraction of total relevance mass inside the retinal tissue, while RRA measures how concentrated the highest-relevance pixels are within the retinal tissue.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s021_e001",
+          "raw_latex": "\\begin{equation}\n\\mathrm{RMA}\n= \\frac{\\sum_{p \\in \\mathcal{G}} A_p}{\\sum_{p \\in \\Omega} A_p},\n\\qquad\n\\mathrm{RRA}\n= \\frac{\\left|\\mathcal{P}_{\\mathrm{top}K} \\cap \\mathcal{G}\\right|}{\\left|\\mathcal{G}\\right|},\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s022",
+      "level": "subsection",
+      "title": "Qualitative Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s022_p001",
+          "text": "To assess whether attribution maps support downstream clinical interpretation, we conduct a qualitative analysis of our method. We use two complementary components: targeted case studies and layer attribution studies.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s022_p002",
+          "text": "Case Studies. For each task, we sample one representative OCT B-scan and inspect attribution maps for three criteria: (1) localization within retinal tissue (vs. background/artifacts) and (2) emphasis on clinically plausible structures (e.g., fluid or layer).",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "For each task, we sample one representative OCT B-scan and inspect attribution maps for three criteria: (1) localization within retinal tissue (vs."
+            },
+            {
+              "value": "2",
+              "context": "background/artifacts) and (2) emphasis on clinically plausible structures (e.g., fluid or layer)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p003",
+          "text": "Layer Attribution Studies. To quantify whether explanations concentrate on clinically relevant retinal layers, we aggregate attribution scores within OCTExplorer-derived layer masks to obtain per-layer relevance scores. We then identify the top-3 layers by relevance mass, report the most frequent top-ranked layers (dominant layers) per task, and compute the Top-3 ratio:",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "We then identify the top-3 layers by relevance mass, report the most frequent top-ranked layers (dominant layers) per task, and compute the Top-3 ratio:"
+            },
+            {
+              "value": "3",
+              "context": "We then identify the top-3 layers by relevance mass, report the most frequent top-ranked layers (dominant layers) per task, and compute the Top-3 ratio:"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p004",
+          "text": "where m_l is the relevance mass for layer l \\ 1, ,L\\ , and m_ (i) denotes the i -th largest value among \\ m_l\\ _ l=1 ^ L (i.e., m_ (1) m_ (2) m_ (3) ).",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "where m_l is the relevance mass for layer l \\ 1, ,L\\ , and m_ (i) denotes the i -th largest value among \\ m_l\\ _ l=1 ^ L (i.e., m_ (1) m_ (2) m_ (3) )."
+            },
+            {
+              "value": "1",
+              "context": "where m_l is the relevance mass for layer l \\ 1, ,L\\ , and m_ (i) denotes the i -th largest value among \\ m_l\\ _ l=1 ^ L (i.e., m_ (1) m_ (2) m_ (3) )."
+            },
+            {
+              "value": "1",
+              "context": "where m_l is the relevance mass for layer l \\ 1, ,L\\ , and m_ (i) denotes the i -th largest value among \\ m_l\\ _ l=1 ^ L (i.e., m_ (1) m_ (2) m_ (3) )."
+            },
+            {
+              "value": "2",
+              "context": "where m_l is the relevance mass for layer l \\ 1, ,L\\ , and m_ (i) denotes the i -th largest value among \\ m_l\\ _ l=1 ^ L (i.e., m_ (1) m_ (2) m_ (3) )."
+            },
+            {
+              "value": "3",
+              "context": "where m_l is the relevance mass for layer l \\ 1, ,L\\ , and m_ (i) denotes the i -th largest value among \\ m_l\\ _ l=1 ^ L (i.e., m_ (1) m_ (2) m_ (3) )."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s022_e001",
+          "raw_latex": "\\begin{equation}\n\\mathrm{Top\\text{-}3\\ Ratio}=\\frac{m_{\\pi(1)} + m_{\\pi(2)} + m_{\\pi(3)}}{\\sum_{l=1}^{L} m_l},\n\\end{equation}",
+          "numbers": [
+            "3",
+            "1",
+            "2",
+            "3",
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s023",
+      "level": "section",
+      "title": "Experimental Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s023_p001",
+          "text": "sec:results We evaluate SAIL on two public OCT datasets (OCTDL, OCT2017) and a large real-world UF cohort, comparing against representative CNN and Transformer models.",
+          "numbers": [
+            {
+              "value": "017",
+              "context": "sec:results We evaluate SAIL on two public OCT datasets (OCTDL, OCT2017) and a large real-world UF cohort, comparing against representative CNN and Transformer models."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s023_p002",
+          "text": "Our experiments address three questions: (1) whether incorporating anatomical priors preserves classification performance; (2) whether explanations become more anatomically meaningful, assessed using anatomy-aware metrics and complementary faithfulness analyses; and (3) whether quantitative gains correspond to clinically interpretable behavior, examined through case studies and layer-wise attribution summaries. We further conduct ablations on feature fusion and attribution layer selection to isolate the effects of key design choices.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Our experiments address three questions: (1) whether incorporating anatomical priors preserves classification performance; (2) whether explanations become more anatomically meaningful, assessed using anatomy-aware metrics and complementary faithfulness analyses; and (3) whether quantitative gains correspond to clinically interpretable behavior, examined through case studies and layer-wise attribution summaries."
+            },
+            {
+              "value": "2",
+              "context": "Our experiments address three questions: (1) whether incorporating anatomical priors preserves classification performance; (2) whether explanations become more anatomically meaningful, assessed using anatomy-aware metrics and complementary faithfulness analyses; and (3) whether quantitative gains correspond to clinically interpretable behavior, examined through case studies and layer-wise attribution summaries."
+            },
+            {
+              "value": "3",
+              "context": "Our experiments address three questions: (1) whether incorporating anatomical priors preserves classification performance; (2) whether explanations become more anatomically meaningful, assessed using anatomy-aware metrics and complementary faithfulness analyses; and (3) whether quantitative gains correspond to clinically interpretable behavior, examined through case studies and layer-wise attribution summaries."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s024",
+      "level": "subsection",
+      "title": "Classification Performance",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s024_p001",
+          "text": "We evaluate classification performance to verify that incorporating anatomical priors does not degrade disease detection accuracy. As summarized in Table [ref:tab:auc_perf], all models achieve near-saturated AUROC in public datasets, with many settings reaching 99 -- 100\\% . In contrast, performance decreases in the real-world UF cohort (AUROC 89.6 -- 98.1\\% ), reflecting greater heterogeneity in EHR-derived cohorts.",
+          "numbers": [
+            {
+              "value": "99",
+              "context": "As summarized in Table [ref:tab:auc_perf], all models achieve near-saturated AUROC in public datasets, with many settings reaching 99 -- 100\\% ."
+            },
+            {
+              "value": "100",
+              "context": "As summarized in Table [ref:tab:auc_perf], all models achieve near-saturated AUROC in public datasets, with many settings reaching 99 -- 100\\% ."
+            },
+            {
+              "value": "89.6",
+              "context": "In contrast, performance decreases in the real-world UF cohort (AUROC 89.6 -- 98.1\\% ), reflecting greater heterogeneity in EHR-derived cohorts."
+            },
+            {
+              "value": "98.1",
+              "context": "In contrast, performance decreases in the real-world UF cohort (AUROC 89.6 -- 98.1\\% ), reflecting greater heterogeneity in EHR-derived cohorts."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s024_p002",
+          "text": "Across tasks in UF cohort, RETFound yields the strongest overall performance, while SAIL models remain closely competitive. In particular, SAIL and SAIL-enc achieve AUROC within 0.3--0.5 points of RETFound across DME, AMD, Glaucoma, and ERM. These results confirm that the explanation improvements reported below are not driven by compromised predictive performance. The performance gap between public datasets and UF cohort further motivates evaluating explanation quality under realistic clinical conditions.",
+          "numbers": [
+            {
+              "value": "0.3",
+              "context": "In particular, SAIL and SAIL-enc achieve AUROC within 0.3--0.5 points of RETFound across DME, AMD, Glaucoma, and ERM."
+            },
+            {
+              "value": "-0.5",
+              "context": "In particular, SAIL and SAIL-enc achieve AUROC within 0.3--0.5 points of RETFound across DME, AMD, Glaucoma, and ERM."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s024_t001",
+          "caption": "AUC performance (\\%) of baseline and SAIL.",
+          "label": "tab:auc_perf",
+          "raw_latex": "\\begin{table}[htbp]\n\\centering\n\\caption{AUC performance (\\%) of baseline and SAIL.}\n\\label{tab:auc_perf}\n\n\n\\small\n\\begin{tabular}{lcccccc}\n\\hline\n\\textbf{Dataset} & \\textbf{RN} & \\textbf{EN} & \\textbf{ViT} & \\textbf{RF} & \\textbf{SAIL-enc} & \\textbf{SAIL} \\\\\n\\hline\nUF DME      & 96.8 & 95.5 & 96.1 & 98.1 & 97.7 & 97.8 \\\\\nUF AMD      & 94.6 & 95.1 & 95.9 & 97.3 & 96.8 & 96.9 \\\\\nUF Glaucoma & 89.6 & 90.1 & 92.2 & 94.1 & 93.6 & 93.7 \\\\\nUF ERM      & 94.3 & 91.3 & 94.3 & 95.6 & 95.2 & 95.2 \\\\\nOCTDL DME   & 99.5 & 97.6 & 99.6 & 100.0 & 100.0 & 100.0 \\\\\nOCTDL AMD   & 99.7 & 99.0 & 99.1 & 99.6 & 99.7 & 99.8 \\\\\nOCTDL ERM   & 99.7 & 94.3 & 100.0 & 99.3 & 99.9 & 99.3 \\\\\nOCT2017 DME & 100.0 & 100.0 & 100.0 & 100.0 & 100.0 & 100.0 \\\\\n\\hline\n\\end{tabular}\n\n\\vspace{2pt}\n\\footnotesize\n\\textbf{Abbreviation:} RN: ResNet; EN: EfficientNet; RF: RETFound.\n\\end{table}",
+          "table_text": "caption: AUC performance (\\%) of baseline and SAIL.\nDataset | RN | EN | ViT | RF | SAIL-enc | SAIL\nUF DME | 96.8 | 95.5 | 96.1 | 98.1 | 97.7 | 97.8\nUF AMD | 94.6 | 95.1 | 95.9 | 97.3 | 96.8 | 96.9\nUF Glaucoma | 89.6 | 90.1 | 92.2 | 94.1 | 93.6 | 93.7\nUF ERM | 94.3 | 91.3 | 94.3 | 95.6 | 95.2 | 95.2\nOCTDL DME | 99.5 | 97.6 | 99.6 | 100.0 | 100.0 | 100.0\nOCTDL AMD | 99.7 | 99.0 | 99.1 | 99.6 | 99.7 | 99.8\nOCTDL ERM | 99.7 | 94.3 | 100.0 | 99.3 | 99.9 | 99.3\nOCT2017 DME | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0",
+          "rows": [
+            [
+              "Dataset",
+              "RN",
+              "EN",
+              "ViT",
+              "RF",
+              "SAIL-enc",
+              "SAIL"
+            ],
+            [
+              "UF DME",
+              "96.8",
+              "95.5",
+              "96.1",
+              "98.1",
+              "97.7",
+              "97.8"
+            ],
+            [
+              "UF AMD",
+              "94.6",
+              "95.1",
+              "95.9",
+              "97.3",
+              "96.8",
+              "96.9"
+            ],
+            [
+              "UF Glaucoma",
+              "89.6",
+              "90.1",
+              "92.2",
+              "94.1",
+              "93.6",
+              "93.7"
+            ],
+            [
+              "UF ERM",
+              "94.3",
+              "91.3",
+              "94.3",
+              "95.6",
+              "95.2",
+              "95.2"
+            ],
+            [
+              "OCTDL DME",
+              "99.5",
+              "97.6",
+              "99.6",
+              "100.0",
+              "100.0",
+              "100.0"
+            ],
+            [
+              "OCTDL AMD",
+              "99.7",
+              "99.0",
+              "99.1",
+              "99.6",
+              "99.7",
+              "99.8"
+            ],
+            [
+              "OCTDL ERM",
+              "99.7",
+              "94.3",
+              "100.0",
+              "99.3",
+              "99.9",
+              "99.3"
+            ],
+            [
+              "OCT2017 DME",
+              "100.0",
+              "100.0",
+              "100.0",
+              "100.0",
+              "100.0",
+              "100.0"
+            ]
+          ],
+          "numbers": [
+            "96.8",
+            "95.5",
+            "96.1",
+            "98.1",
+            "97.7",
+            "97.8",
+            "94.6",
+            "95.1",
+            "95.9",
+            "97.3",
+            "96.8",
+            "96.9",
+            "89.6",
+            "90.1",
+            "92.2",
+            "94.1",
+            "93.6",
+            "93.7",
+            "94.3",
+            "91.3",
+            "94.3",
+            "95.6",
+            "95.2",
+            "95.2",
+            "99.5",
+            "97.6",
+            "99.6",
+            "100.0",
+            "100.0",
+            "100.0",
+            "99.7",
+            "99.0",
+            "99.1",
+            "99.6",
+            "99.7",
+            "99.8",
+            "99.7",
+            "94.3",
+            "100.0",
+            "99.3",
+            "99.9",
+            "99.3",
+            "017",
+            "100.0",
+            "100.0",
+            "100.0",
+            "100.0",
+            "100.0",
+            "100.0",
+            "2"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s025",
+      "level": "subsection",
+      "title": "Explainability Comparison",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s025_p001",
+          "text": "We test whether injecting anatomical priors into the representation (via segmentation pretraining and encoder–decoder fusion) improves where evidence is localized (RMA/RRA) while keeping faithfulness (Deletion/Insertion) competitive under the same post-hoc XAI methods.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s025_p002",
+          "text": "Figure [ref:fig:rma_rra] shows that SAIL consistently achieves the strongest anatomical alignment across datasets and XAI methods, with SAIL-enc typically ranking second. On UF DME under Grad-CAM (Figure [ref:fig:rma_rra]-a), SAIL reaches 81.6/72.0 (RMA/RRA), exceeding the best baseline (ResNet) by more than 25 points on both metrics, indicating substantially more retina-confined attribution.",
+          "numbers": [
+            {
+              "value": "81.6",
+              "context": "On UF DME under Grad-CAM (Figure [ref:fig:rma_rra]-a), SAIL reaches 81.6/72.0 (RMA/RRA), exceeding the best baseline (ResNet) by more than 25 points on both metrics, indicating substantially more retina-confined attribution."
+            },
+            {
+              "value": "72.0",
+              "context": "On UF DME under Grad-CAM (Figure [ref:fig:rma_rra]-a), SAIL reaches 81.6/72.0 (RMA/RRA), exceeding the best baseline (ResNet) by more than 25 points on both metrics, indicating substantially more retina-confined attribution."
+            },
+            {
+              "value": "25",
+              "context": "On UF DME under Grad-CAM (Figure [ref:fig:rma_rra]-a), SAIL reaches 81.6/72.0 (RMA/RRA), exceeding the best baseline (ResNet) by more than 25 points on both metrics, indicating substantially more retina-confined attribution."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s025_p003",
+          "text": "Similar gains are observed across other UF tasks and persist on public datasets. These trends remain stable under Grad-CAM++ (Figure [ref:fig:rma_rra]-b) and HiResCAM (Figure [ref:fig:rma_rra]-c), demonstrating robustness to XAI method choices. In contrast, baseline models show sensitivity to the XAI methods. For example, RETFound and EfficientNet exhibit large alignment fluctuations across Grad-CAM variants, suggesting less stable localization behavior. ResNet is the most consistent baseline model but remains below SAIL models in anatomical alignment.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s025_p004",
+          "text": "Faithfulness metrics show more mixed rankings and do not always correlate with RMA/RRA, reflecting their dependence on perturbation protocols and model-specific robustness. Nevertheless, SAIL and SAIL-enc remain competitive with the strongest baselines across deletion and insertion: Under Grad-CAM (Figure [ref:fig:rma_rra]-a), SAIL often achieves best or second-best deletion while keeping comparable insertion, and SAIL-enc stays consistently strong across both metrics. Baselines show clearer specialization (e.g., ResNet and EfficientNet often stronger on deletion; RETFound and ViT often stronger on insertion), and these scores can be affected by model robustness.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s025_p005",
+          "text": "Overall, SAIL delivers the clearest and most stable anatomical alignment gains, consistently concentrating attribution within retina. Meanwhile, SAIL-enc offers competitive faithfulness and anatomical alignment explanation.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s026",
+      "level": "subsection",
+      "title": "Qualitative Analysis",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s027",
+      "level": "subsubsection",
+      "title": "Case Studies.",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s027_p001",
+          "text": "Figure [ref:fig:casestudy] presents representative B-scans for two tasks (DME and Glaucoma). Across diseases and Grad-CAM variants, SAIL produces the most anatomically grounded explanations: activations are largely confined to retinal tissue with minimal background or artifact leakage, consistent with its top RMA/RRA in Figure [ref:fig:rma_rra]. In contrast, baselines exhibit broader and noisier attribution maps and background contamination, and are frequently dominated by non-diagnostic background signals.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s027_p002",
+          "text": "For each disease, SAIL tends to form coherent, localized responses within the retina (often mid-to-lower layers for DME), while Glaucoma cases show more inner-to-mid retinal focus. Overall, these case studies support that structural priors improve specificity and anatomical validity. Full comparisons for all tasks are in Appendix [ref:app:uf_process].",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s028",
+      "level": "subsubsection",
+      "title": "Layer Attribution Studies.",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s028_p001",
+          "text": "To quantify where models attend, we pool attribution scores within OCTExplorer layer masks and report the Top-3 layers, Top-3 ratio (fraction of relevance mass in the top three layers), and Top-3 frequency (how often the same Top-3 set recurs). As shown in Table 2, the Top-3 layers capture 58–63\\% of the total relevance, indicating consistent concentration rather than uniform spread. AMD is the most concentrated and consistent (highest ratio and frequency) class, while DME and Glaucoma show more variability across patients. These layer-wise results complement the case studies: structure-aware explanations are not only retina-confined but also exhibit interpretable, task-dependent layer selectivity.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "To quantify where models attend, we pool attribution scores within OCTExplorer layer masks and report the Top-3 layers, Top-3 ratio (fraction of relevance mass in the top three layers), and Top-3 frequency (how often the same Top-3 set recurs)."
+            },
+            {
+              "value": "3",
+              "context": "To quantify where models attend, we pool attribution scores within OCTExplorer layer masks and report the Top-3 layers, Top-3 ratio (fraction of relevance mass in the top three layers), and Top-3 frequency (how often the same Top-3 set recurs)."
+            },
+            {
+              "value": "3",
+              "context": "To quantify where models attend, we pool attribution scores within OCTExplorer layer masks and report the Top-3 layers, Top-3 ratio (fraction of relevance mass in the top three layers), and Top-3 frequency (how often the same Top-3 set recurs)."
+            },
+            {
+              "value": "3",
+              "context": "To quantify where models attend, we pool attribution scores within OCTExplorer layer masks and report the Top-3 layers, Top-3 ratio (fraction of relevance mass in the top three layers), and Top-3 frequency (how often the same Top-3 set recurs)."
+            },
+            {
+              "value": "2",
+              "context": "As shown in Table 2, the Top-3 layers capture 58–63\\% of the total relevance, indicating consistent concentration rather than uniform spread."
+            },
+            {
+              "value": "3",
+              "context": "As shown in Table 2, the Top-3 layers capture 58–63\\% of the total relevance, indicating consistent concentration rather than uniform spread."
+            },
+            {
+              "value": "58",
+              "context": "As shown in Table 2, the Top-3 layers capture 58–63\\% of the total relevance, indicating consistent concentration rather than uniform spread."
+            },
+            {
+              "value": "63",
+              "context": "As shown in Table 2, the Top-3 layers capture 58–63\\% of the total relevance, indicating consistent concentration rather than uniform spread."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s028_t001",
+          "caption": "SAIL layer attribution on the UF dataset.",
+          "label": "tab:layer_attr_uf",
+          "raw_latex": "\\begin{table}[htbp]\n\\centering\n\\caption{SAIL layer attribution on the UF dataset.}\n\\label{tab:layer_attr_uf}\n\\begin{tabular}{l l cc}\n\\hline\n\\textbf{Task} & \\textbf{Top-3 Layers} & \\textbf{Top-3 Ratio} & \\textbf{Top-3 Freq.} \\\\\n\\hline\nDME      & ONL, IS/OS, OPL & 57.6\\% & 51.2\\% \\\\\nAMD      & OSL, OPR, RPE   & 63.0\\% & 71.6\\% \\\\\nGlaucoma & INL, OPL, ONL   & 58.7\\% & 51.5\\% \\\\\nERM      & GCL, IPL, RNFL  & 60.5\\% & 60.1\\% \\\\\n\\hline\n\\end{tabular}\n\n\\vspace{2pt}\n\\footnotesize\n\\textbf{Abbreviation:} Top-3 Freq.: Top-3 frequency; ONL: Outer Nuclear Layer; IS/OS: Inner Segment/Outer Segment; OPL: Outer Plexiform Layer; OSL: Outer Segment Layer; OPR: Outer Segment PR/PRE Complex; RPE: Retinal Pigment Epithelium; INL: Inner Nuclear Layer; GCL: Ganglion Cell Layer; IPL: Inner Plexiform Layer; RNFL: Nerve Fiber Layer.\n\\end{table}",
+          "table_text": "caption: SAIL layer attribution on the UF dataset.\nTask | Top-3 Layers | Top-3 Ratio | Top-3 Freq.\nDME | ONL, IS/OS, OPL | 57.6\\% | 51.2\\%\nAMD | OSL, OPR, RPE | 63.0\\% | 71.6\\%\nGlaucoma | INL, OPL, ONL | 58.7\\% | 51.5\\%\nERM | GCL, IPL, RNFL | 60.5\\% | 60.1\\%",
+          "rows": [
+            [
+              "Task",
+              "Top-3 Layers",
+              "Top-3 Ratio",
+              "Top-3 Freq."
+            ],
+            [
+              "DME",
+              "ONL, IS/OS, OPL",
+              "57.6\\%",
+              "51.2\\%"
+            ],
+            [
+              "AMD",
+              "OSL, OPR, RPE",
+              "63.0\\%",
+              "71.6\\%"
+            ],
+            [
+              "Glaucoma",
+              "INL, OPL, ONL",
+              "58.7\\%",
+              "51.5\\%"
+            ],
+            [
+              "ERM",
+              "GCL, IPL, RNFL",
+              "60.5\\%",
+              "60.1\\%"
+            ]
+          ],
+          "numbers": [
+            "3",
+            "3",
+            "3",
+            "57.6",
+            "51.2",
+            "63.0",
+            "71.6",
+            "58.7",
+            "51.5",
+            "60.5",
+            "60.1",
+            "2",
+            "3",
+            "3"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s029",
+      "level": "subsection",
+      "title": "Ablation Studies",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s029_p001",
+          "text": "We conduct ablation studies for (1) different feature source and fusion settings in SAIL and (2) which layer is explained, reporting RMA/RRA and Deletion/Insertion.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We conduct ablation studies for (1) different feature source and fusion settings in SAIL and (2) which layer is explained, reporting RMA/RRA and Deletion/Insertion."
+            },
+            {
+              "value": "2",
+              "context": "We conduct ablation studies for (1) different feature source and fusion settings in SAIL and (2) which layer is explained, reporting RMA/RRA and Deletion/Insertion."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s030",
+      "level": "subsubsection",
+      "title": "Effect of the SAIL Feature Head.",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s030_p001",
+          "text": "To diagnose the source of anatomy-aware explanation gains, we conduct ablation studies on feature source and fusion settings. Beyond the two main variants (SAIL and SAIL-enc), we additionally evaluate a decoder-only model (SAIL-dec) and several fusion operators, including channel merge, element-wise multiplication, and channel-wise modulation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s030_p002",
+          "text": "Table [ref:tab:ablation_head] shows fusion is critical: SAIL achieves the best overall explainability with the highest alignment (RMA/RRA 81.6/72.0) while remaining faithfulness-competitive (Deletion/Insertion 54.3/63.6). SAIL-enc attains strong insertion but much weaker alignment, and SAIL-dec attains only modest alignment, suggesting a stronger influence from reconstruction-level cues. Among fusion operators, channel merge and channel-wise modulation provide moderate alignment gains, whereas multiplicative fusion is less stable and fails to yield meaningful improvements, often degrading insertion scores.",
+          "numbers": [
+            {
+              "value": "81.6",
+              "context": "Table [ref:tab:ablation_head] shows fusion is critical: SAIL achieves the best overall explainability with the highest alignment (RMA/RRA 81.6/72.0) while remaining faithfulness-competitive (Deletion/Insertion 54.3/63.6)."
+            },
+            {
+              "value": "72.0",
+              "context": "Table [ref:tab:ablation_head] shows fusion is critical: SAIL achieves the best overall explainability with the highest alignment (RMA/RRA 81.6/72.0) while remaining faithfulness-competitive (Deletion/Insertion 54.3/63.6)."
+            },
+            {
+              "value": "54.3",
+              "context": "Table [ref:tab:ablation_head] shows fusion is critical: SAIL achieves the best overall explainability with the highest alignment (RMA/RRA 81.6/72.0) while remaining faithfulness-competitive (Deletion/Insertion 54.3/63.6)."
+            },
+            {
+              "value": "63.6",
+              "context": "Table [ref:tab:ablation_head] shows fusion is critical: SAIL achieves the best overall explainability with the highest alignment (RMA/RRA 81.6/72.0) while remaining faithfulness-competitive (Deletion/Insertion 54.3/63.6)."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s030_t001",
+          "caption": "Ablation study of the classification head.",
+          "label": "tab:ablation_head",
+          "raw_latex": "\\begin{table}[htbp]\n\\centering\n\\caption{Ablation study of the classification head.}\n\\label{tab:ablation_head}\n\\setlength{\\tabcolsep}{4pt}\n\\renewcommand{\\arraystretch}{0.95}\n\\small\n\\begin{tabular}{lcccc}\n\\hline\n\\textbf{Model} & \\textbf{Del. (-)} & \\textbf{Insert} & \\textbf{RMA} & \\textbf{RRA} \\\\\n\\hline\nSAIL-enc & 74.0\\% & \\textbf{75.1\\%} & 45.3\\% & 36.1\\% \\\\\nSAIL-dec & 58.2\\% & 67.2\\% & 50.3\\% & 49.7\\% \\\\\nSAIL-merge & 58.7\\% & 62.9\\% & 76.9\\% & 67.8\\% \\\\\nSAIL-multiply & 64.5\\% & 58.1\\% & 51.3\\% & 56.3\\% \\\\\nSAIL-ch\\_multiply & 67.1\\% & 67.1\\% & 70.6\\% & 57.6\\% \\\\\nSAIL & \\textbf{54.3\\%} & 63.6\\% & \\textbf{81.6\\%} & \\textbf{72.0\\%} \\\\\n\\hline\n\\end{tabular}\n\n\\vspace{2pt}\n\\footnotesize\n\\textbf{Abbreviation:} Del.: Deletion; Insert: Insertion; RMA: Relevance Mass Accuracy; RRA: Relevance Rank Accuracy; merge: channel merge; multiply: element-wise multiplication; ch\\_multiply: channel-wise modulation.\n\\end{table}",
+          "table_text": "caption: Ablation study of the classification head.\nModel | Del. (-) | Insert | RMA | RRA\nSAIL-enc | 74.0\\% | 75.1\\% | 45.3\\% | 36.1\\%\nSAIL-dec | 58.2\\% | 67.2\\% | 50.3\\% | 49.7\\%\nSAIL-merge | 58.7\\% | 62.9\\% | 76.9\\% | 67.8\\%\nSAIL-multiply | 64.5\\% | 58.1\\% | 51.3\\% | 56.3\\%\nSAIL-ch\\_multiply | 67.1\\% | 67.1\\% | 70.6\\% | 57.6\\%\nSAIL | 54.3\\% | 63.6\\% | 81.6\\% | 72.0\\%",
+          "rows": [
+            [
+              "Model",
+              "Del. (-)",
+              "Insert",
+              "RMA",
+              "RRA"
+            ],
+            [
+              "SAIL-enc",
+              "74.0\\%",
+              "75.1\\%",
+              "45.3\\%",
+              "36.1\\%"
+            ],
+            [
+              "SAIL-dec",
+              "58.2\\%",
+              "67.2\\%",
+              "50.3\\%",
+              "49.7\\%"
+            ],
+            [
+              "SAIL-merge",
+              "58.7\\%",
+              "62.9\\%",
+              "76.9\\%",
+              "67.8\\%"
+            ],
+            [
+              "SAIL-multiply",
+              "64.5\\%",
+              "58.1\\%",
+              "51.3\\%",
+              "56.3\\%"
+            ],
+            [
+              "SAIL-ch\\_multiply",
+              "67.1\\%",
+              "67.1\\%",
+              "70.6\\%",
+              "57.6\\%"
+            ],
+            [
+              "SAIL",
+              "54.3\\%",
+              "63.6\\%",
+              "81.6\\%",
+              "72.0\\%"
+            ]
+          ],
+          "numbers": [
+            "4",
+            "0.95",
+            "74.0",
+            "75.1",
+            "45.3",
+            "36.1",
+            "58.2",
+            "67.2",
+            "50.3",
+            "49.7",
+            "58.7",
+            "62.9",
+            "76.9",
+            "67.8",
+            "64.5",
+            "58.1",
+            "51.3",
+            "56.3",
+            "67.1",
+            "67.1",
+            "70.6",
+            "57.6",
+            "54.3",
+            "63.6",
+            "81.6",
+            "72.0",
+            "2"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s031",
+      "level": "subsubsection",
+      "title": "Effect of Feature Layer Selection.",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s031_p001",
+          "text": "Table [ref:tab:ablation_layers] shows a clear encoder-depth effect: explaining deeper encoder blocks improves alignment (e.g., SAIL-enc RMA increases from 25.0 to 45.3) while insertion remains relatively stable. For SAIL, attributing the fusion module provides the highest and most stable alignment (RMA 81.6), making it the most reliable target layer for explanation.",
+          "numbers": [
+            {
+              "value": "25.0",
+              "context": "Table [ref:tab:ablation_layers] shows a clear encoder-depth effect: explaining deeper encoder blocks improves alignment (e.g., SAIL-enc RMA increases from 25.0 to 45.3) while insertion remains relatively stable."
+            },
+            {
+              "value": "45.3",
+              "context": "Table [ref:tab:ablation_layers] shows a clear encoder-depth effect: explaining deeper encoder blocks improves alignment (e.g., SAIL-enc RMA increases from 25.0 to 45.3) while insertion remains relatively stable."
+            },
+            {
+              "value": "81.6",
+              "context": "For SAIL, attributing the fusion module provides the highest and most stable alignment (RMA 81.6), making it the most reliable target layer for explanation."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s031_t001",
+          "caption": "Ablation study of selecting different layers for XAI.",
+          "label": "tab:ablation_layers",
+          "raw_latex": "\\begin{table}[htbp]\n\\centering\n\\caption{Ablation study of selecting different layers for XAI.}\n\\label{tab:ablation_layers}\n\n\\renewcommand{\\arraystretch}{0.95}\n\\small\n\\begin{tabular}{llccc ccc}\n\\hline\n\\multirow{2}{*}{\\textbf{Block}} & \\multirow{2}{*}{\\textbf{idx}} &\n\\multicolumn{3}{c}{\\textbf{Insertion}} &\n\\multicolumn{3}{c}{\\textbf{RMA}} \\\\\n\\cline{3-5}\\cline{6-8}\n &  & \\textbf{enc} & \\textbf{dec} & \\textbf{SAIL} & \\textbf{enc} & \\textbf{dec} & \\textbf{SAIL} \\\\\n\\hline\n\\multirow{4}{*}{ENC}\n& 0 & \\textbf{77.9\\%} & 77.9\\% & 75.9\\% & 25.0\\% & 24.2\\% & 24.2\\% \\\\\n& 1 & 77.0\\% & 78.9\\% & 74.6\\% & 25.3\\% & 22.7\\% & 22.6\\% \\\\\n& 2 & 72.6\\% & 76.9\\% & 71.0\\% & 44.3\\% & 25.3\\% & 62.8\\% \\\\\n& 3 & 75.1\\% & \\textbf{80.2\\%} & 76.3\\% & \\textbf{45.3\\%} & 34.6\\% & 33.5\\% \\\\\n\\hline\n\\multirow{5}{*}{DEC}\n& 0 & -- & 71.8\\% & 74.5\\% & -- & 30.8\\% & 24.6\\% \\\\\n& 1 & -- & 72.9\\% & 72.0\\% & -- & 55.7\\% & 28.6\\% \\\\\n& 2 & -- & 72.0\\% & \\textbf{78.0\\%} & -- & \\textbf{59.5\\%} & 17.4\\% \\\\\n& 3 & -- & 72.0\\% & 76.4\\% & -- & 55.3\\% & 17.0\\% \\\\\n& 4 & -- & 71.5\\% & 69.3\\% & -- & 50.3\\% & 11.8\\% \\\\\n\\hline\nFusion\n& 0 & -- & -- & 63.6\\% & -- & -- & \\textbf{81.6\\%} \\\\\n\\hline\n\\end{tabular}\n\n\\vspace{2pt}\n\\footnotesize\n\\textbf{Abbreviation:} RMA: Relevance Mass Accuracy; ``--'': no selected layer;\nenc: SAIL-enc; dec: SAIL-dec; ENC: encoder; DEC: decoder; Fusion: the fusion module.\n\\end{table}",
+          "table_text": "caption: Ablation study of selecting different layers for XAI.\n2 * Block | 2 * idx | 3 c Insertion | 3 c RMA\nenc | dec | SAIL | enc | dec | SAIL\nENC | 0 | 77.9\\% | 77.9\\% | 75.9\\% | 25.0\\% | 24.2\\% | 24.2\\%\n1 | 77.0\\% | 78.9\\% | 74.6\\% | 25.3\\% | 22.7\\% | 22.6\\%\n2 | 72.6\\% | 76.9\\% | 71.0\\% | 44.3\\% | 25.3\\% | 62.8\\%\n3 | 75.1\\% | 80.2\\% | 76.3\\% | 45.3\\% | 34.6\\% | 33.5\\%\nDEC | 0 | -- | 71.8\\% | 74.5\\% | -- | 30.8\\% | 24.6\\%\n1 | -- | 72.9\\% | 72.0\\% | -- | 55.7\\% | 28.6\\%\n2 | -- | 72.0\\% | 78.0\\% | -- | 59.5\\% | 17.4\\%\n3 | -- | 72.0\\% | 76.4\\% | -- | 55.3\\% | 17.0\\%\n4 | -- | 71.5\\% | 69.3\\% | -- | 50.3\\% | 11.8\\%\nFusion | 0 | -- | -- | 63.6\\% | -- | -- | 81.6\\%",
+          "rows": [
+            [
+              "2 * Block",
+              "2 * idx",
+              "3 c Insertion",
+              "3 c RMA"
+            ],
+            [
+              "enc",
+              "dec",
+              "SAIL",
+              "enc",
+              "dec",
+              "SAIL"
+            ],
+            [
+              "ENC",
+              "0",
+              "77.9\\%",
+              "77.9\\%",
+              "75.9\\%",
+              "25.0\\%",
+              "24.2\\%",
+              "24.2\\%"
+            ],
+            [
+              "1",
+              "77.0\\%",
+              "78.9\\%",
+              "74.6\\%",
+              "25.3\\%",
+              "22.7\\%",
+              "22.6\\%"
+            ],
+            [
+              "2",
+              "72.6\\%",
+              "76.9\\%",
+              "71.0\\%",
+              "44.3\\%",
+              "25.3\\%",
+              "62.8\\%"
+            ],
+            [
+              "3",
+              "75.1\\%",
+              "80.2\\%",
+              "76.3\\%",
+              "45.3\\%",
+              "34.6\\%",
+              "33.5\\%"
+            ],
+            [
+              "DEC",
+              "0",
+              "--",
+              "71.8\\%",
+              "74.5\\%",
+              "--",
+              "30.8\\%",
+              "24.6\\%"
+            ],
+            [
+              "1",
+              "--",
+              "72.9\\%",
+              "72.0\\%",
+              "--",
+              "55.7\\%",
+              "28.6\\%"
+            ],
+            [
+              "2",
+              "--",
+              "72.0\\%",
+              "78.0\\%",
+              "--",
+              "59.5\\%",
+              "17.4\\%"
+            ],
+            [
+              "3",
+              "--",
+              "72.0\\%",
+              "76.4\\%",
+              "--",
+              "55.3\\%",
+              "17.0\\%"
+            ],
+            [
+              "4",
+              "--",
+              "71.5\\%",
+              "69.3\\%",
+              "--",
+              "50.3\\%",
+              "11.8\\%"
+            ],
+            [
+              "Fusion",
+              "0",
+              "--",
+              "--",
+              "63.6\\%",
+              "--",
+              "--",
+              "81.6\\%"
+            ]
+          ],
+          "numbers": [
+            "0.95",
+            "2",
+            "2",
+            "3",
+            "3",
+            "3",
+            "-5",
+            "6",
+            "-8",
+            "4",
+            "0",
+            "77.9",
+            "77.9",
+            "75.9",
+            "25.0",
+            "24.2",
+            "24.2",
+            "1",
+            "77.0",
+            "78.9",
+            "74.6",
+            "25.3",
+            "22.7",
+            "22.6",
+            "2",
+            "72.6",
+            "76.9",
+            "71.0",
+            "44.3",
+            "25.3",
+            "62.8",
+            "3",
+            "75.1",
+            "80.2",
+            "76.3",
+            "45.3",
+            "34.6",
+            "33.5",
+            "5",
+            "0",
+            "71.8",
+            "74.5",
+            "30.8",
+            "24.6",
+            "1",
+            "72.9",
+            "72.0",
+            "55.7",
+            "28.6",
+            "2",
+            "72.0",
+            "78.0",
+            "59.5",
+            "17.4",
+            "3",
+            "72.0",
+            "76.4",
+            "55.3",
+            "17.0",
+            "4",
+            "71.5",
+            "69.3",
+            "50.3",
+            "11.8",
+            "0",
+            "63.6",
+            "81.6",
+            "2"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s032",
+      "level": "section",
+      "title": "Discussion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s032_p001",
+          "text": "We evaluate SAIL on public datasets and a large-scale real-world UF cohort. While predictive performance is near-ceiling on public datasets and degrades on UF due to clinical heterogeneity, models with similar accuracy exhibit markedly different explanation behaviors. Standard backbones often highlight non-diagnostic regions, whereas SAIL produces more anatomically grounded attribution.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s032_p002",
+          "text": "SAIL consistently achieves the best anatomical alignment (RMA / RRA), with attribution concentrated within retinal tissue. Qualitative analysis confirms that these gains correspond to clearer evidence with reduced artifact and background leakage. Layer attribution complements pixel-level overlap by identifying which retinal layers drive decisions. On UF cohort, the Top-3 layers capture most relevance (>50\\% Top-3 ratio). For DME, relevance concentrates in mid-retinal layers, including Outer Nuclear Layer (ONL), Inner Segment/Outer Segment (IS/OS), and Outer Plexiform Layer (OPL), which are frequently implicated in fluid-related disruption and structural staging . For AMD, relevance shifts toward RPE-associated regions, including Outer Segment Layer (OSL), Outer Segment PR/PRE Complex (OPR), and Retinal Pigment Epithelium (RPE), aligning with established OCT criteria used in AMD assessment . For Glaucoma, although Nerve Fiber Layer (RNFL) is a classic target , additional mid-layer relevance may reflect complementary inner retinal remodeling reported in prior studies . ERM shows dominance in inner layers, including Ganglion Cell Layer (GCL), Inner Plexiform Layer (IPL), and RNFL, consistent with the mechanical impact of epiretinal membranes on the inner retina . Ablations clarify that deeper encoder features yield more stable and better-aligned explanations, while decoder-only features produce flatter, less discriminative attribution. Fusion module is sensitive to operator choice, with some designs better preserving label-relevant semantics than others.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "On UF cohort, the Top-3 layers capture most relevance (>50\\% Top-3 ratio)."
+            },
+            {
+              "value": "50",
+              "context": "On UF cohort, the Top-3 layers capture most relevance (>50\\% Top-3 ratio)."
+            },
+            {
+              "value": "3",
+              "context": "On UF cohort, the Top-3 layers capture most relevance (>50\\% Top-3 ratio)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s032_p003",
+          "text": "Our study has several limitations. First, our pipeline operates on single B-scans rather than full volumes, potentially missing off-center pathology. Second, RMA/RRA and layer attribution depend on automated segmentation, which can be noisy in severe disease or low-quality scans, potentially biasing alignment estimates. Third, RMA/RRA primarily reward attribution staying within retinal tissue and do not directly validate lesion or disease-specific correctness, and layer concentration reflects where evidence accumulates rather than clinical correctness. Future work will extend SAIL to volumetric modeling and conduct clinician co-evaluation to assess whether explanations translate into reliable decision support.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s032_p004",
+          "text": "In sum, we propose SAIL, a structure-aware interpretable framework that integrates retinal anatomy into OCT model design. Under unchanged post-hoc XAI methods, SAIL produces more retina-aligned attribution, yielding explanations that are clearer and less artifact-driven. Layer-wise attribution and case studies provide clinically interpretable evidence by summarizing which retinal layers dominate model decisions. Retina-confined attribution and layer-localized summaries help clinicians quickly verify whether model attention aligns with known retinal biomarkers.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s033",
+      "level": "section",
+      "title": "Limitations and Ethical Considerations",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s033_p001",
+          "text": "This work uses retrospective UF Health data (IRB202300159) with a HIPAA Waiver of Authorization and safeguards to minimize privacy risk. A key limitation is geographic scope. The UF cohort is drawn from Florida, which may limit generalizability to other regions. The cohort is demographically diverse (22,036 patients; 59.78\\% female; 60.88\\% Non-Hispanic White, 24.61\\% Non-Hispanic Black, 7.02\\% Hispanic) and represent Florida population. SAIL is not a stand-alone diagnostic tool. Explanations can be over-trusted and should be used only with appropriate clinical oversight.",
+          "numbers": [
+            {
+              "value": "02300159",
+              "context": "This work uses retrospective UF Health data (IRB202300159) with a HIPAA Waiver of Authorization and safeguards to minimize privacy risk."
+            },
+            {
+              "value": "22,036",
+              "context": "The cohort is demographically diverse (22,036 patients; 59.78\\% female; 60.88\\% Non-Hispanic White, 24.61\\% Non-Hispanic Black, 7.02\\% Hispanic) and represent Florida population."
+            },
+            {
+              "value": "59.78",
+              "context": "The cohort is demographically diverse (22,036 patients; 59.78\\% female; 60.88\\% Non-Hispanic White, 24.61\\% Non-Hispanic Black, 7.02\\% Hispanic) and represent Florida population."
+            },
+            {
+              "value": "60.88",
+              "context": "The cohort is demographically diverse (22,036 patients; 59.78\\% female; 60.88\\% Non-Hispanic White, 24.61\\% Non-Hispanic Black, 7.02\\% Hispanic) and represent Florida population."
+            },
+            {
+              "value": "24.61",
+              "context": "The cohort is demographically diverse (22,036 patients; 59.78\\% female; 60.88\\% Non-Hispanic White, 24.61\\% Non-Hispanic Black, 7.02\\% Hispanic) and represent Florida population."
+            },
+            {
+              "value": "7.02",
+              "context": "The cohort is demographically diverse (22,036 patients; 59.78\\% female; 60.88\\% Non-Hispanic White, 24.61\\% Non-Hispanic Black, 7.02\\% Hispanic) and represent Florida population."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s033_p002",
+          "text": "acks We would like to thank the University of Florida Research Computing (UFRC) for their support and the computational resources that made this research possible. acks",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s034",
+      "level": "section",
+      "title": "GenAI Disclosure",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s034_p001",
+          "text": "Generative AI tools were used solely for language editing, including grammar correction, rephrasing for clarity, and terminology consistency checks.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s035",
+      "level": "section",
+      "title": "UF Dataset Processing \\& Statistics",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s036",
+      "level": "subsection",
+      "title": "UF Dataset Processing",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s036_p001",
+          "text": "Figure [ref:fig:dataprocess] illustrates the full data curation and cohort construction workflow for the UF real-world OCT dataset. The source data are derived from the UF Health clinical data repository, where structured electronic health record (EHR) information has been harmonized into the OMOP Common Data Model (CDM). For this study, we focus on diagnosis-linked retinal OCT imaging, pairing each imaging study with relevant clinical identifiers for downstream model development and evaluation. All records are de-identified using randomly generated unique identifiers to ensure privacy and data security.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s036_p002",
+          "text": "The raw imaging archive contains 864,925 DICOM files corresponding to 153,411 Study Instance UIDs (SIUIDs), along with associated metadata covering 175,853 SIUIDs from 53,596 patients. After merging the imaging data and metadata by SIUID, we obtained 151,318 SIUIDs comprising 864,799 DICOM files from 48,623 patients. SIUIDs without a corresponding study directory (133,466 SIUIDs) or missing metadata (1 SIUID) are excluded. We then filter DICOM files by validity and modality, removing studies with only one frame (616,776 DICOMs), incomplete entries (163 DICOMs), and non-macular OCT scans (15,645 DICOMs). Later, we derive classification labels from the patient’s diagnosis history using ICD-9/ICD-10 codes recorded in the EHR. For control patients, we select the clean control patients who don’t have retinal-related disease and glaucoma ICD codes. The clean control dataset contains 14,649 DICOM from 5,498 patients, and the retinal disease dataset contains 115,134 total DICOM from 16,538 total patients.",
+          "numbers": [
+            {
+              "value": "864,925",
+              "context": "The raw imaging archive contains 864,925 DICOM files corresponding to 153,411 Study Instance UIDs (SIUIDs), along with associated metadata covering 175,853 SIUIDs from 53,596 patients."
+            },
+            {
+              "value": "153,411",
+              "context": "The raw imaging archive contains 864,925 DICOM files corresponding to 153,411 Study Instance UIDs (SIUIDs), along with associated metadata covering 175,853 SIUIDs from 53,596 patients."
+            },
+            {
+              "value": "175,853",
+              "context": "The raw imaging archive contains 864,925 DICOM files corresponding to 153,411 Study Instance UIDs (SIUIDs), along with associated metadata covering 175,853 SIUIDs from 53,596 patients."
+            },
+            {
+              "value": "53,596",
+              "context": "The raw imaging archive contains 864,925 DICOM files corresponding to 153,411 Study Instance UIDs (SIUIDs), along with associated metadata covering 175,853 SIUIDs from 53,596 patients."
+            },
+            {
+              "value": "151,318",
+              "context": "After merging the imaging data and metadata by SIUID, we obtained 151,318 SIUIDs comprising 864,799 DICOM files from 48,623 patients."
+            },
+            {
+              "value": "864,799",
+              "context": "After merging the imaging data and metadata by SIUID, we obtained 151,318 SIUIDs comprising 864,799 DICOM files from 48,623 patients."
+            },
+            {
+              "value": "48,623",
+              "context": "After merging the imaging data and metadata by SIUID, we obtained 151,318 SIUIDs comprising 864,799 DICOM files from 48,623 patients."
+            },
+            {
+              "value": "133,466",
+              "context": "SIUIDs without a corresponding study directory (133,466 SIUIDs) or missing metadata (1 SIUID) are excluded."
+            },
+            {
+              "value": "1",
+              "context": "SIUIDs without a corresponding study directory (133,466 SIUIDs) or missing metadata (1 SIUID) are excluded."
+            },
+            {
+              "value": "616,776",
+              "context": "We then filter DICOM files by validity and modality, removing studies with only one frame (616,776 DICOMs), incomplete entries (163 DICOMs), and non-macular OCT scans (15,645 DICOMs)."
+            },
+            {
+              "value": "163",
+              "context": "We then filter DICOM files by validity and modality, removing studies with only one frame (616,776 DICOMs), incomplete entries (163 DICOMs), and non-macular OCT scans (15,645 DICOMs)."
+            },
+            {
+              "value": "15,645",
+              "context": "We then filter DICOM files by validity and modality, removing studies with only one frame (616,776 DICOMs), incomplete entries (163 DICOMs), and non-macular OCT scans (15,645 DICOMs)."
+            },
+            {
+              "value": "9",
+              "context": "Later, we derive classification labels from the patient’s diagnosis history using ICD-9/ICD-10 codes recorded in the EHR."
+            },
+            {
+              "value": "10",
+              "context": "Later, we derive classification labels from the patient’s diagnosis history using ICD-9/ICD-10 codes recorded in the EHR."
+            },
+            {
+              "value": "14,649",
+              "context": "The clean control dataset contains 14,649 DICOM from 5,498 patients, and the retinal disease dataset contains 115,134 total DICOM from 16,538 total patients."
+            },
+            {
+              "value": "5,498",
+              "context": "The clean control dataset contains 14,649 DICOM from 5,498 patients, and the retinal disease dataset contains 115,134 total DICOM from 16,538 total patients."
+            },
+            {
+              "value": "115,134",
+              "context": "The clean control dataset contains 14,649 DICOM from 5,498 patients, and the retinal disease dataset contains 115,134 total DICOM from 16,538 total patients."
+            },
+            {
+              "value": "16,538",
+              "context": "The clean control dataset contains 14,649 DICOM from 5,498 patients, and the retinal disease dataset contains 115,134 total DICOM from 16,538 total patients."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p003",
+          "text": "For supervised learning, we derive classification labels from the patient’s diagnosis history using ICD-9/ICD-10 codes recorded in EHR. For each disease category, we define a rule-based mapping from ICD codes and laterality (left, right, or both eyes) to labels, and drop the latency not included to avoid labeling errors. For OCT B-scans from control patients, we select the clean control patients who do not have retinal-related disease or glaucoma ICD codes. The detailed ICD codes for disease and laterality are in Table [ref:tab:icd_laterality].",
+          "numbers": [
+            {
+              "value": "9",
+              "context": "For supervised learning, we derive classification labels from the patient’s diagnosis history using ICD-9/ICD-10 codes recorded in EHR."
+            },
+            {
+              "value": "10",
+              "context": "For supervised learning, we derive classification labels from the patient’s diagnosis history using ICD-9/ICD-10 codes recorded in EHR."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s036_t001",
+          "caption": "ICD codes used for task definitions by laterality.",
+          "label": "tab:icd_laterality",
+          "raw_latex": "\\begin{table}[htbp]\n\\centering\n\\caption{ICD codes used for task definitions by laterality.}\n\\label{tab:icd_laterality}\n\\setlength{\\tabcolsep}{4pt}\n\\renewcommand{\\arraystretch}{1.05}\n\\footnotesize\n\\begin{tabular}{l l p{0.68\\linewidth}}\n\\hline\n\\textbf{Task} & \\textbf{Laterality} & \\textbf{ICD Used} \\\\\n\\hline\n\\multirow{3}{*}{AMD}\n& both  & H35.313, H35.3130, H35.3131, H35.3132, H35.3133, H35.3134, H35.32, H35.3230, H35.3231, H35.3232, H35.3233, 362.52 \\\\\n& left  & H35.312, H35.3120, H35.3121, H35.3122, H35.3123, H35.3124, H35.322, H35.3220, H35.3221, H35.3222, H35.3223 \\\\\n& right & H35.311, H35.3110, H35.3111, H35.3112, H35.3113, H35.3114, H35.321, H35.3210, H35.3211, H35.3212, H35.3213 \\\\\n\\hline\n\\multirow{3}{*}{DME}\n& both  & E10.3213, E11.3213, E10.3313, E11.3313, E10.3413, E11.3413, E10.3513, E11.3513, 362.07 \\\\\n& left  & E10.3212, E11.3212, E10.3312, E11.3312, E10.3412, E11.3412, E10.3512, E11.3512 \\\\\n& right & E10.3211, E11.3211, E10.3311, E11.3311, E10.3411, E11.3411, E10.3511, E11.3511 \\\\\n\\hline\n\\multirow{3}{*}{ERM}\n& both  & H35.373, 362.56 \\\\\n& left  & H35.372 \\\\\n& right & H35.371 \\\\\n\\hline\n\\multirow{3}{*}{Glaucoma}\n& both  & H40.1134, H40.1131, H40.1132, H40.1133, 365.11 \\\\\n& left  & H40.1124, H40.1121, H40.1122, H40.1123 \\\\\n& right & H40.1114, H40.1111, H40.1112, H40.1113 \\\\\n\\hline\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: ICD codes used for task definitions by laterality.",
+          "rows": [],
+          "numbers": [
+            "4",
+            "1.05",
+            "0.68",
+            "3",
+            "5.313",
+            "5.3130",
+            "5.3131",
+            "5.3132",
+            "5.3133",
+            "5.3134",
+            "5.32",
+            "5.3230",
+            "5.3231",
+            "5.3232",
+            "5.3233",
+            "362.52",
+            "5.312",
+            "5.3120",
+            "5.3121",
+            "5.3122",
+            "5.3123",
+            "5.3124",
+            "5.322",
+            "5.3220",
+            "5.3221",
+            "5.3222",
+            "5.3223",
+            "5.311",
+            "5.3110",
+            "5.3111",
+            "5.3112",
+            "5.3113",
+            "5.3114",
+            "5.321",
+            "5.3210",
+            "5.3211",
+            "5.3212",
+            "5.3213",
+            "3",
+            "0.3213",
+            "1.3213",
+            "0.3313",
+            "1.3313",
+            "0.3413",
+            "1.3413",
+            "0.3513",
+            "1.3513",
+            "362.07",
+            "0.3212",
+            "1.3212",
+            "0.3312",
+            "1.3312",
+            "0.3412",
+            "1.3412",
+            "0.3512",
+            "1.3512",
+            "0.3211",
+            "1.3211",
+            "0.3311",
+            "1.3311",
+            "0.3411",
+            "1.3411",
+            "0.3511",
+            "1.3511",
+            "3",
+            "5.373",
+            "362.56",
+            "5.372",
+            "5.371",
+            "3",
+            "0.1134",
+            "0.1131",
+            "0.1132",
+            "0.1133",
+            "365.11",
+            "0.1124",
+            "0.1121",
+            "0.1122",
+            "0.1123",
+            "0.1114",
+            "0.1111",
+            "0.1112",
+            "0.1113"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s037",
+      "level": "subsection",
+      "title": "UF Dataset Statistics",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s037_p001",
+          "text": "As shown in Table [ref:tab:demographics], the UF real-world cohort contains 115,134 OCT DICOMs from 22,036 unique patients. The cohort is 59.78\\% female (13,174) and 40.22\\% male (8,862). In terms of race/ethnicity, patients are predominantly non-Hispanic White (60.88\\%, 13,416), followed by non-Hispanic Black (24.61\\%, 5,423) and Hispanic (7.02\\%, 1,548), with Other (5.95\\%, 1,312) and Unknown (1.53\\%, 337) categories. The mean age is 62.31 years (SD 16.38), with a median of 65 years.",
+          "numbers": [
+            {
+              "value": "115,134",
+              "context": "As shown in Table [ref:tab:demographics], the UF real-world cohort contains 115,134 OCT DICOMs from 22,036 unique patients."
+            },
+            {
+              "value": "22,036",
+              "context": "As shown in Table [ref:tab:demographics], the UF real-world cohort contains 115,134 OCT DICOMs from 22,036 unique patients."
+            },
+            {
+              "value": "59.78",
+              "context": "The cohort is 59.78\\% female (13,174) and 40.22\\% male (8,862)."
+            },
+            {
+              "value": "13,174",
+              "context": "The cohort is 59.78\\% female (13,174) and 40.22\\% male (8,862)."
+            },
+            {
+              "value": "40.22",
+              "context": "The cohort is 59.78\\% female (13,174) and 40.22\\% male (8,862)."
+            },
+            {
+              "value": "8,862",
+              "context": "The cohort is 59.78\\% female (13,174) and 40.22\\% male (8,862)."
+            },
+            {
+              "value": "60.88",
+              "context": "In terms of race/ethnicity, patients are predominantly non-Hispanic White (60.88\\%, 13,416), followed by non-Hispanic Black (24.61\\%, 5,423) and Hispanic (7.02\\%, 1,548), with Other (5.95\\%, 1,312) and Unknown (1.53\\%, 337) categories."
+            },
+            {
+              "value": "13,416",
+              "context": "In terms of race/ethnicity, patients are predominantly non-Hispanic White (60.88\\%, 13,416), followed by non-Hispanic Black (24.61\\%, 5,423) and Hispanic (7.02\\%, 1,548), with Other (5.95\\%, 1,312) and Unknown (1.53\\%, 337) categories."
+            },
+            {
+              "value": "24.61",
+              "context": "In terms of race/ethnicity, patients are predominantly non-Hispanic White (60.88\\%, 13,416), followed by non-Hispanic Black (24.61\\%, 5,423) and Hispanic (7.02\\%, 1,548), with Other (5.95\\%, 1,312) and Unknown (1.53\\%, 337) categories."
+            },
+            {
+              "value": "5,423",
+              "context": "In terms of race/ethnicity, patients are predominantly non-Hispanic White (60.88\\%, 13,416), followed by non-Hispanic Black (24.61\\%, 5,423) and Hispanic (7.02\\%, 1,548), with Other (5.95\\%, 1,312) and Unknown (1.53\\%, 337) categories."
+            },
+            {
+              "value": "7.02",
+              "context": "In terms of race/ethnicity, patients are predominantly non-Hispanic White (60.88\\%, 13,416), followed by non-Hispanic Black (24.61\\%, 5,423) and Hispanic (7.02\\%, 1,548), with Other (5.95\\%, 1,312) and Unknown (1.53\\%, 337) categories."
+            },
+            {
+              "value": "1,548",
+              "context": "In terms of race/ethnicity, patients are predominantly non-Hispanic White (60.88\\%, 13,416), followed by non-Hispanic Black (24.61\\%, 5,423) and Hispanic (7.02\\%, 1,548), with Other (5.95\\%, 1,312) and Unknown (1.53\\%, 337) categories."
+            },
+            {
+              "value": "5.95",
+              "context": "In terms of race/ethnicity, patients are predominantly non-Hispanic White (60.88\\%, 13,416), followed by non-Hispanic Black (24.61\\%, 5,423) and Hispanic (7.02\\%, 1,548), with Other (5.95\\%, 1,312) and Unknown (1.53\\%, 337) categories."
+            },
+            {
+              "value": "1,312",
+              "context": "In terms of race/ethnicity, patients are predominantly non-Hispanic White (60.88\\%, 13,416), followed by non-Hispanic Black (24.61\\%, 5,423) and Hispanic (7.02\\%, 1,548), with Other (5.95\\%, 1,312) and Unknown (1.53\\%, 337) categories."
+            },
+            {
+              "value": "1.53",
+              "context": "In terms of race/ethnicity, patients are predominantly non-Hispanic White (60.88\\%, 13,416), followed by non-Hispanic Black (24.61\\%, 5,423) and Hispanic (7.02\\%, 1,548), with Other (5.95\\%, 1,312) and Unknown (1.53\\%, 337) categories."
+            },
+            {
+              "value": "337",
+              "context": "In terms of race/ethnicity, patients are predominantly non-Hispanic White (60.88\\%, 13,416), followed by non-Hispanic Black (24.61\\%, 5,423) and Hispanic (7.02\\%, 1,548), with Other (5.95\\%, 1,312) and Unknown (1.53\\%, 337) categories."
+            },
+            {
+              "value": "62.31",
+              "context": "The mean age is 62.31 years (SD 16.38), with a median of 65 years."
+            },
+            {
+              "value": "16.38",
+              "context": "The mean age is 62.31 years (SD 16.38), with a median of 65 years."
+            },
+            {
+              "value": "65",
+              "context": "The mean age is 62.31 years (SD 16.38), with a median of 65 years."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s037_t001",
+          "caption": "Cohort demographic distribution.",
+          "label": "tab:demographics",
+          "raw_latex": "\\begin{table}[htbp]\n\\centering\n\\caption{Cohort demographic distribution.}\n\\label{tab:demographics}\n\\setlength{\\tabcolsep}{5pt}\n\\renewcommand{\\arraystretch}{0.95}\n\\small\n\\begin{tabular}{llcc}\n\\hline\n\\textbf{Demographic} & \\textbf{Group} & \\textbf{Patients} & \\textbf{Percent} \\\\\n\\hline\n\\multirow{2}{*}{Gender}\n& FEMALE & 13{,}174 & 59.78\\% \\\\\n& MALE   & 8{,}862  & 40.22\\% \\\\\n\\hline\n\\multirow{5}{*}{Race/Ethnicity}\n& HISPANIC & 1{,}548  & 7.02\\% \\\\\n& NHB      & 5{,}423  & 24.61\\% \\\\\n& NHW      & 13{,}416 & 60.88\\% \\\\\n& OTHER    & 1{,}312  & 5.95\\% \\\\\n& UNKNOWN  & 337      & 1.53\\% \\\\\n\\hline\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Cohort demographic distribution.\nDemographic | Group | Patients | Percent\nGender | FEMALE | 13 , 174 | 59.78\\%\nMALE | 8 , 862 | 40.22\\%\nRace/Ethnicity | HISPANIC | 1 , 548 | 7.02\\%\nNHB | 5 , 423 | 24.61\\%\nNHW | 13 , 416 | 60.88\\%\nOTHER | 1 , 312 | 5.95\\%\nUNKNOWN | 337 | 1.53\\%",
+          "rows": [
+            [
+              "Demographic",
+              "Group",
+              "Patients",
+              "Percent"
+            ],
+            [
+              "Gender",
+              "FEMALE",
+              "13 , 174",
+              "59.78\\%"
+            ],
+            [
+              "MALE",
+              "8 , 862",
+              "40.22\\%"
+            ],
+            [
+              "Race/Ethnicity",
+              "HISPANIC",
+              "1 , 548",
+              "7.02\\%"
+            ],
+            [
+              "NHB",
+              "5 , 423",
+              "24.61\\%"
+            ],
+            [
+              "NHW",
+              "13 , 416",
+              "60.88\\%"
+            ],
+            [
+              "OTHER",
+              "1 , 312",
+              "5.95\\%"
+            ],
+            [
+              "UNKNOWN",
+              "337",
+              "1.53\\%"
+            ]
+          ],
+          "numbers": [
+            "5",
+            "0.95",
+            "2",
+            "13",
+            "174",
+            "59.78",
+            "8",
+            "862",
+            "40.22",
+            "5",
+            "1",
+            "548",
+            "7.02",
+            "5",
+            "423",
+            "24.61",
+            "13",
+            "416",
+            "60.88",
+            "1",
+            "312",
+            "5.95",
+            "337",
+            "1.53"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s038",
+      "level": "section",
+      "title": "Segmentation Pretraining",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s039",
+      "level": "subsection",
+      "title": "Related Work for OCT Segmentation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s039_p001",
+          "text": "Deep learning–based image segmentation provides an effective mechanism for learning spatially grounded representations in domains where downstream tasks depend on anatomically meaningful structures. In retinal optical coherence tomography (OCT) imaging, segmentation is particularly well suited for this purpose due to the highly organized laminar structure of the retina and choroid. Retinal layer segmentation offers explicit structural supervision and has been widely leveraged for disease analysis, progression assessment, and biomarker discovery .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s039_p002",
+          "text": "Most retinal OCT segmentation methods are based on convolutional neural networks (CNNs) with encoder–decoder architectures. Early work adapted Fully Convolutional Networks (FCNs) to OCT images, demonstrating the feasibility of end-to-end retinal layer segmentation without handcrafted features . Subsequently, U-Net and its variants became the dominant architectural paradigm due to their ability to preserve fine anatomical boundaries through multi-scale feature fusion enabled by skip connections . These CNN-based designs have consistently demonstrated strong performance across both normal and pathological OCT scans, including diabetic macular edema and age-related macular degeneration, even in the presence of noise, shadowing artifacts, and ambiguous layer boundaries . Beyond standard U-shaped architectures, many OCT-specific models introduce moderate architectural refinements while retaining a convolutional backbone. These extensions aim to improve boundary localization, incorporate multi-scale contextual information, or enhance robustness to pathological deformation, while preserving the strong spatial inductive biases inherent to convolutional operators . As a result, CNN-based architecture remains the most widely adopted and reproducible baselines across retinal OCT segmentation benchmarks and comparative studies .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s039_p003",
+          "text": "More recently, Transformer-based and hybrid CNN–Transformer architectures have been explored for retinal OCT segmentation, motivated by the ability of self-attention mechanisms to capture long-range dependencies. Recent studies integrate Transformer modules into convolutional encoders to enhance global context modeling while maintaining local structural sensitivity and have reported promising results on OCT layer and pathology segmentation tasks . Despite encouraging segmentation accuracy, Transformer-style representations are less directly aligned with anatomy-consistent, pixel-level attribution. Attention weights are distributed across layers and heads and do not necessarily correspond to feature importance, limiting their suitability for anatomy-aware interpretation using widely adopted gradient-based explainability methods . While recent work proposes attention aggregation and propagation schemes, such as attention rollout or attention flow, to better approximate token-level relevance , their anatomical faithfulness and stability in pixel-level medical imaging settings have not been systematically validated and remain an open practical concern.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s039_p004",
+          "text": "From a representation learning perspective, convolutional encoders impose a locality-preserving inductive bias that encourages learned features to remain spatially grounded throughout the network hierarchy. This property is particularly important for downstream interpretation, as it preserves a direct correspondence between intermediate feature activations and anatomical structures. In contrast, token-based representations in Transformer architectures introduce an additional abstraction layer between image space and decision space, which may obscure spatial correspondence when explanations are projected back to pixel space. Given these considerations, we adopt a CNN-based segmentation framework as the foundation for anatomical structure learning in OCT. This choice aligns with dominant practice in retinal OCT segmentation while explicitly constraining the learned representations to preserve spatial correspondence between features and retinal anatomy. Such spatially grounded representations are particularly well suited for downstream classification explainability, enabling attribution maps that can be interpreted in a causally plausible and anatomically meaningful manner. More broadly, this design choice is consistent with recent perspectives advocating segmentation-based or structure-supervised learning as a principled foundation for medical image classification, particularly when anatomical localization is clinically meaningful . By pretraining on segmentation tasks, the encoder is biased toward structure-aware representations that transfer to downstream classification and interpretation without introducing additional ambiguity associated with attention-based attribution mechanisms.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s040",
+      "level": "subsection",
+      "title": "Segmentation Method",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s040_p001",
+          "text": "We formulate segmentation pretraining as a dense prediction task to explicitly inject pixel-level anatomical supervision into the representation learning process for retinal OCT images. Given an input B-scan image ( x R^ H W ), the model predicts a pixel-wise semantic label map ( y 0,1, ,C-1^ H W ). Unlike image-level pretraining objectives, this formulation encourages the encoder to preserve spatially grounded and anatomically aligned feature representations, which are critical for downstream classification and explanation tasks. We adopt a convolutional encoder–decoder architecture implemented using the Segmentation Models PyTorch (SMP) framework. The model follows a U-shaped design with an encoder that extracts hierarchical features through progressive downsampling and a symmetric decoder that restores spatial resolution via upsampling and skip connections. While transformer-based segmentation models have demonstrated strong performance in medical imaging, we intentionally employ convolutional architectures to preserve strict spatial locality and stable feature–pixel correspondence, which are essential for reliable downstream attribution analysis. Two encoder backbones are considered. ResNet-50 is selected as a residual-based architecture with strong optimization stability and extensive validation in medical image analysis, while EfficientNet-B4 serves as a parameter-efficient alternative based on compound scaling. Both encoders are initialized with ImageNet-pretrained weights and coupled with an identical decoder configuration, ensuring that observed differences in learned representations arise from encoder design rather than decoder capacity.",
+          "numbers": [
+            {
+              "value": "0,1",
+              "context": "Given an input B-scan image ( x R^ H W ), the model predicts a pixel-wise semantic label map ( y 0,1, ,C-1^ H W )."
+            },
+            {
+              "value": "1",
+              "context": "Given an input B-scan image ( x R^ H W ), the model predicts a pixel-wise semantic label map ( y 0,1, ,C-1^ H W )."
+            },
+            {
+              "value": "50",
+              "context": "ResNet-50 is selected as a residual-based architecture with strong optimization stability and extensive validation in medical image analysis, while EfficientNet-B4 serves as a parameter-efficient alternative based on compound scaling."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s040_p002",
+          "text": "The segmentation model is trained using a composite loss function that combines region-level overlap accuracy and pixel-wise classification fidelity:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s040_p003",
+          "text": "where L _ Dice denotes the multi-class Dice loss and L _ CE denotes the pixel-wise cross-entropy loss. We set = 1 in all experiments. Dice loss emphasizes region-level anatomical consistency and boundary alignment, while cross-entropy stabilizes optimization at the pixel level. This combination effectively mitigates class imbalance arising from large variations in retinal layer thickness while maintaining reliable convergence behavior.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We set = 1 in all experiments."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s040_p004",
+          "text": "Overall, segmentation pretraining enforces spatial correspondence throughout the encoder hierarchy, yielding representations that remain aligned with anatomically meaningful retinal structures. This property is essential for downstream explanation methods that assume a meaningful correspondence between internal feature activations and localized image evidence.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s040_e001",
+          "raw_latex": "\\begin{equation}\n\\mathcal{L} = \\mathcal{L}_{\\mathrm{Dice}} + \\lambda \\mathcal{L}_{\\mathrm{CE}},\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s041",
+      "level": "subsection",
+      "title": "Segmentation Experiment",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s042",
+      "level": "subsubsection",
+      "title": "Datasets",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s042_p001",
+          "text": "Segmentation pretraining is performed using a combined set of NR206 and Duke DME, which together cover both normal retinal anatomy and diabetic macular edema–related pathological variation. Duke DME provides pixel-level annotations for retinal layers and fluid regions and is widely used as a benchmark for OCT segmentation, while NR206 contributes additional anatomical diversity in healthy eyes.",
+          "numbers": [
+            {
+              "value": "06",
+              "context": "Segmentation pretraining is performed using a combined set of NR206 and Duke DME, which together cover both normal retinal anatomy and diabetic macular edema–related pathological variation."
+            },
+            {
+              "value": "06",
+              "context": "Duke DME provides pixel-level annotations for retinal layers and fluid regions and is widely used as a benchmark for OCT segmentation, while NR206 contributes additional anatomical diversity in healthy eyes."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s042_p002",
+          "text": "To ensure semantic consistency across datasets, we adopt the Duke DME annotation protocol as the reference label space. Its upper and lower background regions are merged into a single background class, and the labels of the NR206 labels are mapped to this harmonized scheme. After label harmonization, the final segmentation task contains C = 9 classes, corresponding to eight retinal layers or regions and one background class. This procedure enforces consistent anatomical semantics across datasets and reduces the risk that the encoder learns dataset-specific annotation artifacts.",
+          "numbers": [
+            {
+              "value": "06",
+              "context": "Its upper and lower background regions are merged into a single background class, and the labels of the NR206 labels are mapped to this harmonized scheme."
+            },
+            {
+              "value": "9",
+              "context": "After label harmonization, the final segmentation task contains C = 9 classes, corresponding to eight retinal layers or regions and one background class."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s042_p003",
+          "text": "We follow the original training/validation partitions provided by each dataset and do not introduce cross-dataset mixing between splits. Additionally, there is no subject overlap within or across splits.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s043",
+      "level": "subsubsection",
+      "title": "Training Protocol",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s043_p001",
+          "text": "All images are resized to a fixed input resolution before training. We apply data augmentation during training to improve robustness while preserving anatomical plausibility. Augmentations include small geometric transformations and intensity perturbations constrained to physiologically plausible ranges, while preserving the canonical top–down retinal orientation of OCT B-scans. Models are trained with Adam optimizer using the same learning-rate schedule across experiments. Batch size, learning rate, and training duration are held constant across encoder backbones to isolate the effect of encoder architecture. Training proceeds until validation convergence, with early stopping based on segmentation performance. All experiments are implemented in PyTorch using SMP.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s044",
+      "level": "subsubsection",
+      "title": "Evaluation \\& Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s044_p001",
+          "text": "Segmentation performance is evaluated using Intersection over Union (IoU) and Dice coefficient, averaged across all classes. Quantitative results are summarized in Table [ref:tab:seg_results].",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s044_p002",
+          "text": "Both encoder backbones achieve strong segmentation performance, consistent with prior work on convolutional OCT segmentation. ResNet-50 attains higher overlap-based metrics, while EfficientNet-B4 delivers competitive performance with a lower parameter count. Given that the objective of this stage is representation initialization rather than optimal segmentation accuracy, both models provide sufficiently strong anatomical supervision.",
+          "numbers": [
+            {
+              "value": "50",
+              "context": "ResNet-50 attains higher overlap-based metrics, while EfficientNet-B4 delivers competitive performance with a lower parameter count."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s044_p003",
+          "text": "After segmentation pretraining, the encoder weights are reused to initialize downstream classifiers. By training under explicit anatomical supervision, the encoders are biased toward structure-aware representations that emphasize retinal layer geometry rather than purely task-specific discriminative patterns. This structured initialization encourages downstream decision functions and attribution maps that focus on clinically meaningful anatomical regions, improving interpretability without adding complexity.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s044_t001",
+          "caption": "Retinal OCT segmentation performance with different encoder backbones.",
+          "label": "tab:seg_results",
+          "raw_latex": "\\begin{table}[htbp]\n\\centering\n\\caption{Retinal OCT segmentation performance with different encoder backbones.}\n\\label{tab:seg_results}\n\\setlength{\\tabcolsep}{6pt}\n\\renewcommand{\\arraystretch}{0.95}\n\\small\n\\begin{tabular}{lcc}\n\\hline\n\\textbf{Encoder Backbone} & \\textbf{IoU} $\\uparrow$ & \\textbf{Dice} $\\uparrow$ \\\\\n\\hline\nResNet-50          & 0.8313 & 0.9015 \\\\\nEfficientNet-B4    & 0.7987 & 0.8670 \\\\\n\\hline\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Retinal OCT segmentation performance with different encoder backbones.\nEncoder Backbone | IoU | Dice\nResNet-50 | 0.8313 | 0.9015\nEfficientNet-B4 | 0.7987 | 0.8670",
+          "rows": [
+            [
+              "Encoder Backbone",
+              "IoU",
+              "Dice"
+            ],
+            [
+              "ResNet-50",
+              "0.8313",
+              "0.9015"
+            ],
+            [
+              "EfficientNet-B4",
+              "0.7987",
+              "0.8670"
+            ]
+          ],
+          "numbers": [
+            "6",
+            "0.95",
+            "50",
+            "0.8313",
+            "0.9015",
+            "0.7987",
+            "0.8670"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s045",
+      "level": "section",
+      "title": "Case Studies on UF Cohort",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s045_p001",
+          "text": "Figure [ref:fig:casestudy2] presents representative B-scans for four tasks (DME, AMD, Glaucoma, ERM). All attribution maps use the same colormap and normalization for direct comparison. Across diseases and Grad-CAM variants, SAIL produces the most anatomically grounded explanations: activations are largely confined to retinal tissue with minimal background/artifact leakage, consistent with its top RMA/RRA in Figure 3. In contrast, baselines are less stable: RETFound and ResNet-50 exhibit broader, noisier attention and background contamination; ViT and EfficientNet are worst in these examples, frequently dominated by non-diagnostic background signals. For each disease, SAIL tends to form coherent, localized responses within the retina (often mid-to-lower layers for DME and AMD), while Glaucoma and ERM cases also show more inner-to-mid retinal focus. Overall, these case studies support that structural priors improve specificity and anatomical validity.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "Across diseases and Grad-CAM variants, SAIL produces the most anatomically grounded explanations: activations are largely confined to retinal tissue with minimal background/artifact leakage, consistent with its top RMA/RRA in Figure 3."
+            },
+            {
+              "value": "50",
+              "context": "In contrast, baselines are less stable: RETFound and ResNet-50 exhibit broader, noisier attention and background contamination; ViT and EfficientNet are worst in these examples, frequently dominated by non-diagnostic background signals."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s046",
+      "level": "section",
+      "title": "Classification Performance with Complete Metrics",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s046_p001",
+          "text": "Tables [ref:tab:uf_full_cls_perf] and [ref:tab:public_full_cls_perf] report the full classification results on the UF cohort and public OCT benchmarks. Overall, SAIL and SAIL-enc achieve performance comparable to, and in several settings better than, strong baselines (ResNet, EfficientNet, ViT, and RETFound) across AUROC, AUPRC, and other standard classification metrics. These results suggest that the proposed structure-aware learning improves interpretability without sacrificing predictive accuracy.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s046_t001",
+          "caption": "Full classification performance (\\%) on UF tasks.",
+          "label": "tab:uf_full_cls_perf",
+          "raw_latex": "\\begin{table*}[!htbp]\n\\centering\n\\caption{Full classification performance (\\%) on UF tasks.}\n\\label{tab:uf_full_cls_perf}\n\\setlength{\\tabcolsep}{3.5pt}\n\\renewcommand{\\arraystretch}{0.95}\n\\small\n\\begin{tabular}{llcccccc}\n\\toprule\n\\textbf{Task} & \\textbf{Metric} & \\textbf{ResNet} & \\textbf{EfficientNet} & \\textbf{ViT} & \\textbf{RETFound} & \\textbf{SAIL-enc} & \\textbf{SAIL} \\\\\n\\midrule\n\\multirow{7}{*}{UF DME}\n& AUROC     & 96.8 & 95.5 & 96.1 & 98.1 & 97.7 & 97.8 \\\\\n& AUPRC     & 96.0 & 92.7 & 95.7 & 98.0 & 97.2 & 97.4 \\\\\n& Accuracy  & 91.9 & 92.3 & 91.1 & 93.2 & 93.9 & 93.6 \\\\\n& Precision & 91.2 & 91.6 & 90.4 & 92.5 & 93.4 & 92.9 \\\\\n& Recall    & 91.8 & 92.4 & 90.9 & 93.7 & 93.8 & 93.8 \\\\\n& F1        & 91.5 & 92.0 & 90.6 & 93.0 & 93.6 & 93.3 \\\\\n& Kappa     & 83.0 & 83.9 & 81.3 & 85.9 & 87.2 & 86.6 \\\\\n\\midrule\n\\multirow{7}{*}{UF AMD}\n& AUROC     & 94.6 & 95.1 & 95.9 & 97.3 & 96.8 & 96.6 \\\\\n& AUPRC     & 91.9 & 92.8 & 95.2 & 97.1 & 96.3 & 96.0 \\\\\n& Accuracy  & 90.4 & 90.8 & 89.6 & 91.3 & 90.7 & 90.8 \\\\\n& Precision & 89.5 & 89.9 & 88.7 & 90.4 & 89.7 & 89.9 \\\\\n& Recall    & 90.3 & 90.5 & 89.4 & 91.3 & 91.0 & 90.5 \\\\\n& F1        & 89.9 & 90.2 & 89.0 & 90.8 & 90.2 & 90.2 \\\\\n& Kappa     & 79.7 & 80.4 & 78.1 & 81.7 & 80.5 & 80.4 \\\\\n\\midrule\n\\multirow{7}{*}{UF Glaucoma}\n& AUROC     & 89.6 & 90.1 & 92.2 & 94.1 & 93.6 & 93.5 \\\\\n& AUPRC     & 87.3 & 87.7 & 92.0 & 93.6 & 93.3 & 93.2 \\\\\n& Accuracy  & 83.3 & 84.6 & 84.2 & 86.8 & 86.0 & 85.8 \\\\\n& Precision & 83.1 & 84.5 & 84.0 & 87.0 & 86.1 & 85.7 \\\\\n& Recall    & 83.2 & 84.3 & 84.0 & 86.3 & 85.5 & 85.6 \\\\\n& F1        & 83.1 & 84.4 & 84.0 & 86.5 & 85.7 & 85.6 \\\\\n& Kappa     & 66.3 & 68.8 & 68.0 & 73.1 & 71.5 & 71.3 \\\\\n\\midrule\n\\multirow{7}{*}{UF ERM}\n& AUROC     & 94.3 & 91.3 & 94.3 & 95.6 & 95.2 & 95.3 \\\\\n& AUPRC     & 93.9 & 88.8 & 94.1 & 95.5 & 95.2 & 95.1 \\\\\n& Accuracy  & 87.9 & 87.0 & 86.2 & 89.0 & 88.8 & 88.8 \\\\\n& Precision & 87.8 & 86.9 & 87.0 & 89.0 & 88.8 & 88.7 \\\\\n& Recall    & 87.8 & 87.1 & 85.7 & 89.0 & 88.7 & 88.7 \\\\\n& F1        & 87.8 & 86.9 & 86.0 & 89.0 & 88.8 & 88.7 \\\\\n& Kappa     & 75.6 & 73.9 & 72.1 & 77.9 & 77.5 & 77.4 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: Full classification performance (\\%) on UF tasks.\nTask | Metric | ResNet | EfficientNet | ViT | RETFound | SAIL-enc | SAIL\nUF DME | AUROC | 96.8 | 95.5 | 96.1 | 98.1 | 97.7 | 97.8\nAUPRC | 96.0 | 92.7 | 95.7 | 98.0 | 97.2 | 97.4\nAccuracy | 91.9 | 92.3 | 91.1 | 93.2 | 93.9 | 93.6\nPrecision | 91.2 | 91.6 | 90.4 | 92.5 | 93.4 | 92.9\nRecall | 91.8 | 92.4 | 90.9 | 93.7 | 93.8 | 93.8\nF1 | 91.5 | 92.0 | 90.6 | 93.0 | 93.6 | 93.3\nKappa | 83.0 | 83.9 | 81.3 | 85.9 | 87.2 | 86.6\nUF AMD | AUROC | 94.6 | 95.1 | 95.9 | 97.3 | 96.8 | 96.6\nAUPRC | 91.9 | 92.8 | 95.2 | 97.1 | 96.3 | 96.0\nAccuracy | 90.4 | 90.8 | 89.6 | 91.3 | 90.7 | 90.8\nPrecision | 89.5 | 89.9 | 88.7 | 90.4 | 89.7 | 89.9",
+          "rows": [
+            [
+              "Task",
+              "Metric",
+              "ResNet",
+              "EfficientNet",
+              "ViT",
+              "RETFound",
+              "SAIL-enc",
+              "SAIL"
+            ],
+            [
+              "UF DME",
+              "AUROC",
+              "96.8",
+              "95.5",
+              "96.1",
+              "98.1",
+              "97.7",
+              "97.8"
+            ],
+            [
+              "AUPRC",
+              "96.0",
+              "92.7",
+              "95.7",
+              "98.0",
+              "97.2",
+              "97.4"
+            ],
+            [
+              "Accuracy",
+              "91.9",
+              "92.3",
+              "91.1",
+              "93.2",
+              "93.9",
+              "93.6"
+            ],
+            [
+              "Precision",
+              "91.2",
+              "91.6",
+              "90.4",
+              "92.5",
+              "93.4",
+              "92.9"
+            ],
+            [
+              "Recall",
+              "91.8",
+              "92.4",
+              "90.9",
+              "93.7",
+              "93.8",
+              "93.8"
+            ],
+            [
+              "F1",
+              "91.5",
+              "92.0",
+              "90.6",
+              "93.0",
+              "93.6",
+              "93.3"
+            ],
+            [
+              "Kappa",
+              "83.0",
+              "83.9",
+              "81.3",
+              "85.9",
+              "87.2",
+              "86.6"
+            ],
+            [
+              "UF AMD",
+              "AUROC",
+              "94.6",
+              "95.1",
+              "95.9",
+              "97.3",
+              "96.8",
+              "96.6"
+            ],
+            [
+              "AUPRC",
+              "91.9",
+              "92.8",
+              "95.2",
+              "97.1",
+              "96.3",
+              "96.0"
+            ],
+            [
+              "Accuracy",
+              "90.4",
+              "90.8",
+              "89.6",
+              "91.3",
+              "90.7",
+              "90.8"
+            ],
+            [
+              "Precision",
+              "89.5",
+              "89.9",
+              "88.7",
+              "90.4",
+              "89.7",
+              "89.9"
+            ],
+            [
+              "Recall",
+              "90.3",
+              "90.5",
+              "89.4",
+              "91.3",
+              "91.0",
+              "90.5"
+            ],
+            [
+              "F1",
+              "89.9",
+              "90.2",
+              "89.0",
+              "90.8",
+              "90.2",
+              "90.2"
+            ],
+            [
+              "Kappa",
+              "79.7",
+              "80.4",
+              "78.1",
+              "81.7",
+              "80.5",
+              "80.4"
+            ],
+            [
+              "UF Glaucoma",
+              "AUROC",
+              "89.6",
+              "90.1",
+              "92.2",
+              "94.1",
+              "93.6",
+              "93.5"
+            ],
+            [
+              "AUPRC",
+              "87.3",
+              "87.7",
+              "92.0",
+              "93.6",
+              "93.3",
+              "93.2"
+            ],
+            [
+              "Accuracy",
+              "83.3",
+              "84.6",
+              "84.2",
+              "86.8",
+              "86.0",
+              "85.8"
+            ],
+            [
+              "Precision",
+              "83.1",
+              "84.5",
+              "84.0",
+              "87.0",
+              "86.1",
+              "85.7"
+            ],
+            [
+              "Recall",
+              "83.2",
+              "84.3",
+              "84.0",
+              "86.3",
+              "85.5",
+              "85.6"
+            ],
+            [
+              "F1",
+              "83.1",
+              "84.4",
+              "84.0",
+              "86.5",
+              "85.7",
+              "85.6"
+            ],
+            [
+              "Kappa",
+              "66.3",
+              "68.8",
+              "68.0",
+              "73.1",
+              "71.5",
+              "71.3"
+            ],
+            [
+              "UF ERM",
+              "AUROC",
+              "94.3",
+              "91.3",
+              "94.3",
+              "95.6",
+              "95.2",
+              "95.3"
+            ],
+            [
+              "AUPRC",
+              "93.9",
+              "88.8",
+              "94.1",
+              "95.5",
+              "95.2",
+              "95.1"
+            ],
+            [
+              "Accuracy",
+              "87.9",
+              "87.0",
+              "86.2",
+              "89.0",
+              "88.8",
+              "88.8"
+            ],
+            [
+              "Precision",
+              "87.8",
+              "86.9",
+              "87.0",
+              "89.0",
+              "88.8",
+              "88.7"
+            ],
+            [
+              "Recall",
+              "87.8",
+              "87.1",
+              "85.7",
+              "89.0",
+              "88.7",
+              "88.7"
+            ],
+            [
+              "F1",
+              "87.8",
+              "86.9",
+              "86.0",
+              "89.0",
+              "88.8",
+              "88.7"
+            ],
+            [
+              "Kappa",
+              "75.6",
+              "73.9",
+              "72.1",
+              "77.9",
+              "77.5",
+              "77.4"
+            ]
+          ],
+          "numbers": [
+            "3.5",
+            "0.95",
+            "7",
+            "96.8",
+            "95.5",
+            "96.1",
+            "98.1",
+            "97.7",
+            "97.8",
+            "96.0",
+            "92.7",
+            "95.7",
+            "98.0",
+            "97.2",
+            "97.4",
+            "91.9",
+            "92.3",
+            "91.1",
+            "93.2",
+            "93.9",
+            "93.6",
+            "91.2",
+            "91.6",
+            "90.4",
+            "92.5",
+            "93.4",
+            "92.9",
+            "91.8",
+            "92.4",
+            "90.9",
+            "93.7",
+            "93.8",
+            "93.8",
+            "91.5",
+            "92.0",
+            "90.6",
+            "93.0",
+            "93.6",
+            "93.3",
+            "83.0",
+            "83.9",
+            "81.3",
+            "85.9",
+            "87.2",
+            "86.6",
+            "7",
+            "94.6",
+            "95.1",
+            "95.9",
+            "97.3",
+            "96.8",
+            "96.6",
+            "91.9",
+            "92.8",
+            "95.2",
+            "97.1",
+            "96.3",
+            "96.0",
+            "90.4",
+            "90.8",
+            "89.6",
+            "91.3",
+            "90.7",
+            "90.8",
+            "89.5",
+            "89.9",
+            "88.7",
+            "90.4",
+            "89.7",
+            "89.9",
+            "90.3",
+            "90.5",
+            "89.4",
+            "91.3",
+            "91.0",
+            "90.5",
+            "89.9",
+            "90.2",
+            "89.0",
+            "90.8",
+            "90.2",
+            "90.2",
+            "79.7",
+            "80.4",
+            "78.1",
+            "81.7",
+            "80.5",
+            "80.4",
+            "7",
+            "89.6",
+            "90.1",
+            "92.2",
+            "94.1",
+            "93.6",
+            "93.5",
+            "87.3",
+            "87.7",
+            "92.0",
+            "93.6",
+            "93.3",
+            "93.2",
+            "83.3",
+            "84.6",
+            "84.2",
+            "86.8",
+            "86.0",
+            "85.8",
+            "83.1",
+            "84.5",
+            "84.0",
+            "87.0",
+            "86.1",
+            "85.7",
+            "83.2",
+            "84.3",
+            "84.0",
+            "86.3",
+            "85.5",
+            "85.6",
+            "83.1",
+            "84.4",
+            "84.0",
+            "86.5",
+            "85.7",
+            "85.6",
+            "66.3",
+            "68.8",
+            "68.0",
+            "73.1",
+            "71.5",
+            "71.3",
+            "7",
+            "94.3",
+            "91.3",
+            "94.3",
+            "95.6",
+            "95.2",
+            "95.3",
+            "93.9",
+            "88.8",
+            "94.1",
+            "95.5",
+            "95.2",
+            "95.1",
+            "87.9",
+            "87.0",
+            "86.2",
+            "89.0",
+            "88.8",
+            "88.8",
+            "87.8",
+            "86.9",
+            "87.0",
+            "89.0",
+            "88.8",
+            "88.7",
+            "87.8",
+            "87.1",
+            "85.7",
+            "89.0",
+            "88.7",
+            "88.7",
+            "87.8",
+            "86.9",
+            "86.0",
+            "89.0",
+            "88.8",
+            "88.7",
+            "75.6",
+            "73.9",
+            "72.1",
+            "77.9",
+            "77.5",
+            "77.4"
+          ]
+        },
+        {
+          "table_id": "s046_t002",
+          "caption": "Full classification performance (\\%) on public datasets.",
+          "label": "tab:public_full_cls_perf",
+          "raw_latex": "\\begin{table*}[!htbp]\n\\centering\n\\caption{Full classification performance (\\%) on public datasets.}\n\\label{tab:public_full_cls_perf}\n\\setlength{\\tabcolsep}{3.5pt}\n\\renewcommand{\\arraystretch}{0.95}\n\\small\n\\begin{tabular}{llcccccc}\n\\toprule\n\\textbf{Task} & \\textbf{Metric} & \\textbf{ResNet} & \\textbf{EfficientNet} & \\textbf{ViT} & \\textbf{RETFound} & \\textbf{SAIL-enc} & \\textbf{SAIL} \\\\\n\\midrule\n\n\\multirow{7}{*}{OCTDL AMD}\n& AUROC     & 99.7 & 99.0 & 99.1 & 99.6 & 99.7 & 99.8 \\\\\n& AUPRC     & 99.4 & 98.1 & 98.0 & 99.1 & 99.2 & 99.4 \\\\\n& Accuracy  & 98.1 & 86.6 & 93.3 & 98.7 & 96.5 & 98.7 \\\\\n& Precision & 96.3 & 92.7 & 88.1 & 97.6 & 93.2 & 97.2 \\\\\n& Recall    & 98.2 & 68.7 & 95.7 & 98.6 & 97.2 & 99.2 \\\\\n& F1        & 97.2 & 73.3 & 91.0 & 98.1 & 95.0 & 98.1 \\\\\n& Kappa     & 94.4 & 48.4 & 82.1 & 96.2 & 90.1 & 96.3 \\\\\n\\midrule\n\n\\multirow{7}{*}{OCTDL DME}\n& AUROC     & 99.5 & 97.5 & 99.6 & 100.0 & 99.2 & 100.0 \\\\\n& AUPRC     & 99.5 & 97.6 & 99.5 & 100.0 & 99.1 & 100.0 \\\\\n& Accuracy  & 97.9 & 95.9 & 96.9 & 97.9 & 97.9 & 97.9 \\\\\n& Precision & 98.6 & 96.0 & 97.9 & 98.6 & 98.6 & 98.6 \\\\\n& Recall    & 96.7 & 94.3 & 95.0 & 96.7 & 96.7 & 96.7 \\\\\n& F1        & 97.5 & 95.1 & 96.3 & 97.5 & 97.5 & 97.5 \\\\\n& Kappa     & 95.1 & 90.2 & 92.6 & 95.1 & 95.1 & 95.1 \\\\\n\\midrule\n\n\\multirow{7}{*}{OCTDL ERM}\n& AUROC     & 99.7 & 91.9 & 100.0 & 99.3 & 99.9 & 99.3 \\\\\n& AUPRC     & 99.6 & 91.1 & 100.0 & 99.2 & 99.9 & 99.2 \\\\\n& Accuracy  & 95.9 & 61.2 & 100.0 & 95.9 & 96.9 & 94.9 \\\\\n& Precision & 97.2 & 69.3 & 100.0 & 97.2 & 97.9 & 96.5 \\\\\n& Recall    & 93.5 & 69.9 & 100.0 & 93.5 & 95.2 & 91.9 \\\\\n& F1        & 95.1 & 61.2 & 100.0 & 95.1 & 96.4 & 93.8 \\\\\n& Kappa     & 90.2 & 30.8 & 100.0 & 90.2 & 92.7 & 87.7 \\\\\n\\midrule\n\n\\multirow{7}{*}{OCT2017 DME}\n& AUROC     & 100.0 & 100.0 & 100.0 & 100.0 & 100.0 & 100.0 \\\\\n& AUPRC     & 100.0 & 100.0 & 100.0 & 100.0 & 100.0 & 100.0 \\\\\n& Accuracy  & 99.6  & 99.4  & 100.0 & 99.6  & 99.6  & 99.8 \\\\\n& Precision & 99.6  & 99.4  & 100.0 & 99.6  & 99.6  & 99.8 \\\\\n& Recall    & 99.6  & 99.4  & 100.0 & 99.6  & 99.6  & 99.8 \\\\\n& F1        & 99.6  & 99.4  & 100.0 & 99.6  & 99.6  & 99.8 \\\\\n& Kappa     & 99.2  & 98.8  & 100.0 & 99.2  & 99.2  & 99.6 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: Full classification performance (\\%) on public datasets.\nTask | Metric | ResNet | EfficientNet | ViT | RETFound | SAIL-enc | SAIL\nOCTDL AMD | AUROC | 99.7 | 99.0 | 99.1 | 99.6 | 99.7 | 99.8\nAUPRC | 99.4 | 98.1 | 98.0 | 99.1 | 99.2 | 99.4\nAccuracy | 98.1 | 86.6 | 93.3 | 98.7 | 96.5 | 98.7\nPrecision | 96.3 | 92.7 | 88.1 | 97.6 | 93.2 | 97.2\nRecall | 98.2 | 68.7 | 95.7 | 98.6 | 97.2 | 99.2\nF1 | 97.2 | 73.3 | 91.0 | 98.1 | 95.0 | 98.1\nKappa | 94.4 | 48.4 | 82.1 | 96.2 | 90.1 | 96.3\nOCTDL DME | AUROC | 99.5 | 97.5 | 99.6 | 100.0 | 99.2 | 100.0\nAUPRC | 99.5 | 97.6 | 99.5 | 100.0 | 99.1 | 100.0\nAccuracy | 97.9 | 95.9 | 96.9 | 97.9 | 97.9 | 97.9\nPrecision | 98.6 | 96.0 | 97.9 | 98.6 | 98.6 | 98.6",
+          "rows": [
+            [
+              "Task",
+              "Metric",
+              "ResNet",
+              "EfficientNet",
+              "ViT",
+              "RETFound",
+              "SAIL-enc",
+              "SAIL"
+            ],
+            [
+              "OCTDL AMD",
+              "AUROC",
+              "99.7",
+              "99.0",
+              "99.1",
+              "99.6",
+              "99.7",
+              "99.8"
+            ],
+            [
+              "AUPRC",
+              "99.4",
+              "98.1",
+              "98.0",
+              "99.1",
+              "99.2",
+              "99.4"
+            ],
+            [
+              "Accuracy",
+              "98.1",
+              "86.6",
+              "93.3",
+              "98.7",
+              "96.5",
+              "98.7"
+            ],
+            [
+              "Precision",
+              "96.3",
+              "92.7",
+              "88.1",
+              "97.6",
+              "93.2",
+              "97.2"
+            ],
+            [
+              "Recall",
+              "98.2",
+              "68.7",
+              "95.7",
+              "98.6",
+              "97.2",
+              "99.2"
+            ],
+            [
+              "F1",
+              "97.2",
+              "73.3",
+              "91.0",
+              "98.1",
+              "95.0",
+              "98.1"
+            ],
+            [
+              "Kappa",
+              "94.4",
+              "48.4",
+              "82.1",
+              "96.2",
+              "90.1",
+              "96.3"
+            ],
+            [
+              "OCTDL DME",
+              "AUROC",
+              "99.5",
+              "97.5",
+              "99.6",
+              "100.0",
+              "99.2",
+              "100.0"
+            ],
+            [
+              "AUPRC",
+              "99.5",
+              "97.6",
+              "99.5",
+              "100.0",
+              "99.1",
+              "100.0"
+            ],
+            [
+              "Accuracy",
+              "97.9",
+              "95.9",
+              "96.9",
+              "97.9",
+              "97.9",
+              "97.9"
+            ],
+            [
+              "Precision",
+              "98.6",
+              "96.0",
+              "97.9",
+              "98.6",
+              "98.6",
+              "98.6"
+            ],
+            [
+              "Recall",
+              "96.7",
+              "94.3",
+              "95.0",
+              "96.7",
+              "96.7",
+              "96.7"
+            ],
+            [
+              "F1",
+              "97.5",
+              "95.1",
+              "96.3",
+              "97.5",
+              "97.5",
+              "97.5"
+            ],
+            [
+              "Kappa",
+              "95.1",
+              "90.2",
+              "92.6",
+              "95.1",
+              "95.1",
+              "95.1"
+            ],
+            [
+              "OCTDL ERM",
+              "AUROC",
+              "99.7",
+              "91.9",
+              "100.0",
+              "99.3",
+              "99.9",
+              "99.3"
+            ],
+            [
+              "AUPRC",
+              "99.6",
+              "91.1",
+              "100.0",
+              "99.2",
+              "99.9",
+              "99.2"
+            ],
+            [
+              "Accuracy",
+              "95.9",
+              "61.2",
+              "100.0",
+              "95.9",
+              "96.9",
+              "94.9"
+            ],
+            [
+              "Precision",
+              "97.2",
+              "69.3",
+              "100.0",
+              "97.2",
+              "97.9",
+              "96.5"
+            ],
+            [
+              "Recall",
+              "93.5",
+              "69.9",
+              "100.0",
+              "93.5",
+              "95.2",
+              "91.9"
+            ],
+            [
+              "F1",
+              "95.1",
+              "61.2",
+              "100.0",
+              "95.1",
+              "96.4",
+              "93.8"
+            ],
+            [
+              "Kappa",
+              "90.2",
+              "30.8",
+              "100.0",
+              "90.2",
+              "92.7",
+              "87.7"
+            ],
+            [
+              "OCT2017 DME",
+              "AUROC",
+              "100.0",
+              "100.0",
+              "100.0",
+              "100.0",
+              "100.0",
+              "100.0"
+            ],
+            [
+              "AUPRC",
+              "100.0",
+              "100.0",
+              "100.0",
+              "100.0",
+              "100.0",
+              "100.0"
+            ],
+            [
+              "Accuracy",
+              "99.6",
+              "99.4",
+              "100.0",
+              "99.6",
+              "99.6",
+              "99.8"
+            ],
+            [
+              "Precision",
+              "99.6",
+              "99.4",
+              "100.0",
+              "99.6",
+              "99.6",
+              "99.8"
+            ],
+            [
+              "Recall",
+              "99.6",
+              "99.4",
+              "100.0",
+              "99.6",
+              "99.6",
+              "99.8"
+            ],
+            [
+              "F1",
+              "99.6",
+              "99.4",
+              "100.0",
+              "99.6",
+              "99.6",
+              "99.8"
+            ],
+            [
+              "Kappa",
+              "99.2",
+              "98.8",
+              "100.0",
+              "99.2",
+              "99.2",
+              "99.6"
+            ]
+          ],
+          "numbers": [
+            "3.5",
+            "0.95",
+            "7",
+            "99.7",
+            "99.0",
+            "99.1",
+            "99.6",
+            "99.7",
+            "99.8",
+            "99.4",
+            "98.1",
+            "98.0",
+            "99.1",
+            "99.2",
+            "99.4",
+            "98.1",
+            "86.6",
+            "93.3",
+            "98.7",
+            "96.5",
+            "98.7",
+            "96.3",
+            "92.7",
+            "88.1",
+            "97.6",
+            "93.2",
+            "97.2",
+            "98.2",
+            "68.7",
+            "95.7",
+            "98.6",
+            "97.2",
+            "99.2",
+            "97.2",
+            "73.3",
+            "91.0",
+            "98.1",
+            "95.0",
+            "98.1",
+            "94.4",
+            "48.4",
+            "82.1",
+            "96.2",
+            "90.1",
+            "96.3",
+            "7",
+            "99.5",
+            "97.5",
+            "99.6",
+            "100.0",
+            "99.2",
+            "100.0",
+            "99.5",
+            "97.6",
+            "99.5",
+            "100.0",
+            "99.1",
+            "100.0",
+            "97.9",
+            "95.9",
+            "96.9",
+            "97.9",
+            "97.9",
+            "97.9",
+            "98.6",
+            "96.0",
+            "97.9",
+            "98.6",
+            "98.6",
+            "98.6",
+            "96.7",
+            "94.3",
+            "95.0",
+            "96.7",
+            "96.7",
+            "96.7",
+            "97.5",
+            "95.1",
+            "96.3",
+            "97.5",
+            "97.5",
+            "97.5",
+            "95.1",
+            "90.2",
+            "92.6",
+            "95.1",
+            "95.1",
+            "95.1",
+            "7",
+            "99.7",
+            "91.9",
+            "100.0",
+            "99.3",
+            "99.9",
+            "99.3",
+            "99.6",
+            "91.1",
+            "100.0",
+            "99.2",
+            "99.9",
+            "99.2",
+            "95.9",
+            "61.2",
+            "100.0",
+            "95.9",
+            "96.9",
+            "94.9",
+            "97.2",
+            "69.3",
+            "100.0",
+            "97.2",
+            "97.9",
+            "96.5",
+            "93.5",
+            "69.9",
+            "100.0",
+            "93.5",
+            "95.2",
+            "91.9",
+            "95.1",
+            "61.2",
+            "100.0",
+            "95.1",
+            "96.4",
+            "93.8",
+            "90.2",
+            "30.8",
+            "100.0",
+            "90.2",
+            "92.7",
+            "87.7",
+            "7",
+            "017",
+            "100.0",
+            "100.0",
+            "100.0",
+            "100.0",
+            "100.0",
+            "100.0",
+            "100.0",
+            "100.0",
+            "100.0",
+            "100.0",
+            "100.0",
+            "100.0",
+            "99.6",
+            "99.4",
+            "100.0",
+            "99.6",
+            "99.6",
+            "99.8",
+            "99.6",
+            "99.4",
+            "100.0",
+            "99.6",
+            "99.6",
+            "99.8",
+            "99.6",
+            "99.4",
+            "100.0",
+            "99.6",
+            "99.6",
+            "99.8",
+            "99.6",
+            "99.4",
+            "100.0",
+            "99.6",
+            "99.6",
+            "99.8",
+            "99.2",
+            "98.8",
+            "100.0",
+            "99.2",
+            "99.2",
+            "99.6"
+          ]
+        }
+      ],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s014",
+    "s015",
+    "s016",
+    "s017",
+    "s018",
+    "s019",
+    "s020",
+    "s021",
+    "s023",
+    "s024",
+    "s025",
+    "s026",
+    "s027",
+    "s028",
+    "s029",
+    "s030",
+    "s031",
+    "s041",
+    "s042",
+    "s043",
+    "s044"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 46,
+    "result_section_count": 21,
+    "paragraph_count": 92,
+    "table_count": 9,
+    "equation_count": 3,
+    "number_mention_count": 152
+  }
+}

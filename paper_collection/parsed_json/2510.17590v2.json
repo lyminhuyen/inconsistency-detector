@@ -1,0 +1,2404 @@
+{
+  "paper_id": "2510.17590v2",
+  "metadata": {
+    "arxiv_id": "2510.17590v2",
+    "title": "MERIT: Modular Framework for Multimodal Misinformation Detection with Web-Grounded Reasoning",
+    "authors": [
+      "Mir Nafis Sharear Shopnil",
+      "Sharad Duwal",
+      "Abhishek Tyagi",
+      "Adiba Mahbub Proma"
+    ],
+    "published": "2025-10-20T14:40:26Z",
+    "updated": "2026-04-26T08:42:47Z",
+    "summary": "We present MERIT, an inference-time modular framework for multimodal misinformation detection that decomposes verification into four specialized modules: visual forensics, cross-modal alignment, retrieval-augmented claim verification, and calibrated judgment. On MMFakeBench, MERIT with GPT-4o-mini achieves 81.65% F1, outperforming all reported zero-shot baselines including GPT-4V with MMD-Agent (74.0% F1). A controlled same-model evaluation confirms gains stem from architectural design: MERIT achieves 6.14 points higher misinformation recall than MMD-Agent under identical model conditions, with per-class gains of +18.0 on visual distortion and +5.33 on textual distortion. Ablation studies reveal non-overlapping module specialization, where removing any module disproportionately degrades its target category while leaving others intact. Test set evaluation on 5,000 samples confirms generalization within 0.21 F1 points of validation results. The framework operates with any instruction-following vision-language model and produces citation-linked rationales for human review.",
+    "categories": [
+      "cs.AI",
+      "cs.CL",
+      "cs.CV",
+      "cs.CY",
+      "cs.LG"
+    ],
+    "primary_category": "cs.AI",
+    "pdf_url": "https://arxiv.org/pdf/2510.17590v2",
+    "abs_url": "https://arxiv.org/abs/2510.17590v2",
+    "source_url": "https://arxiv.org/e-print/2510.17590",
+    "matched_query": "cat:cs.CL AND all:\"F1\" AND all:\"ablation study\"",
+    "candidate_score": 10,
+    "matched_keywords": [
+      "ablation",
+      "f1",
+      "percentage_pattern",
+      "recall",
+      "results"
+    ]
+  },
+  "source_archive": "paper_collection/source/2510.17590v2.tar.gz",
+  "main_tex": "MERIT-Preprint.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Multimodal posts combining text and images now dominate web platforms, and misinformation spreads through them far faster than fact-checkers can respond . Multimodal misinformation, false narratives that exploit coordinated manipulation across text and images , takes many forms: false claims paired with synthetic images, authentic images repurposed with misleading captions, or genuine content placed in wrong contexts . These gaps motivate detection approaches that can operate without domain-specific training data and provide transparent, evidence-backed judgments.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "Prior work has made progress on several fronts. Supervised models achieve strong benchmark performance , retrieval-augmented generation mitigates parametric knowledge limits , and vision-language models enable flexible multimodal reasoning . Three gaps remain that MERIT targets. First, supervised detectors require domain-specific training data and fail to generalize across manipulation types . Second, LVLMs prompted without retrieval produce inconsistent judgments and fabricate explanations when knowledge is lacking . Third, no prior system combines cross-modal verification, retrieval-augmented reasoning, and calibrated confidence scoring in a model-pluggable architecture.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "We investigate three research questions: (RQ1) Can a modular pipeline that decomposes multimodal verification into specialized stages outperform end-to-end vision-language model prompting? (RQ2) What is each module's distinct contribution to detection performance? (RQ3) Do the performance gains stem from architectural design or the underlying model?",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "Here, we present MERIT (Multimodal Evidence-based Retrieval for Image-Text verification), an inference-time framework with four sequential verification modules. A visual verification module detects AI-generated or manipulated images. A relevancy assessment module evaluates whether the image matches the headline using three-level alignment judgments (true, partial, false). A claim verification module generates investigative questions, retrieves web evidence via DuckDuckGo across three reasoning chains, and synthesizes citation-linked answers. A final judgment module integrates all signals using structured decision rules: to classify content as authentic, all three signals must pass—factually supported headline, aligned image, and non-AI-generated imagery. Full details appear in Section [ref:sec:methodology].",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "We propose MERIT, a modular verification framework with four specialized stages that outperforms the strongest zero-shot baselines on MMFakeBench (Table [ref:tab:main]), produces citation-linked rationales for human review, and operates with any instruction-following vision-language model without task-specific training. We conduct a controlled same-model evaluation showing that MERIT's gains stem from architectural design rather than model capabilities (Section [ref:sec:main_results]). We analyze 249 misclassifications, identifying three systematic failure modes that inform future improvements in multimodal misinformation detection.",
+          "numbers": [
+            {
+              "value": "249",
+              "context": "We analyze 249 misclassifications, identifying three systematic failure modes that inform future improvements in multimodal misinformation detection."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Related work",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "Multimodal misinformation benchmarks",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "Early fake news datasets focused on text-only claims or isolated image manipulations. MMFakeBench introduced mixed-source evaluation with 11,000 image-text pairs spanning three distortion categories: textual veracity distortion (false claims with real or AI images), visual veracity distortion (authentic text with manipulated images), and cross-modal consistency distortion (real text with wrong-context images) . Human annotators achieve only 56.8\\% accuracy on binary classification , and LVLM baselines reach 72--74\\% F1, leaving substantial room for improvement.",
+          "numbers": [
+            {
+              "value": "11,000",
+              "context": "MMFakeBench introduced mixed-source evaluation with 11,000 image-text pairs spanning three distortion categories: textual veracity distortion (false claims with real or AI images), visual veracity distortion (authentic text with manipulated images), and cross-modal consistency distortion (real text with wrong-context images) ."
+            },
+            {
+              "value": "56.8",
+              "context": "Human annotators achieve only 56.8\\% accuracy on binary classification , and LVLM baselines reach 72--74\\% F1, leaving substantial room for improvement."
+            },
+            {
+              "value": "72",
+              "context": "Human annotators achieve only 56.8\\% accuracy on binary classification , and LVLM baselines reach 72--74\\% F1, leaving substantial room for improvement."
+            },
+            {
+              "value": "-74",
+              "context": "Human annotators achieve only 56.8\\% accuracy on binary classification , and LVLM baselines reach 72--74\\% F1, leaving substantial room for improvement."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "SNIFFER targets out-of-context detection with entity-grounded explanations , while MDAM3 extends coverage to audio and video alongside text and images . These benchmarks establish that real-world misinformation requires cross-modal reasoning rather than isolated text or image analysis.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Vision-language models and retrieval-augmented fact-checking",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "Instruction-tuned vision-language models enable multimodal reasoning over image-text pairs , but direct prompting for fact-checking yields moderate accuracy with inconsistent judgments when knowledge is lacking. Retrieval-augmented generation mitigates this by grounding language models in external documents , and multi-agent architectures decompose verification into specialized roles . Systems augmenting LVLMs with external knowledge improve reliability , but most focus on text-only claims and none combine explicit visual forensics with cross-modal alignment and calibrated confidence aggregation. MERIT extends tool-augmented decomposition to multimodal settings with a model-pluggable design where any instruction-following LVLM can serve as the reasoning engine.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Visual forensics and cross-modal consistency",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "Detecting AI-generated and manipulated images requires complementary approaches. Surveys identify four detection families: statistical features analyzing noise patterns and compression artifacts, model likelihood methods probing generator fingerprints, supervised classifiers trained on synthetic datasets, and provenance techniques such as watermarks and C2PA standards .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "Cross-modal consistency verification detects when authentic images are paired with misleading captions. combine internal visual detectors with external web signals, showing that multi-source explanations improve human understanding compared to binary labels. Visual veracity and cross-modal consistency are related but distinct problems. MERIT addresses both through separate modules: visual verification for synthetic content detection and relevancy assessment for image-text alignment.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "LLM reliability, calibration, and limitations",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "Unchecked LLM judgments risk bias and inconsistency, with studies showing systematic divergence from journalist baselines and only 61--72\\% accuracy on fact-checked claims without retrieval . Frameworks addressing reliability emphasize calibrated confidence scores and abstention triggers . MERIT mitigates these concerns through module-level confidence scores that feed into structured decision rules, and citation-linked rationales that expose the evidence driving each decision.",
+          "numbers": [
+            {
+              "value": "61",
+              "context": "Unchecked LLM judgments risk bias and inconsistency, with studies showing systematic divergence from journalist baselines and only 61--72\\% accuracy on fact-checked claims without retrieval ."
+            },
+            {
+              "value": "-72",
+              "context": "Unchecked LLM judgments risk bias and inconsistency, with studies showing systematic divergence from journalist baselines and only 61--72\\% accuracy on fact-checked claims without retrieval ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "section",
+      "title": "Methodology",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Overview",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "MERIT addresses multimodal misinformation detection as a structured reasoning problem. Given an image I and text headline H , the system predicts whether the pair is misinformation or not, producing a binary classification: Misinformation or Not Misinformation. Unlike supervised models that learn detection patterns from labeled training data, MERIT decomposes verification into four sequential modules that each address a distinct aspect of the detection task.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "The pipeline operates as follows. The Visual Verification Module analyzes image I for signs of AI generation or manipulation. The Relevancy Assessment Module evaluates whether image and text align semantically. The Claim Verification Module generates investigative questions about headline H , retrieves evidence via web search following retrieval-augmented generation principles , and synthesizes answers with citations. The Final Judgment Module integrates all signals to produce a calibrated binary decision.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p003",
+          "text": "Figure [ref:fig:architecture] illustrates this architecture. Formally, MERIT computes the probability of misinformation through modular composition:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p004",
+          "text": "Here, f_ visual : I \\ 0,1\\ [0,1] detects AI-generated or manipulated images, outputting a binary indicator and confidence score. f_ align : I H \\ true, partial, false \\ [0,1] evaluates cross-modal consistency, producing alignment level and confidence. f_ RAG : H W Q A generates investigative questions Q about headline H , retrieves evidence from the web W , and synthesizes citation-linked answers A . Finally, f_ judge aggregates signals (v, a, r) through a three-step decision process: first checking for definitive misinformation signals (false claims, AI-generated images, or mismatched content), then evaluating ambiguous partial-alignment cases using confidence thresholds, and finally requiring all three signals to pass for a ``Not Misinformation'' classification. The complete decision logic is specified in Appendix [ref:sec:judge_prompt]. The pipeline processes each module sequentially, with retrieval-augmented claim verification querying DuckDuckGo web search following RAG principles .",
+          "numbers": [
+            {
+              "value": "0,1",
+              "context": "Here, f_ visual : I \\ 0,1\\ [0,1] detects AI-generated or manipulated images, outputting a binary indicator and confidence score."
+            },
+            {
+              "value": "0,1",
+              "context": "Here, f_ visual : I \\ 0,1\\ [0,1] detects AI-generated or manipulated images, outputting a binary indicator and confidence score."
+            },
+            {
+              "value": "0,1",
+              "context": "f_ align : I H \\ true, partial, false \\ [0,1] evaluates cross-modal consistency, producing alignment level and confidence."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p005",
+          "text": "We implement all modules using GPT-4o-mini , accessed via the OpenAI API with temperature set to 0 for deterministic outputs.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "We implement all modules using GPT-4o-mini , accessed via the OpenAI API with temperature set to 0 for deterministic outputs."
+            },
+            {
+              "value": "0",
+              "context": "We implement all modules using GPT-4o-mini , accessed via the OpenAI API with temperature set to 0 for deterministic outputs."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s008_e001",
+          "raw_latex": "\\begin{equation}\nP(\\text{Misinformation} \\mid I, H) = f_{\\text{judge}}(v, a, r)\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s008_e002",
+          "raw_latex": "\\begin{align}\nv &= f_{\\text{visual}}(I) \\quad \\text{(visual verification)} \\\\\na &= f_{\\text{align}}(I, H) \\quad \\text{(relevancy assessment)} \\\\\nr &= f_{\\text{RAG}}(H, \\mathcal{W}) \\quad \\text{(claim verification)}\n\\end{align}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s009",
+      "level": "subsection",
+      "title": "Visual verification module",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "The visual verification module detects AI-generated or manipulated images through structured prompting of the vision-language model. The module receives a base64-encoded image as input and instructs GPT-4o-mini to analyze the image for characteristic artifacts that indicate synthetic or altered content.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "The module receives a base64-encoded image as input and instructs GPT-4o-mini to analyze the image for characteristic artifacts that indicate synthetic or altered content."
+            },
+            {
+              "value": "4",
+              "context": "The module receives a base64-encoded image as input and instructs GPT-4o-mini to analyze the image for characteristic artifacts that indicate synthetic or altered content."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "The prompt directs the model to examine both technical artifacts (warped hands, inconsistent lighting, impossible anatomy) and contextual anomalies (surreal object combinations, dreamlike elements, impossible scenarios). The model outputs structured JSON containing a binary AI-generation judgment, confidence score calibrated between 0 and 1, explanation of observed patterns, and a list of specific anomalies detected. See Appendix for complete prompt text.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "The model outputs structured JSON containing a binary AI-generation judgment, confidence score calibrated between 0 and 1, explanation of observed patterns, and a list of specific anomalies detected."
+            },
+            {
+              "value": "1",
+              "context": "The model outputs structured JSON containing a binary AI-generation judgment, confidence score calibrated between 0 and 1, explanation of observed patterns, and a list of specific anomalies detected."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p003",
+          "text": "This approach differs from traditional deepfake detectors that analyze statistical properties or generator fingerprints . Instead, MERIT leverages the vision-language model's semantic understanding to identify both technical imperfections and contextual anomalies, such as impossible object combinations, physics violations, or scenes that appear plausible at first glance but contain logically inconsistent elements that may not be captured by statistical forensic detectors focused on pixel-level artifacts .",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Relevancy assessment module",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "The relevancy assessment module evaluates whether the image depicts the specific subject, event, or context described in the headline. This addresses out-of-context misinformation where authentic images are repurposed with misleading captions.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "The module produces a categorical alignment judgment a \\ true , partial , false \\ paired with a confidence score c [0,1] . True alignment ( a = true ) indicates the image depicts the specific subject or event in the headline. Partial alignment ( a = partial ) indicates related content without confirmation of specifics. False alignment ( a = false ) indicates a different subject or direct contradiction.",
+          "numbers": [
+            {
+              "value": "0,1",
+              "context": "The module produces a categorical alignment judgment a \\ true , partial , false \\ paired with a confidence score c [0,1] ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p003",
+          "text": "The prompt calibrates confidence scores to distinguish legitimate partial alignment ( 0.7, right subject with incomplete details) from deceptive mismatches ( < 0.7, superficial similarity). See Appendix for complete prompt.",
+          "numbers": [
+            {
+              "value": "0.7",
+              "context": "The prompt calibrates confidence scores to distinguish legitimate partial alignment ( 0.7, right subject with incomplete details) from deceptive mismatches ( < 0.7, superficial similarity)."
+            },
+            {
+              "value": "0.7",
+              "context": "The prompt calibrates confidence scores to distinguish legitimate partial alignment ( 0.7, right subject with incomplete details) from deceptive mismatches ( < 0.7, superficial similarity)."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Claim verification module",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "The claim verification module performs retrieval-augmented fact-checking through a two-stage process: question generation followed by answer synthesis. The module generates investigative queries across three sequential reasoning chains, retrieves web evidence for each query, and synthesizes citation-linked answers. This iterative design enables deeper investigation than single-pass retrieval. Complete prompt templates and example outputs appear in Appendix [ref:sec:claim_prompts].",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "The question generator produces investigative queries in three sequential chains, each generating three questions ( k =3) with duplicate detection across chains. Chain 1 verifies core claims (``Did [event] happen?''). Chain 2 checks specific details informed by Chain 1 findings. Chain 3 resolves remaining ambiguities. Concrete example outputs appear in the Appendix.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "The question generator produces investigative queries in three sequential chains, each generating three questions ( k =3) with duplicate detection across chains."
+            },
+            {
+              "value": "1",
+              "context": "Chain 1 verifies core claims (``Did [event] happen?'')."
+            },
+            {
+              "value": "2",
+              "context": "Chain 2 checks specific details informed by Chain 1 findings."
+            },
+            {
+              "value": "1",
+              "context": "Chain 2 checks specific details informed by Chain 1 findings."
+            },
+            {
+              "value": "3",
+              "context": "Chain 3 resolves remaining ambiguities."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p003",
+          "text": "For each question, the system queries DuckDuckGo and retrieves up to 5 results. The answer synthesis prompt receives titles, URLs, and snippets, then produces a concise answer (2--5 sentences) with explicit source citations. When sources conflict, the model summarizes differing perspectives and cites each separately. The output includes a calibrated confidence score; low scores signal sparse or contradictory evidence, which the judgment module uses to avoid overconfident classification. Complete prompts appear in the Appendix.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "For each question, the system queries DuckDuckGo and retrieves up to 5 results."
+            },
+            {
+              "value": "2",
+              "context": "The answer synthesis prompt receives titles, URLs, and snippets, then produces a concise answer (2--5 sentences) with explicit source citations."
+            },
+            {
+              "value": "-5",
+              "context": "The answer synthesis prompt receives titles, URLs, and snippets, then produces a concise answer (2--5 sentences) with explicit source citations."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "section",
+      "title": "Experimental setup",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "We evaluate MERIT on MMFakeBench , containing 11,000 image-text pairs across three distortion categories (textual, visual, cross-modal consistency) plus authentic news from VisualNews. The benchmark splits into validation (1,000 samples) and test (10,000 samples) sets with approximately 70\\% misinformation and 30\\% authentic content. We conduct primary evaluation on the validation set and confirm generalization on 5,000 stratified test samples (seed 42).",
+          "numbers": [
+            {
+              "value": "11,000",
+              "context": "We evaluate MERIT on MMFakeBench , containing 11,000 image-text pairs across three distortion categories (textual, visual, cross-modal consistency) plus authentic news from VisualNews."
+            },
+            {
+              "value": "1,000",
+              "context": "The benchmark splits into validation (1,000 samples) and test (10,000 samples) sets with approximately 70\\% misinformation and 30\\% authentic content."
+            },
+            {
+              "value": "10,000",
+              "context": "The benchmark splits into validation (1,000 samples) and test (10,000 samples) sets with approximately 70\\% misinformation and 30\\% authentic content."
+            },
+            {
+              "value": "70",
+              "context": "The benchmark splits into validation (1,000 samples) and test (10,000 samples) sets with approximately 70\\% misinformation and 30\\% authentic content."
+            },
+            {
+              "value": "30",
+              "context": "The benchmark splits into validation (1,000 samples) and test (10,000 samples) sets with approximately 70\\% misinformation and 30\\% authentic content."
+            },
+            {
+              "value": "5,000",
+              "context": "We conduct primary evaluation on the validation set and confirm generalization on 5,000 stratified test samples (seed 42)."
+            },
+            {
+              "value": "42",
+              "context": "We conduct primary evaluation on the validation set and confirm generalization on 5,000 stratified test samples (seed 42)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "We follow the MMFakeBench binary classification protocol with ``Misinformation'' as the positive class. We report F1 score as the primary metric for comparability with prior work, alongside accuracy, precision, and per-class recall. We additionally report balanced accuracy ( Sensitivity + Specificity 2 ) in ablation studies to expose configurations that exploit class imbalance rather than performing genuine verification , and assess threshold robustness using PR-AUC and ROC-AUC.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "We additionally report balanced accuracy ( Sensitivity + Specificity 2 ) in ablation studies to expose configurations that exploit class imbalance rather than performing genuine verification , and assess threshold robustness using PR-AUC and ROC-AUC."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p003",
+          "text": "MERIT uses GPT-4o-mini (gpt-4o-mini-2024-07-18) via the OpenAI API with temperature 0 for deterministic outputs. Visual verification and relevancy modules use vision--language prompting with base64-encoded images. For claim verification, we use DuckDuckGo's free API with 3 question chains 3 questions per sample, retrieving up to 5 results per question. Cost and reliability details appear in the Appendix.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "MERIT uses GPT-4o-mini (gpt-4o-mini-2024-07-18) via the OpenAI API with temperature 0 for deterministic outputs."
+            },
+            {
+              "value": "4",
+              "context": "MERIT uses GPT-4o-mini (gpt-4o-mini-2024-07-18) via the OpenAI API with temperature 0 for deterministic outputs."
+            },
+            {
+              "value": "2024",
+              "context": "MERIT uses GPT-4o-mini (gpt-4o-mini-2024-07-18) via the OpenAI API with temperature 0 for deterministic outputs."
+            },
+            {
+              "value": "-07",
+              "context": "MERIT uses GPT-4o-mini (gpt-4o-mini-2024-07-18) via the OpenAI API with temperature 0 for deterministic outputs."
+            },
+            {
+              "value": "-18",
+              "context": "MERIT uses GPT-4o-mini (gpt-4o-mini-2024-07-18) via the OpenAI API with temperature 0 for deterministic outputs."
+            },
+            {
+              "value": "0",
+              "context": "MERIT uses GPT-4o-mini (gpt-4o-mini-2024-07-18) via the OpenAI API with temperature 0 for deterministic outputs."
+            },
+            {
+              "value": "4",
+              "context": "Visual verification and relevancy modules use vision--language prompting with base64-encoded images."
+            },
+            {
+              "value": "3",
+              "context": "For claim verification, we use DuckDuckGo's free API with 3 question chains 3 questions per sample, retrieving up to 5 results per question."
+            },
+            {
+              "value": "3",
+              "context": "For claim verification, we use DuckDuckGo's free API with 3 question chains 3 questions per sample, retrieving up to 5 results per question."
+            },
+            {
+              "value": "5",
+              "context": "For claim verification, we use DuckDuckGo's free API with 3 question chains 3 questions per sample, retrieving up to 5 results per question."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Baselines",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "We compare MERIT against all baselines reported in . The primary baselines are GPT-4V with standard prompting (72.3\\% F1, 75.6\\% accuracy on validation) and GPT-4V with the MMD-Agent framework (74.0\\% F1, 76.8\\% accuracy). MMD-Agent decomposes the detection task hierarchically into textual veracity checking, visual veracity checking, and cross-modal consistency reasoning, then integrates reasoning with Wikipedia-based external knowledge retrieval. Additional baselines include open-source LVLMs ranging from 7B to 34B parameters (LLaVA-1.6, InstructBLIP, BLIP2, VILA) with F1 scores between 7.9\\% and 67.2\\%, as well as traditional detection methods. Complete baseline results are available in Table 6 of .",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "The primary baselines are GPT-4V with standard prompting (72.3\\% F1, 75.6\\% accuracy on validation) and GPT-4V with the MMD-Agent framework (74.0\\% F1, 76.8\\% accuracy)."
+            },
+            {
+              "value": "72.3",
+              "context": "The primary baselines are GPT-4V with standard prompting (72.3\\% F1, 75.6\\% accuracy on validation) and GPT-4V with the MMD-Agent framework (74.0\\% F1, 76.8\\% accuracy)."
+            },
+            {
+              "value": "75.6",
+              "context": "The primary baselines are GPT-4V with standard prompting (72.3\\% F1, 75.6\\% accuracy on validation) and GPT-4V with the MMD-Agent framework (74.0\\% F1, 76.8\\% accuracy)."
+            },
+            {
+              "value": "4",
+              "context": "The primary baselines are GPT-4V with standard prompting (72.3\\% F1, 75.6\\% accuracy on validation) and GPT-4V with the MMD-Agent framework (74.0\\% F1, 76.8\\% accuracy)."
+            },
+            {
+              "value": "74.0",
+              "context": "The primary baselines are GPT-4V with standard prompting (72.3\\% F1, 75.6\\% accuracy on validation) and GPT-4V with the MMD-Agent framework (74.0\\% F1, 76.8\\% accuracy)."
+            },
+            {
+              "value": "76.8",
+              "context": "The primary baselines are GPT-4V with standard prompting (72.3\\% F1, 75.6\\% accuracy on validation) and GPT-4V with the MMD-Agent framework (74.0\\% F1, 76.8\\% accuracy)."
+            },
+            {
+              "value": "7",
+              "context": "Additional baselines include open-source LVLMs ranging from 7B to 34B parameters (LLaVA-1.6, InstructBLIP, BLIP2, VILA) with F1 scores between 7.9\\% and 67.2\\%, as well as traditional detection methods."
+            },
+            {
+              "value": "34",
+              "context": "Additional baselines include open-source LVLMs ranging from 7B to 34B parameters (LLaVA-1.6, InstructBLIP, BLIP2, VILA) with F1 scores between 7.9\\% and 67.2\\%, as well as traditional detection methods."
+            },
+            {
+              "value": "1.6",
+              "context": "Additional baselines include open-source LVLMs ranging from 7B to 34B parameters (LLaVA-1.6, InstructBLIP, BLIP2, VILA) with F1 scores between 7.9\\% and 67.2\\%, as well as traditional detection methods."
+            },
+            {
+              "value": "7.9",
+              "context": "Additional baselines include open-source LVLMs ranging from 7B to 34B parameters (LLaVA-1.6, InstructBLIP, BLIP2, VILA) with F1 scores between 7.9\\% and 67.2\\%, as well as traditional detection methods."
+            },
+            {
+              "value": "67.2",
+              "context": "Additional baselines include open-source LVLMs ranging from 7B to 34B parameters (LLaVA-1.6, InstructBLIP, BLIP2, VILA) with F1 scores between 7.9\\% and 67.2\\%, as well as traditional detection methods."
+            },
+            {
+              "value": "6",
+              "context": "Complete baseline results are available in Table 6 of ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "Controlled same-model baseline. To isolate MERIT's architectural contribution from underlying model differences, a confounder present when comparing GPT-4o-mini against GPT-4V baselines, we re-implement MMD-Agent using GPT-4o-mini, the same model powering MERIT. We follow the original three-stage pipeline (textual veracity check via Wikipedia retrieval, visual veracity check, cross-modal consistency reasoning) as described in , using identical temperature settings (0.0) and evaluation protocols.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "To isolate MERIT's architectural contribution from underlying model differences, a confounder present when comparing GPT-4o-mini against GPT-4V baselines, we re-implement MMD-Agent using GPT-4o-mini, the same model powering MERIT."
+            },
+            {
+              "value": "4",
+              "context": "To isolate MERIT's architectural contribution from underlying model differences, a confounder present when comparing GPT-4o-mini against GPT-4V baselines, we re-implement MMD-Agent using GPT-4o-mini, the same model powering MERIT."
+            },
+            {
+              "value": "4",
+              "context": "To isolate MERIT's architectural contribution from underlying model differences, a confounder present when comparing GPT-4o-mini against GPT-4V baselines, we re-implement MMD-Agent using GPT-4o-mini, the same model powering MERIT."
+            },
+            {
+              "value": "0.0",
+              "context": "We follow the original three-stage pipeline (textual veracity check via Wikipedia retrieval, visual veracity check, cross-modal consistency reasoning) as described in , using identical temperature settings (0.0) and evaluation protocols."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "section",
+      "title": "Results and analysis",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "We present comprehensive evaluation results on the MMFakeBench validation set (1,000 samples), including main performance comparisons, ablation studies, and per-class breakdowns. All experiments use identical stratified sampling to ensure fair comparisons across configurations.",
+          "numbers": [
+            {
+              "value": "1,000",
+              "context": "We present comprehensive evaluation results on the MMFakeBench validation set (1,000 samples), including main performance comparisons, ablation studies, and per-class breakdowns."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "subsection",
+      "title": "Performance comparison",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "Table [ref:tab:main] presents our main results compared to baseline methods from . MERIT achieves 81.65\\% F1 on the validation set, outperforming GPT-4V with standard prompting (72.3\\% F1) by 9.35 percentage points and GPT-4V with MMD-Agent (74.0\\% F1) by 7.65 points. This represents the strongest reported performance on MMFakeBench validation using vision-language models.",
+          "numbers": [
+            {
+              "value": "81.65",
+              "context": "MERIT achieves 81.65\\% F1 on the validation set, outperforming GPT-4V with standard prompting (72.3\\% F1) by 9.35 percentage points and GPT-4V with MMD-Agent (74.0\\% F1) by 7.65 points."
+            },
+            {
+              "value": "4",
+              "context": "MERIT achieves 81.65\\% F1 on the validation set, outperforming GPT-4V with standard prompting (72.3\\% F1) by 9.35 percentage points and GPT-4V with MMD-Agent (74.0\\% F1) by 7.65 points."
+            },
+            {
+              "value": "72.3",
+              "context": "MERIT achieves 81.65\\% F1 on the validation set, outperforming GPT-4V with standard prompting (72.3\\% F1) by 9.35 percentage points and GPT-4V with MMD-Agent (74.0\\% F1) by 7.65 points."
+            },
+            {
+              "value": "9.35 percent",
+              "context": "MERIT achieves 81.65\\% F1 on the validation set, outperforming GPT-4V with standard prompting (72.3\\% F1) by 9.35 percentage points and GPT-4V with MMD-Agent (74.0\\% F1) by 7.65 points."
+            },
+            {
+              "value": "4",
+              "context": "MERIT achieves 81.65\\% F1 on the validation set, outperforming GPT-4V with standard prompting (72.3\\% F1) by 9.35 percentage points and GPT-4V with MMD-Agent (74.0\\% F1) by 7.65 points."
+            },
+            {
+              "value": "74.0",
+              "context": "MERIT achieves 81.65\\% F1 on the validation set, outperforming GPT-4V with standard prompting (72.3\\% F1) by 9.35 percentage points and GPT-4V with MMD-Agent (74.0\\% F1) by 7.65 points."
+            },
+            {
+              "value": "7.65",
+              "context": "MERIT achieves 81.65\\% F1 on the validation set, outperforming GPT-4V with standard prompting (72.3\\% F1) by 9.35 percentage points and GPT-4V with MMD-Agent (74.0\\% F1) by 7.65 points."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p002",
+          "text": "While overall accuracy (75.1\\%) is comparable to baseline systems (75.6--76.8\\%), MERIT's advantage lies in misinformation recall: 79.14\\% vs.\\ 73.00\\% (+6.14 points), catching substantially more actual misinformation. The per-class breakdown (Table [ref:tab:same_model_perclass]) shows this gain concentrates in visual distortion (+18.0) and textual distortion (+5.33), the categories where MERIT's specialized modules differ most from MMD-Agent's approach.",
+          "numbers": [
+            {
+              "value": "75.1",
+              "context": "While overall accuracy (75.1\\%) is comparable to baseline systems (75.6--76.8\\%), MERIT's advantage lies in misinformation recall: 79.14\\% vs.\\ 73.00\\% (+6.14 points), catching substantially more actual misinformation."
+            },
+            {
+              "value": "75.6",
+              "context": "While overall accuracy (75.1\\%) is comparable to baseline systems (75.6--76.8\\%), MERIT's advantage lies in misinformation recall: 79.14\\% vs.\\ 73.00\\% (+6.14 points), catching substantially more actual misinformation."
+            },
+            {
+              "value": "-76.8",
+              "context": "While overall accuracy (75.1\\%) is comparable to baseline systems (75.6--76.8\\%), MERIT's advantage lies in misinformation recall: 79.14\\% vs.\\ 73.00\\% (+6.14 points), catching substantially more actual misinformation."
+            },
+            {
+              "value": "79.14",
+              "context": "While overall accuracy (75.1\\%) is comparable to baseline systems (75.6--76.8\\%), MERIT's advantage lies in misinformation recall: 79.14\\% vs.\\ 73.00\\% (+6.14 points), catching substantially more actual misinformation."
+            },
+            {
+              "value": "73.00",
+              "context": "While overall accuracy (75.1\\%) is comparable to baseline systems (75.6--76.8\\%), MERIT's advantage lies in misinformation recall: 79.14\\% vs.\\ 73.00\\% (+6.14 points), catching substantially more actual misinformation."
+            },
+            {
+              "value": "+6.14",
+              "context": "While overall accuracy (75.1\\%) is comparable to baseline systems (75.6--76.8\\%), MERIT's advantage lies in misinformation recall: 79.14\\% vs.\\ 73.00\\% (+6.14 points), catching substantially more actual misinformation."
+            },
+            {
+              "value": "+18.0",
+              "context": "The per-class breakdown (Table [ref:tab:same_model_perclass]) shows this gain concentrates in visual distortion (+18.0) and textual distortion (+5.33), the categories where MERIT's specialized modules differ most from MMD-Agent's approach."
+            },
+            {
+              "value": "+5.33",
+              "context": "The per-class breakdown (Table [ref:tab:same_model_perclass]) shows this gain concentrates in visual distortion (+18.0) and textual distortion (+5.33), the categories where MERIT's specialized modules differ most from MMD-Agent's approach."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p003",
+          "text": "Same-model controlled comparison. Table [ref:tab:main] includes our re-implementation of MMD-Agent using GPT-4o-mini, enabling a controlled comparison that isolates framework contributions from model differences. Under identical model conditions, MERIT outperforms MMD-Agent by 2.85 F1 points (81.65\\% vs.\\ 78.80\\%) and 2.60 accuracy points (75.1\\% vs.\\ 72.50\\%). Misinformation recall improves by 6.14 points (79.14\\% vs.\\ 73.00\\%), confirming that the performance gains stem from architectural design rather than the underlying language model.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "Table [ref:tab:main] includes our re-implementation of MMD-Agent using GPT-4o-mini, enabling a controlled comparison that isolates framework contributions from model differences."
+            },
+            {
+              "value": "2.85",
+              "context": "Under identical model conditions, MERIT outperforms MMD-Agent by 2.85 F1 points (81.65\\% vs.\\ 78.80\\%) and 2.60 accuracy points (75.1\\% vs.\\ 72.50\\%)."
+            },
+            {
+              "value": "81.65",
+              "context": "Under identical model conditions, MERIT outperforms MMD-Agent by 2.85 F1 points (81.65\\% vs.\\ 78.80\\%) and 2.60 accuracy points (75.1\\% vs.\\ 72.50\\%)."
+            },
+            {
+              "value": "78.80",
+              "context": "Under identical model conditions, MERIT outperforms MMD-Agent by 2.85 F1 points (81.65\\% vs.\\ 78.80\\%) and 2.60 accuracy points (75.1\\% vs.\\ 72.50\\%)."
+            },
+            {
+              "value": "2.60",
+              "context": "Under identical model conditions, MERIT outperforms MMD-Agent by 2.85 F1 points (81.65\\% vs.\\ 78.80\\%) and 2.60 accuracy points (75.1\\% vs.\\ 72.50\\%)."
+            },
+            {
+              "value": "75.1",
+              "context": "Under identical model conditions, MERIT outperforms MMD-Agent by 2.85 F1 points (81.65\\% vs.\\ 78.80\\%) and 2.60 accuracy points (75.1\\% vs.\\ 72.50\\%)."
+            },
+            {
+              "value": "72.50",
+              "context": "Under identical model conditions, MERIT outperforms MMD-Agent by 2.85 F1 points (81.65\\% vs.\\ 78.80\\%) and 2.60 accuracy points (75.1\\% vs.\\ 72.50\\%)."
+            },
+            {
+              "value": "6.14",
+              "context": "Misinformation recall improves by 6.14 points (79.14\\% vs.\\ 73.00\\%), confirming that the performance gains stem from architectural design rather than the underlying language model."
+            },
+            {
+              "value": "79.14",
+              "context": "Misinformation recall improves by 6.14 points (79.14\\% vs.\\ 73.00\\%), confirming that the performance gains stem from architectural design rather than the underlying language model."
+            },
+            {
+              "value": "73.00",
+              "context": "Misinformation recall improves by 6.14 points (79.14\\% vs.\\ 73.00\\%), confirming that the performance gains stem from architectural design rather than the underlying language model."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p004",
+          "text": "Framework portability. The re-implementation exposes portability issues in MMD-Agent: its visual stage refused image analysis in 93.1\\% of samples, and Wikipedia retrieval returned INSUFFICIENT for 54.6\\% of queries. Table [ref:tab:same_model_perclass] shows MERIT's gains are largest for visual distortion (+18.0 points) and textual distortion (+5.33 points). MMD-Agent achieves 5.66 points higher specificity on authentic content, as its visual refusal pattern incidentally preserves some real news at the cost of missing genuine misinformation.",
+          "numbers": [
+            {
+              "value": "93.1",
+              "context": "The re-implementation exposes portability issues in MMD-Agent: its visual stage refused image analysis in 93.1\\% of samples, and Wikipedia retrieval returned INSUFFICIENT for 54.6\\% of queries."
+            },
+            {
+              "value": "54.6",
+              "context": "The re-implementation exposes portability issues in MMD-Agent: its visual stage refused image analysis in 93.1\\% of samples, and Wikipedia retrieval returned INSUFFICIENT for 54.6\\% of queries."
+            },
+            {
+              "value": "+18.0",
+              "context": "Table [ref:tab:same_model_perclass] shows MERIT's gains are largest for visual distortion (+18.0 points) and textual distortion (+5.33 points)."
+            },
+            {
+              "value": "+5.33",
+              "context": "Table [ref:tab:same_model_perclass] shows MERIT's gains are largest for visual distortion (+18.0 points) and textual distortion (+5.33 points)."
+            },
+            {
+              "value": "5.66",
+              "context": "MMD-Agent achieves 5.66 points higher specificity on authentic content, as its visual refusal pattern incidentally preserves some real news at the cost of missing genuine misinformation."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p005",
+          "text": "Test set evaluation on 5,000 samples Stratified random sample (50\\%) preserving the original 70-30 class distribution of the full 10,000-sample test set, selected once with seed 42 for computational efficiency. yields 81.44\\% F1 and 75.08\\% accuracy, confirming that performance generalizes beyond the validation set with less than 0.3 point variation in both metrics.",
+          "numbers": [
+            {
+              "value": "5,000",
+              "context": "Test set evaluation on 5,000 samples Stratified random sample (50\\%) preserving the original 70-30 class distribution of the full 10,000-sample test set, selected once with seed 42 for computational efficiency."
+            },
+            {
+              "value": "50",
+              "context": "Test set evaluation on 5,000 samples Stratified random sample (50\\%) preserving the original 70-30 class distribution of the full 10,000-sample test set, selected once with seed 42 for computational efficiency."
+            },
+            {
+              "value": "70",
+              "context": "Test set evaluation on 5,000 samples Stratified random sample (50\\%) preserving the original 70-30 class distribution of the full 10,000-sample test set, selected once with seed 42 for computational efficiency."
+            },
+            {
+              "value": "-30",
+              "context": "Test set evaluation on 5,000 samples Stratified random sample (50\\%) preserving the original 70-30 class distribution of the full 10,000-sample test set, selected once with seed 42 for computational efficiency."
+            },
+            {
+              "value": "10,000",
+              "context": "Test set evaluation on 5,000 samples Stratified random sample (50\\%) preserving the original 70-30 class distribution of the full 10,000-sample test set, selected once with seed 42 for computational efficiency."
+            },
+            {
+              "value": "42",
+              "context": "Test set evaluation on 5,000 samples Stratified random sample (50\\%) preserving the original 70-30 class distribution of the full 10,000-sample test set, selected once with seed 42 for computational efficiency."
+            },
+            {
+              "value": "81.44",
+              "context": "yields 81.44\\% F1 and 75.08\\% accuracy, confirming that performance generalizes beyond the validation set with less than 0.3 point variation in both metrics."
+            },
+            {
+              "value": "75.08",
+              "context": "yields 81.44\\% F1 and 75.08\\% accuracy, confirming that performance generalizes beyond the validation set with less than 0.3 point variation in both metrics."
+            },
+            {
+              "value": "0.3",
+              "context": "yields 81.44\\% F1 and 75.08\\% accuracy, confirming that performance generalizes beyond the validation set with less than 0.3 point variation in both metrics."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p006",
+          "text": "To assess threshold robustness under MMFakeBench's 70:30 class skew, we also compare precision--recall and ROC curves (Figure [ref:fig:pr_curve]; Appendix Figure [ref:fig:roc_curve]). PR-AUC is especially informative in this setting because the no-skill baseline equals the misinformation prevalence (0.700). Full MERIT achieves 0.869 PR-AUC and 0.777 ROC-AUC, improving over same-model MMD-Agent at 0.821 and 0.723, respectively. Some ablations give slightly higher AUCs, indicating that threshold-free ranking alone does not fully capture usable verification behavior. In particular, Table [ref:tab:ablation] shows that strong ranking scores do not guarantee a practical operating point: Judge Only performs poorly on authentic content under its default labeling behavior despite favorable AUC values. We therefore treat PR-AUC and ROC-AUC as complementary evidence of ranking robustness, while relying on F1, balanced accuracy, and per-class recall for operational comparison.",
+          "numbers": [
+            {
+              "value": "70",
+              "context": "To assess threshold robustness under MMFakeBench's 70:30 class skew, we also compare precision--recall and ROC curves (Figure [ref:fig:pr_curve]; Appendix Figure [ref:fig:roc_curve])."
+            },
+            {
+              "value": "30",
+              "context": "To assess threshold robustness under MMFakeBench's 70:30 class skew, we also compare precision--recall and ROC curves (Figure [ref:fig:pr_curve]; Appendix Figure [ref:fig:roc_curve])."
+            },
+            {
+              "value": "0.700",
+              "context": "PR-AUC is especially informative in this setting because the no-skill baseline equals the misinformation prevalence (0.700)."
+            },
+            {
+              "value": "0.869",
+              "context": "Full MERIT achieves 0.869 PR-AUC and 0.777 ROC-AUC, improving over same-model MMD-Agent at 0.821 and 0.723, respectively."
+            },
+            {
+              "value": "0.777",
+              "context": "Full MERIT achieves 0.869 PR-AUC and 0.777 ROC-AUC, improving over same-model MMD-Agent at 0.821 and 0.723, respectively."
+            },
+            {
+              "value": "0.821",
+              "context": "Full MERIT achieves 0.869 PR-AUC and 0.777 ROC-AUC, improving over same-model MMD-Agent at 0.821 and 0.723, respectively."
+            },
+            {
+              "value": "0.723",
+              "context": "Full MERIT achieves 0.869 PR-AUC and 0.777 ROC-AUC, improving over same-model MMD-Agent at 0.821 and 0.723, respectively."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s015_t001",
+          "caption": "Main results on MMFakeBench validation set",
+          "label": "tab:main",
+          "raw_latex": "\\begin{table*}[t]\n  \\caption{Main results on MMFakeBench validation set}\n  \\label{tab:main}\n  \\centering\n  \\begin{tabular}{llccccc}\n    \\toprule\n    Method & Model & F1 & Acc & Prec & Sens & Spec \\\\\n    \\midrule\n    GPT-4V Standard$^\\dagger$ & GPT-4V & 72.3 & 75.6 & 72.1 & 72.8 & --- \\\\\n    GPT-4V MMD-Agent$^\\dagger$ & GPT-4V & 74.0 & 76.8 & 73.4 & 75.5 & --- \\\\\n    \\midrule\n    MMD-Agent$^*$ & GPT-4o-mini & 78.80 & 72.50 & 85.59 & 73.00 & 71.33 \\\\\n    MERIT & GPT-4o-mini & \\textbf{81.65} & \\textbf{75.1} & 84.3 & \\textbf{79.14} & 65.67 \\\\\n    \\bottomrule\n  \\end{tabular}\n\n  \\vspace{2mm}\n  \\small\n  $\\dagger$ Baseline results from \\citet{liu2024mmfakebench}; specificity not reported. \\\\\n\\end{table*}",
+          "table_text": "caption: Main results on MMFakeBench validation set\nMethod | Model | F1 | Acc | Prec | Sens | Spec\nGPT-4V Standard ^ | GPT-4V | 72.3 | 75.6 | 72.1 | 72.8 | ---\nGPT-4V MMD-Agent ^ | GPT-4V | 74.0 | 76.8 | 73.4 | 75.5 | ---\nMMD-Agent ^* | GPT-4o-mini | 78.80 | 72.50 | 85.59 | 73.00 | 71.33\nMERIT | GPT-4o-mini | 81.65 | 75.1 | 84.3 | 79.14 | 65.67",
+          "rows": [
+            [
+              "Method",
+              "Model",
+              "F1",
+              "Acc",
+              "Prec",
+              "Sens",
+              "Spec"
+            ],
+            [
+              "GPT-4V Standard ^",
+              "GPT-4V",
+              "72.3",
+              "75.6",
+              "72.1",
+              "72.8",
+              "---"
+            ],
+            [
+              "GPT-4V MMD-Agent ^",
+              "GPT-4V",
+              "74.0",
+              "76.8",
+              "73.4",
+              "75.5",
+              "---"
+            ],
+            [
+              "MMD-Agent ^*",
+              "GPT-4o-mini",
+              "78.80",
+              "72.50",
+              "85.59",
+              "73.00",
+              "71.33"
+            ],
+            [
+              "MERIT",
+              "GPT-4o-mini",
+              "81.65",
+              "75.1",
+              "84.3",
+              "79.14",
+              "65.67"
+            ]
+          ],
+          "numbers": [
+            "4",
+            "4",
+            "72.3",
+            "75.6",
+            "72.1",
+            "72.8",
+            "4",
+            "4",
+            "74.0",
+            "76.8",
+            "73.4",
+            "75.5",
+            "4",
+            "78.80",
+            "72.50",
+            "85.59",
+            "73.00",
+            "71.33",
+            "4",
+            "81.65",
+            "75.1",
+            "84.3",
+            "79.14",
+            "65.67",
+            "2",
+            "024"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "subsection",
+      "title": "Ablation studies",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "Table [ref:tab:ablation] demonstrates each module's contribution through systematic ablations. The judge-only configuration illustrates why F1 alone can mislead under class imbalance: it achieves the highest F1 (82.74) by classifying nearly everything as misinformation (100\\% sensitivity, 2.67\\% specificity), but its balanced accuracy collapses to 51.34\\%, near random chance. MERIT achieves 72.41\\% balanced accuracy, a 21-point gap confirming genuine cross-class discrimination.",
+          "numbers": [
+            {
+              "value": "82.74",
+              "context": "The judge-only configuration illustrates why F1 alone can mislead under class imbalance: it achieves the highest F1 (82.74) by classifying nearly everything as misinformation (100\\% sensitivity, 2.67\\% specificity), but its balanced accuracy collapses to 51.34\\%, near random chance."
+            },
+            {
+              "value": "100",
+              "context": "The judge-only configuration illustrates why F1 alone can mislead under class imbalance: it achieves the highest F1 (82.74) by classifying nearly everything as misinformation (100\\% sensitivity, 2.67\\% specificity), but its balanced accuracy collapses to 51.34\\%, near random chance."
+            },
+            {
+              "value": "2.67",
+              "context": "The judge-only configuration illustrates why F1 alone can mislead under class imbalance: it achieves the highest F1 (82.74) by classifying nearly everything as misinformation (100\\% sensitivity, 2.67\\% specificity), but its balanced accuracy collapses to 51.34\\%, near random chance."
+            },
+            {
+              "value": "51.34",
+              "context": "The judge-only configuration illustrates why F1 alone can mislead under class imbalance: it achieves the highest F1 (82.74) by classifying nearly everything as misinformation (100\\% sensitivity, 2.67\\% specificity), but its balanced accuracy collapses to 51.34\\%, near random chance."
+            },
+            {
+              "value": "72.41",
+              "context": "MERIT achieves 72.41\\% balanced accuracy, a 21-point gap confirming genuine cross-class discrimination."
+            },
+            {
+              "value": "21",
+              "context": "MERIT achieves 72.41\\% balanced accuracy, a 21-point gap confirming genuine cross-class discrimination."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p002",
+          "text": "Removing visual verification drops overall accuracy by 6 percentage points (69.1\\% vs 75.1\\%) and F1 by 5.18 points, with fake recall decreasing from 79.14\\% to 71.71\\%. More critically, Table [ref:tab:perclass] reveals this primarily impacts visual distortion detection, dropping from 92\\% to 56\\% accuracy, a 36-point degradation. This validates that explicit visual analysis is essential for detecting AI-generated and manipulated imagery.",
+          "numbers": [
+            {
+              "value": "6 percent",
+              "context": "Removing visual verification drops overall accuracy by 6 percentage points (69.1\\% vs 75.1\\%) and F1 by 5.18 points, with fake recall decreasing from 79.14\\% to 71.71\\%."
+            },
+            {
+              "value": "69.1",
+              "context": "Removing visual verification drops overall accuracy by 6 percentage points (69.1\\% vs 75.1\\%) and F1 by 5.18 points, with fake recall decreasing from 79.14\\% to 71.71\\%."
+            },
+            {
+              "value": "75.1",
+              "context": "Removing visual verification drops overall accuracy by 6 percentage points (69.1\\% vs 75.1\\%) and F1 by 5.18 points, with fake recall decreasing from 79.14\\% to 71.71\\%."
+            },
+            {
+              "value": "5.18",
+              "context": "Removing visual verification drops overall accuracy by 6 percentage points (69.1\\% vs 75.1\\%) and F1 by 5.18 points, with fake recall decreasing from 79.14\\% to 71.71\\%."
+            },
+            {
+              "value": "79.14",
+              "context": "Removing visual verification drops overall accuracy by 6 percentage points (69.1\\% vs 75.1\\%) and F1 by 5.18 points, with fake recall decreasing from 79.14\\% to 71.71\\%."
+            },
+            {
+              "value": "71.71",
+              "context": "Removing visual verification drops overall accuracy by 6 percentage points (69.1\\% vs 75.1\\%) and F1 by 5.18 points, with fake recall decreasing from 79.14\\% to 71.71\\%."
+            },
+            {
+              "value": "92",
+              "context": "More critically, Table [ref:tab:perclass] reveals this primarily impacts visual distortion detection, dropping from 92\\% to 56\\% accuracy, a 36-point degradation."
+            },
+            {
+              "value": "56",
+              "context": "More critically, Table [ref:tab:perclass] reveals this primarily impacts visual distortion detection, dropping from 92\\% to 56\\% accuracy, a 36-point degradation."
+            },
+            {
+              "value": "36",
+              "context": "More critically, Table [ref:tab:perclass] reveals this primarily impacts visual distortion detection, dropping from 92\\% to 56\\% accuracy, a 36-point degradation."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p003",
+          "text": "Removing claim verification achieves higher real recall (76.33\\%) but lower fake recall (71.43\\%) and reduced F1 (78.68\\%), with textual distortion dropping from 84.33\\% to 68.67\\%.",
+          "numbers": [
+            {
+              "value": "76.33",
+              "context": "Removing claim verification achieves higher real recall (76.33\\%) but lower fake recall (71.43\\%) and reduced F1 (78.68\\%), with textual distortion dropping from 84.33\\% to 68.67\\%."
+            },
+            {
+              "value": "71.43",
+              "context": "Removing claim verification achieves higher real recall (76.33\\%) but lower fake recall (71.43\\%) and reduced F1 (78.68\\%), with textual distortion dropping from 84.33\\% to 68.67\\%."
+            },
+            {
+              "value": "78.68",
+              "context": "Removing claim verification achieves higher real recall (76.33\\%) but lower fake recall (71.43\\%) and reduced F1 (78.68\\%), with textual distortion dropping from 84.33\\% to 68.67\\%."
+            },
+            {
+              "value": "84.33",
+              "context": "Removing claim verification achieves higher real recall (76.33\\%) but lower fake recall (71.43\\%) and reduced F1 (78.68\\%), with textual distortion dropping from 84.33\\% to 68.67\\%."
+            },
+            {
+              "value": "68.67",
+              "context": "Removing claim verification achieves higher real recall (76.33\\%) but lower fake recall (71.43\\%) and reduced F1 (78.68\\%), with textual distortion dropping from 84.33\\% to 68.67\\%."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p004",
+          "text": "Removing relevancy assessment drops F1 by 4.70 points, with the sharpest impact on cross-modal mismatch detection (69.67\\% 56.0\\%, a 13.67-point loss). Visual distortion actually rises to 96.0\\% without the relevancy module, since its signal no longer introduces noise for clear visual forgery cases.",
+          "numbers": [
+            {
+              "value": "4.70",
+              "context": "Removing relevancy assessment drops F1 by 4.70 points, with the sharpest impact on cross-modal mismatch detection (69.67\\% 56.0\\%, a 13.67-point loss)."
+            },
+            {
+              "value": "69.67",
+              "context": "Removing relevancy assessment drops F1 by 4.70 points, with the sharpest impact on cross-modal mismatch detection (69.67\\% 56.0\\%, a 13.67-point loss)."
+            },
+            {
+              "value": "56.0",
+              "context": "Removing relevancy assessment drops F1 by 4.70 points, with the sharpest impact on cross-modal mismatch detection (69.67\\% 56.0\\%, a 13.67-point loss)."
+            },
+            {
+              "value": "13.67",
+              "context": "Removing relevancy assessment drops F1 by 4.70 points, with the sharpest impact on cross-modal mismatch detection (69.67\\% 56.0\\%, a 13.67-point loss)."
+            },
+            {
+              "value": "96.0",
+              "context": "Visual distortion actually rises to 96.0\\% without the relevancy module, since its signal no longer introduces noise for clear visual forgery cases."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p005",
+          "text": "This non-overlapping specialization justifies the four-module architecture: each module's removal disproportionately degrades its target category while leaving others largely intact.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s016_t001",
+          "caption": "Ablation study results (validation set)",
+          "label": "tab:ablation",
+          "raw_latex": "\\begin{table*}[t]\n  \\caption{Ablation study results (validation set)}\n  \\label{tab:ablation}\n  \\centering\n  \\begin{tabular}{lcccccccr}\n    \\toprule\n    Configuration & F1 & Bal.\\ Acc & Acc & Sens & Spec & FP Rate & $\\Delta$ F1 \\\\\n    \\midrule\n    Full MERIT & \\textbf{81.65} & \\textbf{72.41} & \\textbf{75.1} & 79.14 & 65.67 & 34.3 & --- \\\\\n    No Visual Verification & 76.47 & 67.36 & 69.1 & 71.71 & 63.0 & 37.0 & $-$5.18 \\\\\n    No Relevancy Assessment & 76.95 & 67.36 & 69.5 & 72.71 & 62.0 & 38.0 & $-$4.70 \\\\\n    No Claim Verification & 78.68 & 73.88 & 72.9 & 71.43 & 76.33 & 23.7 & $-$2.97 \\\\\n    Judge Only & 82.74 & 51.34 & 70.8 & \\textbf{100.0} & 2.67 & 97.3 & $+$1.09 \\\\\n    \\bottomrule\n  \\end{tabular}\n\n  \\vspace{2mm}\n  \\small\n  $\\Delta$ F1 = Change in F1 score relative to full MERIT. \\\\\n  FP Rate = False Positive Rate on authentic content. \\\\\n  Sens = Recall (Misinformation); Spec = Recall (Not Misinformation).\n\\end{table*}",
+          "table_text": "caption: Ablation study results (validation set)\nConfiguration | F1 | Bal.\\ Acc | Acc | Sens | Spec | FP Rate | F1\nFull MERIT | 81.65 | 72.41 | 75.1 | 79.14 | 65.67 | 34.3 | ---\nNo Visual Verification | 76.47 | 67.36 | 69.1 | 71.71 | 63.0 | 37.0 | - 5.18\nNo Relevancy Assessment | 76.95 | 67.36 | 69.5 | 72.71 | 62.0 | 38.0 | - 4.70\nNo Claim Verification | 78.68 | 73.88 | 72.9 | 71.43 | 76.33 | 23.7 | - 2.97\nJudge Only | 82.74 | 51.34 | 70.8 | 100.0 | 2.67 | 97.3 | + 1.09",
+          "rows": [
+            [
+              "Configuration",
+              "F1",
+              "Bal.\\ Acc",
+              "Acc",
+              "Sens",
+              "Spec",
+              "FP Rate",
+              "F1"
+            ],
+            [
+              "Full MERIT",
+              "81.65",
+              "72.41",
+              "75.1",
+              "79.14",
+              "65.67",
+              "34.3",
+              "---"
+            ],
+            [
+              "No Visual Verification",
+              "76.47",
+              "67.36",
+              "69.1",
+              "71.71",
+              "63.0",
+              "37.0",
+              "- 5.18"
+            ],
+            [
+              "No Relevancy Assessment",
+              "76.95",
+              "67.36",
+              "69.5",
+              "72.71",
+              "62.0",
+              "38.0",
+              "- 4.70"
+            ],
+            [
+              "No Claim Verification",
+              "78.68",
+              "73.88",
+              "72.9",
+              "71.43",
+              "76.33",
+              "23.7",
+              "- 2.97"
+            ],
+            [
+              "Judge Only",
+              "82.74",
+              "51.34",
+              "70.8",
+              "100.0",
+              "2.67",
+              "97.3",
+              "+ 1.09"
+            ]
+          ],
+          "numbers": [
+            "81.65",
+            "72.41",
+            "75.1",
+            "79.14",
+            "65.67",
+            "34.3",
+            "76.47",
+            "67.36",
+            "69.1",
+            "71.71",
+            "63.0",
+            "37.0",
+            "5.18",
+            "76.95",
+            "67.36",
+            "69.5",
+            "72.71",
+            "62.0",
+            "38.0",
+            "4.70",
+            "78.68",
+            "73.88",
+            "72.9",
+            "71.43",
+            "76.33",
+            "23.7",
+            "2.97",
+            "82.74",
+            "51.34",
+            "70.8",
+            "100.0",
+            "2.67",
+            "97.3",
+            "1.09",
+            "2"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "subsection",
+      "title": "Per-class performance analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "Table [ref:tab:perclass] confirms non-overlapping module specialization. Each module's removal disproportionately degrades its target category: visual verification owns visual distortion (92\\% 56\\%), relevancy assessment owns cross-modal mismatch (69.67\\% 56\\%), and claim verification owns textual distortion (84.33\\% 68.67\\%). Cross-modal mismatches remain hardest (69.67\\%), as out-of-context posts pair genuine imagery with partly true captions that blur the boundary between illustrative reporting and deliberate miscontextualization.",
+          "numbers": [
+            {
+              "value": "92",
+              "context": "Each module's removal disproportionately degrades its target category: visual verification owns visual distortion (92\\% 56\\%), relevancy assessment owns cross-modal mismatch (69.67\\% 56\\%), and claim verification owns textual distortion (84.33\\% 68.67\\%)."
+            },
+            {
+              "value": "56",
+              "context": "Each module's removal disproportionately degrades its target category: visual verification owns visual distortion (92\\% 56\\%), relevancy assessment owns cross-modal mismatch (69.67\\% 56\\%), and claim verification owns textual distortion (84.33\\% 68.67\\%)."
+            },
+            {
+              "value": "69.67",
+              "context": "Each module's removal disproportionately degrades its target category: visual verification owns visual distortion (92\\% 56\\%), relevancy assessment owns cross-modal mismatch (69.67\\% 56\\%), and claim verification owns textual distortion (84.33\\% 68.67\\%)."
+            },
+            {
+              "value": "56",
+              "context": "Each module's removal disproportionately degrades its target category: visual verification owns visual distortion (92\\% 56\\%), relevancy assessment owns cross-modal mismatch (69.67\\% 56\\%), and claim verification owns textual distortion (84.33\\% 68.67\\%)."
+            },
+            {
+              "value": "84.33",
+              "context": "Each module's removal disproportionately degrades its target category: visual verification owns visual distortion (92\\% 56\\%), relevancy assessment owns cross-modal mismatch (69.67\\% 56\\%), and claim verification owns textual distortion (84.33\\% 68.67\\%)."
+            },
+            {
+              "value": "68.67",
+              "context": "Each module's removal disproportionately degrades its target category: visual verification owns visual distortion (92\\% 56\\%), relevancy assessment owns cross-modal mismatch (69.67\\% 56\\%), and claim verification owns textual distortion (84.33\\% 68.67\\%)."
+            },
+            {
+              "value": "69.67",
+              "context": "Cross-modal mismatches remain hardest (69.67\\%), as out-of-context posts pair genuine imagery with partly true captions that blur the boundary between illustrative reporting and deliberate miscontextualization."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s017_t001",
+          "caption": "Detection accuracy by misinformation type",
+          "label": "tab:perclass",
+          "raw_latex": "\\begin{table}[t]\n  \\caption{Detection accuracy by misinformation type}\n  \\label{tab:perclass}\n  \\centering\n  \\begin{tabular}{lccccc}\n    \\toprule\n    Type & Full & \\makecell{No\\\\Visual} & \\makecell{No\\\\Relev.} & \\makecell{No\\\\RAG} & \\makecell{Judge\\\\Only} \\\\\n    \\midrule\n    Visual distortion & 92.0 & 56.0 & 96.0 & 92.0 & 100.0 \\\\\n    Textual distortion & 84.33 & 80.67 & 81.67 & 68.67 & 100.0 \\\\\n    Cross-modal mismatch & 69.67 & 68.0 & 56.0 & 67.33 & 100.0 \\\\\n    Authentic content & 65.67 & 63.0 & 62.0 & 76.33 & 2.67 \\\\\n    \\bottomrule\n  \\end{tabular}\n\n  \\vspace{2mm}\n  \\small\n  Visual module critical for AI images; RAG critical for textual lies.\n\\end{table}",
+          "table_text": "caption: Detection accuracy by misinformation type\nType | Full | No\nVisual | No\nRelev. | No\nRAG | Judge\nOnly\nVisual distortion | 92.0 | 56.0 | 96.0 | 92.0 | 100.0\nTextual distortion | 84.33 | 80.67 | 81.67 | 68.67 | 100.0\nCross-modal mismatch | 69.67 | 68.0 | 56.0 | 67.33 | 100.0\nAuthentic content | 65.67 | 63.0 | 62.0 | 76.33 | 2.67",
+          "rows": [
+            [
+              "Type",
+              "Full",
+              "No"
+            ],
+            [
+              "Visual",
+              "No"
+            ],
+            [
+              "Relev.",
+              "No"
+            ],
+            [
+              "RAG",
+              "Judge"
+            ],
+            [
+              "Only"
+            ],
+            [
+              "Visual distortion",
+              "92.0",
+              "56.0",
+              "96.0",
+              "92.0",
+              "100.0"
+            ],
+            [
+              "Textual distortion",
+              "84.33",
+              "80.67",
+              "81.67",
+              "68.67",
+              "100.0"
+            ],
+            [
+              "Cross-modal mismatch",
+              "69.67",
+              "68.0",
+              "56.0",
+              "67.33",
+              "100.0"
+            ],
+            [
+              "Authentic content",
+              "65.67",
+              "63.0",
+              "62.0",
+              "76.33",
+              "2.67"
+            ]
+          ],
+          "numbers": [
+            "92.0",
+            "56.0",
+            "96.0",
+            "92.0",
+            "100.0",
+            "84.33",
+            "80.67",
+            "81.67",
+            "68.67",
+            "100.0",
+            "69.67",
+            "68.0",
+            "56.0",
+            "67.33",
+            "100.0",
+            "65.67",
+            "63.0",
+            "62.0",
+            "76.33",
+            "2.67",
+            "2"
+          ]
+        },
+        {
+          "table_id": "s017_t002",
+          "caption": "Same-model per-class accuracy (\\%): MERIT vs.\\ MMD-Agent, both GPT-4o-mini.",
+          "label": "tab:same_model_perclass",
+          "raw_latex": "\\begin{table}[t]\n  \\caption{Same-model per-class accuracy (\\%): MERIT vs.\\ \nMMD-Agent, both GPT-4o-mini.}\n  \\label{tab:same_model_perclass}\n  \\centering\n  \\begin{tabular}{lccc}\n    \\toprule\n    Misinformation Type & MERIT & MMD-Agent & $\\Delta$ \\\\\n    \\midrule\n    Visual distortion & 92.0 & 74.0 & +18.0 \\\\\n    Textual distortion & 84.33 & 79.0 & +5.33 \\\\\n    Cross-modal mismatch & 69.67 & 66.67 & +3.0 \\\\\n    Authentic content & 65.67 & 71.33 & $-$5.66 \\\\\n    \\midrule\n    Overall F1 & 81.65 & 78.80 & +2.85 \\\\\n    \\bottomrule\n  \\end{tabular}\n\\end{table}",
+          "table_text": "caption: Same-model per-class accuracy (\\%): MERIT vs.\\ MMD-Agent, both GPT-4o-mini.\nMisinformation Type | MERIT | MMD-Agent\nVisual distortion | 92.0 | 74.0 | +18.0\nTextual distortion | 84.33 | 79.0 | +5.33\nCross-modal mismatch | 69.67 | 66.67 | +3.0\nAuthentic content | 65.67 | 71.33 | - 5.66\nOverall F1 | 81.65 | 78.80 | +2.85",
+          "rows": [
+            [
+              "Misinformation Type",
+              "MERIT",
+              "MMD-Agent"
+            ],
+            [
+              "Visual distortion",
+              "92.0",
+              "74.0",
+              "+18.0"
+            ],
+            [
+              "Textual distortion",
+              "84.33",
+              "79.0",
+              "+5.33"
+            ],
+            [
+              "Cross-modal mismatch",
+              "69.67",
+              "66.67",
+              "+3.0"
+            ],
+            [
+              "Authentic content",
+              "65.67",
+              "71.33",
+              "- 5.66"
+            ],
+            [
+              "Overall F1",
+              "81.65",
+              "78.80",
+              "+2.85"
+            ]
+          ],
+          "numbers": [
+            "4",
+            "92.0",
+            "74.0",
+            "+18.0",
+            "84.33",
+            "79.0",
+            "+5.33",
+            "69.67",
+            "66.67",
+            "+3.0",
+            "65.67",
+            "71.33",
+            "5.66",
+            "81.65",
+            "78.80",
+            "+2.85"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "subsection",
+      "title": "Error analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "We analyzed all 249 errors from the 1,000-sample validation run to identify systematic failure patterns. False positives (103 errors, 34.3\\% of real news) occur primarily due to weak image-text alignment (61.2\\% of false positives). Legitimate news articles frequently use generic stock photos or illustrative images rather than literal depictions of events. For example, an authentic VisualNews article about a beached whale was flagged as fake because the image showed a whale but could not confirm the specific location mentioned in the headline. The system incorrectly interpreted partial alignment as evidence of manipulation.",
+          "numbers": [
+            {
+              "value": "249",
+              "context": "We analyzed all 249 errors from the 1,000-sample validation run to identify systematic failure patterns."
+            },
+            {
+              "value": "1,000",
+              "context": "We analyzed all 249 errors from the 1,000-sample validation run to identify systematic failure patterns."
+            },
+            {
+              "value": "103",
+              "context": "False positives (103 errors, 34.3\\% of real news) occur primarily due to weak image-text alignment (61.2\\% of false positives)."
+            },
+            {
+              "value": "34.3",
+              "context": "False positives (103 errors, 34.3\\% of real news) occur primarily due to weak image-text alignment (61.2\\% of false positives)."
+            },
+            {
+              "value": "61.2",
+              "context": "False positives (103 errors, 34.3\\% of real news) occur primarily due to weak image-text alignment (61.2\\% of false positives)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p002",
+          "text": "Unusual but true events also trigger false alarms when web search returns limited results for niche topics. A genuine sports article about Northwestern's Gator Bowl victory was flagged as fake simply because the specific game had minimal online coverage, demonstrating that absence of search results does not equal evidence of falsehood but that can be tricky to detect.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s018_p003",
+          "text": "MMD-Agent's errors stem from visual module collapse (93.1\\% refusal rate on GPT-4o-mini) and sparse Wikipedia coverage (54.6\\% insufficient), while MERIT's errors concentrate on cross-modal alignment for ambiguous cases. Detailed analysis appears in the Appendix.",
+          "numbers": [
+            {
+              "value": "93.1",
+              "context": "MMD-Agent's errors stem from visual module collapse (93.1\\% refusal rate on GPT-4o-mini) and sparse Wikipedia coverage (54.6\\% insufficient), while MERIT's errors concentrate on cross-modal alignment for ambiguous cases."
+            },
+            {
+              "value": "4",
+              "context": "MMD-Agent's errors stem from visual module collapse (93.1\\% refusal rate on GPT-4o-mini) and sparse Wikipedia coverage (54.6\\% insufficient), while MERIT's errors concentrate on cross-modal alignment for ambiguous cases."
+            },
+            {
+              "value": "54.6",
+              "context": "MMD-Agent's errors stem from visual module collapse (93.1\\% refusal rate on GPT-4o-mini) and sparse Wikipedia coverage (54.6\\% insufficient), while MERIT's errors concentrate on cross-modal alignment for ambiguous cases."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "section",
+      "title": "Discussion and future work",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s019_p001",
+          "text": "MERIT addresses the three research questions posed in Section 1: modular decomposition outperforms end-to-end prompting (RQ1, Table [ref:tab:main]), each module contributes to a distinct detection category with minimal overlap (RQ2, Tables [ref:tab:ablation]--[ref:tab:perclass]), and same-model comparison confirms that the gains arise from architectural design rather than model choice (RQ3, Table [ref:tab:same_model_perclass]). These results suggest that multi-modal misinformation detection benefits from decomposing verification into explicit subproblems, visual authenticity, cross-modal alignment, and evidence-grounded claim checking, rather than asking a single prompt to resolve all failure modes at once, consistent with prior work showing that multi-modal misinformation requires genuine cross-modal reasoning and that retrieval helps mitigate model knowledge limits .",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "MERIT addresses the three research questions posed in Section 1: modular decomposition outperforms end-to-end prompting (RQ1, Table [ref:tab:main]), each module contributes to a distinct detection category with minimal overlap (RQ2, Tables [ref:tab:ablation]--[ref:tab:perclass]), and same-model comparison confirms that the gains arise from architectural design rather than model choice (RQ3, Table [ref:tab:same_model_perclass])."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p002",
+          "text": "The framework is model-pluggable and produces citation-linked rationales for transparent auditing , although future work should add a citation-validation step because LLM judgments can remain unreliable when evidence is sparse or ambiguous . Because MERIT is search-dependent, very recent or niche events may be weakly indexed, which likely contributes to some of the hard cases in our error analysis. MMFakeBench's 70:30 class skew also means that naive all-fake strategies can appear competitive on accuracy, so our decision rules require positive evidence from each module; despite being a single-benchmark evaluation, MMFakeBench remains an appropriate testbed because it combines textual distortion, visual distortion, cross-modal mismatch, and authentic news in a mixed-source setting that explicitly stresses cross-modal verification .",
+          "numbers": [
+            {
+              "value": "70",
+              "context": "MMFakeBench's 70:30 class skew also means that naive all-fake strategies can appear competitive on accuracy, so our decision rules require positive evidence from each module; despite being a single-benchmark evaluation, MMFakeBench remains an appropriate testbed because it combines textual distortion, visual distortion, cross-modal mismatch, and authentic news in a mixed-source setting that explicitly stresses cross-modal verification ."
+            },
+            {
+              "value": "30",
+              "context": "MMFakeBench's 70:30 class skew also means that naive all-fake strategies can appear competitive on accuracy, so our decision rules require positive evidence from each module; despite being a single-benchmark evaluation, MMFakeBench remains an appropriate testbed because it combines textual distortion, visual distortion, cross-modal mismatch, and authentic news in a mixed-source setting that explicitly stresses cross-modal verification ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p003",
+          "text": "In practice, MERIT is better suited to batch verification or human-assisted review than real-time moderation, given its reliance on commercial APIs, processing cost, and nontrivial false-positive rate, but the controlled evaluation shows that its modular design transfers more robustly across models and allows individual components to be updated without retraining the full system; future work should therefore focus on multilingual extension, threshold tuning to control the sensitivity--specificity trade-off, and tighter integration of citation-linked outputs into human review workflows .",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s020",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s020_p001",
+          "text": "We presented MERIT, a modular framework that decomposes multimodal misinformation detection into four specialized verification stages. Controlled evaluation on MMFakeBench confirms that this decomposition outperforms zero-shot baselines, with same-model comparison confirming gains stem from architectural design. Ablation studies validate that each module addresses a distinct failure mode with minimal overlap. Error analysis identifies systematic failure patterns that inform the future directions discussed above.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s021",
+      "level": "section",
+      "title": "Ethics statement",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s021_p001",
+          "text": "Automated misinformation detection systems raise ethical concerns, requiring careful deployment considerations. Vision-language models inherit training data biases that may affect detection accuracy across demographic groups or political viewpoints. The dual-use nature of detection systems means the same techniques can be reverse-engineered to identify weaknesses in the system and bypass them. Researchers should take these considerations into account while designing systems. Future work should focus on evaluating biases in the system and ensuring safe deployment of the models.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s021_p002",
+          "text": "We position MERIT as a tool for fact-checkers, platform moderators, and end-users. It is not a replacement for media literacy education and appropriate policies. To ensure responsible use of such systems, we recommend ongoing dialog among researchers, platforms, policymakers, and civil society.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s022",
+      "level": "section",
+      "title": "LLM usage disclosure",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s022_p001",
+          "text": "GPT-4o-mini serves as the inference engine in the MERIT framework; this constitutes the core research contribution. LLM-based writing assistants were used to help draft and edit portions of the manuscript text. All content was reviewed and verified by the authors.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "GPT-4o-mini serves as the inference engine in the MERIT framework; this constitutes the core research contribution."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s023",
+      "level": "section",
+      "title": "System prompts",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s023_p001",
+          "text": "This appendix documents the complete prompt templates used in each MERIT module. All prompts instruct GPT-4o-mini to output strict JSON for downstream processing.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "All prompts instruct GPT-4o-mini to output strict JSON for downstream processing."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s024",
+      "level": "subsection",
+      "title": "Visual verification module",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s024_p001",
+          "text": "The visual verification module uses a two-part prompt structure to detect AI-generated or manipulated images.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s025",
+      "level": "subsubsection",
+      "title": "System prompt",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s025_p001",
+          "text": "verbatim You are an AI image detection expert. Analyze images for signs of AI generation or manipulation. Respond with strict JSON only. verbatim",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s026",
+      "level": "subsubsection",
+      "title": "User instruction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s026_p001",
+          "text": "verbatim Task: Examine this image for signs of AI generation or manipulation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s026_p002",
+          "text": "Technical artifacts: - Warped hands, extra fingers, impossible anatomy - Nonsensical text, garbled signs - Inconsistent lighting, impossible shadows - Unnatural textures, blending errors",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s026_p003",
+          "text": "Contextual anomalies: - Surreal object combinations (e.g., clown in bathroom mirror) - Impossible scenarios or physics violations - Dreamlike or fantastical elements in otherwise normal scenes - Objects that don't belong in the context",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s026_p004",
+          "text": "Be suspicious when: - Technically perfect BUT contextually bizarre - Minor details don't make sense - Scene feels 'off' even without obvious artifacts",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s026_p005",
+          "text": "Confidence calibration: - 0.8-1.0: Clear technical artifacts OR impossible context - 0.6-0.8: Strong evidence, multiple anomalies - 0.4-0.6: Moderate suspicion, some anomalies - 0.2-0.4: Minor concerns, could be unusual real photo - 0.0-0.2: Appears genuine",
+          "numbers": [
+            {
+              "value": "0.8",
+              "context": "Confidence calibration: - 0.8-1.0: Clear technical artifacts OR impossible context - 0.6-0.8: Strong evidence, multiple anomalies - 0.4-0.6: Moderate suspicion, some anomalies - 0.2-0.4: Minor concerns, could be unusual real photo - 0.0-0.2: Appears genuine"
+            },
+            {
+              "value": "-1.0",
+              "context": "Confidence calibration: - 0.8-1.0: Clear technical artifacts OR impossible context - 0.6-0.8: Strong evidence, multiple anomalies - 0.4-0.6: Moderate suspicion, some anomalies - 0.2-0.4: Minor concerns, could be unusual real photo - 0.0-0.2: Appears genuine"
+            },
+            {
+              "value": "0.6",
+              "context": "Confidence calibration: - 0.8-1.0: Clear technical artifacts OR impossible context - 0.6-0.8: Strong evidence, multiple anomalies - 0.4-0.6: Moderate suspicion, some anomalies - 0.2-0.4: Minor concerns, could be unusual real photo - 0.0-0.2: Appears genuine"
+            },
+            {
+              "value": "-0.8",
+              "context": "Confidence calibration: - 0.8-1.0: Clear technical artifacts OR impossible context - 0.6-0.8: Strong evidence, multiple anomalies - 0.4-0.6: Moderate suspicion, some anomalies - 0.2-0.4: Minor concerns, could be unusual real photo - 0.0-0.2: Appears genuine"
+            },
+            {
+              "value": "0.4",
+              "context": "Confidence calibration: - 0.8-1.0: Clear technical artifacts OR impossible context - 0.6-0.8: Strong evidence, multiple anomalies - 0.4-0.6: Moderate suspicion, some anomalies - 0.2-0.4: Minor concerns, could be unusual real photo - 0.0-0.2: Appears genuine"
+            },
+            {
+              "value": "-0.6",
+              "context": "Confidence calibration: - 0.8-1.0: Clear technical artifacts OR impossible context - 0.6-0.8: Strong evidence, multiple anomalies - 0.4-0.6: Moderate suspicion, some anomalies - 0.2-0.4: Minor concerns, could be unusual real photo - 0.0-0.2: Appears genuine"
+            },
+            {
+              "value": "0.2",
+              "context": "Confidence calibration: - 0.8-1.0: Clear technical artifacts OR impossible context - 0.6-0.8: Strong evidence, multiple anomalies - 0.4-0.6: Moderate suspicion, some anomalies - 0.2-0.4: Minor concerns, could be unusual real photo - 0.0-0.2: Appears genuine"
+            },
+            {
+              "value": "-0.4",
+              "context": "Confidence calibration: - 0.8-1.0: Clear technical artifacts OR impossible context - 0.6-0.8: Strong evidence, multiple anomalies - 0.4-0.6: Moderate suspicion, some anomalies - 0.2-0.4: Minor concerns, could be unusual real photo - 0.0-0.2: Appears genuine"
+            },
+            {
+              "value": "0.0",
+              "context": "Confidence calibration: - 0.8-1.0: Clear technical artifacts OR impossible context - 0.6-0.8: Strong evidence, multiple anomalies - 0.4-0.6: Moderate suspicion, some anomalies - 0.2-0.4: Minor concerns, could be unusual real photo - 0.0-0.2: Appears genuine"
+            },
+            {
+              "value": "-0.2",
+              "context": "Confidence calibration: - 0.8-1.0: Clear technical artifacts OR impossible context - 0.6-0.8: Strong evidence, multiple anomalies - 0.4-0.6: Moderate suspicion, some anomalies - 0.2-0.4: Minor concerns, could be unusual real photo - 0.0-0.2: Appears genuine"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s026_p006",
+          "text": "Prioritize contextual impossibility as much as technical quality.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s026_p007",
+          "text": "Output JSON: \"ai_generated\": boolean, \"confidence\": 0.0-1.0, \"explanation\": \"What you observed\", \"anomalies\": [\"specific issues\"] verbatim",
+          "numbers": [
+            {
+              "value": "0.0",
+              "context": "Output JSON: \"ai_generated\": boolean, \"confidence\": 0.0-1.0, \"explanation\": \"What you observed\", \"anomalies\": [\"specific issues\"] verbatim"
+            },
+            {
+              "value": "-1.0",
+              "context": "Output JSON: \"ai_generated\": boolean, \"confidence\": 0.0-1.0, \"explanation\": \"What you observed\", \"anomalies\": [\"specific issues\"] verbatim"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s026_p008",
+          "text": "The prompt directs the model to examine both technical artifacts (warped anatomy, inconsistent lighting) and contextual anomalies (surreal combinations, impossible scenarios). Confidence thresholds guide calibrated scoring where higher values indicate stronger evidence of AI generation.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s027",
+      "level": "subsection",
+      "title": "Relevancy assessment module",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s027_p001",
+          "text": "The relevancy module evaluates image-text alignment through three-level classification to detect out-of-context misinformation.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s028",
+      "level": "subsubsection",
+      "title": "System prompt",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s028_p001",
+          "text": "verbatim You are an image-headline relevancy assessor. Evaluate if the image depicts the specific subject and context described in the headline. Respond with strict JSON only. verbatim",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s029",
+      "level": "subsubsection",
+      "title": "User instruction template",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s029_p001",
+          "text": "Task: Does the image show the specific subject/event from the headline?",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s029_p002",
+          "text": "Classification: - aligned=true: Image clearly depicts the specific subject/event - aligned=partial: Image shows related content but lacks confirmation of specifics - aligned=false: Image shows different subject/event",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s029_p003",
+          "text": "Confidence calibration (CRITICAL): - 0.9-1.0: Can identify specific people/places/events mentioned in headline - 0.7-0.9: Shows correct general context but cannot confirm specific details - 0.5-0.7: Shows related content but connection is weak or ambiguous - 0.3-0.5: Superficial similarity only, likely wrong subject - 0.0-0.3: No meaningful connection",
+          "numbers": [
+            {
+              "value": "0.9",
+              "context": "Confidence calibration (CRITICAL): - 0.9-1.0: Can identify specific people/places/events mentioned in headline - 0.7-0.9: Shows correct general context but cannot confirm specific details - 0.5-0.7: Shows related content but connection is weak or ambiguous - 0.3-0.5: Superficial similarity only, likely wrong subject - 0.0-0.3: No meaningful connection"
+            },
+            {
+              "value": "-1.0",
+              "context": "Confidence calibration (CRITICAL): - 0.9-1.0: Can identify specific people/places/events mentioned in headline - 0.7-0.9: Shows correct general context but cannot confirm specific details - 0.5-0.7: Shows related content but connection is weak or ambiguous - 0.3-0.5: Superficial similarity only, likely wrong subject - 0.0-0.3: No meaningful connection"
+            },
+            {
+              "value": "0.7",
+              "context": "Confidence calibration (CRITICAL): - 0.9-1.0: Can identify specific people/places/events mentioned in headline - 0.7-0.9: Shows correct general context but cannot confirm specific details - 0.5-0.7: Shows related content but connection is weak or ambiguous - 0.3-0.5: Superficial similarity only, likely wrong subject - 0.0-0.3: No meaningful connection"
+            },
+            {
+              "value": "-0.9",
+              "context": "Confidence calibration (CRITICAL): - 0.9-1.0: Can identify specific people/places/events mentioned in headline - 0.7-0.9: Shows correct general context but cannot confirm specific details - 0.5-0.7: Shows related content but connection is weak or ambiguous - 0.3-0.5: Superficial similarity only, likely wrong subject - 0.0-0.3: No meaningful connection"
+            },
+            {
+              "value": "0.5",
+              "context": "Confidence calibration (CRITICAL): - 0.9-1.0: Can identify specific people/places/events mentioned in headline - 0.7-0.9: Shows correct general context but cannot confirm specific details - 0.5-0.7: Shows related content but connection is weak or ambiguous - 0.3-0.5: Superficial similarity only, likely wrong subject - 0.0-0.3: No meaningful connection"
+            },
+            {
+              "value": "-0.7",
+              "context": "Confidence calibration (CRITICAL): - 0.9-1.0: Can identify specific people/places/events mentioned in headline - 0.7-0.9: Shows correct general context but cannot confirm specific details - 0.5-0.7: Shows related content but connection is weak or ambiguous - 0.3-0.5: Superficial similarity only, likely wrong subject - 0.0-0.3: No meaningful connection"
+            },
+            {
+              "value": "0.3",
+              "context": "Confidence calibration (CRITICAL): - 0.9-1.0: Can identify specific people/places/events mentioned in headline - 0.7-0.9: Shows correct general context but cannot confirm specific details - 0.5-0.7: Shows related content but connection is weak or ambiguous - 0.3-0.5: Superficial similarity only, likely wrong subject - 0.0-0.3: No meaningful connection"
+            },
+            {
+              "value": "-0.5",
+              "context": "Confidence calibration (CRITICAL): - 0.9-1.0: Can identify specific people/places/events mentioned in headline - 0.7-0.9: Shows correct general context but cannot confirm specific details - 0.5-0.7: Shows related content but connection is weak or ambiguous - 0.3-0.5: Superficial similarity only, likely wrong subject - 0.0-0.3: No meaningful connection"
+            },
+            {
+              "value": "0.0",
+              "context": "Confidence calibration (CRITICAL): - 0.9-1.0: Can identify specific people/places/events mentioned in headline - 0.7-0.9: Shows correct general context but cannot confirm specific details - 0.5-0.7: Shows related content but connection is weak or ambiguous - 0.3-0.5: Superficial similarity only, likely wrong subject - 0.0-0.3: No meaningful connection"
+            },
+            {
+              "value": "-0.3",
+              "context": "Confidence calibration (CRITICAL): - 0.9-1.0: Can identify specific people/places/events mentioned in headline - 0.7-0.9: Shows correct general context but cannot confirm specific details - 0.5-0.7: Shows related content but connection is weak or ambiguous - 0.3-0.5: Superficial similarity only, likely wrong subject - 0.0-0.3: No meaningful connection"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s029_p004",
+          "text": "For partial alignment: - High confidence (0.7+): Right subject, details not fully visible - Low confidence (<0.7): Possibly wrong subject, superficial match",
+          "numbers": [
+            {
+              "value": "0.7",
+              "context": "For partial alignment: - High confidence (0.7+): Right subject, details not fully visible - Low confidence (<0.7): Possibly wrong subject, superficial match"
+            },
+            {
+              "value": "0.7",
+              "context": "For partial alignment: - High confidence (0.7+): Right subject, details not fully visible - Low confidence (<0.7): Possibly wrong subject, superficial match"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s029_p005",
+          "text": "Output JSON: \"aligned\": \"true\" | \"partial\" | \"false\", \"confidence\": 0.0-1.0, \"explanation\": \"What you observed and why this confidence\" verbatim",
+          "numbers": [
+            {
+              "value": "0.0",
+              "context": "Output JSON: \"aligned\": \"true\" | \"partial\" | \"false\", \"confidence\": 0.0-1.0, \"explanation\": \"What you observed and why this confidence\" verbatim"
+            },
+            {
+              "value": "-1.0",
+              "context": "Output JSON: \"aligned\": \"true\" | \"partial\" | \"false\", \"confidence\": 0.0-1.0, \"explanation\": \"What you observed and why this confidence\" verbatim"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s029_p006",
+          "text": "The prompt explicitly defines confidence ranges to distinguish legitimate partial alignment, common in journalistic practices where stock photos illustrate stories, from deceptive cross-modal mismatches where images depict different subjects than captions claim.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s030",
+      "level": "subsection",
+      "title": "Claim verification: question generation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s030_p001",
+          "text": "The question generator produces investigative queries in three sequential chains, enabling iterative investigation where each chain builds on findings from previous questions.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s031",
+      "level": "subsubsection",
+      "title": "System prompt",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s031_p001",
+          "text": "verbatim You are an investigative assistant. Generate search queries to verify if an image-headline pairing is authentic or misleading. Focus on verifying both the headline's claims AND whether the image matches. Respond with strict JSON only. verbatim",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s032",
+      "level": "subsubsection",
+      "title": "User instruction template",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s032_p001",
+          "text": "verbatim Task: Generate k Google-style search queries to verify this headline.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s032_p002",
+          "text": "Query strategy: - First query: Verify core claim exists (\"Did [event] happen?\", \"Is [fact] true?\") - Follow-up queries: Check specific details, dates, people involved - Use concrete terms: names, places, dates, specific events - Keep queries short (4-8 words)",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "Query strategy: - First query: Verify core claim exists (\"Did [event] happen?\", \"Is [fact] true?\") - Follow-up queries: Check specific details, dates, people involved - Use concrete terms: names, places, dates, specific events - Keep queries short (4-8 words)"
+            },
+            {
+              "value": "-8",
+              "context": "Query strategy: - First query: Verify core claim exists (\"Did [event] happen?\", \"Is [fact] true?\") - Follow-up queries: Check specific details, dates, people involved - Use concrete terms: names, places, dates, specific events - Keep queries short (4-8 words)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s032_p003",
+          "text": "Generate exactly k NEW queries (avoid duplicates).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s032_p004",
+          "text": "Output as JSON array only: [\"query 1\", \"query 2\", ...] verbatim",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Output as JSON array only: [\"query 1\", \"query 2\", ...] verbatim"
+            },
+            {
+              "value": "2",
+              "context": "Output as JSON array only: [\"query 1\", \"query 2\", ...] verbatim"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s032_p005",
+          "text": "The template includes prior questions and recent answers to enable adaptive investigation. The system generates three questions per chain ( k =3), with explicit duplicate detection preventing redundant searches across the three chains. Each chain explores different verification angles: Chain 1 addresses direct fact-checking, Chain 2 generates context questions informed by Chain 1 findings, and Chain 3 asks follow-up questions to resolve ambiguities from earlier chains.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "The system generates three questions per chain ( k =3), with explicit duplicate detection preventing redundant searches across the three chains."
+            },
+            {
+              "value": "1",
+              "context": "Each chain explores different verification angles: Chain 1 addresses direct fact-checking, Chain 2 generates context questions informed by Chain 1 findings, and Chain 3 asks follow-up questions to resolve ambiguities from earlier chains."
+            },
+            {
+              "value": "2",
+              "context": "Each chain explores different verification angles: Chain 1 addresses direct fact-checking, Chain 2 generates context questions informed by Chain 1 findings, and Chain 3 asks follow-up questions to resolve ambiguities from earlier chains."
+            },
+            {
+              "value": "1",
+              "context": "Each chain explores different verification angles: Chain 1 addresses direct fact-checking, Chain 2 generates context questions informed by Chain 1 findings, and Chain 3 asks follow-up questions to resolve ambiguities from earlier chains."
+            },
+            {
+              "value": "3",
+              "context": "Each chain explores different verification angles: Chain 1 addresses direct fact-checking, Chain 2 generates context questions informed by Chain 1 findings, and Chain 3 asks follow-up questions to resolve ambiguities from earlier chains."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s033",
+      "level": "subsection",
+      "title": "Claim verification: answer synthesis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s033_p001",
+          "text": "The answer generator synthesizes citation-linked responses from web search results, grounding claims in external evidence rather than relying on parametric knowledge.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s034",
+      "level": "subsubsection",
+      "title": "System prompt",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s034_p001",
+          "text": "verbatim You are a careful fact-checking assistant. Using the provided web snippets, answer the user's question concisely and cite sources. If sources disagree, summarize the differing views and cite each. Respond with strict JSON only. verbatim",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s035",
+      "level": "subsubsection",
+      "title": "User instruction template",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s035_p001",
+          "text": "Sources: [1] title_1 URL: url_1 Snippet: description_1",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Sources: [1] title_1 URL: url_1 Snippet: description_1"
+            },
+            {
+              "value": "1",
+              "context": "Sources: [1] title_1 URL: url_1 Snippet: description_1"
+            },
+            {
+              "value": "1",
+              "context": "Sources: [1] title_1 URL: url_1 Snippet: description_1"
+            },
+            {
+              "value": "1",
+              "context": "Sources: [1] title_1 URL: url_1 Snippet: description_1"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s035_p002",
+          "text": "[2] title_2 URL: url_2 Snippet: description_2",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "[2] title_2 URL: url_2 Snippet: description_2"
+            },
+            {
+              "value": "2",
+              "context": "[2] title_2 URL: url_2 Snippet: description_2"
+            },
+            {
+              "value": "2",
+              "context": "[2] title_2 URL: url_2 Snippet: description_2"
+            },
+            {
+              "value": "2",
+              "context": "[2] title_2 URL: url_2 Snippet: description_2"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s035_p003",
+          "text": "Instructions: Produce strict JSON with keys: answer: short textual answer (2-5 sentences) citations: array of objects url, title for the sources you used confidence: number in [0,1] rationale: one or two sentences on how you arrived at the answer verbatim",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Instructions: Produce strict JSON with keys: answer: short textual answer (2-5 sentences) citations: array of objects url, title for the sources you used confidence: number in [0,1] rationale: one or two sentences on how you arrived at the answer verbatim"
+            },
+            {
+              "value": "-5",
+              "context": "Instructions: Produce strict JSON with keys: answer: short textual answer (2-5 sentences) citations: array of objects url, title for the sources you used confidence: number in [0,1] rationale: one or two sentences on how you arrived at the answer verbatim"
+            },
+            {
+              "value": "0,1",
+              "context": "Instructions: Produce strict JSON with keys: answer: short textual answer (2-5 sentences) citations: array of objects url, title for the sources you used confidence: number in [0,1] rationale: one or two sentences on how you arrived at the answer verbatim"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s035_p004",
+          "text": "The prompt instructs the model to synthesize concise answers from provided search result snippets, include calibrated confidence scores between 0 and 1, and cite sources explicitly by URL and title. When sources present conflicting information, the model summarizes differing perspectives and cites each source, enabling transparent assessment of evidence quality. This citation-grounded approach ensures answers remain traceable to source material for audit purposes.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "The prompt instructs the model to synthesize concise answers from provided search result snippets, include calibrated confidence scores between 0 and 1, and cite sources explicitly by URL and title."
+            },
+            {
+              "value": "1",
+              "context": "The prompt instructs the model to synthesize concise answers from provided search result snippets, include calibrated confidence scores between 0 and 1, and cite sources explicitly by URL and title."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s036",
+      "level": "subsection",
+      "title": "Final judgment module",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s036_p001",
+          "text": "The judgment module integrates all verification signals using structured decision rules designed to prevent naive classification strategies that exploit class imbalance.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s037",
+      "level": "subsubsection",
+      "title": "System prompt",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s037_p001",
+          "text": "verbatim You are a misinformation detector. Evaluate image-headline pairings using multiple signals.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s037_p002",
+          "text": "Input signals: - relevancy: aligned, confidence, explanation - visual_veracity: ai_generated, confidence, anomalies - qa_analysis: Verification of headline claims",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s037_p003",
+          "text": "STEP 1 - Definitive misinformation (ANY of these): - Headline verifiably false (Q/A contradicts) - Image is AI-generated (ai_generated=true, confidence>0.6) - Image completely wrong (aligned=false) -> Classify as Misinformation",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "STEP 1 - Definitive misinformation (ANY of these): - Headline verifiably false (Q/A contradicts) - Image is AI-generated (ai_generated=true, confidence>0.6) - Image completely wrong (aligned=false) -> Classify as Misinformation"
+            },
+            {
+              "value": "0.6",
+              "context": "STEP 1 - Definitive misinformation (ANY of these): - Headline verifiably false (Q/A contradicts) - Image is AI-generated (ai_generated=true, confidence>0.6) - Image completely wrong (aligned=false) -> Classify as Misinformation"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p004",
+          "text": "STEP 2 - Evaluate partial alignment cases: When aligned=partial, USE confidence to distinguish:",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "STEP 2 - Evaluate partial alignment cases: When aligned=partial, USE confidence to distinguish:"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p005",
+          "text": "High confidence partial (>=0.7): - Interpretation: Right subject, incomplete details visible - If headline true AND image genuine -> Not Misinformation",
+          "numbers": [
+            {
+              "value": "0.7",
+              "context": "High confidence partial (>=0.7): - Interpretation: Right subject, incomplete details visible - If headline true AND image genuine -> Not Misinformation"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p006",
+          "text": "Low confidence partial (<0.7): - Interpretation: Possibly wrong subject, superficial match - If headline true AND image genuine -> Misinformation (likely mismatch)",
+          "numbers": [
+            {
+              "value": "0.7",
+              "context": "Low confidence partial (<0.7): - Interpretation: Possibly wrong subject, superficial match - If headline true AND image genuine -> Misinformation (likely mismatch)"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p007",
+          "text": "STEP 3 - Verify genuine content (ALL required): - Headline accurate (Q/A supports) - Image genuinely relates (aligned=true OR partial with confidence>=0.7) - Image authentic (ai_generated=false) -> Not Misinformation",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "STEP 3 - Verify genuine content (ALL required): - Headline accurate (Q/A supports) - Image genuinely relates (aligned=true OR partial with confidence>=0.7) - Image authentic (ai_generated=false) -> Not Misinformation"
+            },
+            {
+              "value": "0.7",
+              "context": "STEP 3 - Verify genuine content (ALL required): - Headline accurate (Q/A supports) - Image genuinely relates (aligned=true OR partial with confidence>=0.7) - Image authentic (ai_generated=false) -> Not Misinformation"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p008",
+          "text": "Return JSON: \"label\": \"Misinformation\" | \"Not Misinformation\", \"confidence\": 0.0-1.0, \"rationale\": \"Which signals were decisive\", \"key_factors\": [\"signal: value\"] verbatim",
+          "numbers": [
+            {
+              "value": "0.0",
+              "context": "Return JSON: \"label\": \"Misinformation\" | \"Not Misinformation\", \"confidence\": 0.0-1.0, \"rationale\": \"Which signals were decisive\", \"key_factors\": [\"signal: value\"] verbatim"
+            },
+            {
+              "value": "-1.0",
+              "context": "Return JSON: \"label\": \"Misinformation\" | \"Not Misinformation\", \"confidence\": 0.0-1.0, \"rationale\": \"Which signals were decisive\", \"key_factors\": [\"signal: value\"] verbatim"
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s038",
+      "level": "subsubsection",
+      "title": "User message template",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s038_p001",
+          "text": "verbatim You are given the following analysis JSON for a headline+image pair. Make a final misinformation judgment.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s038_p002",
+          "text": "Analysis JSON (compact): \"headline\": \" headline_text \", \"image_path\": \" path \", \"relevancy\": aligned, confidence, explanation , \"visual_veracity\": ai_generated, confidence, anomalies , \"best_qa_per_chain\": [ \"question\": \" q1 \", \"answer\": \" a1 \", \"confidence\": 0.X, \"citations_count\": N , ... ]",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Analysis JSON (compact): \"headline\": \" headline_text \", \"image_path\": \" path \", \"relevancy\": aligned, confidence, explanation , \"visual_veracity\": ai_generated, confidence, anomalies , \"best_qa_per_chain\": [ \"question\": \" q1 \", \"answer\": \" a1 \", \"confidence\": 0.X, \"citations_count\": N , ..."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s038_p003",
+          "text": "Respond ONLY with JSON: \"label\":..., \"confidence\":..., \"rationale\":..., \"key_factors\":[...] verbatim",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s038_p004",
+          "text": "The judgment prompt encodes explicit decision rules to prevent the model from defaulting to majority-class predictions. Classification as Not Misinformation requires satisfying all three criteria simultaneously: factual headline accuracy verified through question-answer evidence, genuine image-text alignment (true or high-confidence partial), and authentic non-AI-generated imagery. This asymmetric decision structure forces comprehensive verification before labeling content as legitimate, addressing the class imbalance problem where naive ``classify everything as fake'' strategies achieve high accuracy but unacceptable false positive rates.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s039",
+      "level": "subsection",
+      "title": "Implementation notes",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s039_p001",
+          "text": "All prompts use temperature 0 for deterministic outputs, enabling exact replication across runs. The visual verification and relevancy modules receive base64-encoded images via GPT-4o-mini's vision capabilities, while the claim verification modules operate on text only. JSON output formatting is enforced through explicit prompt instructions rather than OpenAI function calling to maintain compatibility across model versions and facilitate future integration with alternative vision-language models. The structured output format enables programmatic parsing and integration into content moderation pipelines requiring audit trails.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "All prompts use temperature 0 for deterministic outputs, enabling exact replication across runs."
+            },
+            {
+              "value": "4",
+              "context": "The visual verification and relevancy modules receive base64-encoded images via GPT-4o-mini's vision capabilities, while the claim verification modules operate on text only."
+            },
+            {
+              "value": "4",
+              "context": "The visual verification and relevancy modules receive base64-encoded images via GPT-4o-mini's vision capabilities, while the claim verification modules operate on text only."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s040",
+      "level": "section",
+      "title": "Cost and reliability details",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s040_p001",
+          "text": "Evaluation on the 1 , 000-sample validation set used 103M prompt tokens and 1.4M completion tokens. At \\ 0.15/M (prompt) and \\ 0.60/M (completion), cost is \\ 16.29 per 1 , 000 samples; using GPT-4V instead would be \\ 536.45---33 higher. Reliability safeguards include exponential-backoff retries (up to 2), 35\\,s per-query timeouts, a 1.8\\,s rate limit, and result caching.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Evaluation on the 1 , 000-sample validation set used 103M prompt tokens and 1.4M completion tokens."
+            },
+            {
+              "value": "000",
+              "context": "Evaluation on the 1 , 000-sample validation set used 103M prompt tokens and 1.4M completion tokens."
+            },
+            {
+              "value": "103",
+              "context": "Evaluation on the 1 , 000-sample validation set used 103M prompt tokens and 1.4M completion tokens."
+            },
+            {
+              "value": "1.4",
+              "context": "Evaluation on the 1 , 000-sample validation set used 103M prompt tokens and 1.4M completion tokens."
+            },
+            {
+              "value": "0.15",
+              "context": "At \\ 0.15/M (prompt) and \\ 0.60/M (completion), cost is \\ 16.29 per 1 , 000 samples; using GPT-4V instead would be \\ 536.45---33 higher."
+            },
+            {
+              "value": "0.60",
+              "context": "At \\ 0.15/M (prompt) and \\ 0.60/M (completion), cost is \\ 16.29 per 1 , 000 samples; using GPT-4V instead would be \\ 536.45---33 higher."
+            },
+            {
+              "value": "16.29",
+              "context": "At \\ 0.15/M (prompt) and \\ 0.60/M (completion), cost is \\ 16.29 per 1 , 000 samples; using GPT-4V instead would be \\ 536.45---33 higher."
+            },
+            {
+              "value": "1",
+              "context": "At \\ 0.15/M (prompt) and \\ 0.60/M (completion), cost is \\ 16.29 per 1 , 000 samples; using GPT-4V instead would be \\ 536.45---33 higher."
+            },
+            {
+              "value": "000",
+              "context": "At \\ 0.15/M (prompt) and \\ 0.60/M (completion), cost is \\ 16.29 per 1 , 000 samples; using GPT-4V instead would be \\ 536.45---33 higher."
+            },
+            {
+              "value": "4",
+              "context": "At \\ 0.15/M (prompt) and \\ 0.60/M (completion), cost is \\ 16.29 per 1 , 000 samples; using GPT-4V instead would be \\ 536.45---33 higher."
+            },
+            {
+              "value": "536.45",
+              "context": "At \\ 0.15/M (prompt) and \\ 0.60/M (completion), cost is \\ 16.29 per 1 , 000 samples; using GPT-4V instead would be \\ 536.45---33 higher."
+            },
+            {
+              "value": "-33",
+              "context": "At \\ 0.15/M (prompt) and \\ 0.60/M (completion), cost is \\ 16.29 per 1 , 000 samples; using GPT-4V instead would be \\ 536.45---33 higher."
+            },
+            {
+              "value": "2",
+              "context": "Reliability safeguards include exponential-backoff retries (up to 2), 35\\,s per-query timeouts, a 1.8\\,s rate limit, and result caching."
+            },
+            {
+              "value": "35",
+              "context": "Reliability safeguards include exponential-backoff retries (up to 2), 35\\,s per-query timeouts, a 1.8\\,s rate limit, and result caching."
+            },
+            {
+              "value": "1.8",
+              "context": "Reliability safeguards include exponential-backoff retries (up to 2), 35\\,s per-query timeouts, a 1.8\\,s rate limit, and result caching."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s041",
+      "level": "section",
+      "title": "Detailed failure mode comparison",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s041_p001",
+          "text": "The same-model MMD-Agent baseline exhibits different error patterns from MERIT. Its dominant failure is visual verification collapse: GPT-4o-mini refuses image analysis in 93.1\\% of samples and defaults to ``authentic'' labels, missing AI-generated images that MERIT detects at 92.0\\% accuracy. Its second failure source is sparse Wikipedia coverage---54.6\\% of textual veracity queries returned INSUFFICIENT evidence, compared to MERIT's DuckDuckGo-based retrieval which accesses a broader web corpus.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "Its dominant failure is visual verification collapse: GPT-4o-mini refuses image analysis in 93.1\\% of samples and defaults to ``authentic'' labels, missing AI-generated images that MERIT detects at 92.0\\% accuracy."
+            },
+            {
+              "value": "93.1",
+              "context": "Its dominant failure is visual verification collapse: GPT-4o-mini refuses image analysis in 93.1\\% of samples and defaults to ``authentic'' labels, missing AI-generated images that MERIT detects at 92.0\\% accuracy."
+            },
+            {
+              "value": "92.0",
+              "context": "Its dominant failure is visual verification collapse: GPT-4o-mini refuses image analysis in 93.1\\% of samples and defaults to ``authentic'' labels, missing AI-generated images that MERIT detects at 92.0\\% accuracy."
+            },
+            {
+              "value": "-54.6",
+              "context": "Its second failure source is sparse Wikipedia coverage---54.6\\% of textual veracity queries returned INSUFFICIENT evidence, compared to MERIT's DuckDuckGo-based retrieval which accesses a broader web corpus."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s042",
+      "level": "section",
+      "title": "Question generation example",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s042_p001",
+          "text": "For the headline ``The United Nations Charter was signed on April 26, 1945,'' the three chains produce:",
+          "numbers": [
+            {
+              "value": "26",
+              "context": "For the headline ``The United Nations Charter was signed on April 26, 1945,'' the three chains produce:"
+            },
+            {
+              "value": "1945",
+              "context": "For the headline ``The United Nations Charter was signed on April 26, 1945,'' the three chains produce:"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s042_p002",
+          "text": "Chain 1 (direct fact-checking): ``When was the UN Charter signed?'', ``UN Charter signing date 1945'', ``April 26 1945 UN Charter.''",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Chain 1 (direct fact-checking): ``When was the UN Charter signed?'', ``UN Charter signing date 1945'', ``April 26 1945 UN Charter.''"
+            },
+            {
+              "value": "1945",
+              "context": "Chain 1 (direct fact-checking): ``When was the UN Charter signed?'', ``UN Charter signing date 1945'', ``April 26 1945 UN Charter.''"
+            },
+            {
+              "value": "26",
+              "context": "Chain 1 (direct fact-checking): ``When was the UN Charter signed?'', ``UN Charter signing date 1945'', ``April 26 1945 UN Charter.''"
+            },
+            {
+              "value": "1945",
+              "context": "Chain 1 (direct fact-checking): ``When was the UN Charter signed?'', ``UN Charter signing date 1945'', ``April 26 1945 UN Charter.''"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s042_p003",
+          "text": "Chain 2 (informed by Chain 1 evidence that the actual date was June 26): ``UN Charter signing ceremony San Francisco'', ``June 26 1945 UN signing details'', ``difference April June 1945 UN.''",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Chain 2 (informed by Chain 1 evidence that the actual date was June 26): ``UN Charter signing ceremony San Francisco'', ``June 26 1945 UN signing details'', ``difference April June 1945 UN.''"
+            },
+            {
+              "value": "1",
+              "context": "Chain 2 (informed by Chain 1 evidence that the actual date was June 26): ``UN Charter signing ceremony San Francisco'', ``June 26 1945 UN signing details'', ``difference April June 1945 UN.''"
+            },
+            {
+              "value": "26",
+              "context": "Chain 2 (informed by Chain 1 evidence that the actual date was June 26): ``UN Charter signing ceremony San Francisco'', ``June 26 1945 UN signing details'', ``difference April June 1945 UN.''"
+            },
+            {
+              "value": "26",
+              "context": "Chain 2 (informed by Chain 1 evidence that the actual date was June 26): ``UN Charter signing ceremony San Francisco'', ``June 26 1945 UN signing details'', ``difference April June 1945 UN.''"
+            },
+            {
+              "value": "1945",
+              "context": "Chain 2 (informed by Chain 1 evidence that the actual date was June 26): ``UN Charter signing ceremony San Francisco'', ``June 26 1945 UN signing details'', ``difference April June 1945 UN.''"
+            },
+            {
+              "value": "1945",
+              "context": "Chain 2 (informed by Chain 1 evidence that the actual date was June 26): ``UN Charter signing ceremony San Francisco'', ``June 26 1945 UN signing details'', ``difference April June 1945 UN.''"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s042_p004",
+          "text": "Chain 3 (resolving gaps): ``UN Charter signatories 1945'', ``UN Charter ratification date'', ``UN Charter vs UN Declaration.''",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "Chain 3 (resolving gaps): ``UN Charter signatories 1945'', ``UN Charter ratification date'', ``UN Charter vs UN Declaration.''"
+            },
+            {
+              "value": "1945",
+              "context": "Chain 3 (resolving gaps): ``UN Charter signatories 1945'', ``UN Charter ratification date'', ``UN Charter vs UN Declaration.''"
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s043",
+      "level": "section",
+      "title": "Threshold-robustness curves",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s012",
+    "s013",
+    "s014",
+    "s015",
+    "s016"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 43,
+    "result_section_count": 5,
+    "paragraph_count": 105,
+    "table_count": 4,
+    "equation_count": 2,
+    "number_mention_count": 247
+  }
+}

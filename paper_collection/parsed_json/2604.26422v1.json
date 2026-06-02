@@ -1,0 +1,1162 @@
+{
+  "paper_id": "2604.26422v1",
+  "metadata": {
+    "arxiv_id": "2604.26422v1",
+    "title": "STLGT: A Scalable Trace-Based Linear Graph Transformer for Tail Latency Prediction in Microservices",
+    "authors": [
+      "Yongliang Ding",
+      "Qigong Bi",
+      "Peng Pu"
+    ],
+    "published": "2026-04-29T08:32:14Z",
+    "updated": "2026-04-29T08:32:14Z",
+    "summary": "Accurate end-to-end tail-latency forecasting is critical for proactive SLO management in microservice systems. However, modeling long-range dependency propagation and non-stationary, bursty workloads while maintaining inference efficiency at scale remains challenging. We present STLGT (Scalable Trace-based Linear Graph Transformer), a per-API predictor that encodes traces as span graphs for multi-step p95 tail-latency forecasting. STLGT uses a structure-aware linear graph Transformer to propagate cross-service dependencies with inference time linear in span graph size, and a decoupled temporal module to capture workload dynamics. Across a personalized education microservice application, DeathStarBench, and Alibaba traces, STLGT improves forecasting accuracy over PERT-GNN by 8.5% MAPE on average and achieves up to 12x faster CPU inference at N=32, matching the maximum span graph size after preprocessing the Alibaba traces. Ablation studies further demonstrate the effectiveness of each component, especially under bursty traffic.",
+    "categories": [
+      "cs.LG",
+      "cs.AI"
+    ],
+    "primary_category": "cs.LG",
+    "pdf_url": "https://arxiv.org/pdf/2604.26422v1",
+    "abs_url": "https://arxiv.org/abs/2604.26422v1",
+    "source_url": "https://arxiv.org/e-print/2604.26422",
+    "matched_query": "cat:cs.LG AND all:\"ablation study\"",
+    "candidate_score": 8,
+    "matched_keywords": [
+      "ablation",
+      "accuracy",
+      "map",
+      "percentage_pattern"
+    ]
+  },
+  "source_archive": "paper_collection/source/2604.26422v1.tar.gz",
+  "main_tex": "sections/5-experiments.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Experiments",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "To evaluate STLGT (Fig. [ref:fig:stlgt]) and its key design components (Fig. [ref:fig:encoder]), we conduct experiments to answer the following research questions:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "1: Accuracy. How accurate is STLGT for multi-step p95 tail-latency prediction compared with representative baselines under our mixed workload setting and across datasets?",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "1: Accuracy."
+            },
+            {
+              "value": "5",
+              "context": "How accurate is STLGT for multi-step p95 tail-latency prediction compared with representative baselines under our mixed workload setting and across datasets?"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "2: Ablation. How do the main components of STLGT (Structur\\-e-aware global mixing, local propagation, trace-aware readout, and temporal decoder) contribute to prediction accuracy?",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "2: Ablation."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "3: Efficiency. How efficient is STLGT for online inference on production-scale span graphs, and how does inference latency scal\\-e with the number of stage nodes N and hidden width d ?",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "3: Efficiency."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "4: Education Applicability. Can STLGT provide accurate and stable prediction for personalized education microservices, especially during exam-oriented traffic bursts?",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "4: Education Applicability."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "subsection",
+      "title": "Experiment Settings",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsubsection",
+      "title": "Benchmarks and Datasets",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "DeathStarBench microservices. We evaluate STLGT on two open-source microservice applications from DeathStarBench (DSB) : Hotel Reservation (17 microservices) and Social Network (26 micro\\-services). We enable distributed tracing via Istio (sidecar-based context propagation) with Jaeger as the tracing backend, and collect per-service metrics using Prometheus and cAdvisor together with per-request traces. Following Sec. [ref:sec:data-collector], we aggregate observations into fixed time windows of length =30 s. For each application, we select five API endpoints and use their dominant call paths for trace collection and model training. We train and evaluate models on each trace stream independently, and report the mean results across the five streams to mitigate endpoint-specific bias.",
+          "numbers": [
+            {
+              "value": "17",
+              "context": "We evaluate STLGT on two open-source microservice applications from DeathStarBench (DSB) : Hotel Reservation (17 microservices) and Social Network (26 micro\\-services)."
+            },
+            {
+              "value": "26",
+              "context": "We evaluate STLGT on two open-source microservice applications from DeathStarBench (DSB) : Hotel Reservation (17 microservices) and Social Network (26 micro\\-services)."
+            },
+            {
+              "value": "30",
+              "context": "[ref:sec:data-collector], we aggregate observations into fixed time windows of length =30 s."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "Alibaba production traces. We additionally evaluate on the Alibaba trace dataset , which provides anonymized production traces with service dependencies and end-to-end latencies. Du et al. re-analyze this corpus and report that the per-trace call subset size ranges from 1 to 10. Accordingly, we select six subset sizes \\ 1,2,4,6,8,10\\ to cover this range and sample one trace subset for each size. Since the service-level metrics in the Alibaba traces are recorded at 60-second intervals, we set =60 s. For each subset, we use a 24-hour trace slice, yielding 1 , 440 windows. We follow the same feature construction procedure as in Sec. [ref:sec:data-collector].",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "re-analyze this corpus and report that the per-trace call subset size ranges from 1 to 10."
+            },
+            {
+              "value": "10",
+              "context": "re-analyze this corpus and report that the per-trace call subset size ranges from 1 to 10."
+            },
+            {
+              "value": "1,2",
+              "context": "Accordingly, we select six subset sizes \\ 1,2,4,6,8,10\\ to cover this range and sample one trace subset for each size."
+            },
+            {
+              "value": "4,6",
+              "context": "Accordingly, we select six subset sizes \\ 1,2,4,6,8,10\\ to cover this range and sample one trace subset for each size."
+            },
+            {
+              "value": "8,10",
+              "context": "Accordingly, we select six subset sizes \\ 1,2,4,6,8,10\\ to cover this range and sample one trace subset for each size."
+            },
+            {
+              "value": "60",
+              "context": "Since the service-level metrics in the Alibaba traces are recorded at 60-second intervals, we set =60 s."
+            },
+            {
+              "value": "60",
+              "context": "Since the service-level metrics in the Alibaba traces are recorded at 60-second intervals, we set =60 s."
+            },
+            {
+              "value": "24",
+              "context": "For each subset, we use a 24-hour trace slice, yielding 1 , 440 windows."
+            },
+            {
+              "value": "1",
+              "context": "For each subset, we use a 24-hour trace slice, yielding 1 , 440 windows."
+            },
+            {
+              "value": "440",
+              "context": "For each subset, we use a 24-hour trace slice, yielding 1 , 440 windows."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p003",
+          "text": "Edu Platform. We further evaluate STLGT on an internal personalized education service platform. The platform supports four basic-education subjects and five learning scenarios, covering heterogeneous teaching activities and learner interactions. Consistent with the DeathStarBench setting, we select two representative teaching scenarios for targeted evaluation, including an exam-oriented scenario where many students access authentication, question-bank, submission, and grading services within a narrow time interval. This setting is representative of education platforms because request bursts are often scheduled by course and exam timetables rather than emerging randomly from external user behavior.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p004",
+          "text": "Prediction target. For each call path A and window t , the label is the p95 end-to-end trace latency in that window: y_t^ A = _ 0.95 ( T _t^ A ) . Unless otherwise stated, we set history length L=12 and horizon H=6 , i.e., predict the next H windows from the past L windows.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "For each call path A and window t , the label is the p95 end-to-end trace latency in that window: y_t^ A = _ 0.95 ( T _t^ A ) ."
+            },
+            {
+              "value": "0.95",
+              "context": "For each call path A and window t , the label is the p95 end-to-end trace latency in that window: y_t^ A = _ 0.95 ( T _t^ A ) ."
+            },
+            {
+              "value": "12",
+              "context": "Unless otherwise stated, we set history length L=12 and horizon H=6 , i.e., predict the next H windows from the past L windows."
+            },
+            {
+              "value": "6",
+              "context": "Unless otherwise stated, we set history length L=12 and horizon H=6 , i.e., predict the next H windows from the past L windows."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s003_t001",
+          "caption": "Dataset statistics. \\#Win counts window-level samples aggregated over selected trace streams (DSB) or sampled trace subsets (Alibaba). For Alibaba traces, \\#SVC counts the total number of microservice nodes in the cluster (20K+), while the call subset size per trace ranges from 1 to 10 in ali-traces",
+          "label": "tab:dataset-stats",
+          "raw_latex": "\\begin{table}[t]\n  \\centering\n  \\caption{Dataset statistics. \\#Win counts window-level samples aggregated over selected trace streams (DSB) or sampled trace subsets (Alibaba).\n  For Alibaba traces, \\#SVC counts the total number of microservice nodes in the cluster (20K+), while the call subset size per trace ranges from 1 to 10 in~\\cite{ali-traces}; we sample six representative subset sizes from this range.}\n  \\label{tab:dataset-stats}\n  \\vspace{2pt}\n  \\begin{tabular}{l|c|c|c|c}\n    \\toprule\n    \\textbf{Dataset} & \\textbf{\\#SVC} & \\textbf{\\#Streams} & $\\Delta$ & \\textbf{\\#Win} \\\\\n    \\midrule\n    Hotel Reservation (DSB) & 17 & 5 & 30s & 14{,}400 \\\\\n    Social Network (DSB) & 26 & 5 & 30s & 14{,}400 \\\\\n    Alibaba traces & 20K+ & 6 & 60s & 8{,}640 \\\\\n        \\bottomrule\n  \\end{tabular}\n\\end{table}",
+          "table_text": "caption: Dataset statistics. \\#Win counts window-level samples aggregated over selected trace streams (DSB) or sampled trace subsets (Alibaba). For Alibaba traces, \\#SVC counts the total number of microservice nodes in the cluster (20K+), while the call subset size per trace ranges from 1 to 10 in ali-traces\nDataset | \\#SVC | \\#Streams | \\#Win\nHotel Reservation (DSB) | 17 | 5 | 30s | 14 , 400\nSocial Network (DSB) | 26 | 5 | 30s | 14 , 400\nAlibaba traces | 20K+ | 6 | 60s | 8 , 640",
+          "rows": [
+            [
+              "Dataset",
+              "\\#SVC",
+              "\\#Streams",
+              "\\#Win"
+            ],
+            [
+              "Hotel Reservation (DSB)",
+              "17",
+              "5",
+              "30s",
+              "14 , 400"
+            ],
+            [
+              "Social Network (DSB)",
+              "26",
+              "5",
+              "30s",
+              "14 , 400"
+            ],
+            [
+              "Alibaba traces",
+              "20K+",
+              "6",
+              "60s",
+              "8 , 640"
+            ]
+          ],
+          "numbers": [
+            "20",
+            "1",
+            "10",
+            "2",
+            "17",
+            "5",
+            "30",
+            "14",
+            "400",
+            "26",
+            "5",
+            "30",
+            "14",
+            "400",
+            "20",
+            "6",
+            "60",
+            "8",
+            "640"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsubsection",
+      "title": "Workload Pattern (DeathStarBench)",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "We drive the microservices with a single mixed workload generated by Locust . This workload combines a steady baseline, periodic variation, and short burst injections to emulate realistic production request-rate dynamics. We schedule a target request rate r(t) over time as r(t)=r_ 0 +a (2 t/P)+ r(t) , where r_ 0 sets the nominal load level and the cosine term models regular fluctuations such as diurnal effects. On top of this periodic baseline, we inject burst segments r(t) at random start times to mimic non-periodic yet often event-driven surges (e.g., scheduled flash-sale campaigns). In Locust, each burst is implemented by temporarily spawning additional distributed us\\-ers for a short interval; we intentionally keep bursts brief and truncate their tails to create abrupt rises and drops in the realized request rate. Fig. [ref:fig:workload](a) illustrates an example trace.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "We schedule a target request rate r(t) over time as r(t)=r_ 0 +a (2 t/P)+ r(t) , where r_ 0 sets the nominal load level and the cosine term models regular fluctuations such as diurnal effects."
+            },
+            {
+              "value": "2",
+              "context": "We schedule a target request rate r(t) over time as r(t)=r_ 0 +a (2 t/P)+ r(t) , where r_ 0 sets the nominal load level and the cosine term models regular fluctuations such as diurnal effects."
+            },
+            {
+              "value": "0",
+              "context": "We schedule a target request rate r(t) over time as r(t)=r_ 0 +a (2 t/P)+ r(t) , where r_ 0 sets the nominal load level and the cosine term models regular fluctuations such as diurnal effects."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "For each application, we run 24 hours of continuous testing, yielding 2 , 880 windows (with =30 s). We discard warm-up windows and windows with missing/invalid traces. The window coun\\-ts in Table [ref:tab:dataset-stats] are aggregated over selected call paths. To bound tracing overhead, we uniformly sub-sample up to 150 traces per call path in each window for feature aggregation, yielding 432 , 000 sampled traces per call path per day.",
+          "numbers": [
+            {
+              "value": "24",
+              "context": "For each application, we run 24 hours of continuous testing, yielding 2 , 880 windows (with =30 s)."
+            },
+            {
+              "value": "2",
+              "context": "For each application, we run 24 hours of continuous testing, yielding 2 , 880 windows (with =30 s)."
+            },
+            {
+              "value": "880",
+              "context": "For each application, we run 24 hours of continuous testing, yielding 2 , 880 windows (with =30 s)."
+            },
+            {
+              "value": "30",
+              "context": "For each application, we run 24 hours of continuous testing, yielding 2 , 880 windows (with =30 s)."
+            },
+            {
+              "value": "150",
+              "context": "To bound tracing overhead, we uniformly sub-sample up to 150 traces per call path in each window for feature aggregation, yielding 432 , 000 sampled traces per call path per day."
+            },
+            {
+              "value": "432",
+              "context": "To bound tracing overhead, we uniformly sub-sample up to 150 traces per call path in each window for feature aggregation, yielding 432 , 000 sampled traces per call path per day."
+            },
+            {
+              "value": "000",
+              "context": "To bound tracing overhead, we uniformly sub-sample up to 150 traces per call path in each window for feature aggregation, yielding 432 , 000 sampled traces per call path per day."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsubsection",
+      "title": "Implementation and Hardware",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "We deploy a Kubernetes clu\\-ster on three cloud instances running Ubuntu 22.04, each with 12 CPU cores and 24GB of memory, and run the microservice applications on this cluster. We use a single NVIDIA TITAN RTX GPU for model training and GPU inference benchmarking. Unless otherwise stated, STLGT uses hidden width d=32 (to match baselines), one spatial encoder block as described in Sec. [ref:sec:latency-predictor], and a TimesNet decoder with B=2 stacked TimesBlocks and K=3 dominant periods.",
+          "numbers": [
+            {
+              "value": "22.04",
+              "context": "We deploy a Kubernetes clu\\-ster on three cloud instances running Ubuntu 22.04, each with 12 CPU cores and 24GB of memory, and run the microservice applications on this cluster."
+            },
+            {
+              "value": "12",
+              "context": "We deploy a Kubernetes clu\\-ster on three cloud instances running Ubuntu 22.04, each with 12 CPU cores and 24GB of memory, and run the microservice applications on this cluster."
+            },
+            {
+              "value": "24",
+              "context": "We deploy a Kubernetes clu\\-ster on three cloud instances running Ubuntu 22.04, each with 12 CPU cores and 24GB of memory, and run the microservice applications on this cluster."
+            },
+            {
+              "value": "32",
+              "context": "Unless otherwise stated, STLGT uses hidden width d=32 (to match baselines), one spatial encoder block as described in Sec."
+            },
+            {
+              "value": "2",
+              "context": "[ref:sec:latency-predictor], and a TimesNet decoder with B=2 stacked TimesBlocks and K=3 dominant periods."
+            },
+            {
+              "value": "3",
+              "context": "[ref:sec:latency-predictor], and a TimesNet decoder with B=2 stacked TimesBlocks and K=3 dominant periods."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsubsection",
+      "title": "Baselines and Variants",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "Baselines. We compare STLGT with a non-graph regression ba\\-seline GBDT and representative trace-graph baselines: PERT-GNN and FastPERT . All baselines are trained on the same raw data; when a baseline requires a different graph abstraction (e.g., PERT-style multi-stage splitting), we follow the original construction and only adapt the prediction head to output H -step-ahead p95 latency.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "All baselines are trained on the same raw data; when a baseline requires a different graph abstraction (e.g., PERT-style multi-stage splitting), we follow the original construction and only adapt the prediction head to output H -step-ahead p95 latency."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "Ablations. We evaluate STLGT variants by removing or replacing key components: (0) Standard Attention: replace the structu\\-re-aware linear attention with standard softmax self-attention; (1) w/o Structure-aware: remove the one-shot sparse pre-mixing in Eq. [ref:eq:structure-aware-premix] (set =0 ); (2) w/o Local: remove the GCN branch in Eq. [ref:eq:local-diffusion]; (3) w/o Trace-context: remove c _t from the readout in Eq. [ref:eq:readout]; (4) Linear decoder: replace TimesNet with a linear temporal head.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "We evaluate STLGT variants by removing or replacing key components: (0) Standard Attention: replace the structu\\-re-aware linear attention with standard softmax self-attention; (1) w/o Structure-aware: remove the one-shot sparse pre-mixing in Eq."
+            },
+            {
+              "value": "1",
+              "context": "We evaluate STLGT variants by removing or replacing key components: (0) Standard Attention: replace the structu\\-re-aware linear attention with standard softmax self-attention; (1) w/o Structure-aware: remove the one-shot sparse pre-mixing in Eq."
+            },
+            {
+              "value": "0",
+              "context": "[ref:eq:structure-aware-premix] (set =0 ); (2) w/o Local: remove the GCN branch in Eq."
+            },
+            {
+              "value": "2",
+              "context": "[ref:eq:structure-aware-premix] (set =0 ); (2) w/o Local: remove the GCN branch in Eq."
+            },
+            {
+              "value": "3",
+              "context": "[ref:eq:local-diffusion]; (3) w/o Trace-context: remove c _t from the readout in Eq."
+            },
+            {
+              "value": "4",
+              "context": "[ref:eq:readout]; (4) Linear decoder: replace TimesNet with a linear temporal head."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsubsection",
+      "title": "Training Details and Evaluation Metrics",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "We use chronological splits (70\\%/15\\%/15\\%) to avoid temporal leakage. We repeat each experiment five times with different random seeds and report the mean and standard deviation. Except for GBDT, all neural models are trained with AdamW (learning rate 10^ -3 , weight decay 10^ -4 ), batch size 32, and early stopping on the validation MAE. GBDT is trained with its standard gradient-boosted-tree objective under the same chronological split, and the validation set is used for model selection.",
+          "numbers": [
+            {
+              "value": "70",
+              "context": "We use chronological splits (70\\%/15\\%/15\\%) to avoid temporal leakage."
+            },
+            {
+              "value": "15",
+              "context": "We use chronological splits (70\\%/15\\%/15\\%) to avoid temporal leakage."
+            },
+            {
+              "value": "15",
+              "context": "We use chronological splits (70\\%/15\\%/15\\%) to avoid temporal leakage."
+            },
+            {
+              "value": "10",
+              "context": "Except for GBDT, all neural models are trained with AdamW (learning rate 10^ -3 , weight decay 10^ -4 ), batch size 32, and early stopping on the validation MAE."
+            },
+            {
+              "value": "-3",
+              "context": "Except for GBDT, all neural models are trained with AdamW (learning rate 10^ -3 , weight decay 10^ -4 ), batch size 32, and early stopping on the validation MAE."
+            },
+            {
+              "value": "10",
+              "context": "Except for GBDT, all neural models are trained with AdamW (learning rate 10^ -3 , weight decay 10^ -4 ), batch size 32, and early stopping on the validation MAE."
+            },
+            {
+              "value": "-4",
+              "context": "Except for GBDT, all neural models are trained with AdamW (learning rate 10^ -3 , weight decay 10^ -4 ), batch size 32, and early stopping on the validation MAE."
+            },
+            {
+              "value": "32",
+              "context": "Except for GBDT, all neural models are trained with AdamW (learning rate 10^ -3 , weight decay 10^ -4 ), batch size 32, and early stopping on the validation MAE."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "Accuracy metrics. We report mean absolute error (MAE) and mean absolute percentage error (MAPE) averaged over the prediction horizon h=1, ,H .",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We report mean absolute error (MAE) and mean absolute percentage error (MAPE) averaged over the prediction horizon h=1, ,H ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "Efficiency metrics. We report inference latency (ms per window) and throughput (windows/s) for forward passes with batch size 1, measured as the average over 1,000 runs after warm-up.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We report inference latency (ms per window) and throughput (windows/s) for forward passes with batch size 1, measured as the average over 1,000 runs after warm-up."
+            },
+            {
+              "value": "1,000",
+              "context": "We report inference latency (ms per window) and throughput (windows/s) for forward passes with batch size 1, measured as the average over 1,000 runs after warm-up."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Experiment Results",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsubsection",
+      "title": "Overall Accuracy Across Datasets (RQ1)",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "We compare STLGT against GBDT, PERT-GNN, and FastPERT on two DeathStarBench applications, Alibaba production traces, and the Edu Platform. Table [ref:tab:main-results] reports the overall results (rows 1--4) along with ablations, where each cell shows the mean and standard deviation over multiple runs.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Table [ref:tab:main-results] reports the overall results (rows 1--4) along with ablations, where each cell shows the mean and standard deviation over multiple runs."
+            },
+            {
+              "value": "-4",
+              "context": "Table [ref:tab:main-results] reports the overall results (rows 1--4) along with ablations, where each cell shows the mean and standard deviation over multiple runs."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "Overall, STLGT consistently outperforms all baselines across all four datasets. It achieves MAPE of 10.12\\% on Social Network, 9.89\\% on Hotel Reservation, 9.60\\% on Alibaba traces, and 9.99\\% on Edu Platform. Compared with PERT-GNN, STLGT reduces MAPE by 9.5\\%, 9.1\\%, 7.0\\%, and 8.3\\%, respectively, corresponding to an average improvement of 8.5\\%.",
+          "numbers": [
+            {
+              "value": "10.12",
+              "context": "It achieves MAPE of 10.12\\% on Social Network, 9.89\\% on Hotel Reservation, 9.60\\% on Alibaba traces, and 9.99\\% on Edu Platform."
+            },
+            {
+              "value": "9.89",
+              "context": "It achieves MAPE of 10.12\\% on Social Network, 9.89\\% on Hotel Reservation, 9.60\\% on Alibaba traces, and 9.99\\% on Edu Platform."
+            },
+            {
+              "value": "9.60",
+              "context": "It achieves MAPE of 10.12\\% on Social Network, 9.89\\% on Hotel Reservation, 9.60\\% on Alibaba traces, and 9.99\\% on Edu Platform."
+            },
+            {
+              "value": "9.99",
+              "context": "It achieves MAPE of 10.12\\% on Social Network, 9.89\\% on Hotel Reservation, 9.60\\% on Alibaba traces, and 9.99\\% on Edu Platform."
+            },
+            {
+              "value": "9.5",
+              "context": "Compared with PERT-GNN, STLGT reduces MAPE by 9.5\\%, 9.1\\%, 7.0\\%, and 8.3\\%, respectively, corresponding to an average improvement of 8.5\\%."
+            },
+            {
+              "value": "9.1",
+              "context": "Compared with PERT-GNN, STLGT reduces MAPE by 9.5\\%, 9.1\\%, 7.0\\%, and 8.3\\%, respectively, corresponding to an average improvement of 8.5\\%."
+            },
+            {
+              "value": "7.0",
+              "context": "Compared with PERT-GNN, STLGT reduces MAPE by 9.5\\%, 9.1\\%, 7.0\\%, and 8.3\\%, respectively, corresponding to an average improvement of 8.5\\%."
+            },
+            {
+              "value": "8.3",
+              "context": "Compared with PERT-GNN, STLGT reduces MAPE by 9.5\\%, 9.1\\%, 7.0\\%, and 8.3\\%, respectively, corresponding to an average improvement of 8.5\\%."
+            },
+            {
+              "value": "8.5",
+              "context": "Compared with PERT-GNN, STLGT reduces MAPE by 9.5\\%, 9.1\\%, 7.0\\%, and 8.3\\%, respectively, corresponding to an average improvement of 8.5\\%."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p003",
+          "text": "Furthermore, the reported standard deviations indicate that these gains are stable and not attributable to random initialization or training noise. Beyond relative error, STLGT also achieves the best MAE among full models on Social Network, Hotel Reservation, and Alibaba traces, further confirming its advantage.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p004",
+          "text": "These improvements align with the design of STLGT. The spatial encoder captures long-range service dependencies through structure-aware global mixing and local propagation, while the temporal decoder models workload evolution across time windows. Under mixed workloads that combine periodic patterns with bursty spikes, this spatiotemporal design enables STLGT to better capture both cross-service latency propagation and rapid fluctuations in request intensity.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p005",
+          "text": "We also observe a different pattern on the Edu Platform: STLGT achieves the best MAPE, while FastPERT attains a lower MAE. This indicates that STLGT provides stronger relative-error control across latency levels, whereas FastPERT fits the dominant low-latency range more aggressively. For education workloads, this distinction is important because routine learning traffic and exam bursts may occupy different latency regimes; the lower MAPE suggests that STLGT is less biased toward only the most frequent operating range.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p006",
+          "text": "[1] #1 #1 [2] 0pt 1.05em #1\\\\[-1pt] ( #2)",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "[1] #1 #1 [2] 0pt 1.05em #1\\\\[-1pt] ( #2)"
+            },
+            {
+              "value": "1",
+              "context": "[1] #1 #1 [2] 0pt 1.05em #1\\\\[-1pt] ( #2)"
+            },
+            {
+              "value": "1",
+              "context": "[1] #1 #1 [2] 0pt 1.05em #1\\\\[-1pt] ( #2)"
+            },
+            {
+              "value": "2",
+              "context": "[1] #1 #1 [2] 0pt 1.05em #1\\\\[-1pt] ( #2)"
+            },
+            {
+              "value": "0",
+              "context": "[1] #1 #1 [2] 0pt 1.05em #1\\\\[-1pt] ( #2)"
+            },
+            {
+              "value": "1.05",
+              "context": "[1] #1 #1 [2] 0pt 1.05em #1\\\\[-1pt] ( #2)"
+            },
+            {
+              "value": "1",
+              "context": "[1] #1 #1 [2] 0pt 1.05em #1\\\\[-1pt] ( #2)"
+            },
+            {
+              "value": "-1",
+              "context": "[1] #1 #1 [2] 0pt 1.05em #1\\\\[-1pt] ( #2)"
+            },
+            {
+              "value": "2",
+              "context": "[1] #1 #1 [2] 0pt 1.05em #1\\\\[-1pt] ( #2)"
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s009_t001",
+          "caption": "Overall accuracy and ablation results. Each cell reports mean standard deviation over repeated runs. Best is in bold and second-best is underlined.",
+          "label": "tab:main-results",
+          "raw_latex": "\\begin{table*}[t]\n  \\centering\n  \\caption{Overall accuracy and ablation results. Each cell reports mean $\\pm$ standard deviation over repeated runs. Best is in bold and second-best is underlined.}\n  \\label{tab:main-results}\n  \\vspace{2pt}\n  \\small\n  \\renewcommand{\\arraystretch}{1.08}\n  \\setlength{\\tabcolsep}{3.6pt}\n  \\begin{tabular}{@{}lcccccccc@{}}\n    \\toprule\n    \\multirow{2}{*}{\\textbf{Method}} &\n    \\multicolumn{2}{c}{\\shortstack{\\textbf{Social Network}}} &\n    \\multicolumn{2}{c}{\\shortstack{\\textbf{Hotel Reservation}}} &\n    \\multicolumn{2}{c}{\\shortstack{\\textbf{Alibaba Traces}}} &\n    \\multicolumn{2}{c}{\\shortstack{\\textbf{Edu Platform}}} \\\\\n    \\cmidrule(lr){2-3}\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}\\cmidrule(lr){8-9}\n    & \\textbf{MAPE (\\%)} & \\textbf{MAE (ms)}\n    & \\textbf{MAPE (\\%)} & \\textbf{MAE (ms)}\n    & \\textbf{MAPE (\\%)} & \\textbf{MAE (ms)}\n    & \\textbf{MAPE (\\%)} & \\textbf{MAE (ms)} \\\\\n    \\midrule\n    (1) GBDT~\\cite{gbdt} \n      & \\resultcell{21.73\\%}{0.38\\%}\n      & \\resultcell{40.13}{0.27}\n      & \\resultcell{19.10\\%}{0.34\\%}\n      & \\resultcell{34.02}{0.31}\n      & \\resultcell{19.37\\%}{0.39\\%}\n      & \\resultcell{13.43}{0.32}\n      & \\resultcell{20.05\\%}{0.33\\%}\n      & \\resultcell{1.60}{0.08} \\\\\n    (2) PERT-GNN~\\cite{pert}\n      & \\resultcell{11.18\\%}{0.44\\%}\n      & \\resultcell{21.37}{0.38}\n      & \\resultcell{10.88\\%}{0.31\\%}\n      & \\resultcell{19.48}{0.26}\n      & \\resultcell{10.32\\%}{0.39\\%}\n      & \\resultcell{7.03}{0.31}\n      & \\resultcell{10.89\\%}{0.27\\%}\n      & \\resultcell{1.24}{0.16} \\\\\n    (3) FastPERT~\\cite{fast-pert}\n      & \\resultcell{11.59\\%}{0.27\\%}\n      & \\resultcell{21.51}{0.20}\n      & \\resultcell{10.82\\%}{0.28\\%}\n      & \\resultcell{19.14}{0.15}\n      & \\resultcell{10.86\\%}{0.22\\%}\n      & \\resultcell{7.57}{0.13}\n      & \\resultcell{10.96\\%}{0.26\\%}\n      & \\resultcell{\\second{0.71}}{0.05} \\\\\n    (4) \\textbf{STLGT (Ours)}\n      & \\resultcell{\\textbf{10.12\\%}}{0.16\\%}\n      & \\resultcell{\\textbf{18.93}}{0.14}\n      & \\resultcell{\\second{9.89\\%}}{0.15\\%}\n      & \\resultcell{\\second{17.72}}{0.13}\n      & \\resultcell{\\textbf{9.60\\%}}{0.14\\%}\n      & \\resultcell{\\textbf{6.25}}{0.09}\n      & \\resultcell{\\textbf{9.99\\%}}{0.12\\%}\n      & \\resultcell{1.42}{0.07} \\\\\n    \\midrule\n    \\multicolumn{9}{@{}c@{}}{\\textbf{Ablation Study}} \\\\\n    \\midrule\n    (5) STLGT w/ Standard Attention\n      & \\resultcell{\\second{10.30\\%}}{0.18\\%}\n      & \\resultcell{\\second{18.96}}{0.15}\n      & \\resultcell{\\textbf{9.86\\%}}{0.14\\%}\n      & \\resultcell{\\textbf{17.07}}{0.12}\n      & \\resultcell{10.24\\%}{0.17\\%}\n      & \\resultcell{7.14}{0.10}\n      & \\resultcell{10.21\\%}{0.15\\%}\n      & \\resultcell{0.99}{0.06} \\\\\n    (6) STLGT w/o Structure-aware ($\\rho=0$)\n      & \\resultcell{10.73\\%}{0.21\\%}\n      & \\resultcell{19.78}{0.17}\n      & \\resultcell{10.69\\%}{0.19\\%}\n      & \\resultcell{18.41}{0.16}\n      & \\resultcell{10.70\\%}{0.18\\%}\n      & \\resultcell{7.01}{0.11}\n      & \\resultcell{11.03\\%}{0.17\\%}\n      & \\resultcell{\\textbf{0.68}}{0.04} \\\\\n    (7) STLGT w/o Local (GCN)\n      & \\resultcell{12.14\\%}{0.28\\%}\n      & \\resultcell{23.03}{0.23}\n      & \\resultcell{11.88\\%}{0.24\\%}\n      & \\resultcell{20.93}{0.20}\n      & \\resultcell{11.81\\%}{0.21\\%}\n      & \\resultcell{7.78}{0.14}\n      & \\resultcell{12.16\\%}{0.20\\%}\n      & \\resultcell{0.94}{0.05} \\\\\n    (8) STLGT w/o Trace-context ($\\mathbf{c}_t$)\n      & \\resultcell{10.57\\%}{0.19\\%}\n      & \\resultcell{19.82}{0.16}\n      & \\resultcell{10.39\\%}{0.17\\%}\n      & \\resultcell{18.10}{0.14}\n      & \\resultcell{10.04\\%}{0.16\\%}\n      & \\resultcell{7.10}{0.10}\n      & \\resultcell{10.51\\%}{0.14\\%}\n      & \\resultcell{1.01}{0.06} \\\\\n    \\shortstack[l]{(9) STLGT w/ Linear Decoder}\n      & \\resultcell{12.41\\%}{0.31\\%}\n      & \\resultcell{23.68}{0.25}\n      & \\resultcell{11.91\\%}{0.26\\%}\n      & \\resultcell{21.02}{0.21}\n      & \\resultcell{12.38\\%}{0.24\\%}\n      & \\resultcell{8.64}{0.15}\n      & \\resultcell{12.43\\%}{0.22\\%}\n      & \\resultcell{1.22}{0.07} \\\\\n    \\bottomrule\n  \\end{tabular}\n\\end{table*}",
+          "table_text": "caption: Overall accuracy and ablation results. Each cell reports mean standard deviation over repeated runs. Best is in bold and second-best is underlined.",
+          "rows": [],
+          "numbers": [
+            "2",
+            "1.08",
+            "3.6",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "-3",
+            "4",
+            "-5",
+            "6",
+            "-7",
+            "8",
+            "-9",
+            "1",
+            "21.73",
+            "0.38",
+            "40.13",
+            "0.27",
+            "19.10",
+            "0.34",
+            "34.02",
+            "0.31",
+            "19.37",
+            "0.39",
+            "13.43",
+            "0.32",
+            "20.05",
+            "0.33",
+            "1.60",
+            "0.08",
+            "2",
+            "11.18",
+            "0.44",
+            "21.37",
+            "0.38",
+            "10.88",
+            "0.31",
+            "19.48",
+            "0.26",
+            "10.32",
+            "0.39",
+            "7.03",
+            "0.31",
+            "10.89",
+            "0.27",
+            "1.24",
+            "0.16",
+            "3",
+            "11.59",
+            "0.27",
+            "21.51",
+            "0.20",
+            "10.82",
+            "0.28",
+            "19.14",
+            "0.15",
+            "10.86",
+            "0.22",
+            "7.57",
+            "0.13",
+            "10.96",
+            "0.26",
+            "0.71",
+            "0.05",
+            "4",
+            "10.12",
+            "0.16",
+            "18.93",
+            "0.14",
+            "9.89",
+            "0.15",
+            "17.72",
+            "0.13",
+            "9.60",
+            "0.14",
+            "6.25",
+            "0.09",
+            "9.99",
+            "0.12",
+            "1.42",
+            "0.07",
+            "9",
+            "5",
+            "10.30",
+            "0.18",
+            "18.96",
+            "0.15",
+            "9.86",
+            "0.14",
+            "17.07",
+            "0.12",
+            "10.24",
+            "0.17",
+            "7.14",
+            "0.10",
+            "10.21",
+            "0.15",
+            "0.99",
+            "0.06",
+            "6",
+            "0",
+            "10.73",
+            "0.21",
+            "19.78",
+            "0.17",
+            "10.69",
+            "0.19",
+            "18.41",
+            "0.16",
+            "10.70",
+            "0.18",
+            "7.01",
+            "0.11",
+            "11.03",
+            "0.17",
+            "0.68",
+            "0.04",
+            "7",
+            "12.14",
+            "0.28",
+            "23.03",
+            "0.23",
+            "11.88",
+            "0.24",
+            "20.93",
+            "0.20",
+            "11.81",
+            "0.21",
+            "7.78",
+            "0.14",
+            "12.16",
+            "0.20",
+            "0.94",
+            "0.05",
+            "8",
+            "10.57",
+            "0.19",
+            "19.82",
+            "0.16",
+            "10.39",
+            "0.17",
+            "18.10",
+            "0.14",
+            "10.04",
+            "0.16",
+            "7.10",
+            "0.10",
+            "10.51",
+            "0.14",
+            "1.01",
+            "0.06",
+            "9",
+            "12.41",
+            "0.31",
+            "23.68",
+            "0.25",
+            "11.91",
+            "0.26",
+            "21.02",
+            "0.21",
+            "12.38",
+            "0.24",
+            "8.64",
+            "0.15",
+            "12.43",
+            "0.22",
+            "1.22",
+            "0.07"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsubsection",
+      "title": "Ablation Study and Design Choices (RQ2)",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "Table [ref:tab:main-results] reports ablation results (rows 5--9) by removing or replacing key components of STLGT.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "Table [ref:tab:main-results] reports ablation results (rows 5--9) by removing or replacing key components of STLGT."
+            },
+            {
+              "value": "-9",
+              "context": "Table [ref:tab:main-results] reports ablation results (rows 5--9) by removing or replacing key components of STLGT."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "We first examine the effect of the structure-aware linear attention. Compared with standard softmax attention (row 5), it achieves better performance on Social Network and Alibaba traces, while remaining within 1\\% on Hotel Reservation, indicating that linearizing attention with topology-aware priors preserves accuracy in practice.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "Compared with standard softmax attention (row 5), it achieves better performance on Social Network and Alibaba traces, while remaining within 1\\% on Hotel Reservation, indicating that linearizing attention with topology-aware priors preserves accuracy in practice."
+            },
+            {
+              "value": "1",
+              "context": "Compared with standard softmax attention (row 5), it achieves better performance on Social Network and Alibaba traces, while remaining within 1\\% on Hotel Reservation, indicating that linearizing attention with topology-aware priors preserves accuracy in practice."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p003",
+          "text": "Removing either the structure-aware pre-mixing ( =0 , row 6) or the trace-context fusion c _t (row 8) consistently degrades performance, highlighting the importance of both structural bias and trace-level contextual information.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Removing either the structure-aware pre-mixing ( =0 , row 6) or the trace-context fusion c _t (row 8) consistently degrades performance, highlighting the importance of both structural bias and trace-level contextual information."
+            },
+            {
+              "value": "6",
+              "context": "Removing either the structure-aware pre-mixing ( =0 , row 6) or the trace-context fusion c _t (row 8) consistently degrades performance, highlighting the importance of both structural bias and trace-level contextual information."
+            },
+            {
+              "value": "8",
+              "context": "Removing either the structure-aware pre-mixing ( =0 , row 6) or the trace-context fusion c _t (row 8) consistently degrades performance, highlighting the importance of both structural bias and trace-level contextual information."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p004",
+          "text": "Among all variants, removing local propagation (GCN, row 7) leads to the largest performance drop, suggesting that capturing local dependency patterns is critical. In addition, replacing TimesNet with a linear temporal head (row 9) further hurts performance, confirming the necessity of effective temporal modeling under mixed workloads with burst injections.",
+          "numbers": [
+            {
+              "value": "7",
+              "context": "Among all variants, removing local propagation (GCN, row 7) leads to the largest performance drop, suggesting that capturing local dependency patterns is critical."
+            },
+            {
+              "value": "9",
+              "context": "In addition, replacing TimesNet with a linear temporal head (row 9) further hurts performance, confirming the necessity of effective temporal modeling under mixed workloads with burst injections."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p005",
+          "text": "Overall, these results demonstrate that both spatial dependency modeling and temporal dynamics are indispensable for accurate tail-latency prediction.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsubsection",
+      "title": "Hidden Width Selection Across DSB and Edu (RQ2 and RQ4)",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "We vary the hidden width d \\ 16, 32, 64, 128\\ while keeping all other settings fixed. Fig. [ref:fig:hidden-width] reports the mean MAPE averaged over multiple runs on (a) the DSB microservice benchmarks, including Social Network and Hotel Reservation, and (b) the Edu Platform.",
+          "numbers": [
+            {
+              "value": "16",
+              "context": "We vary the hidden width d \\ 16, 32, 64, 128\\ while keeping all other settings fixed."
+            },
+            {
+              "value": "32",
+              "context": "We vary the hidden width d \\ 16, 32, 64, 128\\ while keeping all other settings fixed."
+            },
+            {
+              "value": "64",
+              "context": "We vary the hidden width d \\ 16, 32, 64, 128\\ while keeping all other settings fixed."
+            },
+            {
+              "value": "128",
+              "context": "We vary the hidden width d \\ 16, 32, 64, 128\\ while keeping all other settings fixed."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "Across both benchmark and education settings, d=16 is too narrow and leads to noticeably higher error, indicating that the model needs sufficient capacity to encode dependency propagation and temporal dynamics. Moving to a moderate width ( d=32 or 64 ) captures most of the gain: the DSB curves become stable after the hidden representation is sufficiently expressive, while the Edu Platform shows the same preference for a moderate hidden width under education-specific workloads. Increasing the width further to d=128 does not provide consistent benefits and may add optimization difficulty and inference cost without introducing useful signal. We therefore use d=32 as the default because it achieves near-best accuracy while keeping online inference lightweight.",
+          "numbers": [
+            {
+              "value": "16",
+              "context": "Across both benchmark and education settings, d=16 is too narrow and leads to noticeably higher error, indicating that the model needs sufficient capacity to encode dependency propagation and temporal dynamics."
+            },
+            {
+              "value": "32",
+              "context": "Moving to a moderate width ( d=32 or 64 ) captures most of the gain: the DSB curves become stable after the hidden representation is sufficiently expressive, while the Edu Platform shows the same preference for a moderate hidden width under education-specific workloads."
+            },
+            {
+              "value": "64",
+              "context": "Moving to a moderate width ( d=32 or 64 ) captures most of the gain: the DSB curves become stable after the hidden representation is sufficiently expressive, while the Edu Platform shows the same preference for a moderate hidden width under education-specific workloads."
+            },
+            {
+              "value": "128",
+              "context": "Increasing the width further to d=128 does not provide consistent benefits and may add optimization difficulty and inference cost without introducing useful signal."
+            },
+            {
+              "value": "32",
+              "context": "We therefore use d=32 as the default because it achieves near-best accuracy while keeping online inference lightweight."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsubsection",
+      "title": "Inference Scalability (RQ3)",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "We first analyze the Alibaba production traces to understand the span graph regime in practice. As shown in Fig. [ref:fig:workload](b), each trace involves no more than 10 microservices and induces span graphs with up to N=32 stage nodes, with a clear long-tail distribution (most graphs are small but some approach the upper end). Moreover, most span graphs are tree-like, so the edge set is sparse (i.e., | E |= O (N) ).",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "[ref:fig:workload](b), each trace involves no more than 10 microservices and induces span graphs with up to N=32 stage nodes, with a clear long-tail distribution (most graphs are small but some approach the upper end)."
+            },
+            {
+              "value": "32",
+              "context": "[ref:fig:workload](b), each trace involves no more than 10 microservices and induces span graphs with up to N=32 stage nodes, with a clear long-tail distribution (most graphs are small but some approach the upper end)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "The goal of STLGT is therefore not to be significantly faster than PERT-GNN on tiny span graphs, but to improve scalability and reduce the gap between short-chain and long-chain traces as N grows. This scaling benefit mainly comes from the linear-attention-based spatial encoder, which avoids materializing an N N attention matrix. This matters in production: a scheduler typically queries the predictor hundreds or thousands of times per control interval (e.g., across APIs, candidate actions, or trace subsets), so a few large- N cases can dominate the end-to-end decision latency. Table [ref:tab:efficiency] compares complexity, model size, and batch-1 inference latency under two representative graph sizes ( N\\!=\\!1 and N\\!=\\!32 ) with d=32 . Both models have similar latency at N=1 , but PERT-GNN scales much more steeply, especially on CPU, due to its O (N^2 d) mixing. Although STLGT includes multiple projection matrices and a TimesBlock-based temporal decoder, most parameters are in dense linear/conv layers with high parallelism; in practice, the scalability gap is dominated by the spatial mixing cost. From N=1 to N=32 , STLGT shows much smaller latency growth (1.5 on GPU and 3.8 on CPU) than PERT-GNN (2.0 and 49.7 , respectively).",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Table [ref:tab:efficiency] compares complexity, model size, and batch-1 inference latency under two representative graph sizes ( N\\!=\\!1 and N\\!=\\!32 ) with d=32 ."
+            },
+            {
+              "value": "1",
+              "context": "Table [ref:tab:efficiency] compares complexity, model size, and batch-1 inference latency under two representative graph sizes ( N\\!=\\!1 and N\\!=\\!32 ) with d=32 ."
+            },
+            {
+              "value": "32",
+              "context": "Table [ref:tab:efficiency] compares complexity, model size, and batch-1 inference latency under two representative graph sizes ( N\\!=\\!1 and N\\!=\\!32 ) with d=32 ."
+            },
+            {
+              "value": "32",
+              "context": "Table [ref:tab:efficiency] compares complexity, model size, and batch-1 inference latency under two representative graph sizes ( N\\!=\\!1 and N\\!=\\!32 ) with d=32 ."
+            },
+            {
+              "value": "1",
+              "context": "Both models have similar latency at N=1 , but PERT-GNN scales much more steeply, especially on CPU, due to its O (N^2 d) mixing."
+            },
+            {
+              "value": "2",
+              "context": "Both models have similar latency at N=1 , but PERT-GNN scales much more steeply, especially on CPU, due to its O (N^2 d) mixing."
+            },
+            {
+              "value": "1",
+              "context": "From N=1 to N=32 , STLGT shows much smaller latency growth (1.5 on GPU and 3.8 on CPU) than PERT-GNN (2.0 and 49.7 , respectively)."
+            },
+            {
+              "value": "32",
+              "context": "From N=1 to N=32 , STLGT shows much smaller latency growth (1.5 on GPU and 3.8 on CPU) than PERT-GNN (2.0 and 49.7 , respectively)."
+            },
+            {
+              "value": "1.5",
+              "context": "From N=1 to N=32 , STLGT shows much smaller latency growth (1.5 on GPU and 3.8 on CPU) than PERT-GNN (2.0 and 49.7 , respectively)."
+            },
+            {
+              "value": "3.8",
+              "context": "From N=1 to N=32 , STLGT shows much smaller latency growth (1.5 on GPU and 3.8 on CPU) than PERT-GNN (2.0 and 49.7 , respectively)."
+            },
+            {
+              "value": "2.0",
+              "context": "From N=1 to N=32 , STLGT shows much smaller latency growth (1.5 on GPU and 3.8 on CPU) than PERT-GNN (2.0 and 49.7 , respectively)."
+            },
+            {
+              "value": "49.7",
+              "context": "From N=1 to N=32 , STLGT shows much smaller latency growth (1.5 on GPU and 3.8 on CPU) than PERT-GNN (2.0 and 49.7 , respectively)."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s012_t001",
+          "caption": "Inference scalability comparison between STLGT and PERT-GNN with d=32 . We report asymptotic complexity, model size (\\#Params), and batch-1 inference latency under two span graph sizes ( N=1 and N=32 , corresponding to the small-graph and upper-tail regimes in Fig. fig:workload",
+          "label": "tab:efficiency",
+          "raw_latex": "\\begin{table*}[t]\n  \\centering\n  \\caption{Inference scalability comparison between STLGT and PERT-GNN with $d=32$. We report asymptotic complexity, model size (\\#Params), and batch-1 inference latency under two span graph sizes ($N=1$ and $N=32$, corresponding to the small-graph and upper-tail regimes in Fig.~\\ref{fig:workload}(b)). We also report the latency growth from $N=1$ to $N=32$ (ratio). Lower growth indicates better scalability and smaller tail impact when the predictor is invoked many times per scheduling decision.}\n  \\label{tab:efficiency}\n  \\vspace{2pt}\n  \\small\n  \\begin{tabular}{l|c|c|c|c}\n    \\toprule\n    \\textbf{Model} & \\textbf{Complexity} & \\textbf{\\#Params} & \\textbf{GPU inference latency (ms)} & \\textbf{CPU inference latency (s)} \\\\\n    \\midrule\n    PERT-GNN~\\cite{pert} & $\\mathcal{O}(N^2 d)$ & 0.12M & 30.3 $\\rightarrow$ 60.72 (2.0$\\times$) & 0.21 $\\rightarrow$ 10.44 (49.7$\\times$) \\\\\n    \\textbf{STLGT (Ours)} & $\\mathcal{O}(|\\mathcal{E}|d + N d^2)$ & 0.05M & 30.5 $\\rightarrow$ 46.0 (1.5$\\times$) & 0.22 $\\rightarrow$ 0.84 (3.8$\\times$) \\\\\n    \\bottomrule\n  \\end{tabular}\n\\end{table*}",
+          "table_text": "caption: Inference scalability comparison between STLGT and PERT-GNN with d=32 . We report asymptotic complexity, model size (\\#Params), and batch-1 inference latency under two span graph sizes ( N=1 and N=32 , corresponding to the small-graph and upper-tail regimes in Fig. fig:workload\nModel | Complexity | \\#Params | GPU inference latency (ms) | CPU inference latency (s)\nPERT-GNN | O (N^2 d) | 0.12M | 30.3 60.72 (2.0 ) | 0.21 10.44 (49.7 )\nSTLGT (Ours) | O (| E |d + N d^2) | 0.05M | 30.5 46.0 (1.5 ) | 0.22 0.84 (3.8 )",
+          "rows": [
+            [
+              "Model",
+              "Complexity",
+              "\\#Params",
+              "GPU inference latency (ms)",
+              "CPU inference latency (s)"
+            ],
+            [
+              "PERT-GNN",
+              "O (N^2 d)",
+              "0.12M",
+              "30.3 60.72 (2.0 )",
+              "0.21 10.44 (49.7 )"
+            ],
+            [
+              "STLGT (Ours)",
+              "O (| E |d + N d^2)",
+              "0.05M",
+              "30.5 46.0 (1.5 )",
+              "0.22 0.84 (3.8 )"
+            ]
+          ],
+          "numbers": [
+            "32",
+            "1",
+            "1",
+            "32",
+            "1",
+            "32",
+            "2",
+            "2",
+            "0.12",
+            "30.3",
+            "60.72",
+            "2.0",
+            "0.21",
+            "10.44",
+            "49.7",
+            "2",
+            "0.05",
+            "30.5",
+            "46.0",
+            "1.5",
+            "0.22",
+            "0.84",
+            "3.8"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsubsection",
+      "title": "Case Study: Edu Platform Under Exam Bursts (RQ4)",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "The Edu Platform represents a practical deployment context where workload bursts are not merely random spikes but are often induced by teaching schedules. During online exams, many students enter the system almost simultaneously, repeatedly access question-bank and submission APIs, and trigger downstream grading or analytics services within a short interval. This produces a sharp increase in request intensity and can amplify tail latency through shared services such as authentication, course management, question retrieval, submission persistence, and score processing. Accurate p95 prediction in this setting is therefore useful for proactive scaling because a delayed response may directly affect exam fairness and user experience.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "Accurate p95 prediction in this setting is therefore useful for proactive scaling because a delayed response may directly affect exam fairness and user experience."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "Table [ref:tab:main-results] shows that STLGT achieves the lowest MAPE on the Edu Platform (9.99\\%), improving over PERT-GNN by 8.3\\% and outperforming both GBDT and FastPERT in relative-error accuracy. This result indicates that STLGT can track the proportional change of tail latency across routine learning periods and short exam-induced bursts. The advantage mainly comes from two design choices. First, the per-API span graph separates heterogeneous education workflows, so an exam submission path does not need to share the same representation as lightweight learning-content browsing. Second, the trace-context readout and temporal decoder jointly model request intensity, recent latency percentiles, and failure-related signals, which are important when exam traffic rises quickly and then falls after the exam window.",
+          "numbers": [
+            {
+              "value": "9.99",
+              "context": "Table [ref:tab:main-results] shows that STLGT achieves the lowest MAPE on the Edu Platform (9.99\\%), improving over PERT-GNN by 8.3\\% and outperforming both GBDT and FastPERT in relative-error accuracy."
+            },
+            {
+              "value": "8.3",
+              "context": "Table [ref:tab:main-results] shows that STLGT achieves the lowest MAPE on the Edu Platform (9.99\\%), improving over PERT-GNN by 8.3\\% and outperforming both GBDT and FastPERT in relative-error accuracy."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "The Edu Platform also exposes a useful limitation of the results: STLGT has the best MAPE but not the best MAE. FastPERT reports a lower absolute error on this dataset, suggesting that it can fit the dominant low-latency operating range well. However, education operators often care about relative degradation during high-pressure intervals, because a similar absolute error can correspond to very different operational risks when latency rapidly moves from routine learning traffic to exam traffic. From this perspective, STLGT's lower MAPE is more aligned with burst-sensitive early warning, while its slightly higher MAE suggests room for further calibration of the absolute latency level in low-latency periods.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p004",
+          "text": "Overall, the Edu Platform case supports the applicability of STLGT beyond public microservice benchmarks. It is particularly suitable for education scenarios where predictable schedules create sudden traffic concentration and where proactive prediction must distinguish normal learning activity from exam-time pressure.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "subsubsection",
+      "title": "Discussion: Generalization and Topology Drift",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "STLGT is train\\-ed per API trace stream and assumes that the dominant call path remains stable within an evaluation period. This design is motivated by the observation that, in large-scale microservice systems, SLO violations are typically dominated by a small number of critical request paths. Modeling each critical API trace stream separately allows the predictor to focus on these critical paths, while keeping retraining and adaptation costs manageable when changes occur.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s014_p002",
+          "text": "Under this formulation, moderate runtime variations---such as service-instance scaling or workload fluctuations that preserve the dominant invocation structure---can be effectively captured through time-varying service metrics and trace-level context features. More importantly, representing each API as a span graph provides a stable and scalable abstraction that naturally partitions a large microservice cluster into per-trace subgraphs, allowing STLGT to remain applicable even as the overall system scales.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s014_p003",
+          "text": "However, substantial topology drift---for example, persistent call-path switching, service insertion or removal, or routing-policy changes---may weaken the fixed span-graph assumption and degrade prediction accuracy. In such cases, the API-specific span graph should be re-induced from recent traces, and the predictor should be fine-tuned or retrained on the updated stream. From this perspective, online adaptation to topology drift remains a limitation of the current offline evaluation rather than a solved problem.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s014_p004",
+          "text": "We note that alternative approaches, such as subgraph partitioning in SGFormer , aim to improve scalability by splitting large graphs into smaller components. However, our empirical results suggest that such hard partitioning can be unstable for tail-latency prediction, potentially due to heterogeneous feature distributions across request paths in high-dimensional spaces. In contrast, the per-trace modeling strategy adopted by STLGT avoids imposing artificial graph boundaries and instead enables a more faithful representation of request-specific dependency structures. Moreover, this per-trace design naturally supports system-level composition by combining predictions from multiple trace-specific models with their corresponding topologies to provide more robust and reliable latency estimation.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s001",
+    "s002",
+    "s003",
+    "s004",
+    "s005",
+    "s006",
+    "s007",
+    "s008",
+    "s009",
+    "s010"
+  ],
+  "stats": {
+    "tex_file_count": 13,
+    "section_count": 14,
+    "result_section_count": 10,
+    "paragraph_count": 40,
+    "table_count": 3,
+    "equation_count": 0,
+    "number_mention_count": 111
+  }
+}

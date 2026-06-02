@@ -1,0 +1,2903 @@
+{
+  "paper_id": "2603.22977v1",
+  "metadata": {
+    "arxiv_id": "2603.22977v1",
+    "title": "DariMis: Harm-Aware Modeling for Dari Misinformation Detection on YouTube",
+    "authors": [
+      "Jawid Ahmad Baktash",
+      "Mosa Ebrahimi",
+      "Mohammad Zarif Joya",
+      "Mursal Dawodi"
+    ],
+    "published": "2026-03-24T09:13:40Z",
+    "updated": "2026-03-24T09:13:40Z",
+    "summary": "Dari, the primary language of Afghanistan, is spoken by tens of millions of people yet remains largely absent from the misinformation detection literature. We address this gap with DariMis, the first manually annotated dataset of 9,224 Dari-language YouTube videos, labeled across two dimensions: Information Type (Misinformation, Partly True, True) and Harm Level (Low, Medium, High). A central empirical finding is that these dimensions are structurally coupled, not independent: 55.9 percent of Misinformation carries at least Medium harm potential, compared with only 1.0 percent of True content. This enables Information Type classifiers to function as implicit harm-triage filters in content moderation pipelines. We further propose a pair-input encoding strategy that represents the video title and description as separate BERT segment inputs, explicitly modeling the semantic relationship between headline claims and body content, a key signal of misleading information. An ablation study against single-field concatenation shows that pair-input encoding yields a 7.0 percentage point gain in Misinformation recall (60.1 percent to 67.1 percent), the safety-critical minority class, despite modest overall macro F1 differences (0.09 percentage points). We benchmark a Dari/Farsi-specialized model (ParsBERT) against XLM-RoBERTa-base; ParsBERT achieves the best test performance with accuracy of 76.60 percent and macro F1 of 72.77 percent. Bootstrap 95 percent confidence intervals are reported for all metrics, and we discuss both the practical significance and statistical limitations of the results.",
+    "categories": [
+      "cs.CL",
+      "cs.AI",
+      "cs.LG"
+    ],
+    "primary_category": "cs.CL",
+    "pdf_url": "https://arxiv.org/pdf/2603.22977v1",
+    "abs_url": "https://arxiv.org/abs/2603.22977v1",
+    "source_url": "https://arxiv.org/e-print/2603.22977",
+    "matched_query": "cat:cs.CL AND all:\"F1\" AND all:\"ablation study\"",
+    "candidate_score": 8,
+    "matched_keywords": [
+      "ablation",
+      "accuracy",
+      "f1",
+      "recall",
+      "results"
+    ]
+  },
+  "source_archive": "paper_collection/source/2603.22977v1.tar.gz",
+  "main_tex": "main.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "The proliferation of online video content has transformed the global information ecosystem, enabling both unprecedented access to knowledge and unprecedented exposure to misinformation---false, misleading, or de-contextualised content with demonstrable societal harm . YouTube, hosting more than 800 million videos with over 500 hours of new content uploaded every minute, has become a primary information channel for hundreds of millions of users worldwide, many of whom encounter it as their principal source of news, health information, and political content .",
+          "numbers": [
+            {
+              "value": "800",
+              "context": "YouTube, hosting more than 800 million videos with over 500 hours of new content uploaded every minute, has become a primary information channel for hundreds of millions of users worldwide, many of whom encounter it as their principal source of news, health information, and political content ."
+            },
+            {
+              "value": "500",
+              "context": "YouTube, hosting more than 800 million videos with over 500 hours of new content uploaded every minute, has become a primary information channel for hundreds of millions of users worldwide, many of whom encounter it as their principal source of news, health information, and political content ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "Despite this, automated misinformation detection research has concentrated almost exclusively on text-based platforms and high-resource languages .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "Low-resource languages are systematically underrepresented in both benchmarks and deployed tools , creating a critical gap between the populations most vulnerable to online misinformation and the communities best served by existing detection systems.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "Dari is the primary official language of Afghanistan and a key lingua franca across Central Asia, spoken by an estimated 20--40 million people. During a decade of acute political instability, YouTube has become the principal platform through which Dari-speaking communities access news, health guidance, and political content---often without access to reliable verification mechanisms . Yet despite this critical role, Dari---closely related to Farsi but distinct in dialect, vocabulary, and script conventions --- lacks large annotated NLP corpora, established benchmarks, or any automated misinformation detection system .",
+          "numbers": [
+            {
+              "value": "20",
+              "context": "Dari is the primary official language of Afghanistan and a key lingua franca across Central Asia, spoken by an estimated 20--40 million people."
+            },
+            {
+              "value": "-40",
+              "context": "Dari is the primary official language of Afghanistan and a key lingua franca across Central Asia, spoken by an estimated 20--40 million people."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "This is not merely a gap in academic coverage---it is a gap in infrastructure that leaves millions of information consumers without automated protection.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p006",
+          "text": "A further structural limitation of prior work is the binary framing of misinformation . In practice, information quality is graded. Partly true content---accurate claims embedded in misleading framing or selective omission---is the most prevalent category in our dataset (60.0\\%) and arguably the most dangerous, precisely because its partial accuracy makes it resistant to dismissal and more persuasive .",
+          "numbers": [
+            {
+              "value": "60.0",
+              "context": "Partly true content---accurate claims embedded in misleading framing or selective omission---is the most prevalent category in our dataset (60.0\\%) and arguably the most dangerous, precisely because its partial accuracy makes it resistant to dismissal and more persuasive ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p007",
+          "text": "Equally important, misinformation varies substantially in potential harm: a trivial factual error in an entertainment clip and a fabricated medical emergency claim require qualitatively different platform responses. Existing binary classification systems collapse this distinction.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p008",
+          "text": "Contributions. This paper makes five primary contributions:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p009",
+          "text": "DariMis: the first manually annotated Dari misinformation dataset for YouTube, comprising 9 , 224 videos spanning 2007--2026 with dual-axis annotations (Information Type Harm Level).",
+          "numbers": [
+            {
+              "value": "9",
+              "context": "DariMis: the first manually annotated Dari misinformation dataset for YouTube, comprising 9 , 224 videos spanning 2007--2026 with dual-axis annotations (Information Type Harm Level)."
+            },
+            {
+              "value": "224",
+              "context": "DariMis: the first manually annotated Dari misinformation dataset for YouTube, comprising 9 , 224 videos spanning 2007--2026 with dual-axis annotations (Information Type Harm Level)."
+            },
+            {
+              "value": "2007",
+              "context": "DariMis: the first manually annotated Dari misinformation dataset for YouTube, comprising 9 , 224 videos spanning 2007--2026 with dual-axis annotations (Information Type Harm Level)."
+            },
+            {
+              "value": "-2026",
+              "context": "DariMis: the first manually annotated Dari misinformation dataset for YouTube, comprising 9 , 224 videos spanning 2007--2026 with dual-axis annotations (Information Type Harm Level)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p010",
+          "text": "A task-specific reformulation of misinformation detection as a structured title--description interaction problem, operationalised via a pair-input modelling approach that explicitly encodes cross-segment semantic relationships using BERT's native segment-pair mechanism.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p011",
+          "text": "An ablation study comparing single-field concatenation against pair-input encoding, revealing that pair input yields a +7.0 pp gain in Misinformation recall---the highest-harm, safety-critical class---despite modest overall macro F1 differences.",
+          "numbers": [
+            {
+              "value": "+7.0 pp",
+              "context": "An ablation study comparing single-field concatenation against pair-input encoding, revealing that pair input yields a +7.0 pp gain in Misinformation recall---the highest-harm, safety-critical class---despite modest overall macro F1 differences."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p012",
+          "text": "Empirical evidence of a structural accuracy--harm coupling, showing that 55.9\\% of Misinformation carries at least Medium harm versus 1.0\\% of True content, with direct implications for harm-aware content moderation.",
+          "numbers": [
+            {
+              "value": "55.9",
+              "context": "Empirical evidence of a structural accuracy--harm coupling, showing that 55.9\\% of Misinformation carries at least Medium harm versus 1.0\\% of True content, with direct implications for harm-aware content moderation."
+            },
+            {
+              "value": "1.0",
+              "context": "Empirical evidence of a structural accuracy--harm coupling, showing that 55.9\\% of Misinformation carries at least Medium harm versus 1.0\\% of True content, with direct implications for harm-aware content moderation."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p013",
+          "text": "A rigorous statistical analysis, including bootstrap confidence intervals for all reported metrics, providing an honest assessment of result reliability.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Related Work",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "Misinformation Detection",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "Automated detection has progressed from hand-crafted linguistic features with classical classifiers to deep contextual models based on BERT and its variants . Multi-task and ensemble frameworks have further extended performance by jointly modelling credibility, stance, and factual consistency .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "However, the overwhelming majority of this work adopts a binary formulation . The LIAR dataset introduced six truthfulness gradations for English political speech, and MultiFC provided multi-domain claim verification data, but neither addresses video content or incorporates an independent harm dimension.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Misinformation on Video Platforms",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "Research on YouTube misinformation is sparse and predominantly domain-specific: health content ,",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "Papadogiannakis et al. provide a broader",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p003",
+          "text": "ecosystem analysis, but without multilingual or low-resource scope. To the best of our knowledge, no prior work provides a multi-class, harm-annotated Dari-language YouTube dataset.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Low-Resource and Multilingual NLP",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "The gap between high- and low-resource languages in NLP is well-documented . Dari belongs to the Indo-Iranian language family, sharing substantial vocabulary and grammar with Farsi while exhibiting distinct dialectal features and orthographic conventions that complicate direct transfer from Farsi resources .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "Multilingual pre-training strategies and language-specialised models for Arabic , Turkish , and African languages provide relevant precedents.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Multilingual Transformer Models",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "XLM-RoBERTa , pre-trained on 2.5 TB of multilingual CommonCrawl text spanning 100 languages, achieves strong cross-lingual transfer across diverse tasks .",
+          "numbers": [
+            {
+              "value": "2.5",
+              "context": "XLM-RoBERTa , pre-trained on 2.5 TB of multilingual CommonCrawl text spanning 100 languages, achieves strong cross-lingual transfer across diverse tasks ."
+            },
+            {
+              "value": "100",
+              "context": "XLM-RoBERTa , pre-trained on 2.5 TB of multilingual CommonCrawl text spanning 100 languages, achieves strong cross-lingual transfer across diverse tasks ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "ParsBERT , a BERT-base model pre-trained on",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p003",
+          "text": "large Persian/Dari corpora, has achieved state-of-the-art performance on multiple Persian NLP benchmarks, benefiting from deeper lexical and morphological coverage of the target language family.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Pair-Input and Title--Body Modelling",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "BERT's native segment-pair mechanism was designed for sentence-pair tasks (NLI, QA, sentence similarity) . Its application to misinformation detection is well-motivated: headline--body inconsistency is a widely reported signal of misleading online content . Most prior work concatenates all available text into a single sequence , discarding the structural relationship between fields. Our pair-input approach formalises the title--description interaction explicitly, enabling attention mechanisms to capture cross-segment semantic dependencies.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "section",
+      "title": "Dataset: DariMis",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsection",
+      "title": "Data Collection",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "We constructed DariMis-via the YouTube Data API v3 using two complementary strategies: (1) channel-level crawling of Dari news, commentary, health, and public affairs channels; and (2) keyword-based search using a curated Dari-language lexicon spanning health, politics, religion, conflict, migration, and conspiracy-adjacent domains, developed in consultation with native Dari speakers. The crawl spans October 2007 to March 2026, yielding 10 , 587 unique records, each comprising: Title, URL, Channel, Publish\\_Date, and Description (where available).",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We constructed DariMis-via the YouTube Data API v3 using two complementary strategies: (1) channel-level crawling of Dari news, commentary, health, and public affairs channels; and (2) keyword-based search using a curated Dari-language lexicon spanning health, politics, religion, conflict, migration, and conspiracy-adjacent domains, developed in consultation with native Dari speakers."
+            },
+            {
+              "value": "2",
+              "context": "We constructed DariMis-via the YouTube Data API v3 using two complementary strategies: (1) channel-level crawling of Dari news, commentary, health, and public affairs channels; and (2) keyword-based search using a curated Dari-language lexicon spanning health, politics, religion, conflict, migration, and conspiracy-adjacent domains, developed in consultation with native Dari speakers."
+            },
+            {
+              "value": "2007",
+              "context": "The crawl spans October 2007 to March 2026, yielding 10 , 587 unique records, each comprising: Title, URL, Channel, Publish\\_Date, and Description (where available)."
+            },
+            {
+              "value": "2026",
+              "context": "The crawl spans October 2007 to March 2026, yielding 10 , 587 unique records, each comprising: Title, URL, Channel, Publish\\_Date, and Description (where available)."
+            },
+            {
+              "value": "10",
+              "context": "The crawl spans October 2007 to March 2026, yielding 10 , 587 unique records, each comprising: Title, URL, Channel, Publish\\_Date, and Description (where available)."
+            },
+            {
+              "value": "587",
+              "context": "The crawl spans October 2007 to March 2026, yielding 10 , 587 unique records, each comprising: Title, URL, Channel, Publish\\_Date, and Description (where available)."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Annotation Framework",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "Each video is annotated along two independent axes.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsubsection",
+      "title": "Information Type",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "Misinformation: Content whose primary claim is factually false, fabricated, or deliberately deceptive. Partly True: Content containing accurate elements in a misleading context, selective omission, or exaggerated framing. True: Factually accurate content without material distortion.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsubsection",
+      "title": "Harm Level",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "Low: Unlikely to cause significant harm even if inaccurate (trivial errors, entertainment). Medium: Potential for moderate harm if believed (misleading political commentary, non-critical health claims). High: Severe harm potential---fabricated medical guidance, incitement to violence, or institutional destabilisation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "Illustrative Example. To clarify the annotation scheme, we provide representative examples (translated from Dari): Title: ``Breaking: Miracle cure for diabetes discovered''; Description: General dietary advice without clinical evidence; Label: Misinformation, High Harm",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p003",
+          "text": "Title: ``Government announces new education reform''; Description: Accurate summary of official policy changes; Label: True, Low Harm",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p004",
+          "text": "Annotation was conducted by trained annotators with native or near-native Dari proficiency, using detailed guidelines with worked examples and counter-examples. Disagreements were resolved through structured discussion and senior arbitration. Inter-annotator agreement: Cohen's = 0.71 (Information Type) and = 0.68 (Harm Level), both indicating substantial agreement .",
+          "numbers": [
+            {
+              "value": "0.71",
+              "context": "Inter-annotator agreement: Cohen's = 0.71 (Information Type) and = 0.68 (Harm Level), both indicating substantial agreement ."
+            },
+            {
+              "value": "0.68",
+              "context": "Inter-annotator agreement: Cohen's = 0.71 (Information Type) and = 0.68 (Harm Level), both indicating substantial agreement ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Filtering and Normalisation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "We applied a multi-stage pipeline: duplicate URL removal, normalisation of label variants, and retention of records with valid annotations in both dimensions. The final corpus contains 9 , 224 annotated samples. Of these, 3 , 304 (31.2\\%) have no description and rely solely on the title for classification. Table [ref:tab:dataset] summarises key statistics.",
+          "numbers": [
+            {
+              "value": "9",
+              "context": "The final corpus contains 9 , 224 annotated samples."
+            },
+            {
+              "value": "224",
+              "context": "The final corpus contains 9 , 224 annotated samples."
+            },
+            {
+              "value": "3",
+              "context": "Of these, 3 , 304 (31.2\\%) have no description and rely solely on the title for classification."
+            },
+            {
+              "value": "304",
+              "context": "Of these, 3 , 304 (31.2\\%) have no description and rely solely on the title for classification."
+            },
+            {
+              "value": "31.2",
+              "context": "Of these, 3 , 304 (31.2\\%) have no description and rely solely on the title for classification."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s013_t001",
+          "caption": "DariMis-Dataset Statistics",
+          "label": "tab:dataset",
+          "raw_latex": "\\begin{table}[t]\n  \\caption{DariMis-Dataset Statistics}\n  \\label{tab:dataset}\n  \\centering\\small\n  \\begin{tabular}{L{2.6cm} C{1.5cm} C{2.0cm}}\n    \\toprule\n    \\Th{Statistic}     & \\Th{Value}       & \\Th{Notes}       \\\\\n    \\midrule\n    \\rowcolor{rowalt}\n    Total collected    & 10{,}587         & Raw API harvest  \\\\\n    Final annotated    & 9{,}224          & After cleaning   \\\\\n    \\rowcolor{rowalt}\n    Partly True        & 5{,}535 (60.0\\%) & Majority class   \\\\\n    Misinformation     & 2{,}082 (22.6\\%) & Second class     \\\\\n    \\rowcolor{rowalt}\n    True               & 1{,}607 (17.4\\%) & Minority class   \\\\\n    Missing descr.     & 3{,}304 (31.2\\%) & Title-only       \\\\\n    \\rowcolor{rowalt}\n    Date range         & 2007--2026       & 18$+$ years      \\\\\n    Annotation dims.   & 2                & Type $+$ Harm    \\\\\n    \\rowcolor{rowalt}\n    IAA $\\kappa$ (Type)& 0.71             & Substantial      \\\\\n    IAA $\\kappa$ (Harm)& 0.68             & Substantial      \\\\\n    \\bottomrule\n  \\end{tabular}\n\\end{table}",
+          "table_text": "caption: DariMis-Dataset Statistics",
+          "rows": [],
+          "numbers": [
+            "2.6",
+            "1.5",
+            "2.0",
+            "10",
+            "587",
+            "9",
+            "224",
+            "5",
+            "535",
+            "60.0",
+            "2",
+            "082",
+            "22.6",
+            "1",
+            "607",
+            "17.4",
+            "3",
+            "304",
+            "31.2",
+            "2007",
+            "-2026",
+            "18",
+            "2",
+            "0.71",
+            "0.68"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "subsection",
+      "title": "Data Distributions",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "Figs. [ref:fig:dist](a) and (b) visualise the class distributions. Partly True dominates at 60.0\\%, followed by Misinformation (22.6\\%) and True (17.4\\%). For Harm Level, Low accounts for 74.1\\%, Medium for 21.0\\%, and High for only 4.9\\%---a long-tailed distribution with a small but critical high-harm tail.",
+          "numbers": [
+            {
+              "value": "60.0",
+              "context": "Partly True dominates at 60.0\\%, followed by Misinformation (22.6\\%) and True (17.4\\%)."
+            },
+            {
+              "value": "22.6",
+              "context": "Partly True dominates at 60.0\\%, followed by Misinformation (22.6\\%) and True (17.4\\%)."
+            },
+            {
+              "value": "17.4",
+              "context": "Partly True dominates at 60.0\\%, followed by Misinformation (22.6\\%) and True (17.4\\%)."
+            },
+            {
+              "value": "74.1",
+              "context": "For Harm Level, Low accounts for 74.1\\%, Medium for 21.0\\%, and High for only 4.9\\%---a long-tailed distribution with a small but critical high-harm tail."
+            },
+            {
+              "value": "21.0",
+              "context": "For Harm Level, Low accounts for 74.1\\%, Medium for 21.0\\%, and High for only 4.9\\%---a long-tailed distribution with a small but critical high-harm tail."
+            },
+            {
+              "value": "4.9",
+              "context": "For Harm Level, Low accounts for 74.1\\%, Medium for 21.0\\%, and High for only 4.9\\%---a long-tailed distribution with a small but critical high-harm tail."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "subsection",
+      "title": "Annotation Challenges",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "The True/Partly True boundary is the most persistent annotation challenge. Many instances contain verifiable facts presented with subtle contextual distortion or selective emphasis that shifts meaning without introducing explicit falsehoods, requiring pragmatic reasoning rather than purely factual judgment. The Partly True/Misinformation boundary presents the complementary challenge: fabricated content that preserves superficial accuracy through selective citation of real events. Both boundaries are reflected in the inter-annotator agreement scores and in the model error analysis (Section [ref:sec:error]).",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "subsection",
+      "title": "Accuracy--Harm Structural Coupling",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "A key empirical finding of DariMis-is that Information Type and Harm Level are not statistically independent. Table [ref:tab:cross] and Figs. [ref:fig:cross]--[ref:fig:heatmap] document this coupling.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s016_p002",
+          "text": "True content has zero High-harm instances. Misinformation has 18.1\\% High-harm and 37.8\\% Medium-harm instances---55.9\\% combined at or above Medium harm. This structural coupling means that an accurate Information Type classifier implicitly performs upstream harm triage, directing the highest-harm content toward human review without requiring a separate harm prediction step.",
+          "numbers": [
+            {
+              "value": "18.1",
+              "context": "Misinformation has 18.1\\% High-harm and 37.8\\% Medium-harm instances---55.9\\% combined at or above Medium harm."
+            },
+            {
+              "value": "37.8",
+              "context": "Misinformation has 18.1\\% High-harm and 37.8\\% Medium-harm instances---55.9\\% combined at or above Medium harm."
+            },
+            {
+              "value": "-55.9",
+              "context": "Misinformation has 18.1\\% High-harm and 37.8\\% Medium-harm instances---55.9\\% combined at or above Medium harm."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s016_t001",
+          "caption": "Cross-Tabulation: Information Type Harm Level",
+          "label": "tab:cross",
+          "raw_latex": "\\begin{table}[t]\n  \\caption{Cross-Tabulation: Information~Type $\\times$ Harm~Level}\n  \\label{tab:cross}\n  \\centering\\small\n  \\begin{tabular}{lrrrrr}\n    \\toprule\n    \\Th{Info.\\ Type} & \\Th{Low} & \\Th{Med.} &\n    \\Th{High} & \\Th{High\\%} & \\Th{$\\geq$Med.\\%} \\\\\n    \\midrule\n    \\rowcolor{rowalt}\n    Misinformation  & 919     & 786     & 377 & 18.1\\% & 55.9\\% \\\\\n    Partly True     & 4{,}329 & 1{,}136 & 70  &  1.3\\% & 21.8\\% \\\\\n    \\rowcolor{rowalt}\n    True            & 1{,}591 & 16      & 0   &  0.0\\% &  1.0\\% \\\\\n    \\midrule\n    \\textbf{Total}  & \\textbf{6{,}839} & \\textbf{1{,}938} &\n      \\textbf{447} & \\textbf{4.9\\%} & \\textbf{25.9\\%} \\\\\n    \\bottomrule\n  \\end{tabular}\n\\end{table}",
+          "table_text": "caption: Cross-Tabulation: Information Type Harm Level\nInfo.\\ Type | Low | Med. | High | High\\% | Med.\\%\nrowalt Misinformation | 919 | 786 | 377 | 18.1\\% | 55.9\\%\nPartly True | 4 , 329 | 1 , 136 | 70 | 1.3\\% | 21.8\\%\nrowalt True | 1 , 591 | 16 | 0 | 0.0\\% | 1.0\\%\nTotal | 6 , 839 | 1 , 938 | 447 | 4.9\\% | 25.9\\%",
+          "rows": [
+            [
+              "Info.\\ Type",
+              "Low",
+              "Med.",
+              "High",
+              "High\\%",
+              "Med.\\%"
+            ],
+            [
+              "rowalt Misinformation",
+              "919",
+              "786",
+              "377",
+              "18.1\\%",
+              "55.9\\%"
+            ],
+            [
+              "Partly True",
+              "4 , 329",
+              "1 , 136",
+              "70",
+              "1.3\\%",
+              "21.8\\%"
+            ],
+            [
+              "rowalt True",
+              "1 , 591",
+              "16",
+              "0",
+              "0.0\\%",
+              "1.0\\%"
+            ],
+            [
+              "Total",
+              "6 , 839",
+              "1 , 938",
+              "447",
+              "4.9\\%",
+              "25.9\\%"
+            ]
+          ],
+          "numbers": [
+            "919",
+            "786",
+            "377",
+            "18.1",
+            "55.9",
+            "4",
+            "329",
+            "1",
+            "136",
+            "70",
+            "1.3",
+            "21.8",
+            "1",
+            "591",
+            "16",
+            "0",
+            "0.0",
+            "1.0",
+            "6",
+            "839",
+            "1",
+            "938",
+            "447",
+            "4.9",
+            "25.9"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "section",
+      "title": "Methodology",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "subsection",
+      "title": "Problem Definition",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "Given a Dari YouTube video with title T and description D , predict a label y \\ Misinformation , Partly True , True \\ . This is formulated as a three-class sequence classification problem.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "subsection",
+      "title": "Pair-Input Encoding",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s019_p001",
+          "text": "Standard classification approaches concatenate all text fields into a single flat sequence , discarding the structural relationship between the title and the description. We argue this is suboptimal for misinformation detection, where headline--body inconsistency is a primary diagnostic signal : a sensationalised or misleading title paired with a factually accurate description is a hallmark of Partly True and Misinformation content.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p002",
+          "text": "Our pair-input approach leverages BERT's native two-segment mechanism:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p003",
+          "text": "Token-type embeddings assign T to Segment A and D to Segment B, enabling cross-segment self-attention to capture title--description semantic dependencies explicitly. For samples with missing descriptions (31.2\\%), the input reduces to the title alone. Our pair-input approach formalises the title--description interaction explicitly, enabling attention mechanisms to capture cross-segment semantic dependencies (Fig. [ref:fig:pipeline]).",
+          "numbers": [
+            {
+              "value": "31.2",
+              "context": "For samples with missing descriptions (31.2\\%), the input reduces to the title alone."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s019_e001",
+          "raw_latex": "\\begin{equation}\n  x = \\texttt{[CLS]}\\;\\underbrace{T_1 \\cdots T_m}_{\\text{Seg.\\ A:\n      Title}}\\;\\texttt{[SEP]}\\;\\underbrace{D_1 \\cdots D_n}_{\\text{Seg.\\\n      B: Descr.}}\\;\\texttt{[SEP]}\n  \\label{eq:pair}\n\\end{equation}",
+          "numbers": [
+            "1",
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s020",
+      "level": "subsection",
+      "title": "Models",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s020_p001",
+          "text": "ParsBERT (HooshvareLab/bert-base-\\ -uncased): A BERT-base model pre-trained on large Farsi/Dari corpora, providing lexical and morphological representations tailored to the language family (12 layers, 768-dim hidden, 110\\,M parameters).",
+          "numbers": [
+            {
+              "value": "12",
+              "context": "ParsBERT (HooshvareLab/bert-base-\\ -uncased): A BERT-base model pre-trained on large Farsi/Dari corpora, providing lexical and morphological representations tailored to the language family (12 layers, 768-dim hidden, 110\\,M parameters)."
+            },
+            {
+              "value": "768",
+              "context": "ParsBERT (HooshvareLab/bert-base-\\ -uncased): A BERT-base model pre-trained on large Farsi/Dari corpora, providing lexical and morphological representations tailored to the language family (12 layers, 768-dim hidden, 110\\,M parameters)."
+            },
+            {
+              "value": "110",
+              "context": "ParsBERT (HooshvareLab/bert-base-\\ -uncased): A BERT-base model pre-trained on large Farsi/Dari corpora, providing lexical and morphological representations tailored to the language family (12 layers, 768-dim hidden, 110\\,M parameters)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p002",
+          "text": "XLM-RoBERTa-base : A RoBERTa model pre-trained on 2.5 TB of multilingual CommonCrawl text across 100 languages, serving as the cross-lingual baseline (12 layers, 768-dim, 125\\,M parameters).",
+          "numbers": [
+            {
+              "value": "2.5",
+              "context": "XLM-RoBERTa-base : A RoBERTa model pre-trained on 2.5 TB of multilingual CommonCrawl text across 100 languages, serving as the cross-lingual baseline (12 layers, 768-dim, 125\\,M parameters)."
+            },
+            {
+              "value": "100",
+              "context": "XLM-RoBERTa-base : A RoBERTa model pre-trained on 2.5 TB of multilingual CommonCrawl text across 100 languages, serving as the cross-lingual baseline (12 layers, 768-dim, 125\\,M parameters)."
+            },
+            {
+              "value": "12",
+              "context": "XLM-RoBERTa-base : A RoBERTa model pre-trained on 2.5 TB of multilingual CommonCrawl text across 100 languages, serving as the cross-lingual baseline (12 layers, 768-dim, 125\\,M parameters)."
+            },
+            {
+              "value": "768",
+              "context": "XLM-RoBERTa-base : A RoBERTa model pre-trained on 2.5 TB of multilingual CommonCrawl text across 100 languages, serving as the cross-lingual baseline (12 layers, 768-dim, 125\\,M parameters)."
+            },
+            {
+              "value": "125",
+              "context": "XLM-RoBERTa-base : A RoBERTa model pre-trained on 2.5 TB of multilingual CommonCrawl text across 100 languages, serving as the cross-lingual baseline (12 layers, 768-dim, 125\\,M parameters)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p003",
+          "text": "Both use a linear classification head on the [CLS] token, fine-tuned end-to-end.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s021",
+      "level": "subsection",
+      "title": "Experimental Setup",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s021_p001",
+          "text": "A stratified split (70/15/15) yields 6 , 498 training, 1 , 392 validation, and 1 , 393 test samples (Table [ref:tab:splits]). Fine-tuning uses the HuggingFace Transformers framework with AdamW, learning rate 2\\! \\!10^ -5 , linear warmup over 10\\% of steps, weight decay 0.01, and 256-token truncation. No class weighting is applied, establishing a natural baseline under the observed class imbalance. Primary metric: macro-averaged F1, which treats all classes equally regardless of frequency---essential under the pronounced imbalance of DariMis.",
+          "numbers": [
+            {
+              "value": "70",
+              "context": "A stratified split (70/15/15) yields 6 , 498 training, 1 , 392 validation, and 1 , 393 test samples (Table [ref:tab:splits])."
+            },
+            {
+              "value": "15",
+              "context": "A stratified split (70/15/15) yields 6 , 498 training, 1 , 392 validation, and 1 , 393 test samples (Table [ref:tab:splits])."
+            },
+            {
+              "value": "15",
+              "context": "A stratified split (70/15/15) yields 6 , 498 training, 1 , 392 validation, and 1 , 393 test samples (Table [ref:tab:splits])."
+            },
+            {
+              "value": "6",
+              "context": "A stratified split (70/15/15) yields 6 , 498 training, 1 , 392 validation, and 1 , 393 test samples (Table [ref:tab:splits])."
+            },
+            {
+              "value": "498",
+              "context": "A stratified split (70/15/15) yields 6 , 498 training, 1 , 392 validation, and 1 , 393 test samples (Table [ref:tab:splits])."
+            },
+            {
+              "value": "1",
+              "context": "A stratified split (70/15/15) yields 6 , 498 training, 1 , 392 validation, and 1 , 393 test samples (Table [ref:tab:splits])."
+            },
+            {
+              "value": "392",
+              "context": "A stratified split (70/15/15) yields 6 , 498 training, 1 , 392 validation, and 1 , 393 test samples (Table [ref:tab:splits])."
+            },
+            {
+              "value": "1",
+              "context": "A stratified split (70/15/15) yields 6 , 498 training, 1 , 392 validation, and 1 , 393 test samples (Table [ref:tab:splits])."
+            },
+            {
+              "value": "393",
+              "context": "A stratified split (70/15/15) yields 6 , 498 training, 1 , 392 validation, and 1 , 393 test samples (Table [ref:tab:splits])."
+            },
+            {
+              "value": "2",
+              "context": "Fine-tuning uses the HuggingFace Transformers framework with AdamW, learning rate 2\\!"
+            },
+            {
+              "value": "10",
+              "context": "\\!10^ -5 , linear warmup over 10\\% of steps, weight decay 0.01, and 256-token truncation."
+            },
+            {
+              "value": "-5",
+              "context": "\\!10^ -5 , linear warmup over 10\\% of steps, weight decay 0.01, and 256-token truncation."
+            },
+            {
+              "value": "10",
+              "context": "\\!10^ -5 , linear warmup over 10\\% of steps, weight decay 0.01, and 256-token truncation."
+            },
+            {
+              "value": "0.01",
+              "context": "\\!10^ -5 , linear warmup over 10\\% of steps, weight decay 0.01, and 256-token truncation."
+            },
+            {
+              "value": "256",
+              "context": "\\!10^ -5 , linear warmup over 10\\% of steps, weight decay 0.01, and 256-token truncation."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s021_t001",
+          "caption": "Stratified Dataset Splits",
+          "label": "tab:splits",
+          "raw_latex": "\\begin{table}[t]\n  \\caption{Stratified Dataset Splits}\n  \\label{tab:splits}\n  \\centering\\small\n  \\begin{tabular}{lcccc}\n    \\toprule\n    \\Th{Split}   & \\Th{Total}  & \\Th{Misinfo.}  &\n    \\Th{Partly T.}  & \\Th{True}  \\\\\n    \\midrule\n    \\rowcolor{rowalt}\n    Train (70\\%) & 6{,}498 & $\\approx$1{,}457 &\n      $\\approx$3{,}875 & $\\approx$1{,}166 \\\\\n    Val.\\ (15\\%) & 1{,}392 & $\\approx$313 &\n      $\\approx$839 & $\\approx$240 \\\\\n    \\rowcolor{rowalt}\n    Test (15\\%)  & 1{,}393 & 313 & 839 & 241 \\\\\n    \\bottomrule\n  \\end{tabular}\n\\end{table}",
+          "table_text": "caption: Stratified Dataset Splits\nSplit | Total | Misinfo. | Partly T. | True\nrowalt Train (70\\%) | 6 , 498 | 1 , 457 | 3 , 875 | 1 , 166\nVal.\\ (15\\%) | 1 , 392 | 313 | 839 | 240\nrowalt Test (15\\%) | 1 , 393 | 313 | 839 | 241",
+          "rows": [
+            [
+              "Split",
+              "Total",
+              "Misinfo.",
+              "Partly T.",
+              "True"
+            ],
+            [
+              "rowalt Train (70\\%)",
+              "6 , 498",
+              "1 , 457",
+              "3 , 875",
+              "1 , 166"
+            ],
+            [
+              "Val.\\ (15\\%)",
+              "1 , 392",
+              "313",
+              "839",
+              "240"
+            ],
+            [
+              "rowalt Test (15\\%)",
+              "1 , 393",
+              "313",
+              "839",
+              "241"
+            ]
+          ],
+          "numbers": [
+            "70",
+            "6",
+            "498",
+            "1",
+            "457",
+            "3",
+            "875",
+            "1",
+            "166",
+            "15",
+            "1",
+            "392",
+            "313",
+            "839",
+            "240",
+            "15",
+            "1",
+            "393",
+            "313",
+            "839",
+            "241"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s022",
+      "level": "subsection",
+      "title": "Statistical Evaluation",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s022_p001",
+          "text": "To assess the reliability of our reported differences, we compute bootstrap 95\\% confidence intervals for macro F1 using 5 , 000 resampling iterations over the test-set prediction vectors derived from each model's confusion matrix. We report both point estimates and CIs throughout the results section.",
+          "numbers": [
+            {
+              "value": "95",
+              "context": "To assess the reliability of our reported differences, we compute bootstrap 95\\% confidence intervals for macro F1 using 5 , 000 resampling iterations over the test-set prediction vectors derived from each model's confusion matrix."
+            },
+            {
+              "value": "5",
+              "context": "To assess the reliability of our reported differences, we compute bootstrap 95\\% confidence intervals for macro F1 using 5 , 000 resampling iterations over the test-set prediction vectors derived from each model's confusion matrix."
+            },
+            {
+              "value": "000",
+              "context": "To assess the reliability of our reported differences, we compute bootstrap 95\\% confidence intervals for macro F1 using 5 , 000 resampling iterations over the test-set prediction vectors derived from each model's confusion matrix."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s023",
+      "level": "section",
+      "title": "Experiments and Results",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s024",
+      "level": "subsection",
+      "title": "Ablation: Single-Input vs.\\ Pair-Input Encoding",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s024_p001",
+          "text": "Table [ref:tab:ablation] compares the two input strategies for ParsBERT, isolating the contribution of pair-input encoding.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s024_p002",
+          "text": "The overall macro F1 difference between input strategies is marginal ( +0.09 pp). However, pair-input encoding yields a +7.0 pp improvement in Misinformation recall (60.1\\%\\, \\,67.1\\%) with a corresponding increase in Misinformation F1 (0.680\\, \\,0.692). This gain comes at a small cost to Misinformation precision (0.783\\, \\,0.714) and overall accuracy, reflecting a shift toward higher-sensitivity detection of the highest-harm class.",
+          "numbers": [
+            {
+              "value": "+0.09 pp",
+              "context": "The overall macro F1 difference between input strategies is marginal ( +0.09 pp)."
+            },
+            {
+              "value": "+7.0 pp",
+              "context": "However, pair-input encoding yields a +7.0 pp improvement in Misinformation recall (60.1\\%\\, \\,67.1\\%) with a corresponding increase in Misinformation F1 (0.680\\, \\,0.692)."
+            },
+            {
+              "value": "60.1",
+              "context": "However, pair-input encoding yields a +7.0 pp improvement in Misinformation recall (60.1\\%\\, \\,67.1\\%) with a corresponding increase in Misinformation F1 (0.680\\, \\,0.692)."
+            },
+            {
+              "value": "67.1",
+              "context": "However, pair-input encoding yields a +7.0 pp improvement in Misinformation recall (60.1\\%\\, \\,67.1\\%) with a corresponding increase in Misinformation F1 (0.680\\, \\,0.692)."
+            },
+            {
+              "value": "0.680",
+              "context": "However, pair-input encoding yields a +7.0 pp improvement in Misinformation recall (60.1\\%\\, \\,67.1\\%) with a corresponding increase in Misinformation F1 (0.680\\, \\,0.692)."
+            },
+            {
+              "value": "0.692",
+              "context": "However, pair-input encoding yields a +7.0 pp improvement in Misinformation recall (60.1\\%\\, \\,67.1\\%) with a corresponding increase in Misinformation F1 (0.680\\, \\,0.692)."
+            },
+            {
+              "value": "0.783",
+              "context": "This gain comes at a small cost to Misinformation precision (0.783\\, \\,0.714) and overall accuracy, reflecting a shift toward higher-sensitivity detection of the highest-harm class."
+            },
+            {
+              "value": "0.714",
+              "context": "This gain comes at a small cost to Misinformation precision (0.783\\, \\,0.714) and overall accuracy, reflecting a shift toward higher-sensitivity detection of the highest-harm class."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s024_p003",
+          "text": "This trade-off is desirable in harm-sensitive deployment contexts: missing a Misinformation video (false negative) is more costly than incorrectly flagging a Partly True video (false positive), because missed Misinformation propagates unchecked while a false flag triggers reviewable human intervention. The pair-input formulation effectively encodes this priority through the cross-segment attention mechanism, which amplifies cues arising from title--description inconsistency---the most reliable indicator of the Misinformation class.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s024_t001",
+          "caption": "Ablation: Input Encoding Strategy (ParsBERT)",
+          "label": "tab:ablation",
+          "raw_latex": "\\begin{table}[t]\n  \\caption{Ablation: Input Encoding Strategy (ParsBERT)}\n  \\label{tab:ablation}\n  \\centering\\footnotesize\n  \\setlength{\\tabcolsep}{4pt}\n  \\begin{tabular}{lcccc}\n    \\toprule\n    \\Th{Input Strategy} & \\Th{Acc.} & \\Th{Mac.\\,F1}\n      & \\Th{Mis.\\,Rec.} & \\Th{Mis.\\,F1} \\\\\n    \\midrule\n    \\rowcolor{rowalt}\n    Single (concat)    & 77.46 & 72.68 & 0.601 & 0.680 \\\\\n    \\Best{Pair (ours)} & \\Best{76.60} & \\Best{72.77}\n      & \\Best{0.671} & \\Best{0.692} \\\\\n    \\midrule\n    \\multicolumn{2}{l}{\\textit{$\\Delta$ pair vs.\\ single}}\n      & \\textit{$+$0.09} & \\textit{$+$7.0\\,pp} & \\textit{$+$1.2\\,pp} \\\\\n    \\bottomrule\n  \\end{tabular}\n  \\vspace{1pt}\n  {\\scriptsize Mis.\\,=\\,Misinformation class. Bold = best per column.}\n\\end{table}",
+          "table_text": "caption: Ablation: Input Encoding Strategy (ParsBERT)\nInput Strategy | Acc. | Mac.\\,F1 | Mis.\\,Rec. | Mis.\\,F1\nrowalt Single (concat) | 77.46 | 72.68 | 0.601 | 0.680\nPair (ours) | 76.60 | 72.77 | 0.671 | 0.692\n2 l pair vs.\\ single | + 0.09 | + 7.0\\,pp | + 1.2\\,pp",
+          "rows": [
+            [
+              "Input Strategy",
+              "Acc.",
+              "Mac.\\,F1",
+              "Mis.\\,Rec.",
+              "Mis.\\,F1"
+            ],
+            [
+              "rowalt Single (concat)",
+              "77.46",
+              "72.68",
+              "0.601",
+              "0.680"
+            ],
+            [
+              "Pair (ours)",
+              "76.60",
+              "72.77",
+              "0.671",
+              "0.692"
+            ],
+            [
+              "2 l pair vs.\\ single",
+              "+ 0.09",
+              "+ 7.0\\,pp",
+              "+ 1.2\\,pp"
+            ]
+          ],
+          "numbers": [
+            "4",
+            "77.46",
+            "72.68",
+            "0.601",
+            "0.680",
+            "76.60",
+            "72.77",
+            "0.671",
+            "0.692",
+            "2",
+            "0.09",
+            "7.0",
+            "1.2",
+            "1"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s025",
+      "level": "subsection",
+      "title": "Overall Performance and Statistical Significance",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s025_p001",
+          "text": "Table [ref:tab:overall] presents overall test-set performance with bootstrap 95\\% confidence intervals, computed following Dror et al. using 5 , 000 resampling iterations over the test-set prediction vectors. Fig. [ref:fig:model_compare] visualises the metric comparison.",
+          "numbers": [
+            {
+              "value": "95",
+              "context": "Table [ref:tab:overall] presents overall test-set performance with bootstrap 95\\% confidence intervals, computed following Dror et al."
+            },
+            {
+              "value": "5",
+              "context": "using 5 , 000 resampling iterations over the test-set prediction vectors."
+            },
+            {
+              "value": "000",
+              "context": "using 5 , 000 resampling iterations over the test-set prediction vectors."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s025_p002",
+          "text": "The bootstrap confidence intervals for all three model variants overlap substantially, and we report this directly: the overall macro F1 differences are not statistically significant at the 95\\% level on this test set. We view this transparency as methodologically important. Reporting non-significant results honestly, rather than selectively presenting point estimates that appear to favour one system, is consistent with growing calls for rigorous evaluation in NLP .",
+          "numbers": [
+            {
+              "value": "95",
+              "context": "The bootstrap confidence intervals for all three model variants overlap substantially, and we report this directly: the overall macro F1 differences are not statistically significant at the 95\\% level on this test set."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s025_p003",
+          "text": "The non-significance reflects two real properties of this task: the inherent difficulty of Dari misinformation classification from text metadata alone (inter-annotator 0.70 indicates that expert human annotators themselves agree on only 70\\% of cases); and the modest test-set size ( n=1 , 393 ), which provides insufficient statistical power to distinguish effects of 2 pp at the 95\\% level.",
+          "numbers": [
+            {
+              "value": "0.70",
+              "context": "The non-significance reflects two real properties of this task: the inherent difficulty of Dari misinformation classification from text metadata alone (inter-annotator 0.70 indicates that expert human annotators themselves agree on only 70\\% of cases); and the modest test-set size ( n=1 , 393 ), which provides insufficient statistical power to distinguish effects of 2 pp at the 95\\% level."
+            },
+            {
+              "value": "70",
+              "context": "The non-significance reflects two real properties of this task: the inherent difficulty of Dari misinformation classification from text metadata alone (inter-annotator 0.70 indicates that expert human annotators themselves agree on only 70\\% of cases); and the modest test-set size ( n=1 , 393 ), which provides insufficient statistical power to distinguish effects of 2 pp at the 95\\% level."
+            },
+            {
+              "value": "1",
+              "context": "The non-significance reflects two real properties of this task: the inherent difficulty of Dari misinformation classification from text metadata alone (inter-annotator 0.70 indicates that expert human annotators themselves agree on only 70\\% of cases); and the modest test-set size ( n=1 , 393 ), which provides insufficient statistical power to distinguish effects of 2 pp at the 95\\% level."
+            },
+            {
+              "value": "393",
+              "context": "The non-significance reflects two real properties of this task: the inherent difficulty of Dari misinformation classification from text metadata alone (inter-annotator 0.70 indicates that expert human annotators themselves agree on only 70\\% of cases); and the modest test-set size ( n=1 , 393 ), which provides insufficient statistical power to distinguish effects of 2 pp at the 95\\% level."
+            },
+            {
+              "value": "2 pp",
+              "context": "The non-significance reflects two real properties of this task: the inherent difficulty of Dari misinformation classification from text metadata alone (inter-annotator 0.70 indicates that expert human annotators themselves agree on only 70\\% of cases); and the modest test-set size ( n=1 , 393 ), which provides insufficient statistical power to distinguish effects of 2 pp at the 95\\% level."
+            },
+            {
+              "value": "95",
+              "context": "The non-significance reflects two real properties of this task: the inherent difficulty of Dari misinformation classification from text metadata alone (inter-annotator 0.70 indicates that expert human annotators themselves agree on only 70\\% of cases); and the modest test-set size ( n=1 , 393 ), which provides insufficient statistical power to distinguish effects of 2 pp at the 95\\% level."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s025_p004",
+          "text": "Accordingly, we ground our conclusions in two complementary lines of evidence rather than overall ranking alone. First, the per-class pattern: ParsBERT maintains consistent F1 across all three classes, while XLM-RoBERTa-base collapses on the minority classes (Misinformation F1\\,=\\,0.26; True F1\\,=\\,0.03). This cross-class consistency is not attributable to sampling variance and constitutes meaningful evidence of a qualitative difference in model behaviour. Second, the ablation finding: the +7.0 pp Misinformation recall gain from pair-input encoding (Table [ref:tab:ablation]) is a targeted, class-specific result whose practical significance for harm-triage deployment does not depend on overall macro F1. Together, these two lines of evidence support directional conclusions about both the encoding strategy and the language- specialised pre-training, even in the absence of test-set-level statistical significance.",
+          "numbers": [
+            {
+              "value": "0.26",
+              "context": "First, the per-class pattern: ParsBERT maintains consistent F1 across all three classes, while XLM-RoBERTa-base collapses on the minority classes (Misinformation F1\\,=\\,0.26; True F1\\,=\\,0.03)."
+            },
+            {
+              "value": "0.03",
+              "context": "First, the per-class pattern: ParsBERT maintains consistent F1 across all three classes, while XLM-RoBERTa-base collapses on the minority classes (Misinformation F1\\,=\\,0.26; True F1\\,=\\,0.03)."
+            },
+            {
+              "value": "+7.0 pp",
+              "context": "Second, the ablation finding: the +7.0 pp Misinformation recall gain from pair-input encoding (Table [ref:tab:ablation]) is a targeted, class-specific result whose practical significance for harm-triage deployment does not depend on overall macro F1."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s025_t001",
+          "caption": "Overall Test-Set Performance with Bootstrap 95\\% CI",
+          "label": "tab:overall",
+          "raw_latex": "\\begin{table}[t]\n  \\caption{Overall Test-Set Performance with Bootstrap 95\\% CI}\n  \\label{tab:overall}\n  \\centering\\small\n  \\begin{tabular}{lccl}\n    \\toprule\n    \\Th{Model} & \\Th{Acc.} & \\Th{Mac.\\,F1} & \\Th{95\\% CI (F1)} \\\\\n    \\midrule\n    \\rowcolor{bestrow}\n    ParsBERT (pair)   & \\textbf{76.60} & \\textbf{72.77} &\n      {[70.05, 75.32]} \\\\\n    \\rowcolor{rowalt}\n    ParsBERT (single) & 77.46 & 72.68 & {[69.98, 75.29]} \\\\\n    XLM-RoBERTa-base  & 74.66 & 70.83 & {[68.11, 73.57]} \\\\\n    \\bottomrule\n  \\end{tabular}\n\\end{table}",
+          "table_text": "caption: Overall Test-Set Performance with Bootstrap 95\\% CI\nModel | Acc. | Mac.\\,F1 | 95\\% CI (F1)\nbestrow ParsBERT (pair) | 76.60 | 72.77 | [70.05, 75.32]\nrowalt ParsBERT (single) | 77.46 | 72.68 | [69.98, 75.29]\nXLM-RoBERTa-base | 74.66 | 70.83 | [68.11, 73.57]",
+          "rows": [
+            [
+              "Model",
+              "Acc.",
+              "Mac.\\,F1",
+              "95\\% CI (F1)"
+            ],
+            [
+              "bestrow ParsBERT (pair)",
+              "76.60",
+              "72.77",
+              "[70.05, 75.32]"
+            ],
+            [
+              "rowalt ParsBERT (single)",
+              "77.46",
+              "72.68",
+              "[69.98, 75.29]"
+            ],
+            [
+              "XLM-RoBERTa-base",
+              "74.66",
+              "70.83",
+              "[68.11, 73.57]"
+            ]
+          ],
+          "numbers": [
+            "95",
+            "95",
+            "76.60",
+            "72.77",
+            "70.05",
+            "75.32",
+            "77.46",
+            "72.68",
+            "69.98",
+            "75.29",
+            "74.66",
+            "70.83",
+            "68.11",
+            "73.57"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s026",
+      "level": "subsection",
+      "title": "Per-Class Performance",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s026_p001",
+          "text": "Table [ref:tab:perclass] and Fig. [ref:fig:f1_class] detail class- level results for ParsBERT (pair input).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s026_p002",
+          "text": "Partly True achieves the highest F1 (0.82), consistent with its majority-class status. Misinformation achieves F1\\,=\\,0.69, with precision modestly exceeding recall (0.71 vs.\\ 0.67): the model is conservative, predicting Misinformation only when the evidence is strong---a desirable property for deployment. True is the hardest class (F1\\,=\\,0.67), sharing many surface features with Partly True and requiring pragmatic reasoning beyond surface lexical matching.",
+          "numbers": [
+            {
+              "value": "0.82",
+              "context": "Partly True achieves the highest F1 (0.82), consistent with its majority-class status."
+            },
+            {
+              "value": "0.69",
+              "context": "Misinformation achieves F1\\,=\\,0.69, with precision modestly exceeding recall (0.71 vs.\\ 0.67): the model is conservative, predicting Misinformation only when the evidence is strong---a desirable property for deployment."
+            },
+            {
+              "value": "0.71",
+              "context": "Misinformation achieves F1\\,=\\,0.69, with precision modestly exceeding recall (0.71 vs.\\ 0.67): the model is conservative, predicting Misinformation only when the evidence is strong---a desirable property for deployment."
+            },
+            {
+              "value": "0.67",
+              "context": "Misinformation achieves F1\\,=\\,0.69, with precision modestly exceeding recall (0.71 vs.\\ 0.67): the model is conservative, predicting Misinformation only when the evidence is strong---a desirable property for deployment."
+            },
+            {
+              "value": "0.67",
+              "context": "True is the hardest class (F1\\,=\\,0.67), sharing many surface features with Partly True and requiring pragmatic reasoning beyond surface lexical matching."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s026_p003",
+          "text": "XLM-RoBERTa-base shows dramatically weaker minority-class performance: F1\\,=\\,0.26 for Misinformation and F1\\,=\\,0.03 for True, indicating substantial majority-class collapse. This pattern reflects the model's underrepresentation of Dari morphological and lexical patterns in its multilingual pre-training data.",
+          "numbers": [
+            {
+              "value": "0.26",
+              "context": "XLM-RoBERTa-base shows dramatically weaker minority-class performance: F1\\,=\\,0.26 for Misinformation and F1\\,=\\,0.03 for True, indicating substantial majority-class collapse."
+            },
+            {
+              "value": "0.03",
+              "context": "XLM-RoBERTa-base shows dramatically weaker minority-class performance: F1\\,=\\,0.26 for Misinformation and F1\\,=\\,0.03 for True, indicating substantial majority-class collapse."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s026_t001",
+          "caption": "Per-Class Results --- ParsBERT Pair Input (Test Set)",
+          "label": "tab:perclass",
+          "raw_latex": "\\begin{table}[t]\n  \\caption{Per-Class Results --- ParsBERT Pair Input (Test Set)}\n  \\label{tab:perclass}\n  \\centering\\small\n  \\begin{tabular}{lcccc}\n    \\toprule\n    \\Th{Class} & \\Th{Prec.} & \\Th{Rec.} &\n    \\Th{F1} & \\Th{Support} \\\\\n    \\midrule\n    \\rowcolor{rowalt}\n    Misinformation & 0.714 & 0.671 & 0.692 & 313     \\\\\n    Partly True    & 0.803 & 0.833 & 0.818 & 839     \\\\\n    \\rowcolor{rowalt}\n    True           & 0.693 & 0.656 & 0.674 & 241     \\\\\n    \\midrule\n    Macro avg.     & 0.737 & 0.720 & 0.728 & 1{,}393 \\\\\n    Weighted avg.  & 0.761 & 0.766 & 0.763 & 1{,}393 \\\\\n    \\bottomrule\n  \\end{tabular}\n\\end{table}",
+          "table_text": "caption: Per-Class Results --- ParsBERT Pair Input (Test Set)\nClass | Prec. | Rec. | F1 | Support\nrowalt Misinformation | 0.714 | 0.671 | 0.692 | 313\nPartly True | 0.803 | 0.833 | 0.818 | 839\nrowalt True | 0.693 | 0.656 | 0.674 | 241\nMacro avg. | 0.737 | 0.720 | 0.728 | 1 , 393\nWeighted avg. | 0.761 | 0.766 | 0.763 | 1 , 393",
+          "rows": [
+            [
+              "Class",
+              "Prec.",
+              "Rec.",
+              "F1",
+              "Support"
+            ],
+            [
+              "rowalt Misinformation",
+              "0.714",
+              "0.671",
+              "0.692",
+              "313"
+            ],
+            [
+              "Partly True",
+              "0.803",
+              "0.833",
+              "0.818",
+              "839"
+            ],
+            [
+              "rowalt True",
+              "0.693",
+              "0.656",
+              "0.674",
+              "241"
+            ],
+            [
+              "Macro avg.",
+              "0.737",
+              "0.720",
+              "0.728",
+              "1 , 393"
+            ],
+            [
+              "Weighted avg.",
+              "0.761",
+              "0.766",
+              "0.763",
+              "1 , 393"
+            ]
+          ],
+          "numbers": [
+            "0.714",
+            "0.671",
+            "0.692",
+            "313",
+            "0.803",
+            "0.833",
+            "0.818",
+            "839",
+            "0.693",
+            "0.656",
+            "0.674",
+            "241",
+            "0.737",
+            "0.720",
+            "0.728",
+            "1",
+            "393",
+            "0.761",
+            "0.766",
+            "0.763",
+            "1",
+            "393"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s027",
+      "level": "section",
+      "title": "Error Analysis",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s028",
+      "level": "subsection",
+      "title": "Confusion Matrix and Quantitative Error Breakdown",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s028_p001",
+          "text": "Fig. [ref:fig:cm] presents the confusion matrix for ParsBERT (pair input). Table [ref:tab:errors] quantifies all off-diagonal error types by count and share of total errors.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s028_p002",
+          "text": "Three structural patterns emerge from Table [ref:tab:errors]. First, Partly True is a semantic attractor: 56.8\\% of all errors involve it as either the true or predicted class, reflecting its linguistic proximity to both neighbours. Second, the model errs conservatively: Misinformation is almost never predicted as True (8 instances, 2.5\\% of errors), and True is almost never predicted as Misinformation (6 instances, 1.8\\%). This asymmetry---the model preferring intermediate predictions to extreme ones---is precisely desirable in harm-sensitive deployment, where misclassifying a high-harm video as benign is the most costly failure mode. Third, the Misinformation\\, \\,Partly True direction (29.1\\%) outpaces the reverse (23.9\\%), suggesting the model slightly underestimates the severity of content at the fringe of the Misinformation category.",
+          "numbers": [
+            {
+              "value": "56.8",
+              "context": "First, Partly True is a semantic attractor: 56.8\\% of all errors involve it as either the true or predicted class, reflecting its linguistic proximity to both neighbours."
+            },
+            {
+              "value": "8",
+              "context": "Second, the model errs conservatively: Misinformation is almost never predicted as True (8 instances, 2.5\\% of errors), and True is almost never predicted as Misinformation (6 instances, 1.8\\%)."
+            },
+            {
+              "value": "2.5",
+              "context": "Second, the model errs conservatively: Misinformation is almost never predicted as True (8 instances, 2.5\\% of errors), and True is almost never predicted as Misinformation (6 instances, 1.8\\%)."
+            },
+            {
+              "value": "6",
+              "context": "Second, the model errs conservatively: Misinformation is almost never predicted as True (8 instances, 2.5\\% of errors), and True is almost never predicted as Misinformation (6 instances, 1.8\\%)."
+            },
+            {
+              "value": "1.8",
+              "context": "Second, the model errs conservatively: Misinformation is almost never predicted as True (8 instances, 2.5\\% of errors), and True is almost never predicted as Misinformation (6 instances, 1.8\\%)."
+            },
+            {
+              "value": "29.1",
+              "context": "Third, the Misinformation\\, \\,Partly True direction (29.1\\%) outpaces the reverse (23.9\\%), suggesting the model slightly underestimates the severity of content at the fringe of the Misinformation category."
+            },
+            {
+              "value": "23.9",
+              "context": "Third, the Misinformation\\, \\,Partly True direction (29.1\\%) outpaces the reverse (23.9\\%), suggesting the model slightly underestimates the severity of content at the fringe of the Misinformation category."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s028_t001",
+          "caption": "Error Breakdown --- ParsBERT Pair Input (Test Set)",
+          "label": "tab:errors",
+          "raw_latex": "\\begin{table}[t]\n  \\caption{Error Breakdown --- ParsBERT Pair Input (Test Set)}\n  \\label{tab:errors}\n  \\centering\\footnotesize\n  \\setlength{\\tabcolsep}{4pt}\n  \\begin{tabular}{llcc}\n    \\toprule\n    \\Th{True Label} & \\Th{Predicted As} & \\Th{Count} & \\Th{\\% Errors} \\\\\n    \\midrule\n    \\rowcolor{rowalt}\n    Misinformation & Partly True    & 95 & 29.1\\% \\\\\n    Partly True    & Misinformation & 78 & 23.9\\% \\\\\n    \\rowcolor{rowalt}\n    True           & Partly True    & 77 & 23.6\\% \\\\\n    Partly True    & True           & 62 & 19.0\\% \\\\\n    \\midrule\n    \\rowcolor{rowalt}\n    Misinformation & True           &  8 &  2.5\\% \\\\\n    True           & Misinformation &  6 &  1.8\\% \\\\\n    \\midrule\n    \\textbf{Total errors} & & \\textbf{326} & \\textbf{100\\%} \\\\\n    \\bottomrule\n  \\end{tabular}\n  \\vspace{1pt}\n  {\\scriptsize Rows 1--4: boundary errors. Rows 5--6: critical cross-class errors.}\n\\end{table}",
+          "table_text": "caption: Error Breakdown --- ParsBERT Pair Input (Test Set)\nTrue Label | Predicted As | Count | \\% Errors\nrowalt Misinformation | Partly True | 95 | 29.1\\%\nPartly True | Misinformation | 78 | 23.9\\%\nrowalt True | Partly True | 77 | 23.6\\%\nPartly True | True | 62 | 19.0\\%\nrowalt Misinformation | True | 8 | 2.5\\%\nTrue | Misinformation | 6 | 1.8\\%\nTotal errors | 326 | 100\\%",
+          "rows": [
+            [
+              "True Label",
+              "Predicted As",
+              "Count",
+              "\\% Errors"
+            ],
+            [
+              "rowalt Misinformation",
+              "Partly True",
+              "95",
+              "29.1\\%"
+            ],
+            [
+              "Partly True",
+              "Misinformation",
+              "78",
+              "23.9\\%"
+            ],
+            [
+              "rowalt True",
+              "Partly True",
+              "77",
+              "23.6\\%"
+            ],
+            [
+              "Partly True",
+              "True",
+              "62",
+              "19.0\\%"
+            ],
+            [
+              "rowalt Misinformation",
+              "True",
+              "8",
+              "2.5\\%"
+            ],
+            [
+              "True",
+              "Misinformation",
+              "6",
+              "1.8\\%"
+            ],
+            [
+              "Total errors",
+              "326",
+              "100\\%"
+            ]
+          ],
+          "numbers": [
+            "4",
+            "95",
+            "29.1",
+            "78",
+            "23.9",
+            "77",
+            "23.6",
+            "62",
+            "19.0",
+            "8",
+            "2.5",
+            "6",
+            "1.8",
+            "326",
+            "100",
+            "1",
+            "1",
+            "-4",
+            "5",
+            "-6"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s029",
+      "level": "subsection",
+      "title": "Key Error Patterns",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s029_p001",
+          "text": "(1) Framing-effect ambiguity. The dominant error type involves instances where factually verifiable claims are embedded in a misleading interpretive frame---a rhetorical strategy particularly common in Dari-language political and religious commentary. Framing operates at the discourse level, not the lexical level: individual claims may be accurate while the overall narrative systematically misleads. Transformer models, including ParsBERT, lack access to the world-knowledge, causal reasoning, and inter-claim consistency checking required to detect framing effects reliably . Addressing this pattern likely requires external knowledge integration (knowledge graphs, fact-checking APIs) beyond text-only modelling.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "(1) Framing-effect ambiguity."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s029_p002",
+          "text": "(2) Headline--content mismatch at the boundary. A characteristic sub-pattern of Partly True content in DariMis involves a sensationalised or exaggerated title paired with a substantively accurate description. While the pair-input formulation captures moderate title--description inconsistency effectively (evidenced by the +7.0 pp Misinformation recall gain in the ablation study), extreme mismatches remain challenging. Resolving these cases likely requires named-entity resolution and targeted claim verification ---capabilities",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "(2) Headline--content mismatch at the boundary."
+            },
+            {
+              "value": "+7.0 pp",
+              "context": "While the pair-input formulation captures moderate title--description inconsistency effectively (evidenced by the +7.0 pp Misinformation recall gain in the ablation study), extreme mismatches remain challenging."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s029_p003",
+          "text": "(3) Linguistic hedging and affective register. Dari-language misinformation frequently employs specific rhetorical devices: modal particles expressing exaggerated certainty, emotionally charged intensifiers, and rhetorical questions that frame speculation as established fact. These same lexical patterns appear in legitimate opinion journalism, religious commentary, and political discourse, making intent-sensitive disambiguation a core challenge for text-only models. The model conflates high-affect register with misinformation signal, producing false positives on emotional True content and false negatives on low-register Misinformation.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "(3) Linguistic hedging and affective register."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s029_p004",
+          "text": "(4) Missing description penalty. Title-only samples (31.2\\% of the dataset) are substantially overrepresented in the error set. The pair-input advantage is unavailable for these samples by construction: with no description, the [SEP] boundary carries no cross-segment attention signal. This is especially costly for True-class items, where the body text typically provides the contextual grounding that distinguishes accurate reporting from misleading framing. These observations suggest that future data collection should prioritise channels and videos with complete metadata.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "(4) Missing description penalty."
+            },
+            {
+              "value": "31.2",
+              "context": "Title-only samples (31.2\\% of the dataset) are substantially overrepresented in the error set."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s029_p005",
+          "text": "(5) Annotation taxonomy boundary reflection. A fifth pattern reveals a deeper connection between model errors and dataset construction. The class boundaries where the model errs most---True/Partly True and Partly True/Misinformation---are precisely the boundaries where inter-annotator agreement was lowest ( 0.70 ). This correspondence is not coincidental: the model has, in effect, learned the annotation function including its inherent ambiguities. Error analysis on this task therefore simultaneously diagnoses model limitations and annotation taxonomy limitations. This finding has direct implications for future annotation protocol design: the Partly True category may benefit from further sub-division (e.g., distinguishing misleading framing from incomplete context) to reduce human and model confusion alike .",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "(5) Annotation taxonomy boundary reflection."
+            },
+            {
+              "value": "0.70",
+              "context": "The class boundaries where the model errs most---True/Partly True and Partly True/Misinformation---are precisely the boundaries where inter-annotator agreement was lowest ( 0.70 )."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s030",
+      "level": "section",
+      "title": "Discussion",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s031",
+      "level": "subsection",
+      "title": "Interpreting the Statistical Results Honestly",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s031_p001",
+          "text": "The overlap of bootstrap confidence intervals is not a failure of the models---it is a property of the task and the evaluation design, and should be treated as informative rather than inconvenient. Dari misinformation classification from textual metadata is inherently difficult: the inter-annotator agreement scores ( 0.70 ) establish that expert human annotators themselves disagree on roughly 30\\% of cases, setting an upper bound on achievable model performance that is well below 100\\%. Given this human ceiling and a test set of n=1 , 393 , a 2 pp macro F1 difference between systems simply cannot be distinguished from sampling variance at the 95\\% level---regardless of which system is evaluated. Acknowledging this directly, rather than presenting point estimates without uncertainty, is consistent with the standards for rigorous statistical reporting that the NLP community has increasingly adopted .",
+          "numbers": [
+            {
+              "value": "0.70",
+              "context": "Dari misinformation classification from textual metadata is inherently difficult: the inter-annotator agreement scores ( 0.70 ) establish that expert human annotators themselves disagree on roughly 30\\% of cases, setting an upper bound on achievable model performance that is well below 100\\%."
+            },
+            {
+              "value": "30",
+              "context": "Dari misinformation classification from textual metadata is inherently difficult: the inter-annotator agreement scores ( 0.70 ) establish that expert human annotators themselves disagree on roughly 30\\% of cases, setting an upper bound on achievable model performance that is well below 100\\%."
+            },
+            {
+              "value": "100",
+              "context": "Dari misinformation classification from textual metadata is inherently difficult: the inter-annotator agreement scores ( 0.70 ) establish that expert human annotators themselves disagree on roughly 30\\% of cases, setting an upper bound on achievable model performance that is well below 100\\%."
+            },
+            {
+              "value": "1",
+              "context": "Given this human ceiling and a test set of n=1 , 393 , a 2 pp macro F1 difference between systems simply cannot be distinguished from sampling variance at the 95\\% level---regardless of which system is evaluated."
+            },
+            {
+              "value": "393",
+              "context": "Given this human ceiling and a test set of n=1 , 393 , a 2 pp macro F1 difference between systems simply cannot be distinguished from sampling variance at the 95\\% level---regardless of which system is evaluated."
+            },
+            {
+              "value": "2 pp",
+              "context": "Given this human ceiling and a test set of n=1 , 393 , a 2 pp macro F1 difference between systems simply cannot be distinguished from sampling variance at the 95\\% level---regardless of which system is evaluated."
+            },
+            {
+              "value": "95",
+              "context": "Given this human ceiling and a test set of n=1 , 393 , a 2 pp macro F1 difference between systems simply cannot be distinguished from sampling variance at the 95\\% level---regardless of which system is evaluated."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s031_p002",
+          "text": "The value of the present results lies not in the ranking of model variants but in the consistent, qualitative pattern they reveal: language-specialised pre-training provides broader class coverage, and pair-input encoding provides targeted gains on the class that matters most for safety.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s032",
+      "level": "subsection",
+      "title": "Why Pair-Input Encoding Matters Most for Misinformation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s032_p001",
+          "text": "The +7.0 pp gain in Misinformation recall from pair-input encoding (60.1\\%\\, \\,67.1\\%) is the most practically significant result in this paper. In a harm-triage deployment, a false negative on Misinformation (a missed detection) means the video is not flagged and may reach its full audience. The pair-input formulation explicitly encodes the title--description relationship, providing the model with access to the most reliable discriminating signal for this class. This advantage persists even when overall macro F1 differences are modest.",
+          "numbers": [
+            {
+              "value": "+7.0 pp",
+              "context": "The +7.0 pp gain in Misinformation recall from pair-input encoding (60.1\\%\\, \\,67.1\\%) is the most practically significant result in this paper."
+            },
+            {
+              "value": "60.1",
+              "context": "The +7.0 pp gain in Misinformation recall from pair-input encoding (60.1\\%\\, \\,67.1\\%) is the most practically significant result in this paper."
+            },
+            {
+              "value": "67.1",
+              "context": "The +7.0 pp gain in Misinformation recall from pair-input encoding (60.1\\%\\, \\,67.1\\%) is the most practically significant result in this paper."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s033",
+      "level": "subsection",
+      "title": "Practical Implications for Content Moderation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s033_p001",
+          "text": "The structural coupling between Information Type and Harm Level (55.9\\% of Misinformation at Medium harm vs.\\ 1.0\\% of True) enables a two-stage moderation pipeline: the classifier performs first-pass harm triage, and only content flagged as Misinformation or Partly True is forwarded to human reviewers for harm-level assessment. The conservative precision behaviour of ParsBERT on Misinformation (0.71 precision) minimises false accusations while the improved recall (0.67) maximises detection of genuine cases.",
+          "numbers": [
+            {
+              "value": "55.9",
+              "context": "The structural coupling between Information Type and Harm Level (55.9\\% of Misinformation at Medium harm vs.\\ 1.0\\% of True) enables a two-stage moderation pipeline: the classifier performs first-pass harm triage, and only content flagged as Misinformation or Partly True is forwarded to human reviewers for harm-level assessment."
+            },
+            {
+              "value": "1.0",
+              "context": "The structural coupling between Information Type and Harm Level (55.9\\% of Misinformation at Medium harm vs.\\ 1.0\\% of True) enables a two-stage moderation pipeline: the classifier performs first-pass harm triage, and only content flagged as Misinformation or Partly True is forwarded to human reviewers for harm-level assessment."
+            },
+            {
+              "value": "0.71",
+              "context": "The conservative precision behaviour of ParsBERT on Misinformation (0.71 precision) minimises false accusations while the improved recall (0.67) maximises detection of genuine cases."
+            },
+            {
+              "value": "0.67",
+              "context": "The conservative precision behaviour of ParsBERT on Misinformation (0.71 precision) minimises false accusations while the improved recall (0.67) maximises detection of genuine cases."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s034",
+      "level": "subsection",
+      "title": "The Partly True Problem",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s034_p001",
+          "text": "Partly True content poses the most significant long-term challenge. Its 60\\% prevalence reflects a broader pattern in computational misinformation research: the majority of false or misleading information online is not outright fabrication but selective, misleading presentation of partially accurate information .",
+          "numbers": [
+            {
+              "value": "60",
+              "context": "Its 60\\% prevalence reflects a broader pattern in computational misinformation research: the majority of false or misleading information online is not outright fabrication but selective, misleading presentation of partially accurate information ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s035",
+      "level": "subsection",
+      "title": "Towards Joint Prediction of Accuracy and Harm",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s035_p001",
+          "text": "subsec:multitask A key limitation of the current work is that the model predicts Information Type only, despite the dual-axis structure of DariMis. The demonstrated structural coupling between accuracy and harm (Table [ref:tab:cross]) suggests that a multi-task learning framework jointly predicting both dimensions could yield synergistic benefits: the shared encoder representations may improve performance on both axes simultaneously, while the harm prediction head could serve as an auxiliary regulariser that enforces consistency with the accuracy prediction. We view joint prediction as the most promising direction for future work on DariMis .",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s036",
+      "level": "section",
+      "title": "Limitations",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s036_p001",
+          "text": "(1) Text-only modelling. The current approach excludes audio narration and visual content---signals that may carry independent misinformation cues in video content.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "(1) Text-only modelling."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p002",
+          "text": "(2) Statistical power. The test set ( n=1 , 393 ) is insufficient to achieve statistical significance for the 2 pp overall F1 differences observed between models, as confirmed by bootstrap CI analysis. Larger held-out sets would improve evaluation reliability.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "(2) Statistical power."
+            },
+            {
+              "value": "1",
+              "context": "The test set ( n=1 , 393 ) is insufficient to achieve statistical significance for the 2 pp overall F1 differences observed between models, as confirmed by bootstrap CI analysis."
+            },
+            {
+              "value": "393",
+              "context": "The test set ( n=1 , 393 ) is insufficient to achieve statistical significance for the 2 pp overall F1 differences observed between models, as confirmed by bootstrap CI analysis."
+            },
+            {
+              "value": "2 pp",
+              "context": "The test set ( n=1 , 393 ) is insufficient to achieve statistical significance for the 2 pp overall F1 differences observed between models, as confirmed by bootstrap CI analysis."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p003",
+          "text": "(3) Annotation subjectivity. The True/Partly True boundary is inherently fuzzy; < 0.75 reflects genuine categorical ambiguity that annotation guidelines cannot fully eliminate.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "(3) Annotation subjectivity."
+            },
+            {
+              "value": "0.75",
+              "context": "The True/Partly True boundary is inherently fuzzy; < 0.75 reflects genuine categorical ambiguity that annotation guidelines cannot fully eliminate."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p004",
+          "text": "(4) Temporal drift. Pooling 18 years of content conflates qualitatively different information environments; models may degrade on future content as misinformation patterns evolve.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "(4) Temporal drift."
+            },
+            {
+              "value": "18",
+              "context": "Pooling 18 years of content conflates qualitatively different information environments; models may degrade on future content as misinformation patterns evolve."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p005",
+          "text": "(5) Missing descriptions. 31.2\\% of samples rely solely on the title, limiting the pair-input advantage for a substantial fraction of the data.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "(5) Missing descriptions."
+            },
+            {
+              "value": "31.2",
+              "context": "31.2\\% of samples rely solely on the title, limiting the pair-input advantage for a substantial fraction of the data."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p006",
+          "text": "(6) Single-task modelling. The model predicts only Information Type; the Harm Level dimension is not jointly modelled (see Section [ref:subsec:multitask]).",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "(6) Single-task modelling."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s037",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s037_p001",
+          "text": "This paper introduced DariMis, the first large-scale manually annotated dataset for Dari-language misinformation detection on YouTube, and presented three principal findings.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s037_p002",
+          "text": "Structurally: Information Type and Harm Level are not independent. 55.9\\% of Misinformation is associated with at least Medium harm versus 1.0\\% for True content, enabling Information Type classifiers to function as implicit harm-triage filters in content moderation pipelines.",
+          "numbers": [
+            {
+              "value": "55.9",
+              "context": "55.9\\% of Misinformation is associated with at least Medium harm versus 1.0\\% for True content, enabling Information Type classifiers to function as implicit harm-triage filters in content moderation pipelines."
+            },
+            {
+              "value": "1.0",
+              "context": "55.9\\% of Misinformation is associated with at least Medium harm versus 1.0\\% for True content, enabling Information Type classifiers to function as implicit harm-triage filters in content moderation pipelines."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p003",
+          "text": "Methodologically: Pair-input encoding, which routes the video title and description into separate BERT segments, yields a +7.0 pp improvement in Misinformation recall---the safety-critical minority class---over naive concatenation, despite modest overall macro F1 differences. This gain is practically meaningful in harm-sensitive deployment contexts even when not statistically significant at the 95\\% level.",
+          "numbers": [
+            {
+              "value": "+7.0 pp",
+              "context": "Methodologically: Pair-input encoding, which routes the video title and description into separate BERT segments, yields a +7.0 pp improvement in Misinformation recall---the safety-critical minority class---over naive concatenation, despite modest overall macro F1 differences."
+            },
+            {
+              "value": "95",
+              "context": "This gain is practically meaningful in harm-sensitive deployment contexts even when not statistically significant at the 95\\% level."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p004",
+          "text": "Comparatively: ParsBERT, a Dari/Farsi-specialised model, shows consistent directional advantages over XLM-RoBERTa-base across all metrics and class-level results, suggesting that language-specialised pre-training confers meaningful benefits for low-resource Dari classification.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s037_p005",
+          "text": "Future work will pursue six directions: (1) multimodal integration---incorporating audio speech recognition and visual keyframe features to exploit cues unavailable in text metadata alone; (2) joint multi-task learning---simultaneously predicting Information Type and Harm Level to exploit their structural coupling; (3) external knowledge integration--- connecting model predictions to fact-checking APIs and knowledge graphs for claim-level verification; (4) larger test sets--- collecting sufficient held-out data to achieve statistical power for the 2 pp differences observed; (5) annotation refinement--- sub-dividing the Partly True category to reduce the boundary ambiguity identified in the error analysis; and (6) cross-dialectal transfer---leveraging larger Farsi resources to improve Dari performance through targeted domain adaptation. We release DariMis-to the research community to support progress along all of these directions.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Future work will pursue six directions: (1) multimodal integration---incorporating audio speech recognition and visual keyframe features to exploit cues unavailable in text metadata alone; (2) joint multi-task learning---simultaneously predicting Information Type and Harm Level to exploit their structural coupling; (3) external knowledge integration--- connecting model predictions to fact-checking APIs and knowledge graphs for claim-level verification; (4) larger test sets--- collecting sufficient held-out data to achieve statistical power for the 2 pp differences observed; (5) annotation refinement--- sub-dividing the Partly True category to reduce the boundary ambiguity identified in the error analysis; and (6) cross-dialectal transfer---leveraging larger Farsi resources to improve Dari performance through targeted domain adaptation."
+            },
+            {
+              "value": "2",
+              "context": "Future work will pursue six directions: (1) multimodal integration---incorporating audio speech recognition and visual keyframe features to exploit cues unavailable in text metadata alone; (2) joint multi-task learning---simultaneously predicting Information Type and Harm Level to exploit their structural coupling; (3) external knowledge integration--- connecting model predictions to fact-checking APIs and knowledge graphs for claim-level verification; (4) larger test sets--- collecting sufficient held-out data to achieve statistical power for the 2 pp differences observed; (5) annotation refinement--- sub-dividing the Partly True category to reduce the boundary ambiguity identified in the error analysis; and (6) cross-dialectal transfer---leveraging larger Farsi resources to improve Dari performance through targeted domain adaptation."
+            },
+            {
+              "value": "3",
+              "context": "Future work will pursue six directions: (1) multimodal integration---incorporating audio speech recognition and visual keyframe features to exploit cues unavailable in text metadata alone; (2) joint multi-task learning---simultaneously predicting Information Type and Harm Level to exploit their structural coupling; (3) external knowledge integration--- connecting model predictions to fact-checking APIs and knowledge graphs for claim-level verification; (4) larger test sets--- collecting sufficient held-out data to achieve statistical power for the 2 pp differences observed; (5) annotation refinement--- sub-dividing the Partly True category to reduce the boundary ambiguity identified in the error analysis; and (6) cross-dialectal transfer---leveraging larger Farsi resources to improve Dari performance through targeted domain adaptation."
+            },
+            {
+              "value": "4",
+              "context": "Future work will pursue six directions: (1) multimodal integration---incorporating audio speech recognition and visual keyframe features to exploit cues unavailable in text metadata alone; (2) joint multi-task learning---simultaneously predicting Information Type and Harm Level to exploit their structural coupling; (3) external knowledge integration--- connecting model predictions to fact-checking APIs and knowledge graphs for claim-level verification; (4) larger test sets--- collecting sufficient held-out data to achieve statistical power for the 2 pp differences observed; (5) annotation refinement--- sub-dividing the Partly True category to reduce the boundary ambiguity identified in the error analysis; and (6) cross-dialectal transfer---leveraging larger Farsi resources to improve Dari performance through targeted domain adaptation."
+            },
+            {
+              "value": "2 pp",
+              "context": "Future work will pursue six directions: (1) multimodal integration---incorporating audio speech recognition and visual keyframe features to exploit cues unavailable in text metadata alone; (2) joint multi-task learning---simultaneously predicting Information Type and Harm Level to exploit their structural coupling; (3) external knowledge integration--- connecting model predictions to fact-checking APIs and knowledge graphs for claim-level verification; (4) larger test sets--- collecting sufficient held-out data to achieve statistical power for the 2 pp differences observed; (5) annotation refinement--- sub-dividing the Partly True category to reduce the boundary ambiguity identified in the error analysis; and (6) cross-dialectal transfer---leveraging larger Farsi resources to improve Dari performance through targeted domain adaptation."
+            },
+            {
+              "value": "5",
+              "context": "Future work will pursue six directions: (1) multimodal integration---incorporating audio speech recognition and visual keyframe features to exploit cues unavailable in text metadata alone; (2) joint multi-task learning---simultaneously predicting Information Type and Harm Level to exploit their structural coupling; (3) external knowledge integration--- connecting model predictions to fact-checking APIs and knowledge graphs for claim-level verification; (4) larger test sets--- collecting sufficient held-out data to achieve statistical power for the 2 pp differences observed; (5) annotation refinement--- sub-dividing the Partly True category to reduce the boundary ambiguity identified in the error analysis; and (6) cross-dialectal transfer---leveraging larger Farsi resources to improve Dari performance through targeted domain adaptation."
+            },
+            {
+              "value": "6",
+              "context": "Future work will pursue six directions: (1) multimodal integration---incorporating audio speech recognition and visual keyframe features to exploit cues unavailable in text metadata alone; (2) joint multi-task learning---simultaneously predicting Information Type and Harm Level to exploit their structural coupling; (3) external knowledge integration--- connecting model predictions to fact-checking APIs and knowledge graphs for claim-level verification; (4) larger test sets--- collecting sufficient held-out data to achieve statistical power for the 2 pp differences observed; (5) annotation refinement--- sub-dividing the Partly True category to reduce the boundary ambiguity identified in the error analysis; and (6) cross-dialectal transfer---leveraging larger Farsi resources to improve Dari performance through targeted domain adaptation."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p006",
+          "text": "cohen1960 J. Cohen, ``A coefficient of agreement for nominal scales,'' Educ.\\ Psychol.\\ Meas., vol. 20, no. 1, pp. 37--46, Apr.\\ 1960.",
+          "numbers": [
+            {
+              "value": "960",
+              "context": "cohen1960 J."
+            },
+            {
+              "value": "20",
+              "context": "20, no."
+            },
+            {
+              "value": "1",
+              "context": "1, pp."
+            },
+            {
+              "value": "37",
+              "context": "37--46, Apr.\\ 1960."
+            },
+            {
+              "value": "-46",
+              "context": "37--46, Apr.\\ 1960."
+            },
+            {
+              "value": "1960",
+              "context": "37--46, Apr.\\ 1960."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p007",
+          "text": "zhou2020 X. Zhou and R. Zafarani, ``A survey of fake news: Fundamental theories, detection methods, and opportunities,'' ACM Comput.\\ Surv., vol. 53, no. 5, pp. 109:1--109:40, Sep.\\ 2020.",
+          "numbers": [
+            {
+              "value": "020 X",
+              "context": "zhou2020 X."
+            },
+            {
+              "value": "53",
+              "context": "53, no."
+            },
+            {
+              "value": "5",
+              "context": "5, pp."
+            },
+            {
+              "value": "109",
+              "context": "109:1--109:40, Sep.\\ 2020."
+            },
+            {
+              "value": "1",
+              "context": "109:1--109:40, Sep.\\ 2020."
+            },
+            {
+              "value": "-109",
+              "context": "109:1--109:40, Sep.\\ 2020."
+            },
+            {
+              "value": "40",
+              "context": "109:1--109:40, Sep.\\ 2020."
+            },
+            {
+              "value": "2020",
+              "context": "109:1--109:40, Sep.\\ 2020."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p008",
+          "text": "guo2022 Z. Guo, M. Schlichtkrull, and A. Vlachos, ``A survey on automated fact-checking,'' Trans.\\ Assoc.\\ Comput.\\ Linguist., vol. 10, pp. 178--206, 2022.",
+          "numbers": [
+            {
+              "value": "022",
+              "context": "guo2022 Z."
+            },
+            {
+              "value": "10",
+              "context": "10, pp."
+            },
+            {
+              "value": "178",
+              "context": "178--206, 2022."
+            },
+            {
+              "value": "-206",
+              "context": "178--206, 2022."
+            },
+            {
+              "value": "2022",
+              "context": "178--206, 2022."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p009",
+          "text": "zhang2020 X. Zhang and A. A. Ghorbani, ``An overview of online fake news: Characterization, detection, and discussion,'' Inf.\\ Process.\\ Manage., vol. 57, no. 2, Mar.\\ 2020.",
+          "numbers": [
+            {
+              "value": "020 X",
+              "context": "zhang2020 X."
+            },
+            {
+              "value": "57",
+              "context": "57, no."
+            },
+            {
+              "value": "2",
+              "context": "2, Mar.\\ 2020."
+            },
+            {
+              "value": "2020",
+              "context": "2, Mar.\\ 2020."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p010",
+          "text": "kula2021 S. Kula, M. Chora\\'s, and R. Kozik, ``Application of the BERT-based architecture in fake news detection,'' in Proc.\\ BDAS, 2021, pp. 239--249.",
+          "numbers": [
+            {
+              "value": "021",
+              "context": "kula2021 S."
+            },
+            {
+              "value": "2021",
+              "context": "Kozik, ``Application of the BERT-based architecture in fake news detection,'' in Proc.\\ BDAS, 2021, pp."
+            },
+            {
+              "value": "239",
+              "context": "239--249."
+            },
+            {
+              "value": "-249",
+              "context": "239--249."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p011",
+          "text": "antoun2020 W. Antoun, F. Baly, and H. Hajj, ``AraBERT: Transformer-based model for Arabic language understanding,'' in Proc.\\ 4th Workshop Open-Source Arabic Corpora and Processing Tools, with a Shared Task on Offensive Language Detection, Marseille, France, May 2020, pp. 9--15.",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "antoun2020 W."
+            },
+            {
+              "value": "4",
+              "context": "Hajj, ``AraBERT: Transformer-based model for Arabic language understanding,'' in Proc.\\ 4th Workshop Open-Source Arabic Corpora and Processing Tools, with a Shared Task on Offensive Language Detection, Marseille, France, May 2020, pp."
+            },
+            {
+              "value": "2020",
+              "context": "Hajj, ``AraBERT: Transformer-based model for Arabic language understanding,'' in Proc.\\ 4th Workshop Open-Source Arabic Corpora and Processing Tools, with a Shared Task on Offensive Language Detection, Marseille, France, May 2020, pp."
+            },
+            {
+              "value": "9",
+              "context": "9--15."
+            },
+            {
+              "value": "-15",
+              "context": "9--15."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p012",
+          "text": "wu2020 S. Wu and M. Dredze, ``Are all languages created equal in multilingual BERT?,'' arXiv preprint arXiv:2005.09093, Oct.\\ 2020.",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "wu2020 S."
+            },
+            {
+              "value": "2005.09093",
+              "context": "Dredze, ``Are all languages created equal in multilingual BERT?,'' arXiv preprint arXiv:2005.09093, Oct.\\ 2020."
+            },
+            {
+              "value": "2020",
+              "context": "Dredze, ``Are all languages created equal in multilingual BERT?,'' arXiv preprint arXiv:2005.09093, Oct.\\ 2020."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p013",
+          "text": "ribeiro2020 M. H. Ribeiro, R. Ottoni, R. West, V. A. F. Almeida, and W. Meira, ``Auditing radicalization pathways on YouTube,'' in Proc.\\ Conf.\\ Fairness, Accountability, and Transparency (FAT*), New York, NY, USA, Jan.\\ 2020, pp. 131--141.",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "ribeiro2020 M."
+            },
+            {
+              "value": "2020",
+              "context": "Meira, ``Auditing radicalization pathways on YouTube,'' in Proc.\\ Conf.\\ Fairness, Accountability, and Transparency (FAT*), New York, NY, USA, Jan.\\ 2020, pp."
+            },
+            {
+              "value": "131",
+              "context": "131--141."
+            },
+            {
+              "value": "-141",
+              "context": "131--141."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p014",
+          "text": "devlin2019 J. Devlin, M.-W. Chang, K. Lee, and K. Toutanova, ``BERT: Pre-training of deep bidirectional transformers for language understanding,'' in Proc.\\ NAACL-HLT, Minneapolis, MN, Jun.\\ 2019, pp. 4171--4186.",
+          "numbers": [
+            {
+              "value": "019",
+              "context": "devlin2019 J."
+            },
+            {
+              "value": "2019",
+              "context": "Toutanova, ``BERT: Pre-training of deep bidirectional transformers for language understanding,'' in Proc.\\ NAACL-HLT, Minneapolis, MN, Jun.\\ 2019, pp."
+            },
+            {
+              "value": "4171",
+              "context": "4171--4186."
+            },
+            {
+              "value": "-4186",
+              "context": "4171--4186."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p015",
+          "text": "schweter2020 S. Schweter, ``BERTurk -- BERT models for Turkish,'' Zenodo, Apr.\\ 2020.",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "schweter2020 S."
+            },
+            {
+              "value": "2020",
+              "context": "Schweter, ``BERTurk -- BERT models for Turkish,'' Zenodo, Apr.\\ 2020."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p016",
+          "text": "sharma2019 K. Sharma, F. Qian, H. Jiang, N. Ruchansky, M. Zhang, and Y. Liu, ``Combating fake news: A survey on identification and mitigation techniques,'' arXiv preprint arXiv:1901.06437, Jan.\\ 2019.",
+          "numbers": [
+            {
+              "value": "019",
+              "context": "sharma2019 K."
+            },
+            {
+              "value": "1901.06437",
+              "context": "Liu, ``Combating fake news: A survey on identification and mitigation techniques,'' arXiv preprint arXiv:1901.06437, Jan.\\ 2019."
+            },
+            {
+              "value": "2019",
+              "context": "Liu, ``Combating fake news: A survey on identification and mitigation techniques,'' arXiv preprint arXiv:1901.06437, Jan.\\ 2019."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p017",
+          "text": "nie2018 Y. Nie, H. Chen, and M. Bansal, ``Combining fact extraction and verification with neural semantic matching networks,'' arXiv preprint arXiv:1811.07039, Nov.\\ 2018.",
+          "numbers": [
+            {
+              "value": "018",
+              "context": "nie2018 Y."
+            },
+            {
+              "value": "1811.07039",
+              "context": "Bansal, ``Combining fact extraction and verification with neural semantic matching networks,'' arXiv preprint arXiv:1811.07039, Nov.\\ 2018."
+            },
+            {
+              "value": "2018",
+              "context": "Bansal, ``Combining fact extraction and verification with neural semantic matching networks,'' arXiv preprint arXiv:1811.07039, Nov.\\ 2018."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p018",
+          "text": "basch2022 C. H. Basch, G. C. Hillyer, and C. Jaime, ``COVID-19 on TikTok: Harnessing an emerging social media platform to convey important public health messages,'' Int.\\ J.\\ Adolesc.\\ Med.\\ Health, vol. 34, no. 5, pp. 367--369, Oct.\\ 2022.",
+          "numbers": [
+            {
+              "value": "022",
+              "context": "basch2022 C."
+            },
+            {
+              "value": "19",
+              "context": "Jaime, ``COVID-19 on TikTok: Harnessing an emerging social media platform to convey important public health messages,'' Int.\\ J.\\ Adolesc.\\ Med.\\ Health, vol."
+            },
+            {
+              "value": "34",
+              "context": "34, no."
+            },
+            {
+              "value": "5",
+              "context": "5, pp."
+            },
+            {
+              "value": "367",
+              "context": "367--369, Oct.\\ 2022."
+            },
+            {
+              "value": "-369",
+              "context": "367--369, Oct.\\ 2022."
+            },
+            {
+              "value": "2022",
+              "context": "367--369, Oct.\\ 2022."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p019",
+          "text": "davani2022 A. Mostafazadeh Davani, M. D\\'iaz, and V. Prabhakaran, ``Dealing with disagreements: Looking beyond the majority vote in subjective annotations,'' Trans.\\ Assoc.\\ Comput.\\ Linguist., vol. 10, pp. 92--110, 2022.",
+          "numbers": [
+            {
+              "value": "022",
+              "context": "davani2022 A."
+            },
+            {
+              "value": "10",
+              "context": "10, pp."
+            },
+            {
+              "value": "92",
+              "context": "92--110, 2022."
+            },
+            {
+              "value": "-110",
+              "context": "92--110, 2022."
+            },
+            {
+              "value": "2022",
+              "context": "92--110, 2022."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p020",
+          "text": "popat2018 K. Popat, S. Mukherjee, A. Yates, and G. Weikum, ``DeClarE: Debunking fake news and false claims using evidence-aware deep learning,'' arXiv preprint arXiv:1809.06416, Sep.\\ 2018.",
+          "numbers": [
+            {
+              "value": "018",
+              "context": "popat2018 K."
+            },
+            {
+              "value": "1809.06416",
+              "context": "Weikum, ``DeClarE: Debunking fake news and false claims using evidence-aware deep learning,'' arXiv preprint arXiv:1809.06416, Sep.\\ 2018."
+            },
+            {
+              "value": "2018",
+              "context": "Weikum, ``DeClarE: Debunking fake news and false claims using evidence-aware deep learning,'' arXiv preprint arXiv:1809.06416, Sep.\\ 2018."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p021",
+          "text": "zubiaga2018 A. Zubiaga, A. Aker, K. Bontcheva, M. Liakata, and R. Procter, ``Detection and resolution of rumours in social media: A survey,'' ACM Comput.\\ Surv., vol. 51, no. 2, pp. 32:1--32:36, Feb.\\ 2018.",
+          "numbers": [
+            {
+              "value": "018",
+              "context": "zubiaga2018 A."
+            },
+            {
+              "value": "51",
+              "context": "51, no."
+            },
+            {
+              "value": "2",
+              "context": "2, pp."
+            },
+            {
+              "value": "32",
+              "context": "32:1--32:36, Feb.\\ 2018."
+            },
+            {
+              "value": "1",
+              "context": "32:1--32:36, Feb.\\ 2018."
+            },
+            {
+              "value": "-32",
+              "context": "32:1--32:36, Feb.\\ 2018."
+            },
+            {
+              "value": "36",
+              "context": "32:1--32:36, Feb.\\ 2018."
+            },
+            {
+              "value": "2018",
+              "context": "32:1--32:36, Feb.\\ 2018."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p022",
+          "text": "shu2017 K. Shu, A. Sliva, S. Wang, J. Tang, and H. Liu, ``Fake news detection on social media: A data mining perspective,'' arXiv preprint arXiv:1708.01967, Sep.\\ 2017.",
+          "numbers": [
+            {
+              "value": "017",
+              "context": "shu2017 K."
+            },
+            {
+              "value": "1708.01967",
+              "context": "Liu, ``Fake news detection on social media: A data mining perspective,'' arXiv preprint arXiv:1708.01967, Sep.\\ 2017."
+            },
+            {
+              "value": "2017",
+              "context": "Liu, ``Fake news detection on social media: A data mining perspective,'' arXiv preprint arXiv:1708.01967, Sep.\\ 2017."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p023",
+          "text": "umer2020 M. Umer, Z. Imtiaz, S. Ullah, A. Mehmood, G. S. Choi, and B.-W. On, ``Fake news stance detection using deep learning architecture (CNN-LSTM),'' IEEE Access, vol. 8, 2020.",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "umer2020 M."
+            },
+            {
+              "value": "8",
+              "context": "8, 2020."
+            },
+            {
+              "value": "2020",
+              "context": "8, 2020."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p024",
+          "text": "khaldarova2016 I. Khaldarova and M. Pantti, ``Fake news: The narrative battle over the Ukrainian conflict,'' Journal.\\ Pract., vol. 10, no. 7, 2016.",
+          "numbers": [
+            {
+              "value": "016",
+              "context": "khaldarova2016 I."
+            },
+            {
+              "value": "10",
+              "context": "10, no."
+            },
+            {
+              "value": "7",
+              "context": "7, 2016."
+            },
+            {
+              "value": "2016",
+              "context": "7, 2016."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p025",
+          "text": "thorne2018 J. Thorne, A. Vlachos, C. Christodoulopoulos, and A. Mittal, ``FEVER: A large-scale dataset for fact extraction and VERification,'' in Proc.\\ NAACL-HLT, New Orleans, LA, Jun.\\ 2018, pp. 809--819.",
+          "numbers": [
+            {
+              "value": "018",
+              "context": "thorne2018 J."
+            },
+            {
+              "value": "2018",
+              "context": "Mittal, ``FEVER: A large-scale dataset for fact extraction and VERification,'' in Proc.\\ NAACL-HLT, New Orleans, LA, Jun.\\ 2018, pp."
+            },
+            {
+              "value": "809",
+              "context": "809--819."
+            },
+            {
+              "value": "-819",
+              "context": "809--819."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p026",
+          "text": "pennycook2020 G. Pennycook, J. McPhetres, Y. Zhang, J. G. Lu, and D. G. Rand, ``Fighting COVID-19 misinformation on social media: Experimental evidence for a scalable accuracy-nudge intervention,'' Psychol.\\ Sci., vol. 31, no. 7, pp. 770--780, Jul.\\ 2020.",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "pennycook2020 G."
+            },
+            {
+              "value": "19",
+              "context": "Rand, ``Fighting COVID-19 misinformation on social media: Experimental evidence for a scalable accuracy-nudge intervention,'' Psychol.\\ Sci., vol."
+            },
+            {
+              "value": "31",
+              "context": "31, no."
+            },
+            {
+              "value": "7",
+              "context": "7, pp."
+            },
+            {
+              "value": "770",
+              "context": "770--780, Jul.\\ 2020."
+            },
+            {
+              "value": "-780",
+              "context": "770--780, Jul.\\ 2020."
+            },
+            {
+              "value": "2020",
+              "context": "770--780, Jul.\\ 2020."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p027",
+          "text": "wardle2017 C. Wardle and H. Derakhshan, ``Information disorder: Toward an interdisciplinary framework for research and policy making,'' Council of Europe Publishing, 2017.",
+          "numbers": [
+            {
+              "value": "017",
+              "context": "wardle2017 C."
+            },
+            {
+              "value": "2017",
+              "context": "Derakhshan, ``Information disorder: Toward an interdisciplinary framework for research and policy making,'' Council of Europe Publishing, 2017."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p028",
+          "text": "wang2017 W. Y. Wang, ```Liar, Liar Pants on Fire': A new benchmark dataset for fake news detection,'' in Proc.\\ ACL, 2017.",
+          "numbers": [
+            {
+              "value": "017",
+              "context": "wang2017 W."
+            },
+            {
+              "value": "2017",
+              "context": "Wang, ```Liar, Liar Pants on Fire': A new benchmark dataset for fake news detection,'' in Proc.\\ ACL, 2017."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p029",
+          "text": "adelani2021 D. I. Adelani et al., ``MasakhaNER: Named entity recognition for African languages,'' arXiv preprint arXiv:2103.11811, Jul.\\ 2021.",
+          "numbers": [
+            {
+              "value": "021",
+              "context": "adelani2021 D."
+            },
+            {
+              "value": "2103.11811",
+              "context": "Adelani et al., ``MasakhaNER: Named entity recognition for African languages,'' arXiv preprint arXiv:2103.11811, Jul.\\ 2021."
+            },
+            {
+              "value": "2021",
+              "context": "Adelani et al., ``MasakhaNER: Named entity recognition for African languages,'' arXiv preprint arXiv:2103.11811, Jul.\\ 2021."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p030",
+          "text": "hussein2020 E. Hussein, P. Juneja, and T. Mitra, ``Measuring misinformation in video search platforms: An audit study on YouTube,'' Proc.\\ ACM Hum.-Comput.\\ Interact., vol. 4, no. CSCW1, pp. 48:1--48:27, May 2020.",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "hussein2020 E."
+            },
+            {
+              "value": "4",
+              "context": "4, no."
+            },
+            {
+              "value": "48",
+              "context": "48:1--48:27, May 2020."
+            },
+            {
+              "value": "1",
+              "context": "48:1--48:27, May 2020."
+            },
+            {
+              "value": "-48",
+              "context": "48:1--48:27, May 2020."
+            },
+            {
+              "value": "27",
+              "context": "48:1--48:27, May 2020."
+            },
+            {
+              "value": "2020",
+              "context": "48:1--48:27, May 2020."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p031",
+          "text": "augenstein2019 I. Augenstein et al., ``MultiFC: A real-world multi-domain dataset for evidence-based fact checking of claims,'' arXiv preprint arXiv:1909.03242, Oct.\\ 2019.",
+          "numbers": [
+            {
+              "value": "019",
+              "context": "augenstein2019 I."
+            },
+            {
+              "value": "1909.03242",
+              "context": "Augenstein et al., ``MultiFC: A real-world multi-domain dataset for evidence-based fact checking of claims,'' arXiv preprint arXiv:1909.03242, Oct.\\ 2019."
+            },
+            {
+              "value": "2019",
+              "context": "Augenstein et al., ``MultiFC: A real-world multi-domain dataset for evidence-based fact checking of claims,'' arXiv preprint arXiv:1909.03242, Oct.\\ 2019."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p032",
+          "text": "caruana1997 R. Caruana, ``Multitask learning,'' Mach.\\ Learn., vol. 28, no. 1, pp. 41--75, Jul.\\ 1997.",
+          "numbers": [
+            {
+              "value": "997",
+              "context": "caruana1997 R."
+            },
+            {
+              "value": "28",
+              "context": "28, no."
+            },
+            {
+              "value": "1",
+              "context": "1, pp."
+            },
+            {
+              "value": "41",
+              "context": "41--75, Jul.\\ 1997."
+            },
+            {
+              "value": "-75",
+              "context": "41--75, Jul.\\ 1997."
+            },
+            {
+              "value": "1997",
+              "context": "41--75, Jul.\\ 1997."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p033",
+          "text": "bender2021 E. M. Bender, T. Gebru, A. McMillan-Major, and S. Shmitchell, ``On the dangers of stochastic parrots: Can language models be too big?,'' in Proc.\\ ACM FAccT, New York, NY, USA, Mar.\\ 2021, pp. 610--623.",
+          "numbers": [
+            {
+              "value": "021",
+              "context": "bender2021 E."
+            },
+            {
+              "value": "2021",
+              "context": "Shmitchell, ``On the dangers of stochastic parrots: Can language models be too big?,'' in Proc.\\ ACM FAccT, New York, NY, USA, Mar.\\ 2021, pp."
+            },
+            {
+              "value": "610",
+              "context": "610--623."
+            },
+            {
+              "value": "-623",
+              "context": "610--623."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p034",
+          "text": "parsbert2021 M. Farahani, M. Gharachorloo, M. Farahani, and M. Manthouri, ``ParsBERT: Transformer-based model for Persian language understanding,'' Neural Process.\\ Lett., vol. 53, no. 6, pp. 3831--3847, Dec.\\ 2021.",
+          "numbers": [
+            {
+              "value": "021",
+              "context": "parsbert2021 M."
+            },
+            {
+              "value": "53",
+              "context": "53, no."
+            },
+            {
+              "value": "6",
+              "context": "6, pp."
+            },
+            {
+              "value": "3831",
+              "context": "3831--3847, Dec.\\ 2021."
+            },
+            {
+              "value": "-3847",
+              "context": "3831--3847, Dec.\\ 2021."
+            },
+            {
+              "value": "2021",
+              "context": "3831--3847, Dec.\\ 2021."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p035",
+          "text": "tahmasebi2019 N. Tahmasebi, L. Borin, and A. Jatowt, ``Survey of computational approaches to lexical semantic change,'' arXiv preprint arXiv:1811.06278, Mar.\\ 2019.",
+          "numbers": [
+            {
+              "value": "019",
+              "context": "tahmasebi2019 N."
+            },
+            {
+              "value": "1811.06278",
+              "context": "Jatowt, ``Survey of computational approaches to lexical semantic change,'' arXiv preprint arXiv:1811.06278, Mar.\\ 2019."
+            },
+            {
+              "value": "2019",
+              "context": "Jatowt, ``Survey of computational approaches to lexical semantic change,'' arXiv preprint arXiv:1811.06278, Mar.\\ 2019."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p036",
+          "text": "dror2018 R. Dror, G. Baumer, S. Shlomov, and R. Reichart, ``The hitchhiker's guide to testing statistical significance in natural language processing,'' in Proc.\\ ACL, Melbourne, Australia, Jul.\\ 2018, pp. 1383--1392.",
+          "numbers": [
+            {
+              "value": "018",
+              "context": "dror2018 R."
+            },
+            {
+              "value": "2018",
+              "context": "Reichart, ``The hitchhiker's guide to testing statistical significance in natural language processing,'' in Proc.\\ ACL, Melbourne, Australia, Jul.\\ 2018, pp."
+            },
+            {
+              "value": "1383",
+              "context": "1383--1392."
+            },
+            {
+              "value": "-1392",
+              "context": "1383--1392."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p037",
+          "text": "lazer2018 D. M. J. Lazer et al., ``The science of fake news,'' Science, vol. 359, no. 6380, pp. 1094--1096, Mar.\\ 2018.",
+          "numbers": [
+            {
+              "value": "018",
+              "context": "lazer2018 D."
+            },
+            {
+              "value": "359",
+              "context": "359, no."
+            },
+            {
+              "value": "6380",
+              "context": "6380, pp."
+            },
+            {
+              "value": "1094",
+              "context": "1094--1096, Mar.\\ 2018."
+            },
+            {
+              "value": "-1096",
+              "context": "1094--1096, Mar.\\ 2018."
+            },
+            {
+              "value": "2018",
+              "context": "1094--1096, Mar.\\ 2018."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p038",
+          "text": "vosoughi2018 S. Vosoughi, D. Roy, and S. Aral, ``The spread of true and false news online,'' Science, vol. 359, no. 6380, pp. 1146--1151, Mar.\\ 2018.",
+          "numbers": [
+            {
+              "value": "018",
+              "context": "vosoughi2018 S."
+            },
+            {
+              "value": "359",
+              "context": "359, no."
+            },
+            {
+              "value": "6380",
+              "context": "6380, pp."
+            },
+            {
+              "value": "1146",
+              "context": "1146--1151, Mar.\\ 2018."
+            },
+            {
+              "value": "-1151",
+              "context": "1146--1151, Mar.\\ 2018."
+            },
+            {
+              "value": "2018",
+              "context": "1146--1151, Mar.\\ 2018."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p039",
+          "text": "joshi2020 P. Joshi, S. Santy, A. Budhiraja, K. Bali, and M. Choudhury, ``The state and fate of linguistic diversity and inclusion in the NLP world,'' in Proc.\\ ACL, Online, Jul.\\ 2020, pp. 6282--6293.",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "joshi2020 P."
+            },
+            {
+              "value": "2020",
+              "context": "Choudhury, ``The state and fate of linguistic diversity and inclusion in the NLP world,'' in Proc.\\ ACL, Online, Jul.\\ 2020, pp."
+            },
+            {
+              "value": "6282",
+              "context": "6282--6293."
+            },
+            {
+              "value": "-6293",
+              "context": "6282--6293."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p040",
+          "text": "wolf2020 T. Wolf et al., ``Transformers: State-of-the-art natural language processing,'' in Proc.\\ EMNLP (System Demonstrations), Online, Oct.\\ 2020, pp. 38--45.",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "wolf2020 T."
+            },
+            {
+              "value": "2020",
+              "context": "Wolf et al., ``Transformers: State-of-the-art natural language processing,'' in Proc.\\ EMNLP (System Demonstrations), Online, Oct.\\ 2020, pp."
+            },
+            {
+              "value": "38",
+              "context": "38--45."
+            },
+            {
+              "value": "-45",
+              "context": "38--45."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p041",
+          "text": "aroyo2015 L. Aroyo and C. Welty, ``Truth is a lie: Crowd truth and the seven myths of human annotation,'' AI Mag., vol. 36, no. 1, 2015.",
+          "numbers": [
+            {
+              "value": "015",
+              "context": "aroyo2015 L."
+            },
+            {
+              "value": "36",
+              "context": "36, no."
+            },
+            {
+              "value": "1",
+              "context": "1, 2015."
+            },
+            {
+              "value": "2015",
+              "context": "1, 2015."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p042",
+          "text": "conneau2020 A. Conneau et al., ``Unsupervised cross-lingual representation learning at scale,'' arXiv preprint arXiv:1911.02116, Apr.\\ 2020.",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "conneau2020 A."
+            },
+            {
+              "value": "1911.02116",
+              "context": "Conneau et al., ``Unsupervised cross-lingual representation learning at scale,'' arXiv preprint arXiv:1911.02116, Apr.\\ 2020."
+            },
+            {
+              "value": "2020",
+              "context": "Conneau et al., ``Unsupervised cross-lingual representation learning at scale,'' arXiv preprint arXiv:1911.02116, Apr.\\ 2020."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p043",
+          "text": "sogaard2021 A. S gaard, S. Ebert, J. Bastings, and K. Filippova, ``We need to talk about random splits,'' in Proc.\\ EACL, Online, Apr.\\ 2021, pp. 1823--1832.",
+          "numbers": [
+            {
+              "value": "021",
+              "context": "sogaard2021 A."
+            },
+            {
+              "value": "2021",
+              "context": "Filippova, ``We need to talk about random splits,'' in Proc.\\ EACL, Online, Apr.\\ 2021, pp."
+            },
+            {
+              "value": "1823",
+              "context": "1823--1832."
+            },
+            {
+              "value": "-1832",
+              "context": "1823--1832."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p044",
+          "text": "papadogiannakis2023 E. Papadogiannakis, P. Papadopoulos, E. P. Markatos, and N. Kourtellis, ``Who funds misinformation? A systematic analysis of the ad-related profit routines of fake news sites,'' arXiv preprint arXiv:2202.05079, Feb.\\ 2023.",
+          "numbers": [
+            {
+              "value": "023",
+              "context": "papadogiannakis2023 E."
+            },
+            {
+              "value": "2202.05079",
+              "context": "A systematic analysis of the ad-related profit routines of fake news sites,'' arXiv preprint arXiv:2202.05079, Feb.\\ 2023."
+            },
+            {
+              "value": "2023",
+              "context": "A systematic analysis of the ad-related profit routines of fake news sites,'' arXiv preprint arXiv:2202.05079, Feb.\\ 2023."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p045",
+          "text": "xtreme2020 J. Hu, S. Ruder, A. Siddhant, G. Neubig, O. Firat, and M. Johnson, ``XTREME: A massively multilingual multi-task benchmark for evaluating cross-lingual generalization,'' arXiv preprint arXiv:2003.11080, Sep.\\ 2020.",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "xtreme2020 J."
+            },
+            {
+              "value": "2003.11080",
+              "context": "Johnson, ``XTREME: A massively multilingual multi-task benchmark for evaluating cross-lingual generalization,'' arXiv preprint arXiv:2003.11080, Sep.\\ 2020."
+            },
+            {
+              "value": "2020",
+              "context": "Johnson, ``XTREME: A massively multilingual multi-task benchmark for evaluating cross-lingual generalization,'' arXiv preprint arXiv:2003.11080, Sep.\\ 2020."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p046",
+          "text": "li2020 H. O.-Y. Li, A. Bailey, D. Huynh, and J. Chan, ``YouTube as a source of information on COVID-19: A pandemic of misinformation?,'' BMJ Glob.\\ Health, vol. 5, no. 5, p. e002604, May 2020.",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "li2020 H."
+            },
+            {
+              "value": "19",
+              "context": "Chan, ``YouTube as a source of information on COVID-19: A pandemic of misinformation?,'' BMJ Glob.\\ Health, vol."
+            },
+            {
+              "value": "5",
+              "context": "5, no."
+            },
+            {
+              "value": "5",
+              "context": "5, p."
+            },
+            {
+              "value": "02604",
+              "context": "e002604, May 2020."
+            },
+            {
+              "value": "2020",
+              "context": "e002604, May 2020."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p047",
+          "text": "modirshanechi2023 A. Modirshanechi, S. Aliabadi, and H. Sameti, ``Dari vs.\\ Farsi: Dialectal divergence and implications for NLP systems,'' in Proc.\\ Int.\\ Conf.\\ Language Resources and Evaluation (LREC-COLING), Torino, Italy, May 2023.",
+          "numbers": [
+            {
+              "value": "023",
+              "context": "modirshanechi2023 A."
+            },
+            {
+              "value": "2023",
+              "context": "Sameti, ``Dari vs.\\ Farsi: Dialectal divergence and implications for NLP systems,'' in Proc.\\ Int.\\ Conf.\\ Language Resources and Evaluation (LREC-COLING), Torino, Italy, May 2023."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p048",
+          "text": "liang2020 Y. Liang et al., ``XGLUE: A new benchmark dataset for cross-lingual pre-training, understanding and generation,'' in Proc.\\ EMNLP, Online, Nov.\\ 2020, pp. 6008--6018.",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "liang2020 Y."
+            },
+            {
+              "value": "2020",
+              "context": "Liang et al., ``XGLUE: A new benchmark dataset for cross-lingual pre-training, understanding and generation,'' in Proc.\\ EMNLP, Online, Nov.\\ 2020, pp."
+            },
+            {
+              "value": "6008",
+              "context": "6008--6018."
+            },
+            {
+              "value": "-6018",
+              "context": "6008--6018."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p049",
+          "text": "chen2020 W. Y. Chen, C. Shu, and N. V. Chawla, ``Detecting misinformation via headline--body inconsistency modelling,'' arXiv preprint arXiv:2007.07268, Jul.\\ 2020.",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "chen2020 W."
+            },
+            {
+              "value": "2007.07268",
+              "context": "Chawla, ``Detecting misinformation via headline--body inconsistency modelling,'' arXiv preprint arXiv:2007.07268, Jul.\\ 2020."
+            },
+            {
+              "value": "2020",
+              "context": "Chawla, ``Detecting misinformation via headline--body inconsistency modelling,'' arXiv preprint arXiv:2007.07268, Jul.\\ 2020."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s037_p050",
+          "text": "xfactr2020 Z. Jiang, A. Anastasopoulos, J. Araki, H. Ding, and G. Neubig, ``X-FACTR: Multilingual factual knowledge retrieval from pretrained language models,'' arXiv preprint arXiv:2010.06189, Oct.\\ 2020.",
+          "numbers": [
+            {
+              "value": "020",
+              "context": "xfactr2020 Z."
+            },
+            {
+              "value": "2010.06189",
+              "context": "Neubig, ``X-FACTR: Multilingual factual knowledge retrieval from pretrained language models,'' arXiv preprint arXiv:2010.06189, Oct.\\ 2020."
+            },
+            {
+              "value": "2020",
+              "context": "Neubig, ``X-FACTR: Multilingual factual knowledge retrieval from pretrained language models,'' arXiv preprint arXiv:2010.06189, Oct.\\ 2020."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s021",
+    "s022",
+    "s023",
+    "s024",
+    "s031"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 37,
+    "result_section_count": 5,
+    "paragraph_count": 124,
+    "table_count": 7,
+    "equation_count": 1,
+    "number_mention_count": 334
+  }
+}

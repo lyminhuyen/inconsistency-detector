@@ -1,0 +1,2268 @@
+{
+  "paper_id": "2601.21751v1",
+  "metadata": {
+    "arxiv_id": "2601.21751v1",
+    "title": "Dynamic Topology Awareness: Breaking the Granularity Rigidity in Vision-Language Navigation",
+    "authors": [
+      "Jiankun Peng",
+      "Jianyuan Guo",
+      "Ying Xu",
+      "Yue Liu",
+      "Jiashuang Yan",
+      "Xuanwei Ye",
+      "Houhua Li",
+      "Xiaoming Wang"
+    ],
+    "published": "2026-01-29T14:06:23Z",
+    "updated": "2026-01-29T14:06:23Z",
+    "summary": "Vision-Language Navigation in Continuous Environments (VLN-CE) presents a core challenge: grounding high-level linguistic instructions into precise, safe, and long-horizon spatial actions. Explicit topological maps have proven to be a vital solution for providing robust spatial memory in such tasks. However, existing topological planning methods suffer from a \"Granularity Rigidity\" problem. Specifically, these methods typically rely on fixed geometric thresholds to sample nodes, which fails to adapt to varying environmental complexities. This rigidity leads to a critical mismatch: the model tends to over-sample in simple areas, causing computational redundancy, while under-sampling in high-uncertainty regions, increasing collision risks and compromising precision. To address this, we propose DGNav, a framework for Dynamic Topological Navigation, introducing a context-aware mechanism to modulate map density and connectivity on-the-fly. Our approach comprises two core innovations: (1) A Scene-Aware Adaptive Strategy that dynamically modulates graph construction thresholds based on the dispersion of predicted waypoints, enabling \"densification on demand\" in challenging environments; (2) A Dynamic Graph Transformer that reconstructs graph connectivity by fusing visual, linguistic, and geometric cues into dynamic edge weights, enabling the agent to filter out topological noise and enhancing instruction adherence. Extensive experiments on the R2R-CE and RxR-CE benchmarks demonstrate DGNav exhibits superior navigation performance and strong generalization capabilities. Furthermore, ablation studies confirm that our framework achieves an optimal trade-off between navigation efficiency and safe exploration. The code is available at https://github.com/shannanshouyin/DGNav.",
+    "categories": [
+      "cs.CV"
+    ],
+    "primary_category": "cs.CV",
+    "pdf_url": "https://arxiv.org/pdf/2601.21751v1",
+    "abs_url": "https://arxiv.org/abs/2601.21751v1",
+    "source_url": "https://arxiv.org/e-print/2601.21751",
+    "matched_query": "cat:cs.CV AND all:\"mAP\" AND all:\"ablation study\"",
+    "candidate_score": 7,
+    "matched_keywords": [
+      "ablation",
+      "experiments",
+      "map",
+      "precision"
+    ]
+  },
+  "source_archive": "paper_collection/source/2601.21751v1.tar.gz",
+  "main_tex": "DGNav.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "V ision-Language Navigation (VLN) stands as a pivotal task in embodied AI, requiring agents to interpret natural language instructions and navigate through unseen environments to reach target locations . As the research focus shifts from discrete graphs to continuous environments (VLN-CE) , agents face escalated challenges: they must not only perform high-level semantic reasoning but also execute low-level precise control , . In such complex tasks, endowing agents with explicit spatial memory and robust planning capabilities is imperative for success.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "Current approaches typically fall into two paradigms. End-to-End learning methods directly map raw visual observations and instructions to actions , , . While effective in short-horizon tasks, these “black-box” models often incur prohibitive computational costs and struggle to guarantee safety due to the lack of explicit geometric constraints , , . In contrast, Explicit Map-based approaches have emerged as a robust alternative , , , . By constructing a structured topological representation of the environment, these methods decouple high-level planning from low-level control. This modular hierarchy not only provides agents with interpretable spatial memory for long-horizon navigation but also imposes physical constraints necessary for precise obstacle avoidance.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "Despite their effectiveness, existing topological planning methods are constrained by a fundamental bottleneck we term “Granularity Rigidity”. Most state-of-the-art methods rely on environment-agnostic thresholding rules to structure the agent's spatial memory and environmental perception. Specifically, these approaches predominantly utilize static geometric distances to determine the bias matrix of the Graph Transformer , , , thereby dominating the edge connectivity weights regardless of the actual scene complexity. This reliance on fixed heuristics creates a structural decoupling between the map representation and the actual navigational complexity, manifesting in two critical limitations: First, the physical granularity is non-adaptive to environmental entropy. In structurally simple, low-uncertainty regions (e.g., straight corridors), fixed thresholds often result in node redundancy, introducing unnecessary computational noise. Conversely, in cluttered or open areas with high navigational uncertainty, the resulting graph becomes catastrophically sparse, failing to provide sufficient candidate waypoints for precise local maneuvering. Second, and more critically, the reliance on static geometry leads to “Navigational Myopia” , , , . Because the bias terms in conventional graph transformers encode only static geometric distance information, the model’s ability to attend to the semantic attributes of graph nodes is weakened, causing the planner to exhibit locally greedy behaviors. For instance, when commanded to “walk down the hall and take the second left”, the agent often assigns excessive attention to the first encountered door purely due to its physical proximity, resulting in premature turns and task failure. In essence, geometric proximity does not inherently imply navigational correctness. Yet, existing rigid topologies lack the “semantic elasticity” required to dynamically reconstruct graph connectivity in alignment with complex, multi-step linguistic instructions.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "To break this rigidity, we propose DGNav (Dynamic Graph Navigation), a unified framework that introduces Dynamic Topology Awareness to enable flexible and context-sensitive navigation. DGNav innovates on two levels. At the physical structure level, we devise a Scene-Aware Adaptive Strategy. By analyzing the dispersion of predicted waypoints, this strategy dynamically adjusts the graph construction threshold ( ), achieving an adaptive granularity that “maintains sparsity in low-uncertainty simple regions to enhance efficiency, while dynamically densifying in high-uncertainty open or complex areas to ensure precise coverage”. At the semantic logic level, we propose a Dynamic Graph Transformer. Unlike traditional planners that rely on static edges, our module fuses visual similarity, instruction relevance, and geometric priors to dynamically generate context-aware edge weights. This mechanism allows the agent to functionally “disconnect” nearby geometric noise (e.g., the incorrect first turn) and establish “semantic shortcuts” to distant, task-relevant landmarks, effectively mitigating the myopia problem.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "Unlike prior graph-based planners that operate on a fixed topology or static edge priors, DGNav explicitly adapts both graph granularity and connectivity online based on scene uncertainty and instruction semantics. The main contributions of this work are summarized as follows: (1) We identify the “Granularity Rigidity” problem in VLN-CE and propose the DGNav framework. Central to this framework, we introduce a Scene-Aware Adaptive Strategy, which, for the first time, dynamically modulates graph construction thresholds based on waypoint uncertainty, effectively resolving the conflict between node sparsity in complex regions and computational redundancy in open areas. (2) We propose a Multi-modal Dynamic Graph Transformer. Unlike traditional static geometric connectivity, this module reconstructs edge weights by fusing visual semantics, instruction relevance, and geometric constraints, thereby suppressing topological noise and significantly enhancing instruction fidelity in path planning. (3) We conduct extensive experiments on both R2R-CE and RxR-CE benchmarks. Results demonstrate that DGNav establishes a new performance benchmark, exhibiting significant superiority in terms of navigation accuracy and efficiency compared to both end-to-end learning baselines and other explicit map-based approaches. Furthermore, we investigate multiple advanced training strategies to analyze the impact of implicit geometric decoupling on performance upper bounds, providing empirical insights for enhancing navigation robustness in complex scenarios.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "The main contributions of this work are summarized as follows: (1) We identify the “Granularity Rigidity” problem in VLN-CE and propose the DGNav framework."
+            },
+            {
+              "value": "2",
+              "context": "(2) We propose a Multi-modal Dynamic Graph Transformer."
+            },
+            {
+              "value": "3",
+              "context": "(3) We conduct extensive experiments on both R2R-CE and RxR-CE benchmarks."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "RELATED WORK",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "VLN in Continuous Environments",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "Early Vision-Language Navigation research primarily operated in discrete environments where agents navigate between pre-defined nodes . To bridge the gap to real-world robotics, Krantz et al. , introduced VLN in Continuous Environments (VLN-CE), requiring agents to execute low-level controls in continuous spaces. Existing approaches generally fall into two categories: end-to-end and modular methods. End-to-end approaches directly map pixel inputs to actions, relying on implicit neural representations for reasoning , —a paradigm recently bolstered by Vision-Language Models (VLMs) , , . However, regardless of the backbone capacity, these methods inherently function as “black boxes” lacking explicit spatial structures. Consequently, they struggle to guarantee navigational safety and long-horizon consistency , as the absence of geometric constraints often leads to unstable trajectories and frequent collisions. Conversely, modular approaches , , decompose the task into waypoint prediction and local planning, offering better interpretability and stability. Our work follows the modular paradigm, aiming to enhance the robustness of the spatial planning module.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Topological Mapping for Navigation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "Explicit spatial memory is pivotal for long-horizon navigation . Topological maps, which represent environments as graphs of nodes and edges, have become a dominant solution due to their compactness compared to metric maps. Chen et al. , explored the application of topological graphs in VLN-CE based on offline pre-constructed prior maps. Building on these foundations, ETPNav advanced the field by proposing an “evolving” strategy that generates candidate nodes online and merges them incrementally. Despite these advancements, ETPNav and similar followers , inherit a critical limitation: granularity rigidity. First, regarding graph construction, they typically rely on fixed distance thresholds to merge nodes, ignoring the varying complexity of local scenes. Second, regarding edge connectivity, they predominately utilize static geometric distances (Euclidean distance) to determine edge weights. As argued in Section 1 , this static geometric prior fails to capture semantic connectivity, often leading the agent to prioritize geometrically close but semantically irrelevant nodes , , .",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "As argued in Section 1 , this static geometric prior fails to capture semantic connectivity, often leading the agent to prioritize geometrically close but semantically irrelevant nodes , , ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Dynamic Graph Learning in Navigation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "Graph Neural Networks (GNN) and Transformers have revolutionized the processing of non-Euclidean data. In the context of deep learning, the Transformer architecture can be viewed as a Graph Attention Network (GAT) operating on a fully connected graph, where attention weights represent dynamic edge strengths. While GNN have been applied to VLN to model environment topology , , , , most existing methods treat the graph structure as static or purely geometric, only updating node features. In contrast, our DGNav extends the concept of dynamic graph learning to the topological structure itself. We introduce a mechanism to dynamically generate context-aware edge weights by fusing visual, linguistic, and geometric cues. By doing so, our Dynamic Graph Transformer functions as a learnable reasoning module that filters out topological noise and reconstructs the graph connectivity based on navigation context, rather than relying solely on physical proximity.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "section",
+      "title": "METHOD",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Problem Formulation and Overview",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "The task of navigation in continuous environment is usually formulated as a sequential decision-making process. We address the VLN task in continuous environments. At step t, the agent receives a visual observation O_t (RGB-D panorama) and a natural language instruction L. The goal is to predict a continuous action a_t A (e.g., turning 15 ^ , moving forward 0.25 meters, and stopping) to reach the target. To handle long-horizon navigation, we maintain an online topological map G_t = v_t, _t , where nodes v_t represent navigable waypoints and edges _t denote connectivity.",
+          "numbers": [
+            {
+              "value": "15",
+              "context": "The goal is to predict a continuous action a_t A (e.g., turning 15 ^ , moving forward 0.25 meters, and stopping) to reach the target."
+            },
+            {
+              "value": "0.25",
+              "context": "The goal is to predict a continuous action a_t A (e.g., turning 15 ^ , moving forward 0.25 meters, and stopping) to reach the target."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "Following prior works in vision-and-language navigation , , , the agent incrementally constructs a topological graph to represent its explored environment. At each step, the agent leverages depth maps to infer navigable candidate locations, which are instantiated as graph nodes representing spatial positions, while panoramic RGB-D observations are used to extract semantic features associated with these nodes. Edges are then established between nodes based on geometric reachability, encoding feasible transitions for continuous navigation. As the agent moves, newly observed locations are added to the graph, while previously visited nodes are retained to provide a persistent spatial memory. This online topological representation enables the planner to reason over both local observations and accumulated global structure during long-horizon navigation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "Building upon this formulation, as illustrated in Fig.1, the proposed DGNav framework operates in a modular pipeline. First, the Waypoint Prediction module takes the depth map at step t and the topological graph from the previous step G_ t-1 as inputs to predict candidate ghost nodes, which serve as potential navigable extensions of the current graph. These candidates are then processed by the Adaptive Graph Update module (our first innovation, detailed in Section 3 -B). This module analyzes the local scene complexity and adaptively regulates the graph granularity—generating a dense topology for complex scenarios to ensure safety, while maintaining a sparse topology for simple scenarios to enhance efficiency. Simultaneously, an Encoding module extracts feature representations from the RGB-D panorama and the natural language instruction. These encoded features, along with the updated graph G_t , are injected into the Cross-Modal Planning module. Inside this planner, the Dynamic Edge Fusion module (our second innovation, detailed in Section 3 -C) fuses multimodal cues—spanning static geometry, visual semantics, and natural language instructions—to construct a dynamic adjacency matrix E , which is then consumed by the Cross-Modal Graph Transformer to reason about the optimal path. Finally, the high-level plan is executed by the Control module to output low-level actions.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Building upon this formulation, as illustrated in Fig.1, the proposed DGNav framework operates in a modular pipeline."
+            },
+            {
+              "value": "1",
+              "context": "First, the Waypoint Prediction module takes the depth map at step t and the topological graph from the previous step G_ t-1 as inputs to predict candidate ghost nodes, which serve as potential navigable extensions of the current graph."
+            },
+            {
+              "value": "3",
+              "context": "These candidates are then processed by the Adaptive Graph Update module (our first innovation, detailed in Section 3 -B)."
+            },
+            {
+              "value": "3",
+              "context": "Inside this planner, the Dynamic Edge Fusion module (our second innovation, detailed in Section 3 -C) fuses multimodal cues—spanning static geometry, visual semantics, and natural language instructions—to construct a dynamic adjacency matrix E , which is then consumed by the Cross-Modal Graph Transformer to reason about the optimal path."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Scene-Aware Adaptive Topology",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "Waypoint Prediction and Granularity Definition: As illustrated in Fig.2, our pipeline initiates with a Waypoint Prediction module, which perceives the local geometry by processing the depth map at step t and the topological graph from the previous step G_ t-1 . This module generates a set of candidates ghost nodes, denoted as C_t=\\ \\ c_ t,i \\ _ i=1 ^ N_c . Subsequently, the Adaptive Graph Update module determines the status of these candidates: whether to instantiate them as new landmarks or merge them into the existing graph. This decision is strictly governed by a distance threshold . Specifically, a candidate is merged if its Euclidean distance to the nearest neighbor is less than ; otherwise, the graph is expanded. Thus, serves as a critical controller for the granularity of environmental abstraction. A small yields a dense topology (high-fidelity but computationally redundant), while a large results in a sparse topology (efficient but potentially losing detail). Existing rigid methods typically fix , failing to accommodate varying scene requirements.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Waypoint Prediction and Granularity Definition: As illustrated in Fig.2, our pipeline initiates with a Waypoint Prediction module, which perceives the local geometry by processing the depth map at step t and the topological graph from the previous step G_ t-1 ."
+            },
+            {
+              "value": "1",
+              "context": "Waypoint Prediction and Granularity Definition: As illustrated in Fig.2, our pipeline initiates with a Waypoint Prediction module, which perceives the local geometry by processing the depth map at step t and the topological graph from the previous step G_ t-1 ."
+            },
+            {
+              "value": "1",
+              "context": "This module generates a set of candidates ghost nodes, denoted as C_t=\\ \\ c_ t,i \\ _ i=1 ^ N_c ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "Metric of Scene Complexity: To break this rigidity, we leverage the spatial distribution of candidates C_t as a proxy for local scene complexity. Specifically, given N_c valid candidate nodes predicted at the current step, let _i denote the relative angle of the i -th candidate with respect to the agent's heading. We quantify the spatial dispersion _t by calculating the standard deviation of these angles:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p003",
+          "text": "where represents the mean angle of all candidates. As depicted in the three branches of Fig. 2, a high _t (e.g., at an intersection where candidates diverge) implies a complex decision boundary, while a low _t (e.g., in a corridor where candidates cluster forward) suggests a simple geometric structure. Accordingly, we establish a linear inverse control law to dynamically modulate _t :",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "2, a high _t (e.g., at an intersection where candidates diverge) implies a complex decision boundary, while a low _t (e.g., in a corridor where candidates cluster forward) suggests a simple geometric structure."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p004",
+          "text": "This formulation ensures that in complex regions (high _t ), _t is decreased to construct a dense graph for safety, whereas in open areas (low _t ), _t is increased to form a sparse graph for efficiency.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p005",
+          "text": "Statistical Calibration of Parameters: The coefficients and in our control law are not heuristically tuned hyperparameters but are derived through rigorous statistical calibration. Specifically, we utilized the fully converged ETPNav baseline model to perform inference across the Val-Seen split (i.e., a subset of instructions from the R2R-CE training set, used to strictly avoid data leakage from unseen environments), collecting the angular dispersion _t of candidate ghost nodes at every navigation step. As illustrated in Fig. 3, we plot the statistical distribution histogram of _t . It can be observed that the distribution exhibits a distinct Normal Distribution (Gaussian-like) profile. This indicates that the complexity of most navigation scenarios clusters around the central mean, while extremely open or cluttered scenarios reside in the tails.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "3, we plot the statistical distribution histogram of _t ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p006",
+          "text": "Theoretical Justification for Linear Mapping: Based on this Gaussian observation, we theoretically justify the choice of a linear control law over non-linear alternatives (e.g., Sigmoid or Exponential). From an information-theoretic perspective, a linear transformation f(x)= - x preserves the maximum entropy property of the Gaussian source distribution P( _t ) , . In contrast, non-linear mappings like Sigmoid introduce saturation regions at the distribution tails where gradients vanish ( f 0 ). This would compress distinct high-uncertainty states (the “cluttered” tail) into indistinguishable threshold values, causing information loss in the most critical scenarios. Therefore, the linear mapping acts as an optimal first-order approximation, maintaining constant sensitivity across the full dynamic range of scene complexity. To empirically validate this analysis, we provide a comparative study of different mapping functions in Section 4 -C, demonstrating the superior stability of our linear approach compared to non-linear variants.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "In contrast, non-linear mappings like Sigmoid introduce saturation regions at the distribution tails where gradients vanish ( f 0 )."
+            },
+            {
+              "value": "4",
+              "context": "To empirically validate this analysis, we provide a comparative study of different mapping functions in Section 4 -C, demonstrating the superior stability of our linear approach compared to non-linear variants."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p007",
+          "text": "Conditional Linear Mapping Strategy: Applying dynamic adjustment across the entire uncertainty range may introduce unnecessary topological fluctuations in stable environments. To address this issue, we adopt a conditional control strategy that activates adaptive granularity only when scene complexity exceeds a critical level. Specifically, the median dispersion _ med is used to delineate a stable regime, within which the merging threshold is fixed at a conservative baseline _ fix . When _t> _ med , the threshold is progressively relaxed to allow finer topological refinement, with the adjustment bounded by the maximum dispersion _ max . This design ensures that structural adaptation is triggered only in decision-critical regions while preserving stability in common cases. The specific mapping relationship is as follows:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p008",
+          "text": "This formulation guarantees continuity at _ med while activating adaptive thresholding only in high-uncertainty regimes. Empirical validation in Section 4 -C, comparing global versus conditional linear mappings, confirms that the conditional approach more effectively captures scene complexity to attain higher navigation success rates.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "Empirical validation in Section 4 -C, comparing global versus conditional linear mappings, confirms that the conditional approach more effectively captures scene complexity to attain higher navigation success rates."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s008_e001",
+          "raw_latex": "\\begin{equation}\n\\label{deqn_ex1a}\n\\sigma_t=\\sqrt{\\frac{1}{N_c}\\bullet\\sum_{i=1}^{N_c}\\left(\\theta_i-\\bar{\\theta}\\right)^\\mathbf{2}}.\n\\end{equation}",
+          "numbers": [
+            "1",
+            "1",
+            "2"
+          ]
+        },
+        {
+          "equation_id": "s008_e002",
+          "raw_latex": "\\begin{equation}\n\\label{deqn_ex1a}\n\\gamma_t=CLIP\\left(\\alpha-\\beta\\bullet\\sigma_t,\\ \\gamma_{min},\\gamma_{max}\\right).\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s008_e003",
+          "raw_latex": "\\begin{equation}\n\\label{deqn_ex1a}\n\\gamma_t=\\ \\left\\{\\begin{matrix}\\gamma_{fix}&if\\ \\sigma_t\\ \\le\\ \\sigma_{med}\\\\\\gamma_{fix}-\\left(\\frac{\\sigma_t-\\sigma_{med}}{\\sigma_{max}-\\sigma_{med}}\\right)\\left(\\gamma_{fix}-\\gamma_{min}\\right)&if\\ \\sigma_t\\ >\\ \\sigma_{med}\\\\\\end{matrix}\\right.\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s009",
+      "level": "subsection",
+      "title": "Dynamic Graph Transformer",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "Feature Encoding: As illustrated in Fig. 4, the system processes multimodal inputs into a unified feature space. For the linguistic stream, we employ a pre-trained BERT to encode instructions on R2R-CE, and RoBERTa for multilingual instruction encoding on RxR-CE, yielding the word feature sequence W R ^ L D , where \\ L is the instruction length. We further aggregate W to obtain the global instruction token W _ L R ^D via pooling. For the visual stream, the topological map consists of N navigable nodes. We extract the panoramic features of each node using a pre-trained CLIP-ViT , , fused with orientation embeddings, to generate the visual node features V = \\ v_1,...,v_N \\ R ^ N D .",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "4, the system processes multimodal inputs into a unified feature space."
+            },
+            {
+              "value": "1",
+              "context": "We extract the panoramic features of each node using a pre-trained CLIP-ViT , , fused with orientation embeddings, to generate the visual node features V = \\ v_1,...,v_N \\ R ^ N D ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "Dynamic Edge Fusion: To enable semantic reasoning, we reconstruct the graph connectivity by fusing three distinct streams into a dynamic adjacency matrix E _ dynamic .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p003",
+          "text": "Geometric Stream: Provides the hard constraint of the physical world. We calculate the normalized Euclidean distance E _ geo ^ ( i , j ) , representing basic spatial reachability. Visual Stream: Introduces semantic consistency to soften physical constraints. To capture semantic continuity, we compute the pairwise similarity between visual nodes v_i and v_j . By passing them through a non-linear mapping, we derive the semantic adjacency matrix:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p004",
+          "text": "This term enables the model to connect regions that are visually coherent even if they are not immediate physical neighbors. Instruction Stream: To align the topology with the task, we compute the relevance between each node v_i and the global instruction W _ L . The instruction-guided edge weight is derived via the outer product of relevance scores:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p005",
+          "text": "This term effectively filters task-irrelevant topological noise by suppressing paths that do not align with the instruction description.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p006",
+          "text": "The final dynamic adjacency matrix \\ E _ dynamic is formulated by superimposing learnable semantic residuals onto the fixed physical baseline:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p007",
+          "text": "Here, _1 and _2 are learnable scalar coefficients. This architecture allows the model to smoothly transition from pure geometric navigation to semantic-aware planning, preventing instability during the early stages of training.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Here, _1 and _2 are learnable scalar coefficients."
+            },
+            {
+              "value": "2",
+              "context": "Here, _1 and _2 are learnable scalar coefficients."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p008",
+          "text": "Graph Transformer with Dynamic Bias: The constructed dynamic adjacency matrix E _ dynamic serves as a learnable structural bias for the graph reasoning module. We employ a multi-layer Graph Transformer to update the node features. Let H ^ l = \\ h_1^l,...,h_N^l \\ denote the node features at layer \\ l . The update process for the (l+1) -th layer is formalized as:",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Let H ^ l = \\ h_1^l,...,h_N^l \\ denote the node features at layer \\ l ."
+            },
+            {
+              "value": "1",
+              "context": "The update process for the (l+1) -th layer is formalized as:"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p009",
+          "text": "where FFN denotes the Feed-Forward Network and LN denotes Layer Normalization. Specifically, the Graph-Aware Self-Attention (GASA) mechanism , , , incorporates the dynamic topology directly into the attention calculation. For a single attention head, the output is computed as:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p010",
+          "text": "Here, W _ Q , W _ K , W _ v are learnable projection matrices. By replacing the static geometric mask with our E _ dynamic , the attention mechanism is forced to attend to nodes that are semantically relevant ( _1 E _ sem ) and task-aligned ( _2 E _ inst ), effectively creating \"soft\" semantic edges that bypass the rigid constraints of the physical graph",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "By replacing the static geometric mask with our E _ dynamic , the attention mechanism is forced to attend to nodes that are semantically relevant ( _1 E _ sem ) and task-aligned ( _2 E _ inst ), effectively creating \"soft\" semantic edges that bypass the rigid constraints of the physical graph"
+            },
+            {
+              "value": "2",
+              "context": "By replacing the static geometric mask with our E _ dynamic , the attention mechanism is forced to attend to nodes that are semantically relevant ( _1 E _ sem ) and task-aligned ( _2 E _ inst ), effectively creating \"soft\" semantic edges that bypass the rigid constraints of the physical graph"
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s009_t001",
+          "caption": "END-TO-END VS. EXPLICIT MAP-BASED APPROACHES",
+          "label": "tab:comparison",
+          "raw_latex": "\\begin{table*}[t]\n\\centering\n\\caption{END-TO-END VS. EXPLICIT MAP-BASED APPROACHES}\n\\label{tab:comparison}\n\\setlength{\\extrarowheight}{2pt}\n\\resizebox{\\textwidth}{!}{\n\\begin{tabular}{c|c|ccccc|ccccc|ccccc}\n\\hline\n\n\\noalign{\\hrule height 0.1pt}\n\n\n\\multicolumn{2}{c}{\\multirow{2}{*}{Methods}} & \\multicolumn{5}{c}{Val-Seen} & \\multicolumn{5}{c}{Val-Unseen} & \\multicolumn{5}{c}{Test-Unseen} \\\\ \\cline{3-17} \n\\multicolumn{2}{c}{} & TL$\\downarrow$ & NE$\\downarrow$ & OSR$\\uparrow$ & SR$\\uparrow$ & SPL$\\uparrow$ & TL$\\downarrow$ & NE$\\downarrow$ & OSR$\\uparrow$ & SR$\\uparrow$ & SPL$\\uparrow$ & TL$\\downarrow$ & NE$\\downarrow$ & OSR$\\uparrow$ & SR$\\uparrow$ & SPL$\\uparrow$ \\\\ \\hline\n\n\n\n\\multirow{7}{*}{\\shortstack{End-to-\\\\End}} \n & Seq2Seq\\cite{chang2017matterport3d} & 9.26 & 7.12 & 46 & 37 & 35 & 8.64 & 7.37 & 40 & 32 & 30 & 8.85 & 7.91 & 36 & 28 & 25 \\\\\n & Sim2Sim\\cite{krantz2022sim} & 11.18 & 4.67 & 61 & 52 & 44 & 10.69 & 6.07 & 52 & 43 & 36 & 11.43 & 6.17 & 52 & 44 & 37 \\\\\n & CWP-CMA\\cite{hong2022bridging} & 11.47 & 5.20 & 61 & 51 & 45 & 10.90 & 6.20 & 52 & 41 & 36 & 11.85 & 6.30 & 49 & 38 & 33 \\\\\n & CWP-RecBert\\cite{hong2022bridging} & 12.50 & 5.02 & 59 & 50 & 44 & 12.23 & 5.74 & 53 & 44 & 39 & 13.51 & 5.89 & 51 & 42 & 36 \\\\\n & Navid\\cite{zhang2024navid} & - & - & - & - & - & 7.63 & 5.47 & 49 & 37 & 36 & - & - & - & - & - \\\\\n & Uni-Navid\\cite{zhang2024uni} & - & - & - & - & - & 9.71 & 5.58 & 53 & 47 & 43 & - & - & - & - & - \\\\\n & StreamVLN\\cite{wei2025streamvln} & - & - & - & - & - & - & 5.43 & 63 & 53 & 47 & - & - & - & - & - \\\\ \\hline\n\n\n\n\\multirow{8}{*}{\\shortstack{Explicit\\\\Map-\\\\based}} \n & CM2\\cite{georgakis2022cross} & 12.05 & 6.10 & 50.7 & 42.9 & 34.8 & 11.54 & 7.02 & 41.5 & 34.3 & 27.6 & 13.9 & 7.7 & 39 & 31 & 24 \\\\\n & WG-MGMap\\cite{chen2022weakly} & 10.12 & 5.65 & 52 & 47 & 43 & 10.00 & 6.28 & 48 & 39 & 34 & 12.30 & 7.11 & 45 & 35 & 28 \\\\\n & DUET-CE\\cite{chen2022think} & - & - & - & - & - & 13.08 & 5.16 & 62 & 54 & 46 & - & - & - & - & - \\\\\n & GridMM\\cite{wang2023gridmm} & 12.69 & 4.21 & 69 & 59 & 51 & 13.36 & 5.11 & 61 & 49 & 41 & 13.31 & 5.54 & 56 & 46 & 39 \\\\\n & Safe-VLN\\cite{yue2024safe} & 13.71 & 3.35 & 79 & 71 & 60 & 15.00 & 4.48 & 68 & 60 & 47 & 15.44 & 5.01 & 54 & 56 & 45 \\\\\n & OVL-MAP\\cite{wen2025ovl} & 11.82 & 3.90 & 73 & 68 & 59 & 11.45 & 4.69 & 65 & 58 & 50 & 11.64 & 4.98 & 62 & 57 & 48 \\\\\n & ETPNav\\cite{an2024etpnav} & 11.78 & 3.95 & 72 & 66 & 59 & 11.99 & 4.71 & 65 & 57 & 49 & 12.87 & 5.12 & 63 & 55 & 48 \\\\ \\cline{2-17} \n\n & \\textbf{Ours (DGNav)} & 10.79 & 3.78 & 72 & 66 & \\textbf{60} & 11.64 & 4.66 & 65 & 59 & \\textbf{50} & 14.20 & \\textbf{4.92} & \\textbf{64} & 56 & 47 \\\\ \\hline\n\n\\noalign{\\hrule height 0.1pt}\n\\end{tabular}\n}\n\\end{table*}",
+          "table_text": "caption: END-TO-END VS. EXPLICIT MAP-BASED APPROACHES\nheight 0.1pt Methods | Val-Seen | Val-Unseen | Test-Unseen\nTL | NE | OSR | SR | SPL | TL | NE | OSR | SR | SPL | TL | NE | OSR | SR | SPL\n7 * End-to-\nEnd | Seq2Seq | 9.26 | 7.12 | 46 | 37 | 35 | 8.64 | 7.37 | 40 | 32 | 30 | 8.85 | 7.91 | 36 | 28 | 25\nSim2Sim | 11.18 | 4.67 | 61 | 52 | 44 | 10.69 | 6.07 | 52 | 43 | 36 | 11.43 | 6.17 | 52 | 44 | 37\nCWP-CMA | 11.47 | 5.20 | 61 | 51 | 45 | 10.90 | 6.20 | 52 | 41 | 36 | 11.85 | 6.30 | 49 | 38 | 33\nCWP-RecBert | 12.50 | 5.02 | 59 | 50 | 44 | 12.23 | 5.74 | 53 | 44 | 39 | 13.51 | 5.89 | 51 | 42 | 36\nNavid | - | - | - | - | - | 7.63 | 5.47 | 49 | 37 | 36 | - | - | - | - | -\nUni-Navid | - | - | - | - | - | 9.71 | 5.58 | 53 | 47 | 43 | - | - | - | - | -\nStreamVLN | - | - | - | - | - | - | 5.43 | 63 | 53 | 47 | - | - | - | - | -\n8 * Explicit\nMap-",
+          "rows": [
+            [
+              "height 0.1pt Methods",
+              "Val-Seen",
+              "Val-Unseen",
+              "Test-Unseen"
+            ],
+            [
+              "TL",
+              "NE",
+              "OSR",
+              "SR",
+              "SPL",
+              "TL",
+              "NE",
+              "OSR",
+              "SR",
+              "SPL",
+              "TL",
+              "NE",
+              "OSR",
+              "SR",
+              "SPL"
+            ],
+            [
+              "7 * End-to-"
+            ],
+            [
+              "End",
+              "Seq2Seq",
+              "9.26",
+              "7.12",
+              "46",
+              "37",
+              "35",
+              "8.64",
+              "7.37",
+              "40",
+              "32",
+              "30",
+              "8.85",
+              "7.91",
+              "36",
+              "28",
+              "25"
+            ],
+            [
+              "Sim2Sim",
+              "11.18",
+              "4.67",
+              "61",
+              "52",
+              "44",
+              "10.69",
+              "6.07",
+              "52",
+              "43",
+              "36",
+              "11.43",
+              "6.17",
+              "52",
+              "44",
+              "37"
+            ],
+            [
+              "CWP-CMA",
+              "11.47",
+              "5.20",
+              "61",
+              "51",
+              "45",
+              "10.90",
+              "6.20",
+              "52",
+              "41",
+              "36",
+              "11.85",
+              "6.30",
+              "49",
+              "38",
+              "33"
+            ],
+            [
+              "CWP-RecBert",
+              "12.50",
+              "5.02",
+              "59",
+              "50",
+              "44",
+              "12.23",
+              "5.74",
+              "53",
+              "44",
+              "39",
+              "13.51",
+              "5.89",
+              "51",
+              "42",
+              "36"
+            ],
+            [
+              "Navid",
+              "-",
+              "-",
+              "-",
+              "-",
+              "-",
+              "7.63",
+              "5.47",
+              "49",
+              "37",
+              "36",
+              "-",
+              "-",
+              "-",
+              "-",
+              "-"
+            ],
+            [
+              "Uni-Navid",
+              "-",
+              "-",
+              "-",
+              "-",
+              "-",
+              "9.71",
+              "5.58",
+              "53",
+              "47",
+              "43",
+              "-",
+              "-",
+              "-",
+              "-",
+              "-"
+            ],
+            [
+              "StreamVLN",
+              "-",
+              "-",
+              "-",
+              "-",
+              "-",
+              "-",
+              "5.43",
+              "63",
+              "53",
+              "47",
+              "-",
+              "-",
+              "-",
+              "-",
+              "-"
+            ],
+            [
+              "8 * Explicit"
+            ],
+            [
+              "Map-"
+            ],
+            [
+              "based",
+              "CM2",
+              "12.05",
+              "6.10",
+              "50.7",
+              "42.9",
+              "34.8",
+              "11.54",
+              "7.02",
+              "41.5",
+              "34.3",
+              "27.6",
+              "13.9",
+              "7.7",
+              "39",
+              "31",
+              "24"
+            ],
+            [
+              "WG-MGMap",
+              "10.12",
+              "5.65",
+              "52",
+              "47",
+              "43",
+              "10.00",
+              "6.28",
+              "48",
+              "39",
+              "34",
+              "12.30",
+              "7.11",
+              "45",
+              "35",
+              "28"
+            ],
+            [
+              "DUET-CE",
+              "-",
+              "-",
+              "-",
+              "-",
+              "-",
+              "13.08",
+              "5.16",
+              "62",
+              "54",
+              "46",
+              "-",
+              "-",
+              "-",
+              "-",
+              "-"
+            ],
+            [
+              "GridMM",
+              "12.69",
+              "4.21",
+              "69",
+              "59",
+              "51",
+              "13.36",
+              "5.11",
+              "61",
+              "49",
+              "41",
+              "13.31",
+              "5.54",
+              "56",
+              "46",
+              "39"
+            ],
+            [
+              "Safe-VLN",
+              "13.71",
+              "3.35",
+              "79",
+              "71",
+              "60",
+              "15.00",
+              "4.48",
+              "68",
+              "60",
+              "47",
+              "15.44",
+              "5.01",
+              "54",
+              "56",
+              "45"
+            ],
+            [
+              "OVL-MAP",
+              "11.82",
+              "3.90",
+              "73",
+              "68",
+              "59",
+              "11.45",
+              "4.69",
+              "65",
+              "58",
+              "50",
+              "11.64",
+              "4.98",
+              "62",
+              "57",
+              "48"
+            ],
+            [
+              "ETPNav",
+              "11.78",
+              "3.95",
+              "72",
+              "66",
+              "59",
+              "11.99",
+              "4.71",
+              "65",
+              "57",
+              "49",
+              "12.87",
+              "5.12",
+              "63",
+              "55",
+              "48"
+            ],
+            [
+              "Ours (DGNav)",
+              "10.79",
+              "3.78",
+              "72",
+              "66",
+              "60",
+              "11.64",
+              "4.66",
+              "65",
+              "59",
+              "50",
+              "14.20",
+              "4.92",
+              "64",
+              "56",
+              "47"
+            ],
+            [
+              "height 0.1pt"
+            ]
+          ],
+          "numbers": [
+            "2",
+            "0.1",
+            "2",
+            "2",
+            "5",
+            "5",
+            "5",
+            "3",
+            "-17",
+            "2",
+            "7",
+            "017",
+            "9.26",
+            "7.12",
+            "46",
+            "37",
+            "35",
+            "8.64",
+            "7.37",
+            "40",
+            "32",
+            "30",
+            "8.85",
+            "7.91",
+            "36",
+            "28",
+            "25",
+            "022",
+            "11.18",
+            "4.67",
+            "61",
+            "52",
+            "44",
+            "10.69",
+            "6.07",
+            "52",
+            "43",
+            "36",
+            "11.43",
+            "6.17",
+            "52",
+            "44",
+            "37",
+            "022",
+            "11.47",
+            "5.20",
+            "61",
+            "51",
+            "45",
+            "10.90",
+            "6.20",
+            "52",
+            "41",
+            "36",
+            "11.85",
+            "6.30",
+            "49",
+            "38",
+            "33",
+            "022",
+            "12.50",
+            "5.02",
+            "59",
+            "50",
+            "44",
+            "12.23",
+            "5.74",
+            "53",
+            "44",
+            "39",
+            "13.51",
+            "5.89",
+            "51",
+            "42",
+            "36",
+            "024",
+            "7.63",
+            "5.47",
+            "49",
+            "37",
+            "36",
+            "024",
+            "9.71",
+            "5.58",
+            "53",
+            "47",
+            "43",
+            "025",
+            "5.43",
+            "63",
+            "53",
+            "47",
+            "8",
+            "022",
+            "12.05",
+            "6.10",
+            "50.7",
+            "42.9",
+            "34.8",
+            "11.54",
+            "7.02",
+            "41.5",
+            "34.3",
+            "27.6",
+            "13.9",
+            "7.7",
+            "39",
+            "31",
+            "24",
+            "022",
+            "10.12",
+            "5.65",
+            "52",
+            "47",
+            "43",
+            "10.00",
+            "6.28",
+            "48",
+            "39",
+            "34",
+            "12.30",
+            "7.11",
+            "45",
+            "35",
+            "28",
+            "022",
+            "13.08",
+            "5.16",
+            "62",
+            "54",
+            "46",
+            "023",
+            "12.69",
+            "4.21",
+            "69",
+            "59",
+            "51",
+            "13.36",
+            "5.11",
+            "61",
+            "49",
+            "41",
+            "13.31",
+            "5.54",
+            "56",
+            "46",
+            "39",
+            "024",
+            "13.71",
+            "3.35",
+            "79",
+            "71",
+            "60",
+            "15.00",
+            "4.48",
+            "68",
+            "60",
+            "47",
+            "15.44",
+            "5.01",
+            "54",
+            "56",
+            "45",
+            "025",
+            "11.82",
+            "3.90",
+            "73",
+            "68",
+            "59",
+            "11.45",
+            "4.69",
+            "65",
+            "58",
+            "50",
+            "11.64",
+            "4.98",
+            "62",
+            "57",
+            "48",
+            "024",
+            "11.78",
+            "3.95",
+            "72",
+            "66",
+            "59",
+            "11.99",
+            "4.71",
+            "65",
+            "57",
+            "49",
+            "12.87",
+            "5.12",
+            "63",
+            "55",
+            "48",
+            "2",
+            "-17",
+            "10.79",
+            "3.78",
+            "72",
+            "66",
+            "60",
+            "11.64",
+            "4.66",
+            "65",
+            "59",
+            "50",
+            "14.20",
+            "4.92",
+            "64",
+            "56",
+            "47",
+            "0.1"
+          ]
+        }
+      ],
+      "equations": [
+        {
+          "equation_id": "s009_e001",
+          "raw_latex": "\\begin{equation}\n    \\label{deqn_ex1a}\n    \\mathbf{E}_{sem}^{\\left(i,j\\right)}=MLP\\left(\\left[v_i;v_j\\right]\\right).\n    \\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s009_e002",
+          "raw_latex": "\\begin{equation}\n    \\label{deqn_ex1a}\n    w_i=MLP\\left(\\left[v_i;\\mathbf{W}_\\mathbit{L}\\right]\\right).\n    \\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s009_e003",
+          "raw_latex": "\\begin{equation}\n    \\label{deqn_ex1a}\n    \\mathbf{E}_{inst}^{\\left(i,j\\right)}=w_i\\bullet w_j.\n    \\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s009_e004",
+          "raw_latex": "\\begin{equation}\n\\label{deqn_ex1a}\n\\mathbf{E}_{\\mathbit{dynamic}}=\\mathbf{E}_{\\mathbit{geo}}+\\omega_1\\bullet\\mathbf{E}_{\\mathbit{sem}}+\\omega_2\\bullet\\mathbf{E}_{\\mathbit{inst}}.\n\\end{equation}",
+          "numbers": [
+            "1",
+            "2"
+          ]
+        },
+        {
+          "equation_id": "s009_e005",
+          "raw_latex": "\\begin{equation}\n\\label{deqn_ex1a}\n{\\hat{\\mathbf{H}}}^{\\mathbit{l}+\\mathbf{1}}=GASA\\left(\\mathbf{H}^\\mathbit{l},\\mathbf{E}_{\\mathbit{dynamic}}\\right)+\\mathbf{H}^\\mathbit{l}.\n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s009_e006",
+          "raw_latex": "\\begin{equation}\n\\label{deqn_ex1a}\n\\mathbf{H}^{\\mathbit{l}+\\mathbf{1}}=FFN\\left(LN\\left({\\hat{\\mathbf{H}}}^{\\mathbit{l}+\\mathbf{1}}\\right)\\right)+{\\hat{\\mathbit{H}}}^{\\mathbit{l}+\\mathbf{1}}.\n\\end{equation}",
+          "numbers": [
+            "1",
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s009_e007",
+          "raw_latex": "\\begin{equation}\n\\label{deqn_ex10} \n\\begin{split}\n\\mathrm{GASA}\\!\\left(\\mathbf{H}^l, \\mathbf{E}_{\\mathrm{dynamic}}\\right)\n&= \\mathrm{Softmax}\\!\\left(\n\\frac{\n\\mathbf{H}^l \\mathbf{W}_Q\n\\left(\\mathbf{H}^l \\mathbf{W}_K\\right)^{\\mathsf{T}}\n}{\n\\sqrt{d_k}\n} \\right. \\\\ \n&\\quad \\left. + \\mathbf{E}_{\\mathrm{dynamic}}\n\\right) \n\\left(\\mathbf{H}^l \\mathbf{W}_V\\right).\n\\end{split}\n\\end{equation}",
+          "numbers": [
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s010",
+      "level": "section",
+      "title": "EXPERIMENTS",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Experimental Setup",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "Datasets: We evaluate our method on two standard Vision-Language Navigation datasets in continuous environments (VLN-CE), i.e., R2R-CE and RxR-CE,, both built upon the Matterport3D (MP3D) simulation platform. MP3D serves as the visual backbone, providing 90 diverse indoor building environments with high-fidelity RGB-D scans. Unlike discrete navigation settings, the VLN-CE benchmark allows agents to move freely in 3D space without being constrained to pre-defined graph nodes, imposing stricter requirements on spatial awareness and obstacle avoidance. (1) R2R-CE: This dataset is a continuous reconstruction of the Room-to-Room (R2R) benchmark. It contains 5611 trajectories across 90 scenes, paired with human-annotated English instructions. The dataset is split into Training, Val-Seen, Val-Unseen, and Test sets. The Val-Unseen and Test splits, which involve environments not encountered during training, serve as the primary benchmarks for evaluating the generalization capability of our method. (2) RxR-CE: To further verify the robustness of DGNav in complex, long-horizon tasks, we also conduct experiments on the Room-across-Room (RxR) continuous benchmark . Compared to R2R-CE, RxR-CE features significantly longer path trajectories, more fine-grained instruction descriptions, and a larger scale of instructions (over 10 that of R2R), covering multiple languages (English, Hindi, and Telugu). This dataset presents a more challenging testbed, demanding superior topological memory capabilities over extended time horizons.",
+          "numbers": [
+            {
+              "value": "90",
+              "context": "MP3D serves as the visual backbone, providing 90 diverse indoor building environments with high-fidelity RGB-D scans."
+            },
+            {
+              "value": "3",
+              "context": "Unlike discrete navigation settings, the VLN-CE benchmark allows agents to move freely in 3D space without being constrained to pre-defined graph nodes, imposing stricter requirements on spatial awareness and obstacle avoidance."
+            },
+            {
+              "value": "1",
+              "context": "(1) R2R-CE: This dataset is a continuous reconstruction of the Room-to-Room (R2R) benchmark."
+            },
+            {
+              "value": "5611",
+              "context": "It contains 5611 trajectories across 90 scenes, paired with human-annotated English instructions."
+            },
+            {
+              "value": "90",
+              "context": "It contains 5611 trajectories across 90 scenes, paired with human-annotated English instructions."
+            },
+            {
+              "value": "2",
+              "context": "(2) RxR-CE: To further verify the robustness of DGNav in complex, long-horizon tasks, we also conduct experiments on the Room-across-Room (RxR) continuous benchmark ."
+            },
+            {
+              "value": "10",
+              "context": "Compared to R2R-CE, RxR-CE features significantly longer path trajectories, more fine-grained instruction descriptions, and a larger scale of instructions (over 10 that of R2R), covering multiple languages (English, Hindi, and Telugu)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "Evaluation Metrics: To comprehensively assess navigation performance, we adopt the standard evaluation protocols for VLN-CE , . We report the following metrics: (1) Basic Navigation Metrics: Trajectory Length (TL), Navigation Error (NE), Success Rate (SR), and Oracle Success Rate (OSR). (2) Efficiency and Fidelity Metrics: Success weighted by Path Length (SPL), which balances success with path efficiency, along with Normalized Dynamic Time Warping (nDTW) and Spatial Dynamic Time Warping (SDTW), which evaluate the spatiotemporal alignment between the predicted and ground-truth trajectories.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We report the following metrics: (1) Basic Navigation Metrics: Trajectory Length (TL), Navigation Error (NE), Success Rate (SR), and Oracle Success Rate (OSR)."
+            },
+            {
+              "value": "2",
+              "context": "(2) Efficiency and Fidelity Metrics: Success weighted by Path Length (SPL), which balances success with path efficiency, along with Normalized Dynamic Time Warping (nDTW) and Spatial Dynamic Time Warping (SDTW), which evaluate the spatiotemporal alignment between the predicted and ground-truth trajectories."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p003",
+          "text": "Following community conventions , , for the R2R-CE benchmark, we prioritize SR and SPL as the primary indicators of goal-reaching capability. For the RxR-CE benchmark, given its strict instruction-following requirements, nDTW and SDTW are considered the most critical metrics for measuring the agent's fidelity to the described path.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p004",
+          "text": "1)Training and Optimization: We implemented our model using PyTorch and conducted all experiments in the Habitat simulator on two NVIDIA RTX 4090 GPUs. Following the established training protocol of ETPNav , we adopt a two-stage training strategy. First, we initialize the ViT and BERT , using weights pre-trained on large-scale datasets. Second, we fine-tune the entire model on the R2R-CE and RxR-CE datasets. For R2R-CE, we employ the AdamW optimizer with a learning rate of 1e-5, a batch size of 8 (4 per GPU), and train for 20,000 iterations. For RxR-CE, we train for 25,000 iterations with the same learning rate of 1e-5.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "1)Training and Optimization: We implemented our model using PyTorch and conducted all experiments in the Habitat simulator on two NVIDIA RTX 4090 GPUs."
+            },
+            {
+              "value": "4090",
+              "context": "1)Training and Optimization: We implemented our model using PyTorch and conducted all experiments in the Habitat simulator on two NVIDIA RTX 4090 GPUs."
+            },
+            {
+              "value": "1",
+              "context": "For R2R-CE, we employ the AdamW optimizer with a learning rate of 1e-5, a batch size of 8 (4 per GPU), and train for 20,000 iterations."
+            },
+            {
+              "value": "5",
+              "context": "For R2R-CE, we employ the AdamW optimizer with a learning rate of 1e-5, a batch size of 8 (4 per GPU), and train for 20,000 iterations."
+            },
+            {
+              "value": "8",
+              "context": "For R2R-CE, we employ the AdamW optimizer with a learning rate of 1e-5, a batch size of 8 (4 per GPU), and train for 20,000 iterations."
+            },
+            {
+              "value": "4",
+              "context": "For R2R-CE, we employ the AdamW optimizer with a learning rate of 1e-5, a batch size of 8 (4 per GPU), and train for 20,000 iterations."
+            },
+            {
+              "value": "20,000",
+              "context": "For R2R-CE, we employ the AdamW optimizer with a learning rate of 1e-5, a batch size of 8 (4 per GPU), and train for 20,000 iterations."
+            },
+            {
+              "value": "25,000",
+              "context": "For RxR-CE, we train for 25,000 iterations with the same learning rate of 1e-5."
+            },
+            {
+              "value": "1",
+              "context": "For RxR-CE, we train for 25,000 iterations with the same learning rate of 1e-5."
+            },
+            {
+              "value": "5",
+              "context": "For RxR-CE, we train for 25,000 iterations with the same learning rate of 1e-5."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p005",
+          "text": "2)Dynamic Graph Parameters: For the dynamic graph module, the weight of the geometric stream is fixed at _1=1.0 . The learnable semantic weights, _2 and _3 , are initialized to 0.1, and their specific learning rate is set to 1e-4 to facilitate rapid convergence from scratch.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "2)Dynamic Graph Parameters: For the dynamic graph module, the weight of the geometric stream is fixed at _1=1.0 ."
+            },
+            {
+              "value": "1",
+              "context": "2)Dynamic Graph Parameters: For the dynamic graph module, the weight of the geometric stream is fixed at _1=1.0 ."
+            },
+            {
+              "value": "1.0",
+              "context": "2)Dynamic Graph Parameters: For the dynamic graph module, the weight of the geometric stream is fixed at _1=1.0 ."
+            },
+            {
+              "value": "2",
+              "context": "The learnable semantic weights, _2 and _3 , are initialized to 0.1, and their specific learning rate is set to 1e-4 to facilitate rapid convergence from scratch."
+            },
+            {
+              "value": "3",
+              "context": "The learnable semantic weights, _2 and _3 , are initialized to 0.1, and their specific learning rate is set to 1e-4 to facilitate rapid convergence from scratch."
+            },
+            {
+              "value": "0.1",
+              "context": "The learnable semantic weights, _2 and _3 , are initialized to 0.1, and their specific learning rate is set to 1e-4 to facilitate rapid convergence from scratch."
+            },
+            {
+              "value": "1",
+              "context": "The learnable semantic weights, _2 and _3 , are initialized to 0.1, and their specific learning rate is set to 1e-4 to facilitate rapid convergence from scratch."
+            },
+            {
+              "value": "4",
+              "context": "The learnable semantic weights, _2 and _3 , are initialized to 0.1, and their specific learning rate is set to 1e-4 to facilitate rapid convergence from scratch."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p006",
+          "text": "3)Adaptive Strategy: To ensure the stability of topological learning, we keep fixed at the baseline value (0.5m) during the training phase. The Scene-Aware Adaptive Strategy is activated exclusively during the inference phase. At this stage, the merging threshold is dynamically modulated between 0.25m and 0.5m based on the real-time _t . This decoupled strategy ensures stable feature representation learning while endowing the agent with the flexibility to handle extreme scenarios in unseen test environments. This adaptive mechanism does not rely on any additional supervision or privileged information during inference.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "3)Adaptive Strategy: To ensure the stability of topological learning, we keep fixed at the baseline value (0.5m) during the training phase."
+            },
+            {
+              "value": "0.5",
+              "context": "3)Adaptive Strategy: To ensure the stability of topological learning, we keep fixed at the baseline value (0.5m) during the training phase."
+            },
+            {
+              "value": "0.25",
+              "context": "At this stage, the merging threshold is dynamically modulated between 0.25m and 0.5m based on the real-time _t ."
+            },
+            {
+              "value": "0.5",
+              "context": "At this stage, the merging threshold is dynamically modulated between 0.25m and 0.5m based on the real-time _t ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "Comparison with Other Methods",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "Table I presents the performance comparison between DGNav and a series of classic navigation baselines. To provide a clear contextual analysis, we categorize baselines into two distinct paradigms: End-to-End Learning Methods (ranging from classic sequential models to recent VLM-based agents) and Explicit Map-based Methods (including topological, grid-based, Semantic planners).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "Comparison with End-to-End Learning Methods: We first compare DGNav with some classic end-to-end baselines. As shown in Table I, these methods, which rely on implicit memory states, generally suffer from poor long-horizon navigability. DGNav achieves substantial superiority over these baselines, demonstrating the decisive advantage of our hierarchical planning framework that decouples perception from control. Furthermore, compared to recent Large Vision-Language Models (VLMs) based approaches such as NaVid and Uni-NaVid , DGNav maintains a strong competitive edge.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p003",
+          "text": "While these VLM-based agents achieve breakthroughs in zero-shot reasoning, their lack of explicit geometric constraints often leads to navigational instability in continuous environments. DGNav significantly outperforms Uni-NaVid by a large margin, confirming that despite the rise of large models, explicit spatial memory remains a crucial component for ensuring precise and robust navigation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p004",
+          "text": "Comparison with Explicit Map-based Methods: Within the map-based category, DGNav establishes a new benchmark for topological planning. Versus Classic Map Baselines: Compared to early metric map approaches, DGNav exhibits substantial performance gains across all metrics, validating the efficacy of our dynamic graph construction over static mapping strategies.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p005",
+          "text": "When benchmarked against recent advanced baselines, DGNav demonstrates distinct advantages arising from its adaptive mechanism. Specifically, in comparison with GridMM , which employs fine-grained grid maps, DGNav achieves significantly lower NE, suggesting that our adaptive topology offers greater flexibility for precise localization than rigid grid representations. Furthermore, while DGNav trails marginally behind Safe-VLN in terms of SR and NE, it achieves a significantly shorter TL and substantially outperforms Safe-VLN in SPL on the Val-unseen split. This trade-off indicates that DGNav exhibits more intelligent behavior: rather than adopting overly conservative strategies that prolong paths, our method ensures high success rates while maintaining superior efficiency, reflecting a deeper understanding of both environmental scenes and linguistic instructions. Finally, even against OVL-Map , a formidable competitor incorporating object-level semantic mapping, DGNav maintains a crucial edge in SR (+1\\%) and NE (-0.03m). This finding highlights that static accumulation of semantic labels is insufficient; instead, DGNav’s “Dynamic Edge Fusion” mechanism intelligently filters and leverages semantic cues based on instruction requirements, thereby enabling optimal navigation decisions in complex, unseen environments.",
+          "numbers": [
+            {
+              "value": "+1",
+              "context": "Finally, even against OVL-Map , a formidable competitor incorporating object-level semantic mapping, DGNav maintains a crucial edge in SR (+1\\%) and NE (-0.03m)."
+            },
+            {
+              "value": "-0.03",
+              "context": "Finally, even against OVL-Map , a formidable competitor incorporating object-level semantic mapping, DGNav maintains a crucial edge in SR (+1\\%) and NE (-0.03m)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p006",
+          "text": "Finally, compared to our direct baseline ETPNav, DGNav achieves comprehensive improvements across NE, OSR, SR, and SPL on the R2R-CE Val-unseen split. On the more challenging Test-unseen split, while SPL shows a slight decrease (-1\\%), DGNav demonstrates enhanced robustness with improvements in NE (-0.2m), OSR (+1\\%), and SR (+1\\%). This specific trade-off reflects DGNav's superior robustness: when facing highly unfamiliar and complex test environments, the adaptive graph mechanism encourages the agent to adopt a more cautious exploration strategy (e.g., moving slightly more to verify landmarks in ambiguous regions) to ensure precise localization and successful target convergence, rather than making hasty turns for shorter paths that risk task failure. The official results on the Test-unseen split are publicly available on the R2R-CE leaderboard.",
+          "numbers": [
+            {
+              "value": "-1",
+              "context": "On the more challenging Test-unseen split, while SPL shows a slight decrease (-1\\%), DGNav demonstrates enhanced robustness with improvements in NE (-0.2m), OSR (+1\\%), and SR (+1\\%)."
+            },
+            {
+              "value": "-0.2",
+              "context": "On the more challenging Test-unseen split, while SPL shows a slight decrease (-1\\%), DGNav demonstrates enhanced robustness with improvements in NE (-0.2m), OSR (+1\\%), and SR (+1\\%)."
+            },
+            {
+              "value": "+1",
+              "context": "On the more challenging Test-unseen split, while SPL shows a slight decrease (-1\\%), DGNav demonstrates enhanced robustness with improvements in NE (-0.2m), OSR (+1\\%), and SR (+1\\%)."
+            },
+            {
+              "value": "+1",
+              "context": "On the more challenging Test-unseen split, while SPL shows a slight decrease (-1\\%), DGNav demonstrates enhanced robustness with improvements in NE (-0.2m), OSR (+1\\%), and SR (+1\\%)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p007",
+          "text": "Results on RxR-CE Benchmark (Table 2 ): To verify the generalization capability of DGNav in handling complex, long-horizon instructions, we further conducted evaluations on the RxR-CE dataset. Compared to R2R-CE, RxR-CE features significantly longer trajectories (avg. length increased by 50\\%) and more fine-grained instruction descriptions, imposing rigorous demands on the agent's spatiotemporal memory. Table 2 presents the comparison results against classic methods (Seq2Seq, CWP) and recent baselines (ETPNav, StreamVLN).",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Results on RxR-CE Benchmark (Table 2 ): To verify the generalization capability of DGNav in handling complex, long-horizon instructions, we further conducted evaluations on the RxR-CE dataset."
+            },
+            {
+              "value": "50",
+              "context": "length increased by 50\\%) and more fine-grained instruction descriptions, imposing rigorous demands on the agent's spatiotemporal memory."
+            },
+            {
+              "value": "2",
+              "context": "Table 2 presents the comparison results against classic methods (Seq2Seq, CWP) and recent baselines (ETPNav, StreamVLN)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p008",
+          "text": "Results indicate that DGNav achieves a comprehensive superiority over the ETPNav baseline on the Val-Seen split. Specifically, SR is improved by +1.22\\%, and SPL by +0.87\\%. More notably, on metrics prioritizing path fidelity—crucial for the RxR task—nDTW and SDTW are boosted by +1.34\\% and +1.03\\%, respectively. This demonstrates that in familiar environments, DGNav’s dynamic semantic graph can precisely align with the subtle spatial cues described in the instructions.",
+          "numbers": [
+            {
+              "value": "+1.22",
+              "context": "Specifically, SR is improved by +1.22\\%, and SPL by +0.87\\%."
+            },
+            {
+              "value": "+0.87",
+              "context": "Specifically, SR is improved by +1.22\\%, and SPL by +0.87\\%."
+            },
+            {
+              "value": "+1.34",
+              "context": "More notably, on metrics prioritizing path fidelity—crucial for the RxR task—nDTW and SDTW are boosted by +1.34\\% and +1.03\\%, respectively."
+            },
+            {
+              "value": "+1.03",
+              "context": "More notably, on metrics prioritizing path fidelity—crucial for the RxR task—nDTW and SDTW are boosted by +1.34\\% and +1.03\\%, respectively."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p009",
+          "text": "On the critical Val-Unseen split, DGNav maintains this advantage. Despite the extreme difficulty of this dataset, we achieve consistent improvements in SR and SPL. Particularly on the core metrics measuring “instruction following fidelity”, DGNav again surpasses ETPNav, with nDTW reaching 62.04\\% (+0.55\\%) and SDTW hitting 44.49\\% (+0.57\\%). While there is a marginal increase in NE (5.80m to 6.00m), this is not contradictory to the improvement in SR (53.07\\% to 53.78\\%). This phenomenon typically stems from DGNav performing more local adjustments near the goal area (e.g., fine-tuning based on detailed descriptions), which, while resulting in a slight deviation from the absolute geometric center in Euclidean terms, leads to a more accurate satisfaction of the task completion criteria. Overall, the RxR-CE results compellingly prove that DGNav excels not only at “reaching the destination” but also at “navigating in the prescribed manner”, a direct manifestation of the deep semantic understanding enabled by our dynamic graph approach.",
+          "numbers": [
+            {
+              "value": "62.04",
+              "context": "Particularly on the core metrics measuring “instruction following fidelity”, DGNav again surpasses ETPNav, with nDTW reaching 62.04\\% (+0.55\\%) and SDTW hitting 44.49\\% (+0.57\\%)."
+            },
+            {
+              "value": "+0.55",
+              "context": "Particularly on the core metrics measuring “instruction following fidelity”, DGNav again surpasses ETPNav, with nDTW reaching 62.04\\% (+0.55\\%) and SDTW hitting 44.49\\% (+0.57\\%)."
+            },
+            {
+              "value": "44.49",
+              "context": "Particularly on the core metrics measuring “instruction following fidelity”, DGNav again surpasses ETPNav, with nDTW reaching 62.04\\% (+0.55\\%) and SDTW hitting 44.49\\% (+0.57\\%)."
+            },
+            {
+              "value": "+0.57",
+              "context": "Particularly on the core metrics measuring “instruction following fidelity”, DGNav again surpasses ETPNav, with nDTW reaching 62.04\\% (+0.55\\%) and SDTW hitting 44.49\\% (+0.57\\%)."
+            },
+            {
+              "value": "5.80",
+              "context": "While there is a marginal increase in NE (5.80m to 6.00m), this is not contradictory to the improvement in SR (53.07\\% to 53.78\\%)."
+            },
+            {
+              "value": "6.00",
+              "context": "While there is a marginal increase in NE (5.80m to 6.00m), this is not contradictory to the improvement in SR (53.07\\% to 53.78\\%)."
+            },
+            {
+              "value": "53.07",
+              "context": "While there is a marginal increase in NE (5.80m to 6.00m), this is not contradictory to the improvement in SR (53.07\\% to 53.78\\%)."
+            },
+            {
+              "value": "53.78",
+              "context": "While there is a marginal increase in NE (5.80m to 6.00m), this is not contradictory to the improvement in SR (53.07\\% to 53.78\\%)."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s012_t001",
+          "caption": "COMPARISON WITH CLASSIC BASELINES ON RXR-CE",
+          "label": "tab:table2",
+          "raw_latex": "\\begin{table*}[t]\n\\centering\n\\caption{COMPARISON WITH CLASSIC BASELINES ON RXR-CE}\n\\label{tab:table2}\n\\setlength{\\tabcolsep}{10pt} \n\\renewcommand{\\arraystretch}{1.2} \n\\begin{tabular}{c|ccccc|ccccc}\n\n\\noalign{\\hrule height 0.8pt} \n\n\n\n\\multicolumn{1}{c}{\\multirow{2}{*}{Methods}} & \\multicolumn{5}{c}{Val-Seen} & \\multicolumn{5}{c}{Val-Unseen} \\\\ \\cline{2-11} \n\n\n\n\n\n\\multicolumn{1}{c}{} & NE$\\downarrow$ & SR$\\uparrow$ & SPL$\\uparrow$ & nDTW$\\uparrow$ & \\multicolumn{1}{c|}{SDTW$\\uparrow$} & NE$\\downarrow$ & SR$\\uparrow$ & SPL$\\uparrow$ & nDTW$\\uparrow$ & SDTW$\\uparrow$ \\\\ \\hline\n\n\n\nSeq2Seq\\cite{chang2017matterport3d} & - & - & - & - & - & 12.10 & 13.9 & 11.9 & 30.8 & - \\\\\nCWP-CMA\\cite{hong2022bridging} & - & - & - & - & - & 8.76 & 26.59 & 22.16 & 47.05 & - \\\\\nCWP-RecBert\\cite{hong2022bridging} & - & - & - & - & - & 8.98 & 27.08 & 22.65 & 46.71 & - \\\\ \\hline\nStreamVLN\\cite{wei2025streamvln} & - & - & - & - & - & 6.72 & 48.6 & 42.5 & 60.2 & - \\\\\nETPNav\\cite{an2024etpnav} & 5.55 & 57.26 & 47.67 & 64.15 & 47.57 & 5.80 & 53.07 & 44.16 & 61.49 & 43.92 \\\\\n\\textbf{Ours (DGNav)} & \\textbf{5.43} & \\textbf{58.48} & \\textbf{48.54} & \\textbf{65.49} & \\textbf{48.60} & 6.00 & \\textbf{53.78} & \\textbf{44.37} & \\textbf{62.04} & \\textbf{44.49} \\\\ \n\n\n\\noalign{\\hrule height 0.8pt} \n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: COMPARISON WITH CLASSIC BASELINES ON RXR-CE\nheight 0.8pt Methods | Val-Seen | Val-Unseen\nNE | SR | SPL | nDTW | SDTW | NE | SR | SPL | nDTW | SDTW\nSeq2Seq | - | - | - | - | - | 12.10 | 13.9 | 11.9 | 30.8 | -\nCWP-CMA | - | - | - | - | - | 8.76 | 26.59 | 22.16 | 47.05 | -\nCWP-RecBert | - | - | - | - | - | 8.98 | 27.08 | 22.65 | 46.71 | -\nStreamVLN | - | - | - | - | - | 6.72 | 48.6 | 42.5 | 60.2 | -\nETPNav | 5.55 | 57.26 | 47.67 | 64.15 | 47.57 | 5.80 | 53.07 | 44.16 | 61.49 | 43.92\nOurs (DGNav) | 5.43 | 58.48 | 48.54 | 65.49 | 48.60 | 6.00 | 53.78 | 44.37 | 62.04 | 44.49\nheight 0.8pt",
+          "rows": [
+            [
+              "height 0.8pt Methods",
+              "Val-Seen",
+              "Val-Unseen"
+            ],
+            [
+              "NE",
+              "SR",
+              "SPL",
+              "nDTW",
+              "SDTW",
+              "NE",
+              "SR",
+              "SPL",
+              "nDTW",
+              "SDTW"
+            ],
+            [
+              "Seq2Seq",
+              "-",
+              "-",
+              "-",
+              "-",
+              "-",
+              "12.10",
+              "13.9",
+              "11.9",
+              "30.8",
+              "-"
+            ],
+            [
+              "CWP-CMA",
+              "-",
+              "-",
+              "-",
+              "-",
+              "-",
+              "8.76",
+              "26.59",
+              "22.16",
+              "47.05",
+              "-"
+            ],
+            [
+              "CWP-RecBert",
+              "-",
+              "-",
+              "-",
+              "-",
+              "-",
+              "8.98",
+              "27.08",
+              "22.65",
+              "46.71",
+              "-"
+            ],
+            [
+              "StreamVLN",
+              "-",
+              "-",
+              "-",
+              "-",
+              "-",
+              "6.72",
+              "48.6",
+              "42.5",
+              "60.2",
+              "-"
+            ],
+            [
+              "ETPNav",
+              "5.55",
+              "57.26",
+              "47.67",
+              "64.15",
+              "47.57",
+              "5.80",
+              "53.07",
+              "44.16",
+              "61.49",
+              "43.92"
+            ],
+            [
+              "Ours (DGNav)",
+              "5.43",
+              "58.48",
+              "48.54",
+              "65.49",
+              "48.60",
+              "6.00",
+              "53.78",
+              "44.37",
+              "62.04",
+              "44.49"
+            ],
+            [
+              "height 0.8pt"
+            ]
+          ],
+          "numbers": [
+            "10",
+            "1.2",
+            "0.8",
+            "1",
+            "2",
+            "5",
+            "5",
+            "2",
+            "-11",
+            "1",
+            "1",
+            "017",
+            "12.10",
+            "13.9",
+            "11.9",
+            "30.8",
+            "022",
+            "8.76",
+            "26.59",
+            "22.16",
+            "47.05",
+            "022",
+            "8.98",
+            "27.08",
+            "22.65",
+            "46.71",
+            "025",
+            "6.72",
+            "48.6",
+            "42.5",
+            "60.2",
+            "024",
+            "5.55",
+            "57.26",
+            "47.67",
+            "64.15",
+            "47.57",
+            "5.80",
+            "53.07",
+            "44.16",
+            "61.49",
+            "43.92",
+            "5.43",
+            "58.48",
+            "48.54",
+            "65.49",
+            "48.60",
+            "6.00",
+            "53.78",
+            "44.37",
+            "62.04",
+            "44.49",
+            "0.8"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Ablation Study",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "1) Analysis of Adaptive Mapping Strategies",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "1) Analysis of Adaptive Mapping Strategies"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "To investigate how to optimally map the predicted scene uncertainty ( _t ) to the graph construction threshold _t , we compare two distinct linear mapping strategies:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "Global Linear Mapping: Directly maps the full range of _t to the interval. Conditional Linear Mapping: Introduces a median value _ med as a trigger gate. When _t< _ med (simple scenes), _t is held at the baseline of 0.5 to maintain stability; the linear mapping to reduce the threshold is triggered only when _t> _ med (complex scenes).",
+          "numbers": [
+            {
+              "value": "0.5",
+              "context": "When _t< _ med (simple scenes), _t is held at the baseline of 0.5 to maintain stability; the linear mapping to reduce the threshold is triggered only when _t> _ med (complex scenes)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p004",
+          "text": "Impact of Triggering Strategy (Global vs. Conditional): Fig. 5 visualizes the histogram of _t values on the Val-Unseen split for both strategies (excluding the boundary values of 0.25 and 0.5 for visualization clarity). It can be observed that the Global Strategy yields a dispersed distribution of , implying that the model frequently micro-adjusts the threshold even in relatively simple environments, which may introduce unnecessary topological noise. In contrast, the Conditional Strategy exhibits a distinct long-tailed distribution. This pattern indicates that the strategy successfully achieves “Selective Intervention”: the vast majority of simple steps are maintained at the optimal baseline _ base =0.5 (the dominant peak not shown in the plot), while dynamic adjustments are precisely confined to the tail-end complex scenarios where uncertainty is high.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "5 visualizes the histogram of _t values on the Val-Unseen split for both strategies (excluding the boundary values of 0.25 and 0.5 for visualization clarity)."
+            },
+            {
+              "value": "0.25",
+              "context": "5 visualizes the histogram of _t values on the Val-Unseen split for both strategies (excluding the boundary values of 0.25 and 0.5 for visualization clarity)."
+            },
+            {
+              "value": "0.5",
+              "context": "5 visualizes the histogram of _t values on the Val-Unseen split for both strategies (excluding the boundary values of 0.25 and 0.5 for visualization clarity)."
+            },
+            {
+              "value": "0.5",
+              "context": "This pattern indicates that the strategy successfully achieves “Selective Intervention”: the vast majority of simple steps are maintained at the optimal baseline _ base =0.5 (the dominant peak not shown in the plot), while dynamic adjustments are precisely confined to the tail-end complex scenarios where uncertainty is high."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p005",
+          "text": "The quantitative results in Table 3 further validate the superiority of the Conditional Strategy. Compared to the Global Strategy, the Conditional Strategy achieves a higher SR (58.56\\%) and Path SPL (50.08\\%). This suggests that establishing a “stability gate” to prevent over-sensitivity in simple scenes, while concentrating resources on addressing sparsity in complex regions, is key to achieving robust navigation. Thus, we adopt the Conditional strategy as our baseline.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "The quantitative results in Table 3 further validate the superiority of the Conditional Strategy."
+            },
+            {
+              "value": "58.56",
+              "context": "Compared to the Global Strategy, the Conditional Strategy achieves a higher SR (58.56\\%) and Path SPL (50.08\\%)."
+            },
+            {
+              "value": "50.08",
+              "context": "Compared to the Global Strategy, the Conditional Strategy achieves a higher SR (58.56\\%) and Path SPL (50.08\\%)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p006",
+          "text": "Choice of Mapping Function: We validated the superiority of linear mapping against non-linear variants (Sigmoid and Exponential) within the Conditional framework. As illustrated in Fig. 6 and Fig. 7, the Sigmoid function performs the worst; its S-shaped curve suffers from gradient saturation, leading to an overly aggressive distribution ( 0.25 ) that generates excessive topological noise. Conversely, the Exponential function exhibits a “Conservative Bias” due to its convex nature, causing “Late Activation” that fails to provide sufficient granularity for moderately complex scenes. In contrast, Linear Mapping achieves the best performance (Table 3 ) by maintaining Constant Sensitivity across the dynamic range. It effectively preserves the entropy of the uncertainty signal, striking an optimal equilibrium that avoids both the “over-reaction” of Sigmoid and the “under-reaction” of Exponential, ensuring precise alignment between topological granularity and environmental complexity.",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "6 and Fig."
+            },
+            {
+              "value": "7",
+              "context": "7, the Sigmoid function performs the worst; its S-shaped curve suffers from gradient saturation, leading to an overly aggressive distribution ( 0.25 ) that generates excessive topological noise."
+            },
+            {
+              "value": "0.25",
+              "context": "7, the Sigmoid function performs the worst; its S-shaped curve suffers from gradient saturation, leading to an overly aggressive distribution ( 0.25 ) that generates excessive topological noise."
+            },
+            {
+              "value": "3",
+              "context": "In contrast, Linear Mapping achieves the best performance (Table 3 ) by maintaining Constant Sensitivity across the dynamic range."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p007",
+          "text": "2) Effectiveness of Dynamic Graph Construction",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "2) Effectiveness of Dynamic Graph Construction"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p008",
+          "text": "To verify the necessity of dynamically adjusting the threshold , we compared our proposed dynamic scheme against three static threshold settings ( \\ 0.25,\\ 0.40,\\ 0.50 \\ ) and a random threshold strategy. Table 4 presents the detailed comparisons on the R2R-CE and RxR-CE validation splits, where N_ node denotes the average number of generated nodes, reflecting graph density and computational overhead.",
+          "numbers": [
+            {
+              "value": "0.25",
+              "context": "To verify the necessity of dynamically adjusting the threshold , we compared our proposed dynamic scheme against three static threshold settings ( \\ 0.25,\\ 0.40,\\ 0.50 \\ ) and a random threshold strategy."
+            },
+            {
+              "value": "0.40",
+              "context": "To verify the necessity of dynamically adjusting the threshold , we compared our proposed dynamic scheme against three static threshold settings ( \\ 0.25,\\ 0.40,\\ 0.50 \\ ) and a random threshold strategy."
+            },
+            {
+              "value": "0.50",
+              "context": "To verify the necessity of dynamically adjusting the threshold , we compared our proposed dynamic scheme against three static threshold settings ( \\ 0.25,\\ 0.40,\\ 0.50 \\ ) and a random threshold strategy."
+            },
+            {
+              "value": "4",
+              "context": "Table 4 presents the detailed comparisons on the R2R-CE and RxR-CE validation splits, where N_ node denotes the average number of generated nodes, reflecting graph density and computational overhead."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p009",
+          "text": "Blind Density vs. Intelligent Adaptation: Results indicate that simply lowering the threshold significantly increases graph density but leads to a degradation in navigation performance. This suggests that blindly adding redundant nodes in simple areas not only wastes computational resources but also introduces topological noise that distracts the agent, thereby increasing the difficulty of model learning. Similarly, the Random strategy fails to outperform the baseline, further confirming that the performance gain stems not from random perturbations, but from the precise capture of scene complexity by _t .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p010",
+          "text": "In contrast, our Dynamic strategy achieves the best performance across both datasets. Specifically, on R2R-CE, the Dynamic strategy leads in all metrics (NE, OSR, SR, SPL). Notably, this improvement is achieved with minimal additional structural complexity. Since the computational load of the Graph Transformer scales with the number of nodes, the marginal increase in average node count ( N_ node increases by only 0.4) implies that DGNav incurs negligible runtime overhead compared to the baseline, while yielding significant performance gains. On RxR-CE, this advantage is even more pronounced. The Dynamic strategy not only tops the SR and SPL metrics but also significantly outperforms static and random schemes in nDTW and SDTW, which measure path fidelity. This confirms that the dynamic topology better accommodates the reliance on fine-grained spatial landmarks in long-horizon navigation.",
+          "numbers": [
+            {
+              "value": "0.4",
+              "context": "Since the computational load of the Graph Transformer scales with the number of nodes, the marginal increase in average node count ( N_ node increases by only 0.4) implies that DGNav incurs negligible runtime overhead compared to the baseline, while yielding significant performance gains."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p011",
+          "text": "To provide a more intuitive validation of this mechanism, we visualize the graph generation process across the first three navigation steps of the same episode in Fig. 8. From the top-down view, it is clearly observable that at the initial pose (Step 0), facing multiple navigable directions, the baseline model is constrained by a fixed threshold and generates only 3 ghost nodes. In contrast, our dynamic strategy perceives the environmental complexity and actively lowers the value, generating 4 ghost nodes to cover more potential paths. This advantage persists through the second and third steps; notably, in the complex multi-junction scenario at Step 2, the dynamic strategy generates 4 additional ghost nodes compared to the fixed baseline. This significant node increment strongly confirms that DGNav effectively aligns topological granularity with the immediate environmental complexity through “densification on demand”.",
+          "numbers": [
+            {
+              "value": "8",
+              "context": "8."
+            },
+            {
+              "value": "0",
+              "context": "From the top-down view, it is clearly observable that at the initial pose (Step 0), facing multiple navigable directions, the baseline model is constrained by a fixed threshold and generates only 3 ghost nodes."
+            },
+            {
+              "value": "3",
+              "context": "From the top-down view, it is clearly observable that at the initial pose (Step 0), facing multiple navigable directions, the baseline model is constrained by a fixed threshold and generates only 3 ghost nodes."
+            },
+            {
+              "value": "4",
+              "context": "In contrast, our dynamic strategy perceives the environmental complexity and actively lowers the value, generating 4 ghost nodes to cover more potential paths."
+            },
+            {
+              "value": "2",
+              "context": "This advantage persists through the second and third steps; notably, in the complex multi-junction scenario at Step 2, the dynamic strategy generates 4 additional ghost nodes compared to the fixed baseline."
+            },
+            {
+              "value": "4",
+              "context": "This advantage persists through the second and third steps; notably, in the complex multi-junction scenario at Step 2, the dynamic strategy generates 4 additional ghost nodes compared to the fixed baseline."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p012",
+          "text": "3) Impact of Multi-modal Dynamic Edge Fusion",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "3) Impact of Multi-modal Dynamic Edge Fusion"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p013",
+          "text": "Next, we investigate the contribution of different modal edge weights in the dynamic graph. To evaluate the specific impacts of E _ sem and E _ inst on graph connectivity, we conducted component ablation studies on the R2R-CE Val-Unseen dataset. Considering the computational cost of re-training, this part of the ablation is primarily performed on R2R-CE. All experiments were conducted with the Adaptive strategy enabled.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p014",
+          "text": "As shown in Table 5 , relying solely on geometric distance as a baseline limits the model’s semantic understanding of the environment. Interestingly, when introducing E _ sem alone, we observe a significant drop in average Steps and TL and an increase in SPL, but a slight decline in SR. This suggests that pure visual similarity connections make the agent “aggressive and efficient”, prone to taking visual shortcuts; however, without instruction constraints, these shortcuts sometimes lead to erroneous navigation decisions. In contrast, the Full Model (DGNav), which fuses both E _ sem and E _ inst , achieves the best performance, with SR jumping to 58.56\\% and SPL reaching 50.08\\%. This demonstrates the synergy between the two modalities: E _ sem identifies potential semantic shortcuts to enhance efficiency, while E _ inst acts as a “task-alignment filter” to verify that these shortcuts comply with the instruction descriptions. The combination allows the agent to optimize path planning while maintaining a high success rate.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "As shown in Table 5 , relying solely on geometric distance as a baseline limits the model’s semantic understanding of the environment."
+            },
+            {
+              "value": "58.56",
+              "context": "In contrast, the Full Model (DGNav), which fuses both E _ sem and E _ inst , achieves the best performance, with SR jumping to 58.56\\% and SPL reaching 50.08\\%."
+            },
+            {
+              "value": "50.08",
+              "context": "In contrast, the Full Model (DGNav), which fuses both E _ sem and E _ inst , achieves the best performance, with SR jumping to 58.56\\% and SPL reaching 50.08\\%."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p015",
+          "text": "To further qualitatively validate the effectiveness of the Multi-modal Dynamic Edge Fusion module, we present a complete navigation episode in Fig. 9. In this scenario, the agent faces two consecutive left-turn intersections, while the instruction explicitly requires it to “reach the wooden barrier” before turning. Lacking semantic perception, the Geometric-Only baseline is misled by static geometric priors: it executes the turn prematurely upon merely “seeing” the barrier rather than truly “reaching” it, causing a complete deviation from the target path. This reveals a fundamental limitation of geometry-dominated planners. In contrast, DGNav, leveraging dynamic edge weights, effectively fuses visual and linguistic cues to suppress the connectivity of the incorrect turn. In this large-scale environment, it overcomes the geometric bias and makes a decision that aligns better with the instructional semantics, boldly choosing a farther but correct exploration path to successfully reach the destination. This case study intuitively demonstrates the critical role of dynamic edge fusion in correcting geometric biases and enhancing instruction adherence.",
+          "numbers": [
+            {
+              "value": "9",
+              "context": "9."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p016",
+          "text": "4) Exploration of Advanced Training Strategies",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "4) Exploration of Advanced Training Strategies"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p017",
+          "text": "To further enhance semantic dependency, we investigated three training variants: (1) Node Gating: A learnable MLP head to filter nodes based on predicted topological importance; (2) Geometric Dropout: Randomly masking the geometric stream to prevent overfitting to explicit distances; (3) Geometric Annealing: A curriculum strategy where dropout linearly increases to stabilize the transition from geometric to semantic reliance.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "To further enhance semantic dependency, we investigated three training variants: (1) Node Gating: A learnable MLP head to filter nodes based on predicted topological importance; (2) Geometric Dropout: Randomly masking the geometric stream to prevent overfitting to explicit distances; (3) Geometric Annealing: A curriculum strategy where dropout linearly increases to stabilize the transition from geometric to semantic reliance."
+            },
+            {
+              "value": "2",
+              "context": "To further enhance semantic dependency, we investigated three training variants: (1) Node Gating: A learnable MLP head to filter nodes based on predicted topological importance; (2) Geometric Dropout: Randomly masking the geometric stream to prevent overfitting to explicit distances; (3) Geometric Annealing: A curriculum strategy where dropout linearly increases to stabilize the transition from geometric to semantic reliance."
+            },
+            {
+              "value": "3",
+              "context": "To further enhance semantic dependency, we investigated three training variants: (1) Node Gating: A learnable MLP head to filter nodes based on predicted topological importance; (2) Geometric Dropout: Randomly masking the geometric stream to prevent overfitting to explicit distances; (3) Geometric Annealing: A curriculum strategy where dropout linearly increases to stabilize the transition from geometric to semantic reliance."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p018",
+          "text": "Analysis of Results (as shown in Table 6 ):",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "Analysis of Results (as shown in Table 6 ):"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p019",
+          "text": "Redundancy of Node Gating: Introducing gating causes a slight drop in SPL. This suggests that our core Adaptive Threshold ( ) is already sufficient for density control, and additional filtering likely removes necessary stepping-stone nodes, causing detours. Enhanced Exploration via Geometric Dropout: Enabling dropout significantly increases TL and OSR. This indicates that reducing geometric priors “liberates” exploration capabilities, encouraging the agent to venture into unknown areas, albeit at the cost of path efficiency. Performance Upper Bound via Geometric Annealing: The annealing strategy achieves the highest SR and lowest NE. This confirms that balancing “geometry-guided convergence” and “semantics-driven localization” is crucial. Although its SPL is lower than standard DGNav, this strategy effectively curbs risky geometric shortcuts, steering the agent towards conservative but accurate paths—a promising direction for safety-critical scenarios.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p020",
+          "text": "Considering the balance between computational efficiency and navigation performance, we retained the standard DGNav for our main experiments. However, these explorations compellingly demonstrate that further decoupling geometric dependency through implicit training strategies is an effective pathway to enhancing the robustness of VLN agents.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s013_t001",
+          "caption": "ABLATION STUDY ON ADAPTIVE MAPPING STRATEGIES",
+          "label": "tab:ablation",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\caption{ABLATION STUDY ON ADAPTIVE MAPPING STRATEGIES}\n\\label{tab:ablation}\n\\renewcommand{\\arraystretch}{1.2} \n\n\\resizebox{\\columnwidth}{!}{\n\\begin{tabular}{c|c|c|ccccc}\n\n\\noalign{\\hrule height 0.8pt}\n\n\n\n\n\n\\multicolumn{1}{c}{\\multirow{2}{*}{Model}} & \n\\multicolumn{1}{c}{\\multirow{2}{*}{\\shortstack{Mapping\\\\Strategy}}} & \n\\multicolumn{1}{c}{\\multirow{2}{*}{\\shortstack{Mapping\\\\Function}}} & \n\\multicolumn{5}{c}{Val-unseen} \\\\ \\cline{4-8} \n\n\n\n\\multicolumn{1}{c}{} & \\multicolumn{1}{c}{} & \\multicolumn{1}{c}{} & $N_{node}$ & NE$\\downarrow$ & OSR$\\uparrow$ & SR$\\uparrow$ & SPL$\\uparrow$ \\\\ \\hline\n\n\n\n\\multirow{4}{*}{DGNav} \n & Global & Linear & 27.50 & 4.72 & 63.30 & 57.10 & 49.43 \\\\\n & \\textbf{Condi.} & \\textbf{Linear} & \\textbf{23.88} & \\textbf{4.66} & \\textbf{64.82} & \\textbf{58.56} & \\textbf{50.08} \\\\\n & Condi. & Sig. & 28.29 & 4.75 & 63.24 & 57.10 & 49.19 \\\\\n & Condi. & Exp. & 24.73 & 4.73 & 64.55 & 58.02 & 50.03 \\\\\n\n\n\\noalign{\\hrule height 0.8pt}\n\\end{tabular}\n}\n\\end{table}",
+          "table_text": "caption: ABLATION STUDY ON ADAPTIVE MAPPING STRATEGIES\nheight 0.8pt Model | 1 c 2 * Mapping\nStrategy | 1 c 2 * Mapping\nFunction | Val-unseen\nN_ node | NE | OSR | SR | SPL\nDGNav | Global | Linear | 27.50 | 4.72 | 63.30 | 57.10 | 49.43\nCondi. | Linear | 23.88 | 4.66 | 64.82 | 58.56 | 50.08\nCondi. | Sig. | 28.29 | 4.75 | 63.24 | 57.10 | 49.19\nCondi. | Exp. | 24.73 | 4.73 | 64.55 | 58.02 | 50.03\nheight 0.8pt",
+          "rows": [
+            [
+              "height 0.8pt Model",
+              "1 c 2 * Mapping"
+            ],
+            [
+              "Strategy",
+              "1 c 2 * Mapping"
+            ],
+            [
+              "Function",
+              "Val-unseen"
+            ],
+            [
+              "N_ node",
+              "NE",
+              "OSR",
+              "SR",
+              "SPL"
+            ],
+            [
+              "DGNav",
+              "Global",
+              "Linear",
+              "27.50",
+              "4.72",
+              "63.30",
+              "57.10",
+              "49.43"
+            ],
+            [
+              "Condi.",
+              "Linear",
+              "23.88",
+              "4.66",
+              "64.82",
+              "58.56",
+              "50.08"
+            ],
+            [
+              "Condi.",
+              "Sig.",
+              "28.29",
+              "4.75",
+              "63.24",
+              "57.10",
+              "49.19"
+            ],
+            [
+              "Condi.",
+              "Exp.",
+              "24.73",
+              "4.73",
+              "64.55",
+              "58.02",
+              "50.03"
+            ],
+            [
+              "height 0.8pt"
+            ]
+          ],
+          "numbers": [
+            "1.2",
+            "0.8",
+            "1",
+            "2",
+            "1",
+            "2",
+            "1",
+            "2",
+            "5",
+            "4",
+            "-8",
+            "1",
+            "1",
+            "1",
+            "4",
+            "27.50",
+            "4.72",
+            "63.30",
+            "57.10",
+            "49.43",
+            "23.88",
+            "4.66",
+            "64.82",
+            "58.56",
+            "50.08",
+            "28.29",
+            "4.75",
+            "63.24",
+            "57.10",
+            "49.19",
+            "24.73",
+            "4.73",
+            "64.55",
+            "58.02",
+            "50.03",
+            "0.8"
+          ]
+        },
+        {
+          "table_id": "s013_t002",
+          "caption": "EFFECTIVENESS OF DYNAMIC STRATEGY",
+          "label": "tab:table4",
+          "raw_latex": "\\begin{table*}[t]\n\\centering\n\\caption{EFFECTIVENESS OF DYNAMIC $\\gamma$ STRATEGY}\n\\label{tab:table4}\n\\renewcommand{\\arraystretch}{1.2} \n\\resizebox{\\textwidth}{!}{\n\\begin{tabular}{c|c|cccccc|cccccc}\n\n\\noalign{\\hrule height 0.8pt}\n\n\n\n\\multicolumn{1}{c}{\\multirow{2}{*}{Model}} & \n\\multicolumn{1}{c}{\\multirow{2}{*}{$\\gamma$}} & \n\\multicolumn{6}{c|}{R2R-CE(Val-unseen)} & \n\\multicolumn{6}{c}{RxR-CE(Val-unseen)} \\\\ \\cline{3-14} \n\n\n\n\n\\multicolumn{1}{c}{} & \n\\multicolumn{1}{c}{} & \n$N_{node}$ & TL$\\downarrow$ & NE$\\downarrow$ & OSR$\\uparrow$ & SR$\\uparrow$ & \\multicolumn{1}{c|}{SPL$\\uparrow$} & \n$N_{node}$ & NE$\\downarrow$ & SR$\\uparrow$ & SPL$\\uparrow$ & nDTW$\\uparrow$ & SDTW$\\uparrow$ \\\\ \\hline\n\n\n\n\\multirow{5}{*}{DGNav} \n & 0.25 & 31.61 & 11.56 & 4.76 & 62.43 & 56.39 & 49.23 & 46.67 & 6.07 & 53.07 & 44.08 & 61.55 & 43.98 \\\\\n & 0.40 & 25.90 & 11.46 & 4.75 & 63.19 & 56.66 & 49.03 & 37.40 & 6.02 & 53.35 & 44.07 & 61.53 & 44.21 \\\\\n & 0.50 & 23.14 & 11.58 & 4.69 & 64.82 & 58.02 & 49.71 & 32.62 & 6.01 & 53.43 & 44.11 & 61.87 & 44.25 \\\\\n & Random & 26.97 & 11.42 & 4.80 & 62.43 & 56.23 & 48.88 & 39.16 & 6.04 & 53.04 & 43.84 & 60.83 & 44.00 \\\\\n & Dynamic & 23.88 & 11.64 & \\textbf{4.66} & \\textbf{64.82} & \\textbf{58.56} & \\textbf{50.08} & 33.98 & \\textbf{6.00} & \\textbf{53.78} & \\textbf{44.37} & \\textbf{62.04} & \\textbf{44.49} \\\\\n\n\n\\noalign{\\hrule height 0.8pt}\n\\end{tabular}\n}\n\\end{table*}",
+          "table_text": "caption: EFFECTIVENESS OF DYNAMIC STRATEGY\nheight 0.8pt Model | R2R-CE(Val-unseen) | RxR-CE(Val-unseen)\nN_ node | TL | NE | OSR | SR | SPL | N_ node | NE | SR | SPL | nDTW | SDTW\nDGNav | 0.25 | 31.61 | 11.56 | 4.76 | 62.43 | 56.39 | 49.23 | 46.67 | 6.07 | 53.07 | 44.08 | 61.55 | 43.98\n0.40 | 25.90 | 11.46 | 4.75 | 63.19 | 56.66 | 49.03 | 37.40 | 6.02 | 53.35 | 44.07 | 61.53 | 44.21\n0.50 | 23.14 | 11.58 | 4.69 | 64.82 | 58.02 | 49.71 | 32.62 | 6.01 | 53.43 | 44.11 | 61.87 | 44.25\nRandom | 26.97 | 11.42 | 4.80 | 62.43 | 56.23 | 48.88 | 39.16 | 6.04 | 53.04 | 43.84 | 60.83 | 44.00\nDynamic | 23.88 | 11.64 | 4.66 | 64.82 | 58.56 | 50.08 | 33.98 | 6.00 | 53.78 | 44.37 | 62.04 | 44.49\nheight 0.8pt",
+          "rows": [
+            [
+              "height 0.8pt Model",
+              "R2R-CE(Val-unseen)",
+              "RxR-CE(Val-unseen)"
+            ],
+            [
+              "N_ node",
+              "TL",
+              "NE",
+              "OSR",
+              "SR",
+              "SPL",
+              "N_ node",
+              "NE",
+              "SR",
+              "SPL",
+              "nDTW",
+              "SDTW"
+            ],
+            [
+              "DGNav",
+              "0.25",
+              "31.61",
+              "11.56",
+              "4.76",
+              "62.43",
+              "56.39",
+              "49.23",
+              "46.67",
+              "6.07",
+              "53.07",
+              "44.08",
+              "61.55",
+              "43.98"
+            ],
+            [
+              "0.40",
+              "25.90",
+              "11.46",
+              "4.75",
+              "63.19",
+              "56.66",
+              "49.03",
+              "37.40",
+              "6.02",
+              "53.35",
+              "44.07",
+              "61.53",
+              "44.21"
+            ],
+            [
+              "0.50",
+              "23.14",
+              "11.58",
+              "4.69",
+              "64.82",
+              "58.02",
+              "49.71",
+              "32.62",
+              "6.01",
+              "53.43",
+              "44.11",
+              "61.87",
+              "44.25"
+            ],
+            [
+              "Random",
+              "26.97",
+              "11.42",
+              "4.80",
+              "62.43",
+              "56.23",
+              "48.88",
+              "39.16",
+              "6.04",
+              "53.04",
+              "43.84",
+              "60.83",
+              "44.00"
+            ],
+            [
+              "Dynamic",
+              "23.88",
+              "11.64",
+              "4.66",
+              "64.82",
+              "58.56",
+              "50.08",
+              "33.98",
+              "6.00",
+              "53.78",
+              "44.37",
+              "62.04",
+              "44.49"
+            ],
+            [
+              "height 0.8pt"
+            ]
+          ],
+          "numbers": [
+            "1.2",
+            "0.8",
+            "1",
+            "2",
+            "1",
+            "2",
+            "6",
+            "6",
+            "3",
+            "-14",
+            "1",
+            "1",
+            "1",
+            "5",
+            "0.25",
+            "31.61",
+            "11.56",
+            "4.76",
+            "62.43",
+            "56.39",
+            "49.23",
+            "46.67",
+            "6.07",
+            "53.07",
+            "44.08",
+            "61.55",
+            "43.98",
+            "0.40",
+            "25.90",
+            "11.46",
+            "4.75",
+            "63.19",
+            "56.66",
+            "49.03",
+            "37.40",
+            "6.02",
+            "53.35",
+            "44.07",
+            "61.53",
+            "44.21",
+            "0.50",
+            "23.14",
+            "11.58",
+            "4.69",
+            "64.82",
+            "58.02",
+            "49.71",
+            "32.62",
+            "6.01",
+            "53.43",
+            "44.11",
+            "61.87",
+            "44.25",
+            "26.97",
+            "11.42",
+            "4.80",
+            "62.43",
+            "56.23",
+            "48.88",
+            "39.16",
+            "6.04",
+            "53.04",
+            "43.84",
+            "60.83",
+            "44.00",
+            "23.88",
+            "11.64",
+            "4.66",
+            "64.82",
+            "58.56",
+            "50.08",
+            "33.98",
+            "6.00",
+            "53.78",
+            "44.37",
+            "62.04",
+            "44.49",
+            "0.8"
+          ]
+        },
+        {
+          "table_id": "s013_t003",
+          "caption": "ABLATION STUDY ON DYNAMIC EDGE FUSION MODULES",
+          "label": "tab:table5",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\caption{ABLATION STUDY ON DYNAMIC EDGE FUSION MODULES}\n\\label{tab:table5}\n\\renewcommand{\\arraystretch}{1.2} \n\\resizebox{\\columnwidth}{!}{\n\n\n\\begin{tabular}{c|cc|cccccc}\n\n\\noalign{\\hrule height 0.8pt}\n\n\n\n\\multicolumn{1}{c}{\\multirow{2}{*}{Model}} & \n\\multicolumn{1}{c}{\\multirow{2}{*}{\\boldmath$E_{sem}$}} & \n\\multicolumn{1}{c}{\\multirow{2}{*}{\\boldmath$E_{inst}$}} & \n\\multicolumn{6}{c}{Val-unseen} \\\\ \\cline{4-9} \n\n\n\n\\multicolumn{1}{c}{} & \n\\multicolumn{1}{c}{} & \n\\multicolumn{1}{c}{} & \nSteps & TL$\\downarrow$ & NE$\\downarrow$ & OSR$\\uparrow$ & SR$\\uparrow$ & SPL$\\uparrow$ \\\\ \\hline\n\n\n\n\\multirow{4}{*}{DGNav} \n & - & - & 80.04 & 11.44 & 4.76 & 63.62 & 56.82 & 48.74 \\\\\n & $\\surd$ & - & 71.00 & 10.38 & 4.80 & 61.94 & 55.85 & 49.52 \\\\\n & - & $\\surd$ & 77.38 & 11.05 & 4.88 & 61.77 & 56.01 & 48.71 \\\\\n & $\\surd$ & $\\surd$ & 80.36 & 11.64 & \\textbf{4.66} & \\textbf{64.82} & \\textbf{58.56} & \\textbf{50.08} \\\\\n\n\n\\noalign{\\hrule height 0.8pt}\n\\end{tabular}\n}\n\\end{table}",
+          "table_text": "caption: ABLATION STUDY ON DYNAMIC EDGE FUSION MODULES\nheight 0.8pt Model | 1 c 2 * E_ sem | 1 c 2 * E_ inst | Val-unseen\nSteps | TL | NE | OSR | SR | SPL\nDGNav | - | - | 80.04 | 11.44 | 4.76 | 63.62 | 56.82 | 48.74\n- | 71.00 | 10.38 | 4.80 | 61.94 | 55.85 | 49.52\n- | 77.38 | 11.05 | 4.88 | 61.77 | 56.01 | 48.71\n80.36 | 11.64 | 4.66 | 64.82 | 58.56 | 50.08\nheight 0.8pt",
+          "rows": [
+            [
+              "height 0.8pt Model",
+              "1 c 2 * E_ sem",
+              "1 c 2 * E_ inst",
+              "Val-unseen"
+            ],
+            [
+              "Steps",
+              "TL",
+              "NE",
+              "OSR",
+              "SR",
+              "SPL"
+            ],
+            [
+              "DGNav",
+              "-",
+              "-",
+              "80.04",
+              "11.44",
+              "4.76",
+              "63.62",
+              "56.82",
+              "48.74"
+            ],
+            [
+              "-",
+              "71.00",
+              "10.38",
+              "4.80",
+              "61.94",
+              "55.85",
+              "49.52"
+            ],
+            [
+              "-",
+              "77.38",
+              "11.05",
+              "4.88",
+              "61.77",
+              "56.01",
+              "48.71"
+            ],
+            [
+              "80.36",
+              "11.64",
+              "4.66",
+              "64.82",
+              "58.56",
+              "50.08"
+            ],
+            [
+              "height 0.8pt"
+            ]
+          ],
+          "numbers": [
+            "1.2",
+            "0.8",
+            "1",
+            "2",
+            "1",
+            "2",
+            "1",
+            "2",
+            "6",
+            "4",
+            "-9",
+            "1",
+            "1",
+            "1",
+            "4",
+            "80.04",
+            "11.44",
+            "4.76",
+            "63.62",
+            "56.82",
+            "48.74",
+            "71.00",
+            "10.38",
+            "4.80",
+            "61.94",
+            "55.85",
+            "49.52",
+            "77.38",
+            "11.05",
+            "4.88",
+            "61.77",
+            "56.01",
+            "48.71",
+            "80.36",
+            "11.64",
+            "4.66",
+            "64.82",
+            "58.56",
+            "50.08",
+            "0.8"
+          ]
+        },
+        {
+          "table_id": "s013_t004",
+          "caption": "Analysis of Advanced Training Strategies",
+          "label": "tab:table6",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\caption{Analysis of Advanced Training Strategies}\n\\label{tab:table6}\n\\renewcommand{\\arraystretch}{1.2}\n\\resizebox{\\columnwidth}{!}{\n\n\\begin{tabular}{c|ccc|ccccc}\n\n\\noalign{\\hrule height 0.8pt}\n\n\n\n\\multicolumn{1}{c}{\\multirow{2}{*}{Method}} & \n\\multicolumn{1}{c}{\\multirow{2}{*}{Gate}} & \n\\multicolumn{1}{c}{\\multirow{2}{*}{Drop}} & \n\\multicolumn{1}{c}{\\multirow{2}{*}{Ann}} & \n\\multicolumn{5}{c}{Val-unseen} \\\\ \\cline{5-9}\n\n\n\n\\multicolumn{1}{c}{} & \n\\multicolumn{1}{c}{} & \n\\multicolumn{1}{c}{} & \n\\multicolumn{1}{c}{} & \nTL & NE$\\downarrow$ & OSR$\\uparrow$ & SR$\\uparrow$ & SPL$\\uparrow$ \\\\ \\hline\n\n\n\n\\multirow{4}{*}{DGNav} \n & - & - & - & 11.64 & 4.70 & 64.82 & 58.56 & \\textbf{50.08} \\\\\n & $\\surd$ & - & - & 12.35 & 4.77 & 64.82 & 58.40 & 49.28 \\\\\n & $\\surd$ & $\\surd$ & - & 14.08 & 4.71 & 66.83 & 58.56 & 47.21 \\\\\n & $\\surd$ & $\\surd$ & $\\surd$ & 13.55 & \\textbf{4.60} & \\textbf{67.43} & \\textbf{59.11} & 48.16 \\\\\n\n\n\\noalign{\\hrule height 0.8pt}\n\\end{tabular}\n}\n\\end{table}",
+          "table_text": "caption: Analysis of Advanced Training Strategies\nheight 0.8pt Method | Gate | Drop | Ann | Val-unseen\nTL | NE | OSR | SR | SPL\nDGNav | - | - | - | 11.64 | 4.70 | 64.82 | 58.56 | 50.08\n- | - | 12.35 | 4.77 | 64.82 | 58.40 | 49.28\n- | 14.08 | 4.71 | 66.83 | 58.56 | 47.21\n13.55 | 4.60 | 67.43 | 59.11 | 48.16\nheight 0.8pt",
+          "rows": [
+            [
+              "height 0.8pt Method",
+              "Gate",
+              "Drop",
+              "Ann",
+              "Val-unseen"
+            ],
+            [
+              "TL",
+              "NE",
+              "OSR",
+              "SR",
+              "SPL"
+            ],
+            [
+              "DGNav",
+              "-",
+              "-",
+              "-",
+              "11.64",
+              "4.70",
+              "64.82",
+              "58.56",
+              "50.08"
+            ],
+            [
+              "-",
+              "-",
+              "12.35",
+              "4.77",
+              "64.82",
+              "58.40",
+              "49.28"
+            ],
+            [
+              "-",
+              "14.08",
+              "4.71",
+              "66.83",
+              "58.56",
+              "47.21"
+            ],
+            [
+              "13.55",
+              "4.60",
+              "67.43",
+              "59.11",
+              "48.16"
+            ],
+            [
+              "height 0.8pt"
+            ]
+          ],
+          "numbers": [
+            "1.2",
+            "0.8",
+            "1",
+            "2",
+            "1",
+            "2",
+            "1",
+            "2",
+            "1",
+            "2",
+            "5",
+            "5",
+            "-9",
+            "1",
+            "1",
+            "1",
+            "1",
+            "4",
+            "11.64",
+            "4.70",
+            "64.82",
+            "58.56",
+            "50.08",
+            "12.35",
+            "4.77",
+            "64.82",
+            "58.40",
+            "49.28",
+            "14.08",
+            "4.71",
+            "66.83",
+            "58.56",
+            "47.21",
+            "13.55",
+            "4.60",
+            "67.43",
+            "59.11",
+            "48.16",
+            "0.8"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "section",
+      "title": "CONCLUSION",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "In this paper, we address the “Granularity Rigidity” dilemma inherent in existing topological planning methods for Vision-Language Navigation in Continuous Environments (VLN-CE). We propose DGNav, a framework that breaks the constraints of fixed construction thresholds and sole geometric metrics by introducing a dynamic topological perception mechanism. Furthermore, the Dynamic Graph Transformer reconstructs graph connectivity by fusing visual semantics, instruction relevance, and geometric constraints, effectively suppressing topological noise and enhancing the fidelity of path planning. Extensive experiments on R2R-CE and RxR-CE benchmarks demonstrate that DGNav achieves strong performance against strong baselines, exhibiting particular strengths in path efficiency and robust spatiotemporal alignment.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s010",
+    "s011",
+    "s013"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 14,
+    "result_section_count": 3,
+    "paragraph_count": 65,
+    "table_count": 6,
+    "equation_count": 10,
+    "number_mention_count": 113
+  }
+}

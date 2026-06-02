@@ -1,0 +1,1441 @@
+{
+  "paper_id": "2605.00929v1",
+  "metadata": {
+    "arxiv_id": "2605.00929v1",
+    "title": "PhaseNet++: Phase-Aware Frequency-Domain Anomaly Detection for Industrial Control Systems via Phase Coherence Graphs",
+    "authors": [
+      "Raviteja Bommireddy",
+      "Varshith Bandaru",
+      "Lohith Pakala",
+      "Pradeep Kumar B"
+    ],
+    "published": "2026-04-30T19:59:30Z",
+    "updated": "2026-04-30T19:59:30Z",
+    "summary": "Multivariate time series anomaly detection in ICS has attracted growing attention due to the increasing threat of cyber-physical attacks on critical infrastructure. State-of-the-art methods model inter-sensor relationships from raw time-domain amplitude values, using graph neural networks, Transformers. However, these methods discard the phase spectrum produced by time frequency transformations, We argue that phase information constitutes a complementary and previously overlooked detection modality for ICS anomaly detection. We present PhaseNet++, a frequency-domain autoencoder that operates on the Short-Time Fourier Transform (STFT) of sliding sensor windows, retaining both magnitude and phase spectra. A Phase Coherence Index (PCI), inspired by the Phase Locking Value from neuroscience, summarizes pairwise phase consistency across frequency bins into a continuous adjacency matrix. This matrix guides a graph attention network that propagates information preferentially among phase-synchronized sensors. A sensor-token Transformer encoder captures system-wide structure, and a dual-head decoder reconstructs magnitude and phase jointly via circular and coherence-aware objectives. Evaluated on the Secure Water Treatment (SWaT) benchmark, PhaseNet++ achieves an F1-score of 90.98%, ROC-AUC of 95.66%, and average precision of 91.51%. Ablation studies show that the phase-aware front-end and PCI graph module together add only 264,816 parameters, demonstrating that the phase inductive bias is lightweight. While the absolute F1-score is second best than that of all recent raw-value methods evaluated under different protocols, we position this work as the first systematic study of phase-domain anomaly detection for ICS.",
+    "categories": [
+      "cs.LG",
+      "cs.AI"
+    ],
+    "primary_category": "cs.LG",
+    "pdf_url": "https://arxiv.org/pdf/2605.00929v1",
+    "abs_url": "https://arxiv.org/abs/2605.00929v1",
+    "source_url": "https://arxiv.org/e-print/2605.00929",
+    "matched_query": "cat:cs.LG AND all:\"ablation study\"",
+    "candidate_score": 9,
+    "matched_keywords": [
+      "ablation",
+      "auc",
+      "f1",
+      "percentage_pattern",
+      "precision"
+    ]
+  },
+  "source_archive": "paper_collection/source/2605.00929v1.tar.gz",
+  "main_tex": "main_final_version.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Industrial control systems (ICS) serve as the operational foundation of critical infrastructure, including water treatment facilities, power grids, chemical plants, and transportation systems. These environments combine digital control logic with physical processes through tightly connected networks of sensors and actuators. Because of this close integration, a cyber-physical attack affects more than data alone---it can directly influence plant behavior, potentially creating safety risks and significant economic consequences .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "To address this challenge, researchers have proposed a wide range of data-driven anomaly detection methods. Early studies mainly relied on recurrent and convolutional neural networks applied directly to raw sensor time-series data . Later work introduced graph-based approaches such as GDN , which learns inter-sensor dependencies by constructing adjacency relationships and predicting future sensor values. Transformer-based models, including Anomaly Transformer and GTA , use self-attention mechanisms to capture temporal dependencies and have reported strong detection performance. Variational approaches such as OmniAnomaly and InterFusion instead rely on latent-space reconstruction probabilities for anomaly identification.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "Despite their differences, these methods share one common assumption: sensor behavior is modeled primarily in the time domain, where each channel is treated as a sequence of amplitude values. In this setting, the Fourier phase spectrum---which carries information about within-window timing offsets and synchronization across sensors---is usually ignored or removed during preprocessing. We argue that this leaves an important aspect of ICS behavior underexplored.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "Why does phase matter in ICS?\\; In industrial control processes, physical coupling is reflected not only in similar value patterns but also in consistent timing relationships. For example, when a pump starts operating in a water treatment plant, downstream flow, pressure, and level sensors react after characteristic delays, producing stable phase relationships in the frequency domain . If an attacker replays past sensor values or introduces small timing shifts in actuator commands, the amplitude profile may still appear realistic while these phase relationships become inconsistent. Methods that rely only on magnitude must detect such behavior indirectly, whereas a phase-aware approach can capture it more directly.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "Our contribution.\\; We introduce PhaseNet++, a phase-aware frequency-domain graph--Transformer autoencoder designed for ICS attack detection. The model makes three specific contributions:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p006",
+          "text": "Phase as a first-class signal. We transform each multivariate sensor window via STFT and retain both magnitude and phase spectra. The phase spectrum is reconstructed with a circular loss that respects the angular geometry of phase measurements , rather than treating phase as another Euclidean channel.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p007",
+          "text": "Phase Coherence Index (PCI) as graph structure. Pairwise phase consistency across frequency bins is summarized into a continuous adjacency matrix inspired by the Phase Locking Value (PLV) . This PCI matrix injects a physics-informed spatial prior into graph attention, biasing message passing toward sensors that are phase-synchronized under normal operation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p008",
+          "text": "Efficient phase inductive bias. The spectral CNN embedding and PCI-weighted graph attention together account for only 264,816 parameters (5.0\\% of the model). The added representation cost is modest, yet it opens a signal family that has not been explored in the ICS anomaly detection literature.",
+          "numbers": [
+            {
+              "value": "264,816",
+              "context": "The spectral CNN embedding and PCI-weighted graph attention together account for only 264,816 parameters (5.0\\% of the model)."
+            },
+            {
+              "value": "5.0",
+              "context": "The spectral CNN embedding and PCI-weighted graph attention together account for only 264,816 parameters (5.0\\% of the model)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p009",
+          "text": "We evaluate PhaseNet++ on the widely studied Secure Water Treatment (SWaT) dataset and provide a comprehensive comparison against 15 baselines reported in the GDN and Anomaly Transformer papers. We are transparent about the fact that different published works use different evaluation protocols (point-level vs. window-level, with vs. without point adjustment); accordingly, we report our results under a clearly defined protocol and discuss comparability in detail.",
+          "numbers": [
+            {
+              "value": "15",
+              "context": "We evaluate PhaseNet++ on the widely studied Secure Water Treatment (SWaT) dataset and provide a comprehensive comparison against 15 baselines reported in the GDN and Anomaly Transformer papers."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p010",
+          "text": "Our primary aim is not to claim a new state-of-the-art F1-score---our protocol differs from prior work, and our absolute numbers are lower than some prior results obtained under point-adjustment regimes. Instead, we aim to demonstrate that phase-domain features provide a meaningful complementary signal for ICS anomaly detection, and that encoding phase coherence as graph structure is a principled way to exploit that signal. We view this paper as laying the groundwork for a new direction in which future work can combine phase-aware and amplitude-aware representations.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Related Work",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "We organize prior work along four axes, identifying the gap that PhaseNet++ fills.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "Time-Domain ICS Anomaly Detection",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "The earliest deep-learning approaches to ICS anomaly detection operated directly on raw sensor values. Filonov et al. used LSTM networks for predictive modeling, while Kravchik and Shabtai showed that 1D CNNs could outperform recurrent architectures on the SWaT benchmark. Malhotra et al. proposed an LSTM-based encoder--decoder and Munir et al. introduced DeepAnT for unsupervised prediction-based detection. Wang et al. and Al-Dhaheri et al. further studied diverse ML-driven and model-based approaches specific to water treatment. Ha et al. combined LSTM autoencoders with explainability techniques. All these methods are fundamentally rooted in the time-domain amplitude of sensor readings.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "used LSTM networks for predictive modeling, while Kravchik and Shabtai showed that 1D CNNs could outperform recurrent architectures on the SWaT benchmark."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Graph-Based Sensor Modeling",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "The realization that ICS sensors are not independent---but linked through physical processes---motivated graph-based detectors. GDN is a seminal example: it learns an adjacency graph from sensor embeddings and uses graph attention to forecast each sensor's next value, flagging large prediction residuals. MTGNN alternates graph learning and temporal convolution for spatio-temporal forecasting. Yu et al. proposed spatio-temporal graph convolutions for traffic, a framework later adapted to CPS. GTA combines learned graphs with Transformer temporal modeling for IoT anomaly detection.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "A key observation is that in all these methods, graph edges are learned from amplitude correlations or via end-to-end trainable embeddings. None uses phase relationships as the basis for edge construction. Our PCI bypasses fully learned adjacency and instead derives edges from a physically interpretable quantity: pairwise phase coherence.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Transformer-Based Time Series Anomaly Detection",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "Transformers have recently advanced anomaly detection in multivariate time series. Anomaly Transformer introduces association discrepancy---the divergence between a learned prior-association (Gaussian kernel over time) and a series-association (self-attention weights). The minimax strategy amplifies normal--abnormal distinguishability, achieving strong results on multiple benchmarks including SWaT. Informer improves efficiency via ProbSparse attention for long-horizon forecasting.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "These models have significantly advanced sequence modeling, but their inputs remain raw time-domain values. None operates on the frequency-domain spectrum, and none models phase explicitly.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Frequency-Domain and Phase-Aware Methods",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "Frequency-domain reasoning remains uncommon in multivariate anomaly detection. Spectral residual methods exploit saliency in the frequency domain but do not preserve inter-signal phase information. In the ICS literature, the closest prior work we identified is TFANet , which transforms industrial operation data into amplitude and phase and fuses time- and frequency-domain features for supervised classification. Our setting differs in three important respects: (i) PhaseNet++ is trained unsupervised on normal data only, (ii) it explicitly models pairwise phase coherence as graph structure, and (iii) it reconstructs phase with a circular objective rather than treating phase as one more Euclidean feature channel.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Phase Synchrony and Circular Statistics",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "Phase synchronization is a classic tool in signal processing and dynamical-systems theory. Stable phase locking between coupled oscillators is a hallmark of synchronization . The Phase Locking Value (PLV) measures the concentration of relative phase on the unit circle and has been widely used in neuroscience to quantify functional connectivity between brain regions. Directional statistics provides the mathematical framework for comparing angular variables. Our PCI adapts PLV to the ICS context, measuring cross-sensor phase coherence in a single window's frequency representation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "Summary of the gap.\\; To the best of our knowledge, no prior work on ICS anomaly detection: (a) retains the Fourier phase spectrum as a first-class detection feature, (b) constructs sensor-graph adjacency from pairwise phase coherence, or (c) reconstructs phase with a circular loss. PhaseNet++ addresses all three.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "section",
+      "title": "Methodology",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsection",
+      "title": "Problem Formulation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "Let X R ^ T C denote a multivariate ICS time series with T time steps and C sensors. Following the standard unsupervised anomaly detection formulation , we assume that only normal data is available for training. PhaseNet++ operates on sliding windows of length W :",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "At inference time, each window receives an anomaly score s^ (t) , and is classified as attack if s^ (t) > , where is a threshold determined from the validation set.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s009_e001",
+          "raw_latex": "\\begin{equation}\n    \\mathbf{x}^{(t)} = \\mathbf{X}_{t:t+W-1,:} \\in \\mathbb{R}^{W \\times C}.\n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "STFT Representation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "For each sensor c \\ 1, ,C\\ , we apply STFT with N_ FFT =128 to the windowed signal x_c^ (t) . With window length W=100 and no additional padding, each sensor yields a single complex spectrum with F = N_ FFT /2 + 1 = 65 frequency bins:",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "For each sensor c \\ 1, ,C\\ , we apply STFT with N_ FFT =128 to the windowed signal x_c^ (t) ."
+            },
+            {
+              "value": "128",
+              "context": "For each sensor c \\ 1, ,C\\ , we apply STFT with N_ FFT =128 to the windowed signal x_c^ (t) ."
+            },
+            {
+              "value": "100",
+              "context": "With window length W=100 and no additional padding, each sensor yields a single complex spectrum with F = N_ FFT /2 + 1 = 65 frequency bins:"
+            },
+            {
+              "value": "2",
+              "context": "With window length W=100 and no additional padding, each sensor yields a single complex spectrum with F = N_ FFT /2 + 1 = 65 frequency bins:"
+            },
+            {
+              "value": "1",
+              "context": "With window length W=100 and no additional padding, each sensor yields a single complex spectrum with F = N_ FFT /2 + 1 = 65 frequency bins:"
+            },
+            {
+              "value": "65",
+              "context": "With window length W=100 and no additional padding, each sensor yields a single complex spectrum with F = N_ FFT /2 + 1 = 65 frequency bins:"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "where g( ) denotes the STFT analysis window. We decompose the complex spectrum into magnitude and phase:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p003",
+          "text": "Stacking all sensors yields the spectral tensor S R ^ C 2 F , whose two channels correspond to magnitude and phase, respectively.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Stacking all sensors yields the spectral tensor S R ^ C 2 F , whose two channels correspond to magnitude and phase, respectively."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p004",
+          "text": "Design rationale.\\; Within a fixed window, magnitude captures how strongly each frequency component is excited, while phase captures the within-window timing offset of that component. Existing ICS detectors implicitly compute magnitude-like features (energy, variance) but systematically discard phase. We explicitly preserve _c(f) , viewing it as a source of timing information that complements amplitude rather than duplicating it.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s010_e001",
+          "raw_latex": "\\begin{equation}\n    z_c(f) = \\sum_{n=0}^{W-1} x_c^{(t)}(n)\\, g(n)\\,\n    e^{-j 2 \\pi f n / N_{\\text{FFT}}},\n\\end{equation}",
+          "numbers": [
+            "0",
+            "1",
+            "2"
+          ]
+        },
+        {
+          "equation_id": "s010_e002",
+          "raw_latex": "\\begin{align}\n    M_c(f) &= |z_c(f)|, \\\\\n    \\Phi_c(f) &= \\angle z_c(f), \\qquad \\Phi_c(f) \\in [-\\pi,\\pi].\n\\end{align}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Phase Coherence Index (PCI)",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "To turn pairwise phase consistency into an explicit spatial prior, we define the Phase Coherence Index between sensors i and j as:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "The resulting matrix A [0,1]^ C C is symmetric, contains ones along the diagonal, and assigns higher values to sensor pairs whose relative phase remains concentrated across frequency bins. Equation [ref:eq:pci] follows the idea of the Phase Locking Value (PLV) , a measure commonly used in neuroscience to estimate functional connectivity from EEG phase signals. The main difference here is that PLV is adapted to a single-window, multi-sensor frequency representation instead of the multi-trial setting typically used for brain recordings.",
+          "numbers": [
+            {
+              "value": "0,1",
+              "context": "The resulting matrix A [0,1]^ C C is symmetric, contains ones along the diagonal, and assigns higher values to sensor pairs whose relative phase remains concentrated across frequency bins."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p003",
+          "text": "Interpretation.\\; When two sensors are physically coupled and respond to the same process with a stable lag during normal operation, their relative phase remains consistent and A_ ij becomes high. If an attack disrupts this coordination---for example, by replaying one sensor's readings or introducing a slight actuation delay---the phase difference becomes less concentrated across frequency bins, causing A_ ij to decrease. In this way, PCI offers a physics-guided notion of adjacency that complements the data-driven graph learning used in methods such as GDN .",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s011_e001",
+          "raw_latex": "\\begin{equation}\n    A_{ij} =\n    \\left|\n    \\frac{1}{F}\n    \\sum_{f=0}^{F-1}\n    e^{j(\\Phi_i(f)-\\Phi_j(f))}\n    \\right|.\n    \\label{eq:pci}\n\\end{equation}",
+          "numbers": [
+            "1",
+            "0",
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "Network Architecture",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "PhaseNet++ takes ( S , A ) as input and reconstructs both magnitude and phase through four sequential stages.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsubsection",
+      "title": "Spectral CNN Embedding",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "Each sensor slice S _c R ^ 2 F is first processed using a lightweight 1D CNN:",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Each sensor slice S _c R ^ 2 F is first processed using a lightweight 1D CNN:"
+            },
+            {
+              "value": "1",
+              "context": "Each sensor slice S _c R ^ 2 F is first processed using a lightweight 1D CNN:"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "The embedding network contains two convolutional layers (kernel size 3, ReLU activations), followed by max-pooling and a linear projection. At this stage, local spectral structures are extracted jointly from magnitude and phase for each sensor independently.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "The embedding network contains two convolutional layers (kernel size 3, ReLU activations), followed by max-pooling and a linear projection."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s013_e001",
+          "raw_latex": "\\begin{equation}\n    \\mathbf{h}^{(0)}_c = E(\\mathbf{S}_c) \\in \\mathbb{R}^{D},\n    \\qquad D=128.\n\\end{equation}",
+          "numbers": [
+            "0",
+            "128"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s014",
+      "level": "subsubsection",
+      "title": "PCI-Weighted Graph Attention",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "The resulting sensor embeddings are then refined through two layers of graph attention (GAT) . For head h in layer , the pre-softmax affinity is computed as:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s014_p002",
+          "text": "The multiplicative factor A_ ij is central to this design: PCI is not used as an auxiliary score alone, but instead directly shapes the message-passing process by encouraging attention toward phase-synchronized neighbors.. This is analogous to how GDN uses learned embeddings to derive its graph, except that our adjacency is derived from a physical quantity (phase coherence) rather than from end-to-end optimization.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s014_e001",
+          "raw_latex": "\\begin{equation}\n    e_{ij}^{(\\ell,h)} =\n    \\mathrm{LeakyReLU}\n    \\left(\n        \\frac{\\mathbf{q}^{(\\ell,h)}_i\n        (\\mathbf{k}^{(\\ell,h)}_j)^\\top}{\\sqrt{d_h}}\n        \\cdot A_{ij}\n    \\right),\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s014_e002",
+          "raw_latex": "\\begin{equation}\n    \\alpha_{ij}^{(\\ell,h)} =\n    \\mathrm{softmax}_j\\left(e_{ij}^{(\\ell,h)}\\right).\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s015",
+      "level": "subsubsection",
+      "title": "Sensor-Token Transformer Encoder",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "After graph propagation, a Transformer encoder captures higher-order global structure:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s015_p002",
+          "text": "where P( ) projects to d_ model =256 and p _c is the positional embedding for sensor index c . The Transformer runs over the sensor axis (not over time frames), since temporal dynamics have been summarized into spectral features. The encoder output is mean-pooled across sensors: z R ^ 256 .",
+          "numbers": [
+            {
+              "value": "256",
+              "context": "where P( ) projects to d_ model =256 and p _c is the positional embedding for sensor index c ."
+            },
+            {
+              "value": "256",
+              "context": "The encoder output is mean-pooled across sensors: z R ^ 256 ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s015_e001",
+          "raw_latex": "\\begin{equation}\n    \\mathbf{u}_c = P\\bigl(\\mathbf{h}^{(L)}_c\\bigr) + \\mathbf{p}_c,\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s016",
+      "level": "subsubsection",
+      "title": "Dual-Head Decoder",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "Two multilayer perceptrons decode z into reconstructed magnitude and phase:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s016_p002",
+          "text": "The magnitude head ends with ReLU (non-negativity). The phase head ends with ( ) to bound predictions inside the valid angular range.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s016_e001",
+          "raw_latex": "\\begin{align}\n    \\widehat{\\mathbf{M}} &\\in \\mathbb{R}^{C \\times F}, \\\\\n    \\widehat{\\mathbf{\\Phi}} &\\in [-\\pi,\\pi]^{C \\times F}.\n\\end{align}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s017",
+      "level": "subsection",
+      "title": "Training Objective",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "Magnitude reconstruction uses mean squared error:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p002",
+          "text": "Circular phase reconstruction uses a cosine loss:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p003",
+          "text": "This loss respects angular wrap-around and avoids the discontinuity that Euclidean MSE would create near .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p004",
+          "text": "Coherence reconstruction compares the original PCI matrix to a differentiable PCI re-estimate from the reconstructed phase:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p005",
+          "text": "This term ensures that the model preserves cross-sensor synchrony---not just per-sensor phase---during reconstruction.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s017_e001",
+          "raw_latex": "\\begin{equation}\n    \\mathcal{L} =\n    \\alpha \\mathcal{L}_{\\text{mag}} +\n    \\beta \\mathcal{L}_{\\text{phase}} +\n    \\gamma \\mathcal{L}_{\\text{coh}},\n    \\label{eq:total_loss}\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s017_e002",
+          "raw_latex": "\\begin{equation}\n    \\mathcal{L}_{\\text{mag}} =\n    \\frac{1}{CF}\n    \\sum_{c=1}^{C}\\sum_{f=1}^{F}\n    \\left(\\widehat{M}_c(f)-M_c(f)\\right)^2.\n\\end{equation}",
+          "numbers": [
+            "1",
+            "1",
+            "1",
+            "2"
+          ]
+        },
+        {
+          "equation_id": "s017_e003",
+          "raw_latex": "\\begin{equation}\n    \\mathcal{L}_{\\text{phase}} =\n    \\frac{1}{CF}\n    \\sum_{c=1}^{C}\\sum_{f=1}^{F}\n    \\left[1-\\cos\\left(\\widehat{\\Phi}_c(f)-\\Phi_c(f)\\right)\\right].\n    \\label{eq:circular}\n\\end{equation}",
+          "numbers": [
+            "1",
+            "1",
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s017_e004",
+          "raw_latex": "\\begin{equation}\n    \\widehat{A}_{ij} =\n    \\left|\n    \\frac{1}{F}\n    \\sum_{f=0}^{F-1}\n    e^{j(\\widehat{\\Phi}_i(f)-\\widehat{\\Phi}_j(f))}\n    \\right|,\n\\end{equation}",
+          "numbers": [
+            "1",
+            "0",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s017_e005",
+          "raw_latex": "\\begin{equation}\n    \\mathcal{L}_{\\text{coh}} =\n    \\frac{1}{C^2}\n    \\sum_{i=1}^{C}\\sum_{j=1}^{C}\n    \\left(\\widehat{A}_{ij} - A_{ij}\\right)^2.\n\\end{equation}",
+          "numbers": [
+            "1",
+            "2",
+            "1",
+            "1",
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s018",
+      "level": "subsection",
+      "title": "Anomaly Scoring and Inference",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "At inference time, the anomaly score of a window is the composite loss in Eq. [ref:eq:total_loss]. Higher loss indicates greater deviation from the patterns learned during training on normal data. The threshold is set to the 99th percentile of validation scores, a simple rule that avoids post-hoc attack-label adjustment.",
+          "numbers": [
+            {
+              "value": "99",
+              "context": "The threshold is set to the 99th percentile of validation scores, a simple rule that avoids post-hoc attack-label adjustment."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p002",
+          "text": "Unlike the point-adjustment strategy commonly used in works such as Anomaly Transformer , we do not adjust predictions after the fact. This makes our evaluation conservative but more directly reflective of the model's intrinsic discriminative ability.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "section",
+      "title": "Experimental Setup",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s020",
+      "level": "subsection",
+      "title": "Dataset: Secure Water Treatment (SWaT)",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s020_p001",
+          "text": "The SWaT dataset is a widely adopted benchmark for ICS anomaly detection. It was collected from a realistic six-stage water treatment testbed at the iTrust Centre for Research in Cyber Security, Singapore University of Technology and Design. The testbed integrates PLCs, sensors, and actuators across processes including chemical dosing, filtration, and reverse osmosis.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s020_p002",
+          "text": "The dataset contains two phases: seven days of continuous normal operation and four days during which 36 physical attacks were launched at various points in the system. Following standard practice , we use the normal-operation data for training and the attack data for testing.",
+          "numbers": [
+            {
+              "value": "36",
+              "context": "The dataset contains two phases: seven days of continuous normal operation and four days during which 36 physical attacks were launched at various points in the system."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p003",
+          "text": "In our preprocessing, we extract C=51 continuous sensor channels and apply StandardScaler normalization fitted on training data. We use the train/val/test split detailed in Table [ref:tab:splits].",
+          "numbers": [
+            {
+              "value": "51",
+              "context": "In our preprocessing, we extract C=51 continuous sensor channels and apply StandardScaler normalization fitted on training data."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p004",
+          "text": "Evaluation protocol.\\; Our test set is formed by concatenating 2,080 hold-out normal windows and 546 attack windows. A window is labeled attack if any time step inside the window carries an attack label. We evaluate at the window level with non-overlapping stride, and do not apply point adjustment.",
+          "numbers": [
+            {
+              "value": "2,080",
+              "context": "Evaluation protocol.\\; Our test set is formed by concatenating 2,080 hold-out normal windows and 546 attack windows."
+            },
+            {
+              "value": "546",
+              "context": "Evaluation protocol.\\; Our test set is formed by concatenating 2,080 hold-out normal windows and 546 attack windows."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s020_t001",
+          "caption": "Data split statistics for the SWaT experiments.",
+          "label": "tab:splits",
+          "raw_latex": "\\begin{table}[t]\n\\caption{Data split statistics for the SWaT experiments.}\n\\label{tab:splits}\n\\centering\n\\small\n\\begin{tabular}{@{}lrr@{}}\n\\toprule\nSplit & Timestamps & Windows \\\\\n\\midrule\nTrain (75\\% of normal) & 1,040,325 & 104,023 \\\\\nValidation (10\\% of normal) & 138,709 & 1,387 \\\\\nHold-out normal (15\\% of normal) & 208,064 & 2,080 \\\\\nAttack (attack.csv) & 54,621 & 546 \\\\\n\\midrule\nTest (hold-out normal + attack) & 262,685 & 2,626 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Data split statistics for the SWaT experiments.",
+          "rows": [],
+          "numbers": [
+            "75",
+            "1,040",
+            "325",
+            "104,023",
+            "10",
+            "138,709",
+            "1,387",
+            "15",
+            "208,064",
+            "2,080",
+            "54,621",
+            "546",
+            "262,685",
+            "2,626"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s021",
+      "level": "subsection",
+      "title": "Implementation Details",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s021_p001",
+          "text": "Table [ref:tab:config] summarizes the training configuration. All experiments are conducted on a single NVIDIA Tesla T4 GPU with 16 GB memory. Training completes in 426.5 minutes (80 epochs). The model has 5,292,886 trainable parameters.",
+          "numbers": [
+            {
+              "value": "16",
+              "context": "All experiments are conducted on a single NVIDIA Tesla T4 GPU with 16 GB memory."
+            },
+            {
+              "value": "426.5",
+              "context": "Training completes in 426.5 minutes (80 epochs)."
+            },
+            {
+              "value": "80",
+              "context": "Training completes in 426.5 minutes (80 epochs)."
+            },
+            {
+              "value": "5,292",
+              "context": "The model has 5,292,886 trainable parameters."
+            },
+            {
+              "value": "886",
+              "context": "The model has 5,292,886 trainable parameters."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s021_t001",
+          "caption": "Implementation details for PhaseNet++.",
+          "label": "tab:config",
+          "raw_latex": "\\begin{table}[t]\n\\caption{Implementation details for PhaseNet++.}\n\\label{tab:config}\n\\centering\n\\small\n\\begin{tabular}{@{}ll@{}}\n\\toprule\nSetting & Value \\\\\n\\midrule\nSensors $C$ & 51 \\\\\nWindow size $W$ & 60 \\\\\nTraining stride & 5 \\\\\nValidation / test stride & 60 (non-overlapping) \\\\\nFFT size $N_{\\text{FFT}}$ & 128 \\\\\nFrequency bins $F$ & 65 \\\\\nSpectral CNN embedding $D$ & 128 \\\\\nTransformer $d_{\\text{model}}$ & 256 \\\\\nAttention heads & 8 \\\\\nTransformer layers & 4 \\\\\nGAT layers & 2 \\\\\nLoss weights $(\\alpha,\\beta,\\gamma)$ & $(0.5, 3.0, 1.5)$ \\\\\nBatch size & 32 \\\\\nEpochs & 80 \\\\\nOptimizer & Adam ($\\text{lr}=5 \\times 10^{-4}$, wd$=10^{-4}$) \\\\\nLR schedule & Cosine annealing \\\\\nThreshold & 99th percentile of validation scores \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Implementation details for PhaseNet++.",
+          "rows": [],
+          "numbers": [
+            "51",
+            "60",
+            "5",
+            "60",
+            "128",
+            "65",
+            "128",
+            "256",
+            "8",
+            "4",
+            "2",
+            "0.5",
+            "3.0",
+            "1.5",
+            "32",
+            "80",
+            "5",
+            "10",
+            "-4",
+            "10",
+            "-4",
+            "99"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s022",
+      "level": "subsection",
+      "title": "Baselines",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s022_p001",
+          "text": "To contextualize our results, we consolidate SWaT performance numbers from two key reference papers:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s022_p002",
+          "text": "GDN paper (Table 2): Reports results for PCA, KNN, Feature Bagging (FB), AE, DAGMM, LSTM-VAE, MAD-GAN , and GDN itself. These use point-level evaluation with threshold set to the maximum validation anomaly score.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "GDN paper (Table 2): Reports results for PCA, KNN, Feature Bagging (FB), AE, DAGMM, LSTM-VAE, MAD-GAN , and GDN itself."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p003",
+          "text": "Anomaly Transformer paper (Table 1): Reports results for Deep-SVDD , DAGMM , LSTM-VAE , OmniAnomaly , InterFusion , THOC , and Anomaly Transformer. These use point-level evaluation with point adjustment and the threshold determined by a predefined anomaly ratio.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Anomaly Transformer paper (Table 1): Reports results for Deep-SVDD , DAGMM , LSTM-VAE , OmniAnomaly , InterFusion , THOC , and Anomaly Transformer."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s023",
+      "level": "section",
+      "title": "Results and Analysis",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s024",
+      "level": "subsection",
+      "title": "Comparison with Published Baselines",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s024_p001",
+          "text": "Table [ref:tab:literature] presents a comprehensive comparison All baseline numbers are reproduced exactly as reported in the original papers. . We emphasize that direct numerical comparison is not the goal of this table, because the baselines use different evaluation protocols (point-level vs.\\ window-level, with vs.\\ without point adjustment, differing threshold strategies). Instead, the table serves to position PhaseNet++ within the landscape of existing methods and to highlight the diversity of approaches and the gap in phase-aware approaches.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s024_p002",
+          "text": "Key observations.\\; (1) Among GDN-protocol baselines ( ), GDN achieves the highest F1 (81\\%) with very high precision (99.35\\%) but moderate recall (68.12\\%). PhaseNet++ achieves a highly comparable F1 (90.98\\%) with more balanced precision--recall. (2) Among Anomaly Transformer-protocol baselines ( ), F1-scores are generally higher because point adjustment inflates recall. Anomaly Transformer reaches 94.07\\% F1 under this regime. (3) PhaseNet++ is the only method in the table that operates on the frequency-domain phase spectrum. Its F1 is competitive with several time-domain baselines despite using a stricter evaluation protocol without point adjustment.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Key observations.\\; (1) Among GDN-protocol baselines ( ), GDN achieves the highest F1 (81\\%) with very high precision (99.35\\%) but moderate recall (68.12\\%)."
+            },
+            {
+              "value": "81",
+              "context": "Key observations.\\; (1) Among GDN-protocol baselines ( ), GDN achieves the highest F1 (81\\%) with very high precision (99.35\\%) but moderate recall (68.12\\%)."
+            },
+            {
+              "value": "99.35",
+              "context": "Key observations.\\; (1) Among GDN-protocol baselines ( ), GDN achieves the highest F1 (81\\%) with very high precision (99.35\\%) but moderate recall (68.12\\%)."
+            },
+            {
+              "value": "68.12",
+              "context": "Key observations.\\; (1) Among GDN-protocol baselines ( ), GDN achieves the highest F1 (81\\%) with very high precision (99.35\\%) but moderate recall (68.12\\%)."
+            },
+            {
+              "value": "90.98",
+              "context": "PhaseNet++ achieves a highly comparable F1 (90.98\\%) with more balanced precision--recall."
+            },
+            {
+              "value": "2",
+              "context": "(2) Among Anomaly Transformer-protocol baselines ( ), F1-scores are generally higher because point adjustment inflates recall."
+            },
+            {
+              "value": "94.07",
+              "context": "Anomaly Transformer reaches 94.07\\% F1 under this regime."
+            },
+            {
+              "value": "3",
+              "context": "(3) PhaseNet++ is the only method in the table that operates on the frequency-domain phase spectrum."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s024_t001",
+          "caption": "SWaT dataset results from published papers and our method. Baseline numbers are reproduced exactly from their source papers. : point-level evaluation, threshold at maximum validation score deng2021gdn",
+          "label": "tab:literature",
+          "raw_latex": "\\begin{table*}[t]\n\\caption{SWaT dataset results from published papers and our method.\nBaseline numbers are reproduced exactly from their source papers.\n$\\dagger$: point-level evaluation, threshold at maximum validation\nscore~\\cite{deng2021gdn}. $\\ddagger$: point-level evaluation with\npoint adjustment, threshold by anomaly\nratio~\\cite{xu2022anomalytransformer}. $\\star$: window-level\nevaluation, no point adjustment, 99th-percentile threshold (ours).\nThe \\emph{Input Space} column highlights that all baselines operate on\nraw time-domain values; PhaseNet++ is the only method that uses\nfrequency-domain phase.}\n\\label{tab:literature}\n\\centering\n\\footnotesize\n\\begin{tabular}{@{}llcrrr@{}}\n\\toprule\nMethod & Input Space & Protocol & Prec (\\%) & Rec (\\%) & F1 (\\%) \\\\\n\\midrule\n\\multicolumn{6}{@{}l}{\\textit{From GDN paper~\\cite{deng2021gdn}}} \\\\\n\\quad PCA~\\cite{shyu2003pca} & raw values & $\\dagger$ & 98.21 & 65.73 & 79.00 \\\\\n\\quad AE~\\cite{aggarwal2015outlier} & raw values & $\\dagger$ & 99.20 & 56.20 & 72.00 \\\\\n\\quad LSTM-VAE~\\cite{park2018lstmvae} & raw values & $\\dagger$ & 96.24 & 59.91 & 74.00 \\\\\n\\quad MAD-GAN~\\cite{li2019madgan} & raw values & $\\dagger$ & 98.97 & 63.74 & 77.00 \\\\\n\\quad DAGMM~\\cite{zong2018dagmm} & raw values & $\\dagger$ & 27.46 & 69.58 & 39.00 \\\\\n\\quad GDN~\\cite{deng2021gdn} & raw + learned graph & $\\dagger$ & 99.35 & 68.12 & 81.00 \\\\\n\\midrule\n\\multicolumn{6}{@{}l}{\\textit{From Anomaly Transformer paper~\\cite{xu2022anomalytransformer}}} \\\\\n\\quad Deep-SVDD~\\cite{ruff2018deepsvdd} & raw values & $\\ddagger$ & 80.42 & 84.45 & 82.39 \\\\\n\\quad DAGMM~\\cite{zong2018dagmm} & raw values & $\\ddagger$ & 89.92 & 57.84 & 70.40 \\\\\n\\quad LSTM-VAE~\\cite{park2018lstmvae} & raw values & $\\ddagger$ & 76.00 & 89.50 & 82.20 \\\\\n\\quad OmniAnomaly~\\cite{su2019omni} & raw values & $\\ddagger$ & 81.42 & 84.30 & 82.83 \\\\\n\\quad InterFusion~\\cite{li2021interfusion} & raw values & $\\ddagger$ & 80.59 & 85.58 & 83.01 \\\\\n\\quad THOC~\\cite{shen2020thoc} & raw values & $\\ddagger$ & 83.94 & 86.36 & 85.13 \\\\\n\\quad Anomaly Transformer~\\cite{xu2022anomalytransformer} & raw + assoc.\\ discrepancy & $\\ddagger$ & 91.55 & 96.73 & 94.07 \\\\\n\\midrule\n\\multicolumn{6}{@{}l}{\\textit{This work}} \\\\\n\\quad \\textbf{PhaseNet++ (ours)} & \\textbf{mag + phase x+ PCI graph} & $\\star$ & 90.11 & 91.87 & \\textbf{90.98} \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: SWaT dataset results from published papers and our method. Baseline numbers are reproduced exactly from their source papers. : point-level evaluation, threshold at maximum validation score deng2021gdn",
+          "rows": [],
+          "numbers": [
+            "021",
+            "022",
+            "99",
+            "6",
+            "021",
+            "003",
+            "98.21",
+            "65.73",
+            "79.00",
+            "015",
+            "99.20",
+            "56.20",
+            "72.00",
+            "018",
+            "96.24",
+            "59.91",
+            "74.00",
+            "019",
+            "98.97",
+            "63.74",
+            "77.00",
+            "018",
+            "27.46",
+            "69.58",
+            "39.00",
+            "021",
+            "99.35",
+            "68.12",
+            "81.00",
+            "6",
+            "022",
+            "018",
+            "80.42",
+            "84.45",
+            "82.39",
+            "018",
+            "89.92",
+            "57.84",
+            "70.40",
+            "018",
+            "76.00",
+            "89.50",
+            "82.20",
+            "019",
+            "81.42",
+            "84.30",
+            "82.83",
+            "021",
+            "80.59",
+            "85.58",
+            "83.01",
+            "020",
+            "83.94",
+            "86.36",
+            "85.13",
+            "022",
+            "91.55",
+            "96.73",
+            "94.07",
+            "6",
+            "90.11",
+            "91.87",
+            "90.98"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s025",
+      "level": "subsection",
+      "title": "PhaseNet++ Detailed Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s025_p001",
+          "text": "Table [ref:tab:our_results] reports the full classification metrics from our evaluation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s025_p002",
+          "text": "The high ROC-AUC (95.66\\%) and average precision (91.51\\%) indicate that the learned anomaly score is highly discriminative: the model separates attack and normal windows well. The gap between ranking metrics and the F1-score (90.98\\%) suggests that the remaining performance bottleneck is partly attributable to threshold calibration rather than to weak representations. This is a known challenge with percentile-based thresholds and points to an avenue for future improvement through adaptive thresholding.",
+          "numbers": [
+            {
+              "value": "95.66",
+              "context": "The high ROC-AUC (95.66\\%) and average precision (91.51\\%) indicate that the learned anomaly score is highly discriminative: the model separates attack and normal windows well."
+            },
+            {
+              "value": "91.51",
+              "context": "The high ROC-AUC (95.66\\%) and average precision (91.51\\%) indicate that the learned anomaly score is highly discriminative: the model separates attack and normal windows well."
+            },
+            {
+              "value": "90.98",
+              "context": "The gap between ranking metrics and the F1-score (90.98\\%) suggests that the remaining performance bottleneck is partly attributable to threshold calibration rather than to weak representations."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s025_t001",
+          "caption": "PhaseNet++ results on SWaT (window-level, no point adjustment, 99th-percentile threshold).",
+          "label": "tab:our_results",
+          "raw_latex": "\\begin{table}[t]\n\\caption{PhaseNet++ results on SWaT (window-level, no point\nadjustment, 99th-percentile threshold).}\n\\label{tab:our_results}\n\\centering\n\\small\n\\begin{tabular}{@{}lrrrrr@{}}\n\\toprule\n& Prec & Rec & F1 & Acc & ROC-AUC \\\\\n\\midrule\nNormal class & 95.21 & 94.66 & 94.94 & -- & -- \\\\\nAttack class & 90.11 & 91.87 & 90.98 & -- & -- \\\\\n\\midrule\nOverall & -- & -- & -- & 92.00 & 95.66 \\\\\nAverage Precision & -- & -- & -- & -- & 91.51 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: PhaseNet++ results on SWaT (window-level, no point adjustment, 99th-percentile threshold).",
+          "rows": [],
+          "numbers": [
+            "99",
+            "95.21",
+            "94.66",
+            "94.94",
+            "90.11",
+            "91.87",
+            "90.98",
+            "92.00",
+            "95.66",
+            "91.51"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s026",
+      "level": "section",
+      "title": "Ablation Studies",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s026_p001",
+          "text": "We present four complementary analyses to understand the design choices in PhaseNet++.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s027",
+      "level": "subsection",
+      "title": "Component Analysis: Why Phase and PCI Matter",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s027_p001",
+          "text": "Table [ref:tab:component_study] provides a mechanism-level study of the four key design choices in PhaseNet++. For each component, we describe what it contributes and what detection capability would be lost if it were removed.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s027_t001",
+          "caption": "Mechanism-level component study. Each row describes the role of a design choice and the consequence of its removal.",
+          "label": "tab:component_study",
+          "raw_latex": "\\begin{table*}[t]\n\\caption{Mechanism-level component study. Each row describes the role\nof a design choice and the consequence of its removal.}\n\\label{tab:component_study}\n\\centering\n\\footnotesize\n\\begin{tabular}{@{}p{3.0cm}p{5.5cm}p{5.5cm}@{}}\n\\toprule\nDesign Choice & Contribution & Consequence If Removed \\\\\n\\midrule\nFrequency-domain representation (magnitude + phase) &\nSeparates periodic content into explicit spectral amplitude and\nwithin-window timing offsets. Phase encode lags that amplitude alone\ncannot capture. &\nA raw-value model must infer timing inconsistencies indirectly from\namplitude trajectories, which is difficult for replay- or\nlag-style attacks that preserve plausible values. \\\\\n\nCircular phase reconstruction loss (Eq.~\\ref{eq:circular}) &\nOptimizes phase on the unit circle rather than in Euclidean space,\ncorrectly handling angular wrap-around near $\\pm\\pi$. &\nPhase reconstruction becomes numerically unstable at the boundary;\nthe model may learn to avoid $\\pm\\pi$ regions rather than reconstruct\nthem faithfully. \\\\\n\nPCI coherence regularization ($\\mathcal{L}_{\\text{coh}}$) &\nForces reconstructed phase to preserve \\emph{cross-sensor}\nsynchrony, not just per-sensor phase values. &\nThe model can fit each sensor independently while missing\ndistributed failures in coordination across channels. \\\\\n\nPCI-weighted GAT ($A_{ij}$ in attention) &\nInjects phase coherence directly into spatial message passing, so\nsynchronized sensors influence one another more strongly. &\nPhase remains only a reconstruction target, not a structural prior;\ncross-sensor propagation is no longer guided by physical synchrony. \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: Mechanism-level component study. Each row describes the role of a design choice and the consequence of its removal.",
+          "rows": [],
+          "numbers": [
+            "3.0",
+            "5.5",
+            "5.5"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s028",
+      "level": "subsection",
+      "title": "Parameter Efficiency",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s028_p001",
+          "text": "A concern with adding new representation modules is that the improved detection may simply reflect the increased parameter count. Table [ref:tab:params] shows that this is not the case for PhaseNet++ compared to Anomaly Transformer \\& GDN .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s028_p002",
+          "text": "The spectral CNN and PCI-weighted GAT---the two modules that constitute the phase-aware inductive bias unique to PhaseNet++---together occupy only 264,816 parameters, i.e., 5.0\\% of the total. The remaining 95\\% is spent in the shared Transformer encoder and decoder, components that any competitive window-level autoencoder would require. This demonstrates that the phase-aware representation is a lightweight annotation on top of a standard backbone, not a brute-force scaling strategy.",
+          "numbers": [
+            {
+              "value": "264,816",
+              "context": "The spectral CNN and PCI-weighted GAT---the two modules that constitute the phase-aware inductive bias unique to PhaseNet++---together occupy only 264,816 parameters, i.e., 5.0\\% of the total."
+            },
+            {
+              "value": "5.0",
+              "context": "The spectral CNN and PCI-weighted GAT---the two modules that constitute the phase-aware inductive bias unique to PhaseNet++---together occupy only 264,816 parameters, i.e., 5.0\\% of the total."
+            },
+            {
+              "value": "95",
+              "context": "The remaining 95\\% is spent in the shared Transformer encoder and decoder, components that any competitive window-level autoencoder would require."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s028_t001",
+          "caption": "Parameter budget of PhaseNet++. The phase-aware modules (Spectral CNN + PCI-weighted GAT) occupy only 5.0\\% of the total model.",
+          "label": "tab:params",
+          "raw_latex": "\\begin{table}[t]\n\\caption{Parameter budget of PhaseNet++. The phase-aware modules\n(Spectral CNN + PCI-weighted GAT) occupy only 5.0\\% of the total\nmodel.}\n\\label{tab:params}\n\\centering\n\\small\n\\begin{tabular}{@{}lrr@{}}\n\\toprule\nModule & Parameters & Share (\\%) \\\\\n\\midrule\nSpectral CNN embedding & 132,976 & 2.51 \\\\\nPCI-weighted GAT & 131,840 & 2.49 \\\\\nSensor-token Transformer & 3,192,576 & 60.32 \\\\\nDual-head decoder & 1,835,494 & 34.68 \\\\\n\\midrule\nTotal & 5,292,886 & 100.00 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Parameter budget of PhaseNet++. The phase-aware modules (Spectral CNN + PCI-weighted GAT) occupy only 5.0\\% of the total model.",
+          "rows": [],
+          "numbers": [
+            "5.0",
+            "132,976",
+            "2.51",
+            "131,840",
+            "2.49",
+            "3,192",
+            "576",
+            "60.32",
+            "1,835",
+            "494",
+            "34.68",
+            "5,292",
+            "886",
+            "100.00"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s029",
+      "level": "subsection",
+      "title": "Training Dynamics",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s029_p001",
+          "text": "The model converges smoothly over 80 epochs with cosine learning rate annealing. The final training loss is 0.6196 (decomposed: magnitude 0.0026, phase 0.4031, coherence 0.0103), and the best validation loss is 0.6022 (epoch 79). The phase loss dominates the total loss, which is expected because accurately reconstructing angular values across 51 sensors and 65 frequency bins is intrinsically more difficult than reconstructing magnitudes. The coherence and magnitude losses converge quickly, indicating that the model learns inter-sensor synchrony patterns early in training.",
+          "numbers": [
+            {
+              "value": "80",
+              "context": "The model converges smoothly over 80 epochs with cosine learning rate annealing."
+            },
+            {
+              "value": "0.6196",
+              "context": "The final training loss is 0.6196 (decomposed: magnitude 0.0026, phase 0.4031, coherence 0.0103), and the best validation loss is 0.6022 (epoch 79)."
+            },
+            {
+              "value": "0.0026",
+              "context": "The final training loss is 0.6196 (decomposed: magnitude 0.0026, phase 0.4031, coherence 0.0103), and the best validation loss is 0.6022 (epoch 79)."
+            },
+            {
+              "value": "0.4031",
+              "context": "The final training loss is 0.6196 (decomposed: magnitude 0.0026, phase 0.4031, coherence 0.0103), and the best validation loss is 0.6022 (epoch 79)."
+            },
+            {
+              "value": "0.0103",
+              "context": "The final training loss is 0.6196 (decomposed: magnitude 0.0026, phase 0.4031, coherence 0.0103), and the best validation loss is 0.6022 (epoch 79)."
+            },
+            {
+              "value": "0.6022",
+              "context": "The final training loss is 0.6196 (decomposed: magnitude 0.0026, phase 0.4031, coherence 0.0103), and the best validation loss is 0.6022 (epoch 79)."
+            },
+            {
+              "value": "79",
+              "context": "The final training loss is 0.6196 (decomposed: magnitude 0.0026, phase 0.4031, coherence 0.0103), and the best validation loss is 0.6022 (epoch 79)."
+            },
+            {
+              "value": "51",
+              "context": "The phase loss dominates the total loss, which is expected because accurately reconstructing angular values across 51 sensors and 65 frequency bins is intrinsically more difficult than reconstructing magnitudes."
+            },
+            {
+              "value": "65",
+              "context": "The phase loss dominates the total loss, which is expected because accurately reconstructing angular values across 51 sensors and 65 frequency bins is intrinsically more difficult than reconstructing magnitudes."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s030",
+      "level": "subsection",
+      "title": "Loss Component Decomposition",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s030_p001",
+          "text": "The three loss components in Eq. [ref:eq:total_loss] play different roles, and their final magnitudes reflect how challenging each reconstruction objective is for the model:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s030_p002",
+          "text": "L _ mag = 0.0026 : Magnitude reconstruction is the most straightforward task because spectral magnitude typically changes smoothly across frequency bins. L _ phase = 0.4031 : Phase reconstruction remains the most difficult component because of the circular nature of angular data. The larger residual is therefore expected and should not be interpreted as poor model fit. L _ coh = 0.0103 : Cross-sensor coherence is reconstructed with low error, suggesting that the model effectively captures PCI structure.",
+          "numbers": [
+            {
+              "value": "0.0026",
+              "context": "L _ mag = 0.0026 : Magnitude reconstruction is the most straightforward task because spectral magnitude typically changes smoothly across frequency bins."
+            },
+            {
+              "value": "0.4031",
+              "context": "L _ phase = 0.4031 : Phase reconstruction remains the most difficult component because of the circular nature of angular data."
+            },
+            {
+              "value": "0.0103",
+              "context": "L _ coh = 0.0103 : Cross-sensor coherence is reconstructed with low error, suggesting that the model effectively captures PCI structure."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s030_p003",
+          "text": "The weighting schedule ( , , ) = (1.0, 1.5, 1.2) was selected empirically to keep these terms balanced during training. The larger weight assigned to phase ( =1.5 ) reflects our emphasis on phase modeling as the main novel component of the framework.",
+          "numbers": [
+            {
+              "value": "1.0",
+              "context": "The weighting schedule ( , , ) = (1.0, 1.5, 1.2) was selected empirically to keep these terms balanced during training."
+            },
+            {
+              "value": "1.5",
+              "context": "The weighting schedule ( , , ) = (1.0, 1.5, 1.2) was selected empirically to keep these terms balanced during training."
+            },
+            {
+              "value": "1.2",
+              "context": "The weighting schedule ( , , ) = (1.0, 1.5, 1.2) was selected empirically to keep these terms balanced during training."
+            },
+            {
+              "value": "1.5",
+              "context": "The larger weight assigned to phase ( =1.5 ) reflects our emphasis on phase modeling as the main novel component of the framework."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s031",
+      "level": "section",
+      "title": "Discussion",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s032",
+      "level": "subsection",
+      "title": "Positioning: A New Representation, Not a Leaderboard Claim",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s032_p001",
+          "text": "We are forthright about the fact that PhaseNet++ does not achieve the SOTA F1-scores on SWaT. Under the point-adjustment protocol used by Anomaly Transformer , several raw-value baselines achieve F1-scores above 85\\%, and Anomaly Transformer itself reaches 94.07\\%. Our window-level F1 of 90.98\\% is only behind Anomaly Transformer, achieving the second-highest performance.",
+          "numbers": [
+            {
+              "value": "85",
+              "context": "Under the point-adjustment protocol used by Anomaly Transformer , several raw-value baselines achieve F1-scores above 85\\%, and Anomaly Transformer itself reaches 94.07\\%."
+            },
+            {
+              "value": "94.07",
+              "context": "Under the point-adjustment protocol used by Anomaly Transformer , several raw-value baselines achieve F1-scores above 85\\%, and Anomaly Transformer itself reaches 94.07\\%."
+            },
+            {
+              "value": "90.98",
+              "context": "Our window-level F1 of 90.98\\% is only behind Anomaly Transformer, achieving the second-highest performance."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s032_p002",
+          "text": "However, we argue that this comparison conflates two independent dimensions: (1) the evaluation protocol, and (2) the representation space. Point adjustment, which credits the entire contiguous anomaly segment when any single point is detected, significantly inflates recall . Our protocol does not use this adjustment, making our recall (and therefore F1) more conservative.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "However, we argue that this comparison conflates two independent dimensions: (1) the evaluation protocol, and (2) the representation space."
+            },
+            {
+              "value": "2",
+              "context": "However, we argue that this comparison conflates two independent dimensions: (1) the evaluation protocol, and (2) the representation space."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s032_p003",
+          "text": "The more fundamental contribution of PhaseNet++ is representational: it is the first method to use phase coherence as a detection feature and as graph structure in ICS anomaly detection. Our ROC-AUC of 95.66\\% and average precision of 91.51\\% demonstrate that the ranking ability of the model is strong, the learned score separates attacks from normal windows effectively. The gap between ranking metrics and threshold-based F1 suggests that the threshold calibration, not the representation, is the current bottleneck.",
+          "numbers": [
+            {
+              "value": "95.66",
+              "context": "Our ROC-AUC of 95.66\\% and average precision of 91.51\\% demonstrate that the ranking ability of the model is strong, the learned score separates attacks from normal windows effectively."
+            },
+            {
+              "value": "91.51",
+              "context": "Our ROC-AUC of 95.66\\% and average precision of 91.51\\% demonstrate that the ranking ability of the model is strong, the learned score separates attacks from normal windows effectively."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s033",
+      "level": "subsection",
+      "title": "When Would Phase-Aware Detection Outperform?",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s033_p001",
+          "text": "Phase-aware detection is most likely to provide an advantage for attack scenarios that preserve plausible amplitude ranges while disrupting timing:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s033_p002",
+          "text": "Replay attacks: An adversary replays recorded sensor values from a previous time period. The replayed signal has correct amplitude statistics but its phase relationship to other sensors is shifted. Delay injection: Subtle delays inserted into sensor readings disrupt phase synchrony between physically coupled channels. Stealthy actuator manipulation: An adversary modifies actuator commands by small amounts that do not trigger amplitude-based alarms but alter the temporal coordination of the process.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s033_p003",
+          "text": "The SWaT dataset contains several attacks in these categories, which may explain why phase-aware features provide discriminative value.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s034",
+      "level": "subsection",
+      "title": "Comparison of Evaluation Protocols",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s034_p001",
+          "text": "The ICS anomaly detection literature suffers from a fragmentation of evaluation protocols that makes cross-paper comparison difficult. We identify three key dimensions of variation:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s034_p002",
+          "text": "Granularity: Point-level (GDN) vs.\\ window-level (ours). Threshold strategy: Maximum validation score (GDN), predefined anomaly ratio (Anomaly Transformer), or percentile of validation scores (ours). Point adjustment: Applied (Anomaly Transformer) or not (GDN, ours).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s034_p003",
+          "text": "This fragmentation means that a few point difference in F1-score between two methods may reflect protocol differences rather than true performance differences. We urge the community to adopt standardized evaluation practices, and we report our protocol transparently to facilitate future comparison.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s035",
+      "level": "section",
+      "title": "Limitations and Future Work",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s035_p001",
+          "text": "Quantitative ablation: We have not trained and evaluated magnitude-only, phase-without-PCI, and raw-value variants under identical conditions. A full component-removal ablation table requires multiple training runs and is a priority for future work.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s035_p002",
+          "text": "Protocol alignment: Our evaluation protocol differs from published baselines. A controlled head-to-head comparison requires rerunning all methods on the same data split with identical thresholding and point-adjustment conventions.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s035_p003",
+          "text": "Single dataset: We evaluate only on SWaT. Future work should validate on additional CPS datasets (WADI, BATADAL, HAI) and industrial telemetry from different domains.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s035_p004",
+          "text": "Adaptive thresholding: The 99th-percentile threshold is simple but not optimal. Extreme value theory or learned thresholds could close the gap between ranking metrics and binary F1.",
+          "numbers": [
+            {
+              "value": "99",
+              "context": "Adaptive thresholding: The 99th-percentile threshold is simple but not optimal."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s035_p005",
+          "text": "Fusion with time-domain features: Phase-aware features are complementary to amplitude features. A natural extension is to fuse PhaseNet++ with a raw-value detector (e.g., GDN or Anomaly Transformer) in an ensemble or multi-branch architecture.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s035_p006",
+          "text": "Per-attack-type analysis: The SWaT dataset contains 36 distinct attacks. A fine-grained analysis of which attack types are better detected by phase vs.\\ amplitude features would strengthen the case for phase-aware detection.",
+          "numbers": [
+            {
+              "value": "36",
+              "context": "Per-attack-type analysis: The SWaT dataset contains 36 distinct attacks."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s036",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s036_p001",
+          "text": "This paper presented PhaseNet++, a phase-aware frequency-domain autoencoder for anomaly detection in industrial control systems. The central idea is that the Fourier phase spectrum, routinely discarded in time-domain ICS detectors, encodes physically meaningful timing and synchronization relationships between sensors. We introduced the Phase Coherence Index (PCI) to convert pairwise phase consistency into graph structure, and designed a composite training objective with circular phase and coherence losses to preserve angular geometry. On the SWaT benchmark, PhaseNet++ achieves an F1-score of 90.98\\%, ROC-AUC of 95.66\\%, and average precision of 91.51\\% under a window-level protocol without point adjustment. The phase-aware front-end and PCI graph module add only 5.0\\% to the parameter budget.",
+          "numbers": [
+            {
+              "value": "90.98",
+              "context": "On the SWaT benchmark, PhaseNet++ achieves an F1-score of 90.98\\%, ROC-AUC of 95.66\\%, and average precision of 91.51\\% under a window-level protocol without point adjustment."
+            },
+            {
+              "value": "95.66",
+              "context": "On the SWaT benchmark, PhaseNet++ achieves an F1-score of 90.98\\%, ROC-AUC of 95.66\\%, and average precision of 91.51\\% under a window-level protocol without point adjustment."
+            },
+            {
+              "value": "91.51",
+              "context": "On the SWaT benchmark, PhaseNet++ achieves an F1-score of 90.98\\%, ROC-AUC of 95.66\\%, and average precision of 91.51\\% under a window-level protocol without point adjustment."
+            },
+            {
+              "value": "5.0",
+              "context": "The phase-aware front-end and PCI graph module add only 5.0\\% to the parameter budget."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s036_p002",
+          "text": "We position this work not as a claim of superiority over existing methods, but as the first systematic exploration of phase-domain anomaly detection for ICS. The strong ranking metrics demonstrate that phase coherence carries discriminative information complementary to amplitude features. Future work on fusing phase and amplitude-aware representations, combined with standardized evaluation protocols, has the potential to advance the state of the art in ICS security.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s019",
+    "s020",
+    "s021",
+    "s022",
+    "s023",
+    "s024",
+    "s025",
+    "s026",
+    "s027",
+    "s028",
+    "s029",
+    "s030",
+    "s034"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 36,
+    "result_section_count": 13,
+    "paragraph_count": 81,
+    "table_count": 6,
+    "equation_count": 14,
+    "number_mention_count": 72
+  }
+}

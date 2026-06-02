@@ -1,0 +1,1836 @@
+{
+  "paper_id": "2604.18379v1",
+  "metadata": {
+    "arxiv_id": "2604.18379v1",
+    "title": "Forecasting Ionospheric Irregularities on GNSS Lines of Sight Using Dynamic Graphs with Ephemeris Conditioning",
+    "authors": [
+      "Mert Can Turkmen",
+      "Eng Leong Tan",
+      "Yee Hui Lee"
+    ],
+    "published": "2026-04-20T15:04:20Z",
+    "updated": "2026-04-20T15:04:20Z",
+    "summary": "Most data-driven ionospheric forecasting models operate on gridded products, which do not preserve the time-varying sampling structure of satellite-based sensing. We instead model the ionosphere as a dynamic graph over ionospheric pierce points (IPPs), with connectivity that evolves as satellite positions change. Because satellite trajectories are predictable, the graph topology over the forecast horizon can be constructed in advance. We exploit this property to condition forecasts on the future graph structure, which we term ephemeris conditioning. This enables prediction on lines of sight that appear only in the forecast horizon. We evaluate our framework on multi-GNSS (Global Navigation Satellite System) data from a co-located receiver pair in Singapore spanning January 2023 through April 2025. The task is to forecast Rate of TEC Index (ROTI)-defined irregularities at 5-minute cadence up to 2 hours ahead as binary probabilistic classification per node. The resulting model, IonoDGNN, achieves a Brier Skill Score (BSS) of 0.49 and a precision-recall area under the curve (PR-AUC) of 0.75, improving over persistence by 35\\% in BSS and 52\\% in PR-AUC, with larger gains at longer lead times. Ablations confirm that graph structure and ephemeris conditioning each contribute meaningfully, with conditioning proving essential for satellites that rise during the forecast horizon (receiver operating characteristic AUC: 0.95 vs.\\ 0.52 without). Under simulated coverage dropout, the model retains predictive skill on affected nodes through spatial message passing from observed neighbors. These results suggest that dynamic graph forecasting on evolving lines of sight is a viable alternative to grid-based representations for ionospheric irregularity forecasting. The model and evaluation code will be released upon publication.",
+    "categories": [
+      "cs.LG",
+      "eess.SP",
+      "physics.geo-ph",
+      "physics.space-ph"
+    ],
+    "primary_category": "cs.LG",
+    "pdf_url": "https://arxiv.org/pdf/2604.18379v1",
+    "abs_url": "https://arxiv.org/abs/2604.18379v1",
+    "source_url": "https://arxiv.org/e-print/2604.18379",
+    "matched_query": "cat:cs.LG AND all:\"AUC\" AND all:\"results\"",
+    "candidate_score": 9,
+    "matched_keywords": [
+      "ablation",
+      "auc",
+      "precision",
+      "recall",
+      "results",
+      "table"
+    ]
+  },
+  "source_archive": "paper_collection/source/2604.18379v1.tar.gz",
+  "main_tex": "manuscript200426.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Global Navigation Satellite System (GNSS) signals propagate through the ionosphere along satellite--receiver paths, with delays proportional to the integrated electron density, or total electron content (TEC) . Most data-driven approaches to forecasting TEC rely on gridded ionospheric products . These products provide stable representations of large-scale ionospheric behavior, but they are not direct measurements. Their estimates depend on model assumptions, how sparse observations are turned into grid values, and availability of input observations . As a result, they can carry method-dependent biases, with these effects most pronounced at low latitudes and in regions with sparse observation coverage .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "Such regions also exhibit rapid plasma density variations, forming sharp and localized structures such as equatorial plasma bubbles (EPBs) . These irregularities disrupt radio signals through scattering and scintillation , leading to loss of lock and degraded positioning performance . Forecasting such behavior is a priority for GNSS applications, but it is also challenging; such structures evolve quickly and on small spatial scales, meaning that the gridding, smoothing, and time-averaging used in map data can weaken or distort the relevant features.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "Additionally, this representation choice may introduce an overlooked issue for machine learning: models trained on gridded products risk learning the artifacts of the mapping process alongside the physical signal . The same concern cuts across the existing formulations for irregularity forecasting. Regional-map approaches predict occurrence over spatial grids , providing coverage but feeding the model targets shaped by approximation. There are also single-station approaches that forecast proxy indices such as Rate of TEC Index (ROTI) or amplitude scintillation index ( S_4 ) at individual receivers , capturing local dynamics but not producing a regional picture. Both approaches are therefore constrained by data representations.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "There are also single-station approaches that forecast proxy indices such as Rate of TEC Index (ROTI) or amplitude scintillation index ( S_4 ) at individual receivers , capturing local dynamics but not producing a regional picture."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "Recent studies have introduced graph neural networks (GNNs) to ionospheric modeling, enabling spatial message passing between nodes. However, they generally operate on fixed grid nodes or static station graphs , leaving the underlying representation similar.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "This motivates a different viewpoint. The ionosphere is not observed on a fixed grid but through satellite--receiver lines of sight (LoS) whose sampling structure evolves as satellites move. At any instant, GNSS observes the ionosphere at a set of ionospheric pierce points (IPPs) that move, appear, and disappear as satellites rise and set. This evolving LoS structure shapes what is observed, where, and with what spatial coverage. Prior work has modeled ionospheric quantities along individual LoS , but not the evolving spatial structure among them. Dynamic GNNs (DGNNs), where the node and edge sets change at each timestep, offer a natural formalism for this structure and have shown promise in domains with similarly transient sensor configurations, including traffic forecasting and weather prediction . We apply this perspective to GNSS in this study.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p006",
+          "text": "Our model, IonoDGNN (Ionospheric DGNN), operates directly on GNSS LoS observations where each node is an IPP carrying observation and ephemeris-derived features, and edges encode spatial relationships among simultaneous IPPs without imposing a fixed grid. In this representation, missing data is naturally absent rather than imputed, and the model adapts to the transient observation density at each timestep, learning from only the observed signal without inheriting biases from mapping approximations.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p007",
+          "text": "Our key novelty is what we term ephemeris conditioning, which leverages the near-deterministic nature of satellite orbits. Since broadcast orbit products are available up to 24 hours ahead with sub-meter accuracy , the full forecast-horizon graph can be constructed in advance. This means future IPP locations, their graph connectivity, and associated node and edge features are all computable from ephemeris and time information. This extends the principle of conditioning on known future scalars to the full GNSS observation graph. The model can therefore reason about where the ionosphere will be sampled over the forecast window, which is critical when new satellites regularly enter the observation set within the forecast horizon. It also enables richer modeling, as the sampling structure itself may carry predictive information.",
+          "numbers": [
+            {
+              "value": "24",
+              "context": "Since broadcast orbit products are available up to 24 hours ahead with sub-meter accuracy , the full forecast-horizon graph can be constructed in advance."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p008",
+          "text": "As a proof of concept, we apply the proposed approach to forecasting ROTI-defined irregularities at 5-minute cadence up to 2 hours ahead as binary per-node event prediction from sparse multi-GNSS observations. The data configuration uses a zero-baseline receiver pair in Southeast Asia. Since labeling irregularity events from raw GNSS data is challenging, we take advantage of this co-location to cross-validate detected events, yielding consistent labels for training and evaluation under realistic uncertainty.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "As a proof of concept, we apply the proposed approach to forecasting ROTI-defined irregularities at 5-minute cadence up to 2 hours ahead as binary per-node event prediction from sparse multi-GNSS observations."
+            },
+            {
+              "value": "2",
+              "context": "As a proof of concept, we apply the proposed approach to forecasting ROTI-defined irregularities at 5-minute cadence up to 2 hours ahead as binary per-node event prediction from sparse multi-GNSS observations."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p009",
+          "text": "We test with emphasis on event-focused verification. Prior ROTI and scintillation forecasting studies primarily report metrics dominated by the quiet-time majority (e.g., RMSE, R ^2 , accuracy), which can obscure performance for imbalanced datasets . Event-focused evaluation, probabilistic skill metrics and broader contingency-based verification partly exist but remain sparse across the literature . Accordingly, we adopt a broader metric set aimed at event detection skill. Evaluation includes ablations isolating the contributions of graph representation and ephemeris conditioning, a persistence baseline for comparison, and an analysis of prediction on nodes with missing observations under simulated coverage dropout.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Prior ROTI and scintillation forecasting studies primarily report metrics dominated by the quiet-time majority (e.g., RMSE, R ^2 , accuracy), which can obscure performance for imbalanced datasets ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p010",
+          "text": "In summary, this paper makes two main contributions:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p011",
+          "text": "We introduce the first dynamic graph formulation for ionospheric modelling that represents GNSS LoS observations as evolving graph nodes without intermediate griding. We propose ephemeris conditioning, enabling better overall performance and generalization to LoS from rising satellites in the forecast horizon by leveraging the future graph topology constructed from satellite ephemeris.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Data and Preprocessing",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "Observation Network and Period",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "The dataset uses multi-GNSS observations from a receiver pair in Singapore: NTUS and SIN1. Both stations track five constellations (GPS, Galileo, BeiDou, QZSS, GLONASS) at 30-second sampling. The dataset spans January 2023 through April 2025, corresponding to a high-activity portion of Solar Cycle 25 and thus capturing more frequent ionospheric disturbances including EPBs and related scintillation .",
+          "numbers": [
+            {
+              "value": "30",
+              "context": "Both stations track five constellations (GPS, Galileo, BeiDou, QZSS, GLONASS) at 30-second sampling."
+            },
+            {
+              "value": "2023",
+              "context": "The dataset spans January 2023 through April 2025, corresponding to a high-activity portion of Solar Cycle 25 and thus capturing more frequent ionospheric disturbances including EPBs and related scintillation ."
+            },
+            {
+              "value": "2025",
+              "context": "The dataset spans January 2023 through April 2025, corresponding to a high-activity portion of Solar Cycle 25 and thus capturing more frequent ionospheric disturbances including EPBs and related scintillation ."
+            },
+            {
+              "value": "25",
+              "context": "The dataset spans January 2023 through April 2025, corresponding to a high-activity portion of Solar Cycle 25 and thus capturing more frequent ionospheric disturbances including EPBs and related scintillation ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "Precise satellite orbits are derived from the Wuhan University ultra-rapid combined products . Hourly Dst and daily F10.7 indices are sourced from NASA's OMNIWeb database .",
+          "numbers": [
+            {
+              "value": "0.7",
+              "context": "Hourly Dst and daily F10.7 indices are sourced from NASA's OMNIWeb database ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Feature Derivation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "Per-satellite ROTI is derived from dual-frequency geometry-free carrier phase following the original definition of Pi et al. : the geometry-free combination isolates the ionospheric delay, from which relative slant total electron content (TEC), rate of TEC (ROT), and its 5-minute standard deviation, ROT index (ROTI), are computed with a 30-second cadence.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": ": the geometry-free combination isolates the ionospheric delay, from which relative slant total electron content (TEC), rate of TEC (ROT), and its 5-minute standard deviation, ROT index (ROTI), are computed with a 30-second cadence."
+            },
+            {
+              "value": "30",
+              "context": ": the geometry-free combination isolates the ionospheric delay, from which relative slant total electron content (TEC), rate of TEC (ROT), and its 5-minute standard deviation, ROT index (ROTI), are computed with a 30-second cadence."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "At each processing step we apply: a 30^ elevation mask, a 25\\,dB-Hz signal-to-noise ratio (SNR) cutoff, artifact detection via geometry-free phase jumps adapted from . IPP coordinates are computed on a 450\\,km thin-shell model and converted to quasi-dipole magnetic coordinates via ApexPy . All computed parameters are downsampled to 5-minute cadence for modeling. ROTI, elevation angle, and IPP coordinates (geographic and quasi-dipole magnetic) mentioned in this section serve as input features in the model and further listed in Section [ref:sec:graph_construction].",
+          "numbers": [
+            {
+              "value": "30",
+              "context": "At each processing step we apply: a 30^ elevation mask, a 25\\,dB-Hz signal-to-noise ratio (SNR) cutoff, artifact detection via geometry-free phase jumps adapted from ."
+            },
+            {
+              "value": "25",
+              "context": "At each processing step we apply: a 30^ elevation mask, a 25\\,dB-Hz signal-to-noise ratio (SNR) cutoff, artifact detection via geometry-free phase jumps adapted from ."
+            },
+            {
+              "value": "450",
+              "context": "IPP coordinates are computed on a 450\\,km thin-shell model and converted to quasi-dipole magnetic coordinates via ApexPy ."
+            },
+            {
+              "value": "5",
+              "context": "All computed parameters are downsampled to 5-minute cadence for modeling."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Quality Control (QC) Labels",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "We currently lack multiple instruments to independently confirm ionospheric disturbances. However, the two selected stations form a zero-baseline pair ( 400\\,m separation), which we exploit for quality control. Since both receivers sample effectively the same ionospheric volume at L-band Fresnel scales , a physical irregularity must appear at both.",
+          "numbers": [
+            {
+              "value": "400",
+              "context": "However, the two selected stations form a zero-baseline pair ( 400\\,m separation), which we exploit for quality control."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "Per-satellite ROTI irregularities are segmented at each time series using a heuristic-based time-series event detector that identifies contiguous intervals of elevated activity and determines the peak amplitude, start and end of the event. Segments whose peak ROTI falls below 0.3\\,TECU/min are reclassified as quiet; this value separates the bell-shaped quiet-time mode from the long-tailed event distribution on a log-scaled amplitude histogram. For segments whose peak exceeds this threshold, the peak is traced forward and backward to the nearest baseline condition, and all timesteps within this interval are labeled as event.",
+          "numbers": [
+            {
+              "value": "0.3",
+              "context": "Segments whose peak ROTI falls below 0.3\\,TECU/min are reclassified as quiet; this value separates the bell-shaped quiet-time mode from the long-tailed event distribution on a log-scaled amplitude histogram."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p003",
+          "text": "Each detected event is then cross-validated against the second station and assigned one of four labels:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p004",
+          "text": "Confirmed (+1): Both stations detect a temporally overlapping event on the same satellite ( 50\\% overlap fraction). Quiet (0): No event detected. Unverified ( - 1): The other station lacks data coverage during the event window; cross-validation is not possible. Invalid ( - 2): The other station has valid, quiet data during the segment; the event is likely a receiver-side artifact.",
+          "numbers": [
+            {
+              "value": "+1",
+              "context": "Confirmed (+1): Both stations detect a temporally overlapping event on the same satellite ( 50\\% overlap fraction)."
+            },
+            {
+              "value": "50",
+              "context": "Confirmed (+1): Both stations detect a temporally overlapping event on the same satellite ( 50\\% overlap fraction)."
+            },
+            {
+              "value": "0",
+              "context": "Quiet (0): No event detected."
+            },
+            {
+              "value": "1",
+              "context": "Unverified ( - 1): The other station lacks data coverage during the event window; cross-validation is not possible."
+            },
+            {
+              "value": "2",
+              "context": "Invalid ( - 2): The other station has valid, quiet data during the segment; the event is likely a receiver-side artifact."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p005",
+          "text": "Fig. [ref:fig:fig_qc_examples] shows examples of confirmed and invalid segments. This procedure yields confirmed events and quiet intervals for training, while also flagging ambiguous cases (unverified and invalid) that are excluded from training but retained for further analysis (Sec. [ref:sec:ambiguous]). Confirmed (+1) and quiet (0) labels serve as the ground truth for model training and evaluation.",
+          "numbers": [
+            {
+              "value": "+1",
+              "context": "Confirmed (+1) and quiet (0) labels serve as the ground truth for model training and evaluation."
+            },
+            {
+              "value": "0",
+              "context": "Confirmed (+1) and quiet (0) labels serve as the ground truth for model training and evaluation."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Data Split",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "The dataset is split into three chronological subsets with 2-hour gaps between splits to prevent information leakage: training (March 2023 to August 2024), validation (September to December 2024), and test (December 2024 to April 2025). Timesteps containing only unverified or invalid segments, with no confirmed events on any satellite, are excluded from training and validation to control training noise. When confirmed and ambiguous labels coexist at the same timestep across different satellites, the timestep is retained, but unverified and invalid IPPs are masked from the loss function (see Section [ref:sec:training]). The test set is left unfiltered to reflect operational conditions.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "The dataset is split into three chronological subsets with 2-hour gaps between splits to prevent information leakage: training (March 2023 to August 2024), validation (September to December 2024), and test (December 2024 to April 2025)."
+            },
+            {
+              "value": "2023",
+              "context": "The dataset is split into three chronological subsets with 2-hour gaps between splits to prevent information leakage: training (March 2023 to August 2024), validation (September to December 2024), and test (December 2024 to April 2025)."
+            },
+            {
+              "value": "2024",
+              "context": "The dataset is split into three chronological subsets with 2-hour gaps between splits to prevent information leakage: training (March 2023 to August 2024), validation (September to December 2024), and test (December 2024 to April 2025)."
+            },
+            {
+              "value": "2024",
+              "context": "The dataset is split into three chronological subsets with 2-hour gaps between splits to prevent information leakage: training (March 2023 to August 2024), validation (September to December 2024), and test (December 2024 to April 2025)."
+            },
+            {
+              "value": "2024",
+              "context": "The dataset is split into three chronological subsets with 2-hour gaps between splits to prevent information leakage: training (March 2023 to August 2024), validation (September to December 2024), and test (December 2024 to April 2025)."
+            },
+            {
+              "value": "2025",
+              "context": "The dataset is split into three chronological subsets with 2-hour gaps between splits to prevent information leakage: training (March 2023 to August 2024), validation (September to December 2024), and test (December 2024 to April 2025)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "As shown in Table [ref:tab:datasplit_stats], the dataset maintains high data availability across all splits, totaling more than 173,000 timesteps with 4.5 million multi-GNSS observations. The slightly larger sample size of the test set is due to the inclusion of ambiguous timesteps; without these, the subsets follow a roughly 70:15:15 ratio for the data split.",
+          "numbers": [
+            {
+              "value": "173,000",
+              "context": "As shown in Table [ref:tab:datasplit_stats], the dataset maintains high data availability across all splits, totaling more than 173,000 timesteps with 4.5 million multi-GNSS observations."
+            },
+            {
+              "value": "4.5",
+              "context": "As shown in Table [ref:tab:datasplit_stats], the dataset maintains high data availability across all splits, totaling more than 173,000 timesteps with 4.5 million multi-GNSS observations."
+            },
+            {
+              "value": "70",
+              "context": "The slightly larger sample size of the test set is due to the inclusion of ambiguous timesteps; without these, the subsets follow a roughly 70:15:15 ratio for the data split."
+            },
+            {
+              "value": "15",
+              "context": "The slightly larger sample size of the test set is due to the inclusion of ambiguous timesteps; without these, the subsets follow a roughly 70:15:15 ratio for the data split."
+            },
+            {
+              "value": "15",
+              "context": "The slightly larger sample size of the test set is due to the inclusion of ambiguous timesteps; without these, the subsets follow a roughly 70:15:15 ratio for the data split."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s006_t001",
+          "caption": "Dataset statistics",
+          "label": "tab:datasplit_stats",
+          "raw_latex": "\\begin{table*}[!t]\n\\centering\n\\caption{Dataset statistics}\n\\label{tab:datasplit_stats}\n\\begin{tabular}{lrrrrrr}\n\\toprule\nSplit & Timesteps & Nodes & Event (\\%) & Quiet (\\%) & Unverified (\\%) & Invalid (\\%) \\\\\n\\midrule\nTrain & 120{,}471 & 3{,}097{,}829 & 266{,}022 (8.6) & 2{,}764{,}013 (89.2) & 65{,}773 (2.1) & 2{,}021 (0.1) \\\\\nVal   &  22{,}280 &   570{,}575 &  59{,}911 (10.5) &   497{,}118 (87.1) & 13{,}207 (2.3) &   339 (0.1) \\\\\nTest  &  30{,}369 &   797{,}339 &  53{,}590 (6.7) &   706{,}190 (88.6) & 34{,}243 (4.3) &   3{,}316 (0.4) \\\\\n\\midrule\nTotal & 173{,}120 & 4{,}465{,}743 & 379{,}523 (8.5) & 3{,}967{,}321 (88.8) & 113{,}223 (2.5) & 5{,}676 (0.1) \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: Dataset statistics\nSplit | Timesteps | Nodes | Event (\\%) | Quiet (\\%) | Unverified (\\%) | Invalid (\\%)\nTrain | 120 , 471 | 3 , 097 , 829 | 266 , 022 (8.6) | 2 , 764 , 013 (89.2) | 65 , 773 (2.1) | 2 , 021 (0.1)\nVal | 22 , 280 | 570 , 575 | 59 , 911 (10.5) | 497 , 118 (87.1) | 13 , 207 (2.3) | 339 (0.1)\nTest | 30 , 369 | 797 , 339 | 53 , 590 (6.7) | 706 , 190 (88.6) | 34 , 243 (4.3) | 3 , 316 (0.4)\nTotal | 173 , 120 | 4 , 465 , 743 | 379 , 523 (8.5) | 3 , 967 , 321 (88.8) | 113 , 223 (2.5) | 5 , 676 (0.1)",
+          "rows": [
+            [
+              "Split",
+              "Timesteps",
+              "Nodes",
+              "Event (\\%)",
+              "Quiet (\\%)",
+              "Unverified (\\%)",
+              "Invalid (\\%)"
+            ],
+            [
+              "Train",
+              "120 , 471",
+              "3 , 097 , 829",
+              "266 , 022 (8.6)",
+              "2 , 764 , 013 (89.2)",
+              "65 , 773 (2.1)",
+              "2 , 021 (0.1)"
+            ],
+            [
+              "Val",
+              "22 , 280",
+              "570 , 575",
+              "59 , 911 (10.5)",
+              "497 , 118 (87.1)",
+              "13 , 207 (2.3)",
+              "339 (0.1)"
+            ],
+            [
+              "Test",
+              "30 , 369",
+              "797 , 339",
+              "53 , 590 (6.7)",
+              "706 , 190 (88.6)",
+              "34 , 243 (4.3)",
+              "3 , 316 (0.4)"
+            ],
+            [
+              "Total",
+              "173 , 120",
+              "4 , 465 , 743",
+              "379 , 523 (8.5)",
+              "3 , 967 , 321 (88.8)",
+              "113 , 223 (2.5)",
+              "5 , 676 (0.1)"
+            ]
+          ],
+          "numbers": [
+            "120",
+            "471",
+            "3",
+            "097",
+            "829",
+            "266",
+            "022",
+            "8.6",
+            "2",
+            "764",
+            "013",
+            "89.2",
+            "65",
+            "773",
+            "2.1",
+            "2",
+            "021",
+            "0.1",
+            "22",
+            "280",
+            "570",
+            "575",
+            "59",
+            "911",
+            "10.5",
+            "497",
+            "118",
+            "87.1",
+            "13",
+            "207",
+            "2.3",
+            "339",
+            "0.1",
+            "30",
+            "369",
+            "797",
+            "339",
+            "53",
+            "590",
+            "6.7",
+            "706",
+            "190",
+            "88.6",
+            "34",
+            "243",
+            "4.3",
+            "3",
+            "316",
+            "0.4",
+            "173",
+            "120",
+            "4",
+            "465",
+            "743",
+            "379",
+            "523",
+            "8.5",
+            "3",
+            "967",
+            "321",
+            "88.8",
+            "113",
+            "223",
+            "2.5",
+            "5",
+            "676",
+            "0.1"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "section",
+      "title": "Methodology",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "This section develops two core contributions: the dynamic observation graph (Section [ref:sec:graph_construction]) and ephemeris conditioning (Section [ref:sec:ephemeris_conditioning]). The remaining subsections cover implementation details: variable-size graph handling (Section [ref:sec:alignment]), masks (Section [ref:sec:masks]), model architecture (Section [ref:sec:architecture]), and training and evaluation (Sections [ref:sec:training]--[ref:sec:evaluation]).",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Dynamic Observation Graph",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "At each 5-minute timestep t , we construct a graph G^t from the set of active IPPs. Each node corresponds to a visible satellite--receiver LoS link at time t . As satellites rise and set, both the node set V ^t and edge set E ^t vary over time. We therefore treat the task as node-and-edge-varying discrete-time dynamic graph forecasting, following the taxonomy of .",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "At each 5-minute timestep t , we construct a graph G^t from the set of active IPPs."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "Edges connect each node to its K -nearest neighbors ( K -NN) by haversine distance on the IPP shell. All features of the graph are listed below:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p003",
+          "text": "Edge features: geodetic distance, differences in geographic and geomagnetic coordinates, angular separation in local solar time, and a binary flag indicating whether two nodes share the same satellite across the zero-baseline pair.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p004",
+          "text": "Node features are split into observed and Ephemeris-derived features (also shown in Fig. [ref:fig:architecture]):",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p005",
+          "text": "Observed features ( x _ obs ): ROTI, TEC rate ( TEC / t ), effective SNR (minimum of the signal pair), storm-time index (Dst), solar flux index (F10.7). These are available only in the history window. Ephemeris-derived features ( x _ eph ): IPP latitude/longitude (geographic and Quasi Dipole Magnetic), elevation angle, cyclical encodings of day of year and local solar time. These are computable from ephemerides and the time information.",
+          "numbers": [
+            {
+              "value": "0.7",
+              "context": "Observed features ( x _ obs ): ROTI, TEC rate ( TEC / t ), effective SNR (minimum of the signal pair), storm-time index (Dst), solar flux index (F10.7)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p006",
+          "text": "All features are min--max normalized using training period statistics.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsection",
+      "title": "Handling Varying Nodes and Edges",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "Node identities (station, constellation, satellite) are known and consistent across time. For each sample, we construct a unified node index V _ = _ =t-23 ^ t+24 V ^ spanning both the history (t - 23, ,t) and prediction (t + 1, ,t + 24) windows. Every identity in V _ is assigned a fixed position v \\ 1, ,N_ \\ , into which per timestep features and labels are written; edge indices at each timestep are remapped accordingly.",
+          "numbers": [
+            {
+              "value": "23",
+              "context": "For each sample, we construct a unified node index V _ = _ =t-23 ^ t+24 V ^ spanning both the history (t - 23, ,t) and prediction (t + 1, ,t + 24) windows."
+            },
+            {
+              "value": "24",
+              "context": "For each sample, we construct a unified node index V _ = _ =t-23 ^ t+24 V ^ spanning both the history (t - 23, ,t) and prediction (t + 1, ,t + 24) windows."
+            },
+            {
+              "value": "23",
+              "context": "For each sample, we construct a unified node index V _ = _ =t-23 ^ t+24 V ^ spanning both the history (t - 23, ,t) and prediction (t + 1, ,t + 24) windows."
+            },
+            {
+              "value": "1",
+              "context": "For each sample, we construct a unified node index V _ = _ =t-23 ^ t+24 V ^ spanning both the history (t - 23, ,t) and prediction (t + 1, ,t + 24) windows."
+            },
+            {
+              "value": "24",
+              "context": "For each sample, we construct a unified node index V _ = _ =t-23 ^ t+24 V ^ spanning both the history (t - 23, ,t) and prediction (t + 1, ,t + 24) windows."
+            },
+            {
+              "value": "1",
+              "context": "Every identity in V _ is assigned a fixed position v \\ 1, ,N_ \\ , into which per timestep features and labels are written; edge indices at each timestep are remapped accordingly."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "Across a batch of B samples, N_ varies. We pad all tensors to N_ = _ b N_ ^ (b) , yielding shape [B, T, N_ ] . Following the disjoint-graph mini-batch strategy of , message passing runs over the full batch by expressing edge indices in a flattened space of size B N_ , with per-sample offsets of b N_ to keep graphs disconnected.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p003",
+          "text": "Node identities serve only for alignment, padding, and mask construction; they are never provided as input features. This batching procedure is tailored to our setting where per-timestep graphs are small (mean 26 nodes), so padding overhead is negligible. Existing temporal graph frameworks offer efficient processing of variable-size dynamic graphs; however, adapting them to handle separate future graphs with different feature sets was not straightforward, and thus we implement a custom pipeline.",
+          "numbers": [
+            {
+              "value": "26",
+              "context": "This batching procedure is tailored to our setting where per-timestep graphs are small (mean 26 nodes), so padding overhead is negligible."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Masks",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "Four binary masks are defined over the padded unified node axis to control what the model sees, how it learns, and what it predicts on:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "M _ hist (b,t,v) = 1 indicates that node v exists at historical timestep t for sample b . It gates history feature encoding and history-time attention, ensuring that only input graph nodes contribute to the history context embedding.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "M _ hist (b,t,v) = 1 indicates that node v exists at historical timestep t for sample b ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p003",
+          "text": "M _ pred plays the analogous role in the forecast window: it gates ephemeris feature encoding and forecast-time attention.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p004",
+          "text": "Fig. [ref:fig:architecture] demonstrates how M _ hist and M _ pred are used inside the model.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p005",
+          "text": "M _ valid marks nodes with confirmed labels from the quality-control procedure (Section [ref:sec:qc_labels]). Unverified and invalid nodes receive predictions at inference but do not contribute gradients during training.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s010_p006",
+          "text": "M _ new flags nodes absent from the entire history window that appear only in the prediction window. We refer to these as new nodes. This mask is used for evaluating performance on new nodes.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s010_e001",
+          "raw_latex": "\\begin{equation}\n\\mathbf{M}_{\\mathrm{hist}} \\in \\{0,1\\}^{B \\times T_{\\mathrm{in}} \\times N_{\\max}},\n\\label{eq:mask_hist}\n\\end{equation}",
+          "numbers": [
+            "0,1"
+          ]
+        },
+        {
+          "equation_id": "s010_e002",
+          "raw_latex": "\\begin{equation}\n\\mathbf{M}_{\\mathrm{pred}},\\; \\mathbf{M}_{\\mathrm{valid}},\\; \\mathbf{M}_{\\mathrm{new}} \\in \\{0,1\\}^{B \\times T_{\\mathrm{out}} \\times N_{\\max}}.\n\\label{eq:mask_pred}\n\\end{equation}",
+          "numbers": [
+            "0,1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Ephemeris Conditioning",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "Since satellite orbits are near-deterministic, the full forecast-horizon graph is constructible before any future measurements are observed. For each prediction step t + k , ephemerides yield IPP locations, elevation angles, and local solar time for every active satellite--receiver link. From these, we compute x _ eph ^ t+k and the K -NN edge set E ^ t+k exactly as in the history window (Section [ref:sec:graph_construction]), giving the prediction module a fully specified graph G^ t+k = ( V ^ t+k , E ^ t+k ) at every forecast step. As shown in the bottom row of Fig. [ref:fig:architecture], historical graphs carry both x _ obs and x _ eph , while prediction graphs carry x _ eph only.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "The key challenge of observation-space modelling (placing graph nodes at LoS pierce points rather than projecting onto a fixed grid) in the GNSS setting is that V ^ t+k can include IPPs absent from the entire history window V ^ t-23 , , V ^ t : satellites that rise during the forecast horizon introduce new nodes with no historical context. Since no identity information is used as input, the model cannot draw on satellite-specific representations learned during training; the challenge is the absence of history context within the current sample, not that the satellite is truly novel. Without ephemeris conditioning, such nodes carry no input information and collapse to the learned output bias (Section [ref:sec:overall_performance]).",
+          "numbers": [
+            {
+              "value": "23",
+              "context": "The key challenge of observation-space modelling (placing graph nodes at LoS pierce points rather than projecting onto a fixed grid) in the GNSS setting is that V ^ t+k can include IPPs absent from the entire history window V ^ t-23 , , V ^ t : satellites that rise during the forecast horizon introduce new nodes with no historical context."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p003",
+          "text": "Ephemeris conditioning ensures that every node in V ^ t+k enters the prediction module with x _ eph ^ t+k and a well-defined neighborhood in E ^ t+k . As illustrated in Fig. [ref:fig:architecture], the hidden embedding from the history module is concatenated with the prediction node encoding before the fusion layer. Nodes flagged by M _ new receive a zero-vector in place of this hidden embedding; their context is recovered through spatial message passing from neighboring IPPs that carry historical state.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "Model Architecture",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "The model consists of a history module and a prediction module, each separating spatial and temporal processing, illustrated in Fig. [ref:fig:architecture].",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "History module: At each historical timestep from t - 23 to t , active nodes (gated by M _ hist ) are projected to a d -dimensional latent space by a node encoder. The embeddings are refined by L_h layers of multi-head graph attention with edge-feature bias over the K -NN topology of each snapshot. A temporal self-attention block with sinusoidal positional encoding then aggregates across the history dimension, using M _ hist as the key-padding mask. The output is a per-node hidden embedding that summarizes each node's observed history.",
+          "numbers": [
+            {
+              "value": "23",
+              "context": "History module: At each historical timestep from t - 23 to t , active nodes (gated by M _ hist ) are projected to a d -dimensional latent space by a node encoder."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p003",
+          "text": "Prediction module: At each forecast step from t + 1 to t + 24 , ephemeris-derived features for active nodes (gated by M _ pred ) are projected by a separate node encoder. The resulting embeddings are concatenated with the hidden embedding from the history module and passed through a fusion layer. Each fused snapshot is processed by L_p graph attention layers over the forecast-step topology. After all forecast steps, a second temporal self-attention block attends across the forecast horizon with M _ pred masking, allowing information exchange between steps with different active node sets.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Prediction module: At each forecast step from t + 1 to t + 24 , ephemeris-derived features for active nodes (gated by M _ pred ) are projected by a separate node encoder."
+            },
+            {
+              "value": "24",
+              "context": "Prediction module: At each forecast step from t + 1 to t + 24 , ephemeris-derived features for active nodes (gated by M _ pred ) are projected by a separate node encoder."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p004",
+          "text": "Output: A classification layer maps the final embeddings to per-node event probabilities p _v^ t+k [0,1] .",
+          "numbers": [
+            {
+              "value": "0,1",
+              "context": "Output: A classification layer maps the final embeddings to per-node event probabilities p _v^ t+k [0,1] ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Training",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "sec:training The model is trained to minimize cross-entropy over the prediction window, masked by M _ valid : only confirmed event (1) and quiet (0) nodes contribute to the loss, while unverified and invalid nodes receive no gradients. The checkpoint with the highest validation Brier Skill Score (BSS) is selected for testing. Table [ref:tab:hyperparams] lists the key hyperparameters and configurations.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "sec:training The model is trained to minimize cross-entropy over the prediction window, masked by M _ valid : only confirmed event (1) and quiet (0) nodes contribute to the loss, while unverified and invalid nodes receive no gradients."
+            },
+            {
+              "value": "0",
+              "context": "sec:training The model is trained to minimize cross-entropy over the prediction window, masked by M _ valid : only confirmed event (1) and quiet (0) nodes contribute to the loss, while unverified and invalid nodes receive no gradients."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s013_t001",
+          "caption": "Model and Training Configuration",
+          "label": "tab:hyperparams",
+          "raw_latex": "\\begin{table}[!t]\n\\centering\n\\caption{Model and Training Configuration}\n\\label{tab:hyperparams}\n\\begin{tabular}{ll@{\\hskip 12pt}ll}\n\\toprule\n\\multicolumn{2}{c}{\\textbf{Model}} & \\multicolumn{2}{c}{\\textbf{Training}} \\\\\n\\cmidrule(lr){1-2} \\cmidrule(lr){3-4}\nHidden $d$ & 64 & Optimizer & AdamW \\\\\nGNN layers $(L_h,L_p)$ & (2,1) & Learning rate & $0.001$ \\\\\nAttn heads & 4 & Weight decay & $0.0001$ \\\\\n$K$-neighbors & 4 & Scheduler & CosineAnnealing \\\\\n$T_{\\mathrm{in}}$ & 24 (2\\,h) & Warmup / epochs & 3 / 10 \\\\\n$T_{\\mathrm{out}}$ & 24 (2\\,h) & Batch size & 64 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+          "table_text": "caption: Model and Training Configuration",
+          "rows": [],
+          "numbers": [
+            "12",
+            "2",
+            "2",
+            "1",
+            "-2",
+            "3",
+            "-4",
+            "64",
+            "2,1",
+            "0.001",
+            "4",
+            "0.0001",
+            "4",
+            "24",
+            "2",
+            "3",
+            "10",
+            "24",
+            "2",
+            "64"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "subsection",
+      "title": "Evaluation",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "All models are evaluated under the natural class imbalance of the test set (event rate 7\\%). Our primary metric is the Brier Skill Score (BSS), which measures probabilistic forecast skill relative to a climatological baseline:",
+          "numbers": [
+            {
+              "value": "7",
+              "context": "All models are evaluated under the natural class imbalance of the test set (event rate 7\\%)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p002",
+          "text": "where BS = 1 N _i (p_i - y_i)^2 is the Brier Score and BS _ clim = y (1- y ) is the Brier Score of a forecast that always predicts the climatological event rate y . BSS\\,=\\,0 indicates no skill beyond climatology; BSS\\,=\\,1 indicates perfect forecasts.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "where BS = 1 N _i (p_i - y_i)^2 is the Brier Score and BS _ clim = y (1- y ) is the Brier Score of a forecast that always predicts the climatological event rate y ."
+            },
+            {
+              "value": "2",
+              "context": "where BS = 1 N _i (p_i - y_i)^2 is the Brier Score and BS _ clim = y (1- y ) is the Brier Score of a forecast that always predicts the climatological event rate y ."
+            },
+            {
+              "value": "1",
+              "context": "where BS = 1 N _i (p_i - y_i)^2 is the Brier Score and BS _ clim = y (1- y ) is the Brier Score of a forecast that always predicts the climatological event rate y ."
+            },
+            {
+              "value": "0",
+              "context": "BSS\\,=\\,0 indicates no skill beyond climatology; BSS\\,=\\,1 indicates perfect forecasts."
+            },
+            {
+              "value": "1",
+              "context": "BSS\\,=\\,0 indicates no skill beyond climatology; BSS\\,=\\,1 indicates perfect forecasts."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p003",
+          "text": "We additionally report area under the receiver operating characteristic curve (ROC-AUC) and area under the precision--recall curve (PR-AUC) as threshold-independent discrimination measures. PR-AUC is particularly informative under class imbalance . Lastly, at a fixed decision threshold of 0.5, we report probability of detection (POD), false alarm ratio (FAR), and critical success index (CSI). All metrics are computed over the full 24-step (2-hour) forecast window.",
+          "numbers": [
+            {
+              "value": "0.5",
+              "context": "Lastly, at a fixed decision threshold of 0.5, we report probability of detection (POD), false alarm ratio (FAR), and critical success index (CSI)."
+            },
+            {
+              "value": "24",
+              "context": "All metrics are computed over the full 24-step (2-hour) forecast window."
+            },
+            {
+              "value": "2",
+              "context": "All metrics are computed over the full 24-step (2-hour) forecast window."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p004",
+          "text": "Prior ROTI forecasting methods target different problem formulations (gridded occurrence or single-station scalar prediction), so direct model comparison is not well-defined; therefore we focus on relative performance among our model variants and a persistence baseline. Comparing against a gridded model is similarly not straightforward. There is no canonical grid formulation, and constructing one introduces independent design choices (resolution, interpolation, gap-fill, and matching per-LoS event labels to grid cells) that require a dedicated experimental design. Such comparison is left to future studies.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s014_p005",
+          "text": "We compare four model variants to isolate the contribution of each architectural component (see Fig. [ref:fig:architecture] for reference), where w/o denotes without:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s014_p006",
+          "text": "IonoDGNN (full): Complete model with history module, graph message passing, and ephemeris conditioning. w/o conditioning: History module retained, but no prediction module, hence no ephemeris-conditioned forecast graphs; predictions are produced from the history embedding alone. w/o graph: Graph message passing removed from both the history and prediction modules. Each node is processed independently with node encoder and temporal attention only. The prediction module still receives ephemeris-derived features (scalar covariates) but no graph topology or edge features. w/o history: Only prediction module is used, with no historical observations provided. Only ephemeris-derived features and the graph topology of the forecast horizon are available to the model. Persistence: Assigns each node's last observed label as its forecast for all future steps; new nodes (nodes absent from the history window) receive the climatological event rate. w/o zero-baseline: Identical to the full model but with the binary zero-baseline edge flag removed. Used in Section [ref:sec:ambiguous] to assess whether the model exploits station-pairing information rather than spatial coherence.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s014_e001",
+          "raw_latex": "\\begin{equation}\n\\text{BSS} = 1 - \\frac{\\text{BS}}{\\text{BS}_\\text{clim}}\n\\label{eq:bss}\n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s015",
+      "level": "section",
+      "title": "Results",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "subsection",
+      "title": "Overall Performance",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "Table [ref:tab:performance] summarizes forecasting performance across all lead times. IonoDGNN achieves the highest skill on both all nodes (BSS 0.488, ROC-AUC 0.968, PR-AUC 0.747) and new nodes (BSS 0.470, ROC-AUC 0.951, PR-AUC 0.571). At threshold 0.5, the full model detects 72\\% of event nodes (POD 0.718) with a CSI of 0.510, outperforming all ablations.",
+          "numbers": [
+            {
+              "value": "0.488",
+              "context": "IonoDGNN achieves the highest skill on both all nodes (BSS 0.488, ROC-AUC 0.968, PR-AUC 0.747) and new nodes (BSS 0.470, ROC-AUC 0.951, PR-AUC 0.571)."
+            },
+            {
+              "value": "0.968",
+              "context": "IonoDGNN achieves the highest skill on both all nodes (BSS 0.488, ROC-AUC 0.968, PR-AUC 0.747) and new nodes (BSS 0.470, ROC-AUC 0.951, PR-AUC 0.571)."
+            },
+            {
+              "value": "0.747",
+              "context": "IonoDGNN achieves the highest skill on both all nodes (BSS 0.488, ROC-AUC 0.968, PR-AUC 0.747) and new nodes (BSS 0.470, ROC-AUC 0.951, PR-AUC 0.571)."
+            },
+            {
+              "value": "0.470",
+              "context": "IonoDGNN achieves the highest skill on both all nodes (BSS 0.488, ROC-AUC 0.968, PR-AUC 0.747) and new nodes (BSS 0.470, ROC-AUC 0.951, PR-AUC 0.571)."
+            },
+            {
+              "value": "0.951",
+              "context": "IonoDGNN achieves the highest skill on both all nodes (BSS 0.488, ROC-AUC 0.968, PR-AUC 0.747) and new nodes (BSS 0.470, ROC-AUC 0.951, PR-AUC 0.571)."
+            },
+            {
+              "value": "0.571",
+              "context": "IonoDGNN achieves the highest skill on both all nodes (BSS 0.488, ROC-AUC 0.968, PR-AUC 0.747) and new nodes (BSS 0.470, ROC-AUC 0.951, PR-AUC 0.571)."
+            },
+            {
+              "value": "0.5",
+              "context": "At threshold 0.5, the full model detects 72\\% of event nodes (POD 0.718) with a CSI of 0.510, outperforming all ablations."
+            },
+            {
+              "value": "72",
+              "context": "At threshold 0.5, the full model detects 72\\% of event nodes (POD 0.718) with a CSI of 0.510, outperforming all ablations."
+            },
+            {
+              "value": "0.718",
+              "context": "At threshold 0.5, the full model detects 72\\% of event nodes (POD 0.718) with a CSI of 0.510, outperforming all ablations."
+            },
+            {
+              "value": "0.510",
+              "context": "At threshold 0.5, the full model detects 72\\% of event nodes (POD 0.718) with a CSI of 0.510, outperforming all ablations."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p002",
+          "text": "Removing graph message passing (w/o graph) reduces BSS from 0.488 to 0.401 and PR-AUC from 0.747 to 0.650, confirming that spatial context through the K -NN topology contributes meaningfully to event discrimination. Removing ephemeris conditioning (w/o conditioning) lowers BSS to 0.423 and critically collapses new node performance to near-random (ROC-AUC 0.517, BSS 0.213), as the model has no mechanism to produce informed predictions on nodes absent from history. Removing historical observations entirely (w/o history) yields the weakest overall skill (BSS 0.149, PR-AUC 0.415) but it still shows skill above climatology, demonstrating that future graph topology and ephemeris-derived features alone carry predictive information about irregularity occurrence.",
+          "numbers": [
+            {
+              "value": "0.488",
+              "context": "Removing graph message passing (w/o graph) reduces BSS from 0.488 to 0.401 and PR-AUC from 0.747 to 0.650, confirming that spatial context through the K -NN topology contributes meaningfully to event discrimination."
+            },
+            {
+              "value": "0.401",
+              "context": "Removing graph message passing (w/o graph) reduces BSS from 0.488 to 0.401 and PR-AUC from 0.747 to 0.650, confirming that spatial context through the K -NN topology contributes meaningfully to event discrimination."
+            },
+            {
+              "value": "0.747",
+              "context": "Removing graph message passing (w/o graph) reduces BSS from 0.488 to 0.401 and PR-AUC from 0.747 to 0.650, confirming that spatial context through the K -NN topology contributes meaningfully to event discrimination."
+            },
+            {
+              "value": "0.650",
+              "context": "Removing graph message passing (w/o graph) reduces BSS from 0.488 to 0.401 and PR-AUC from 0.747 to 0.650, confirming that spatial context through the K -NN topology contributes meaningfully to event discrimination."
+            },
+            {
+              "value": "0.423",
+              "context": "Removing ephemeris conditioning (w/o conditioning) lowers BSS to 0.423 and critically collapses new node performance to near-random (ROC-AUC 0.517, BSS 0.213), as the model has no mechanism to produce informed predictions on nodes absent from history."
+            },
+            {
+              "value": "0.517",
+              "context": "Removing ephemeris conditioning (w/o conditioning) lowers BSS to 0.423 and critically collapses new node performance to near-random (ROC-AUC 0.517, BSS 0.213), as the model has no mechanism to produce informed predictions on nodes absent from history."
+            },
+            {
+              "value": "0.213",
+              "context": "Removing ephemeris conditioning (w/o conditioning) lowers BSS to 0.423 and critically collapses new node performance to near-random (ROC-AUC 0.517, BSS 0.213), as the model has no mechanism to produce informed predictions on nodes absent from history."
+            },
+            {
+              "value": "0.149",
+              "context": "Removing historical observations entirely (w/o history) yields the weakest overall skill (BSS 0.149, PR-AUC 0.415) but it still shows skill above climatology, demonstrating that future graph topology and ephemeris-derived features alone carry predictive information about irregularity occurrence."
+            },
+            {
+              "value": "0.415",
+              "context": "Removing historical observations entirely (w/o history) yields the weakest overall skill (BSS 0.149, PR-AUC 0.415) but it still shows skill above climatology, demonstrating that future graph topology and ephemeris-derived features alone carry predictive information about irregularity occurrence."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p003",
+          "text": "The persistence baseline achieves BSS 0.360 and the lowest FAR (0.276) but this reflects conservative behavior: it only predicts an event where one is already occurring. Its PR-AUC (0.490) falls well below all learned variants except w/o history, and it is structurally unable to forecast new nodes (ROC-AUC 0.5).",
+          "numbers": [
+            {
+              "value": "0.360",
+              "context": "The persistence baseline achieves BSS 0.360 and the lowest FAR (0.276) but this reflects conservative behavior: it only predicts an event where one is already occurring."
+            },
+            {
+              "value": "0.276",
+              "context": "The persistence baseline achieves BSS 0.360 and the lowest FAR (0.276) but this reflects conservative behavior: it only predicts an event where one is already occurring."
+            },
+            {
+              "value": "0.490",
+              "context": "Its PR-AUC (0.490) falls well below all learned variants except w/o history, and it is structurally unable to forecast new nodes (ROC-AUC 0.5)."
+            },
+            {
+              "value": "0.5",
+              "context": "Its PR-AUC (0.490) falls well below all learned variants except w/o history, and it is structurally unable to forecast new nodes (ROC-AUC 0.5)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p004",
+          "text": "Fig. [ref:fig_roc_pr] shows the ROC and precision--recall curves. The full model dominates across all operating points, with the largest gains visible in the precision--recall space where the separation from persistence and ablations is most pronounced under the 7\\% event rate.",
+          "numbers": [
+            {
+              "value": "7",
+              "context": "The full model dominates across all operating points, with the largest gains visible in the precision--recall space where the separation from persistence and ablations is most pronounced under the 7\\% event rate."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p005",
+          "text": "The precision--recall curves reveal distinct failure modes for each ablation. Both persistence and w/o conditioning exhibit a sharp change at the right end of the PR curve. For persistence, this reflects its discrete output structure: as the decision threshold drops below the climatological rate, all new nodes are simultaneously classified as positive, producing a step change in recall without meaningful discrimination. For w/o conditioning, the effect is similar but arises from learned behavior: predictions on new nodes cluster near the climatological event rate, producing a narrow band of near-identical low probabilities that inflates recall at the cost of precision.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s016_p006",
+          "text": "The w/o history curve shows the opposite pathology: at high thresholds the model produces almost no confident positive predictions, reflecting that without observed ionospheric state, the model assigns moderate probabilities broadly rather than committing to specific events. Only the full model maintains high precision across a wide recall range, confirming that both historical context and future graph topology are necessary for confident, well-discriminated forecasts.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s016_t001",
+          "caption": "Overall forecasting performance. Left: all test nodes. Right: new nodes appearing only in the forecast horizon.",
+          "label": "tab:performance",
+          "raw_latex": "\\begin{table*}[!t]\n\\centering\n\\caption{Overall forecasting performance. Left: all test nodes. Right: new nodes appearing only in the forecast horizon.}\n\\label{tab:performance}\n\\resizebox{\\textwidth}{!}{\n\\begin{tabular}{l cccccc @{\\hskip 24pt} cccccc}\n\\toprule\n& \\multicolumn{6}{c}{\\textbf{All Nodes}} & \\multicolumn{6}{c}{\\textbf{New Nodes}} \\\\\n\\cmidrule(lr){2-7} \\cmidrule(lr){8-13}\nModel & BSS$\\uparrow$ & ROC-AUC$\\uparrow$ & PR-AUC$\\uparrow$ & POD$\\uparrow$ & FAR$\\downarrow$ & CSI$\\uparrow$ & BSS$\\uparrow$ & ROC-AUC$\\uparrow$ & PR-AUC$\\uparrow$ & POD$\\uparrow$ & FAR$\\downarrow$ & CSI$\\uparrow$ \\\\\n\\midrule\nIonoDGNN (full)  & \\textbf{0.488} & \\textbf{0.968} & \\textbf{0.747} & \\textbf{0.718} & 0.363 & \\textbf{0.510} & \\textbf{0.470} & \\textbf{0.951} & \\textbf{0.571} & \\textbf{0.520} & \\textbf{0.435} & \\textbf{0.371} \\\\\nw/o graph        & 0.401 & 0.951 & 0.650 & 0.571 & 0.401 & 0.413 & 0.274 & 0.902 & 0.297 & 0.261 & 0.665 & 0.172 \\\\\nw/o conditioning & 0.423 & 0.935 & 0.655 & 0.560 & 0.330 & 0.439 & 0.213 & 0.517 & 0.059 & 0.000 & $--$ & $--$ \\\\\nw/o history      & 0.149 & 0.915 & 0.415 & 0.447 & 0.595 & 0.270 & 0.243 & 0.903 & 0.308 & 0.307 & 0.673 & 0.188 \\\\\nPersistence      & 0.360 & 0.833 & 0.490 & 0.609 & \\textbf{0.276} & 0.494 & 0.192 & 0.500 & 0.058 & 0.000 & $--$ & $--$ \\\\\n\\bottomrule\n\\multicolumn{13}{l}{\\footnotesize $(--)$\\;Undefined: no positive predictions at threshold 0.5.}\n\\end{tabular}}\n\\end{table*}",
+          "table_text": "caption: Overall forecasting performance. Left: all test nodes. Right: new nodes appearing only in the forecast horizon.",
+          "rows": [],
+          "numbers": [
+            "24",
+            "6",
+            "6",
+            "2",
+            "-7",
+            "8",
+            "-13",
+            "0.488",
+            "0.968",
+            "0.747",
+            "0.718",
+            "0.363",
+            "0.510",
+            "0.470",
+            "0.951",
+            "0.571",
+            "0.520",
+            "0.435",
+            "0.371",
+            "0.401",
+            "0.951",
+            "0.650",
+            "0.571",
+            "0.401",
+            "0.413",
+            "0.274",
+            "0.902",
+            "0.297",
+            "0.261",
+            "0.665",
+            "0.172",
+            "0.423",
+            "0.935",
+            "0.655",
+            "0.560",
+            "0.330",
+            "0.439",
+            "0.213",
+            "0.517",
+            "0.059",
+            "0.000",
+            "0.149",
+            "0.915",
+            "0.415",
+            "0.447",
+            "0.595",
+            "0.270",
+            "0.243",
+            "0.903",
+            "0.308",
+            "0.307",
+            "0.673",
+            "0.188",
+            "0.360",
+            "0.833",
+            "0.490",
+            "0.609",
+            "0.276",
+            "0.494",
+            "0.192",
+            "0.500",
+            "0.058",
+            "0.000",
+            "13",
+            "0.5"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "subsection",
+      "title": "Lead-Time Degradation",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "Fig. [ref:fig_lead_time] shows BSS and PR-AUC as a function of forecast lead time. All models that rely on historical observations degrade with increasing horizon, as the predictive value of past ionospheric state diminishes over time. IonoDGNN degrades most gracefully: at 120 minutes it retains BSS 0.35 and PR-AUC 0.60, while persistence falls to BSS 0.05 and PR-AUC 0.28, approaching climatological skill.",
+          "numbers": [
+            {
+              "value": "120",
+              "context": "IonoDGNN degrades most gracefully: at 120 minutes it retains BSS 0.35 and PR-AUC 0.60, while persistence falls to BSS 0.05 and PR-AUC 0.28, approaching climatological skill."
+            },
+            {
+              "value": "0.35",
+              "context": "IonoDGNN degrades most gracefully: at 120 minutes it retains BSS 0.35 and PR-AUC 0.60, while persistence falls to BSS 0.05 and PR-AUC 0.28, approaching climatological skill."
+            },
+            {
+              "value": "0.60",
+              "context": "IonoDGNN degrades most gracefully: at 120 minutes it retains BSS 0.35 and PR-AUC 0.60, while persistence falls to BSS 0.05 and PR-AUC 0.28, approaching climatological skill."
+            },
+            {
+              "value": "0.05",
+              "context": "IonoDGNN degrades most gracefully: at 120 minutes it retains BSS 0.35 and PR-AUC 0.60, while persistence falls to BSS 0.05 and PR-AUC 0.28, approaching climatological skill."
+            },
+            {
+              "value": "0.28",
+              "context": "IonoDGNN degrades most gracefully: at 120 minutes it retains BSS 0.35 and PR-AUC 0.60, while persistence falls to BSS 0.05 and PR-AUC 0.28, approaching climatological skill."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p002",
+          "text": "At short lead times ( < 20 min), persistence is very hard to beat. This is expected as ionosphere exhibits strong temporal autocorrelation , making the last observed state a powerful short-range predictor. The advantage of IonoDGNN emerges beyond 30 minutes and widens steadily, reaching a factor of seven in BSS by the 2-hour horizon. The w/o conditioning variant tracks close to IonoDGNN at short horizons but diverges beyond 40 minutes, as it cannot leverage future graph topology to anchor predictions at longer ranges. The w/o graph ablation follows a similar trajectory but with consistently lower skill, confirming that spatial message passing provides additive benefit at all lead times. The w/o history variant is qualitatively different: its BSS and PR-AUC remain flat across the entire forecast window. Without historical observations, the model has no temporal context to lose; it predicts solely from the ephemeris-conditioned graph, producing the same level of skill regardless of lead time. This serves as a useful reference for the information contributed by graph topology alone, and as a sanity check that masking logic described in Section [ref:sec:masks] introduces no information leakage from observed features into the forecast horizon.",
+          "numbers": [
+            {
+              "value": "20",
+              "context": "At short lead times ( < 20 min), persistence is very hard to beat."
+            },
+            {
+              "value": "30",
+              "context": "The advantage of IonoDGNN emerges beyond 30 minutes and widens steadily, reaching a factor of seven in BSS by the 2-hour horizon."
+            },
+            {
+              "value": "2",
+              "context": "The advantage of IonoDGNN emerges beyond 30 minutes and widens steadily, reaching a factor of seven in BSS by the 2-hour horizon."
+            },
+            {
+              "value": "40",
+              "context": "The w/o conditioning variant tracks close to IonoDGNN at short horizons but diverges beyond 40 minutes, as it cannot leverage future graph topology to anchor predictions at longer ranges."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "subsection",
+      "title": "Event Visualization",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "To illustrate how the model captures the spatiotemporal evolution of irregularities, we present two events from the test set at +60 minute lead time (Fig. [ref:fig_events]). Predictions are shown at discrete IPP locations; the background shading is a visualization aid produced by projecting node-level predictions onto a 0.5^ 0.5^ grid using nearest-neighbor interpolation with Gaussian smoothing ( = 1^ ). Ambiguous IPPs (unverified and invalid) are excluded from the visualization.",
+          "numbers": [
+            {
+              "value": "+60",
+              "context": "To illustrate how the model captures the spatiotemporal evolution of irregularities, we present two events from the test set at +60 minute lead time (Fig."
+            },
+            {
+              "value": "0.5",
+              "context": "Predictions are shown at discrete IPP locations; the background shading is a visualization aid produced by projecting node-level predictions onto a 0.5^ 0.5^ grid using nearest-neighbor interpolation with Gaussian smoothing ( = 1^ )."
+            },
+            {
+              "value": "0.5",
+              "context": "Predictions are shown at discrete IPP locations; the background shading is a visualization aid produced by projecting node-level predictions onto a 0.5^ 0.5^ grid using nearest-neighbor interpolation with Gaussian smoothing ( = 1^ )."
+            },
+            {
+              "value": "1",
+              "context": "Predictions are shown at discrete IPP locations; the background shading is a visualization aid produced by projecting node-level predictions onto a 0.5^ 0.5^ grid using nearest-neighbor interpolation with Gaussian smoothing ( = 1^ )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p002",
+          "text": "Event 1 (2025-03-06): Fig. [ref:fig_event1] shows a strong post-sunset irregularity event with peak ROTI of 1.44\\,TECU/min and normal observation coverage for our setup (22--29 active IPPs per snapshot). The event rate within the evaluation window reaches 48\\%, reflecting widespread disturbed conditions. The model tracks the spatial expansion of the irregularity from onset (19:30 LT, mean P( event ) = 0.30 ) through peak activity (21:00 LT, mean P( event ) = 0.93 ), with per-snapshot Brier scores falling to 0.01 at the height of the disturbance. Over the full event window, the model achieves POD 0.85, FAR 0.06, and CSI 0.81, demonstrating strong detection with minimal false alarms under nominal conditions.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Event 1 (2025-03-06): Fig."
+            },
+            {
+              "value": "2025",
+              "context": "Event 1 (2025-03-06): Fig."
+            },
+            {
+              "value": "-03",
+              "context": "Event 1 (2025-03-06): Fig."
+            },
+            {
+              "value": "-06",
+              "context": "Event 1 (2025-03-06): Fig."
+            },
+            {
+              "value": "1.44",
+              "context": "[ref:fig_event1] shows a strong post-sunset irregularity event with peak ROTI of 1.44\\,TECU/min and normal observation coverage for our setup (22--29 active IPPs per snapshot)."
+            },
+            {
+              "value": "22",
+              "context": "[ref:fig_event1] shows a strong post-sunset irregularity event with peak ROTI of 1.44\\,TECU/min and normal observation coverage for our setup (22--29 active IPPs per snapshot)."
+            },
+            {
+              "value": "-29",
+              "context": "[ref:fig_event1] shows a strong post-sunset irregularity event with peak ROTI of 1.44\\,TECU/min and normal observation coverage for our setup (22--29 active IPPs per snapshot)."
+            },
+            {
+              "value": "48",
+              "context": "The event rate within the evaluation window reaches 48\\%, reflecting widespread disturbed conditions."
+            },
+            {
+              "value": "19",
+              "context": "The model tracks the spatial expansion of the irregularity from onset (19:30 LT, mean P( event ) = 0.30 ) through peak activity (21:00 LT, mean P( event ) = 0.93 ), with per-snapshot Brier scores falling to 0.01 at the height of the disturbance."
+            },
+            {
+              "value": "30",
+              "context": "The model tracks the spatial expansion of the irregularity from onset (19:30 LT, mean P( event ) = 0.30 ) through peak activity (21:00 LT, mean P( event ) = 0.93 ), with per-snapshot Brier scores falling to 0.01 at the height of the disturbance."
+            },
+            {
+              "value": "0.30",
+              "context": "The model tracks the spatial expansion of the irregularity from onset (19:30 LT, mean P( event ) = 0.30 ) through peak activity (21:00 LT, mean P( event ) = 0.93 ), with per-snapshot Brier scores falling to 0.01 at the height of the disturbance."
+            },
+            {
+              "value": "21",
+              "context": "The model tracks the spatial expansion of the irregularity from onset (19:30 LT, mean P( event ) = 0.30 ) through peak activity (21:00 LT, mean P( event ) = 0.93 ), with per-snapshot Brier scores falling to 0.01 at the height of the disturbance."
+            },
+            {
+              "value": "00",
+              "context": "The model tracks the spatial expansion of the irregularity from onset (19:30 LT, mean P( event ) = 0.30 ) through peak activity (21:00 LT, mean P( event ) = 0.93 ), with per-snapshot Brier scores falling to 0.01 at the height of the disturbance."
+            },
+            {
+              "value": "0.93",
+              "context": "The model tracks the spatial expansion of the irregularity from onset (19:30 LT, mean P( event ) = 0.30 ) through peak activity (21:00 LT, mean P( event ) = 0.93 ), with per-snapshot Brier scores falling to 0.01 at the height of the disturbance."
+            },
+            {
+              "value": "0.01",
+              "context": "The model tracks the spatial expansion of the irregularity from onset (19:30 LT, mean P( event ) = 0.30 ) through peak activity (21:00 LT, mean P( event ) = 0.93 ), with per-snapshot Brier scores falling to 0.01 at the height of the disturbance."
+            },
+            {
+              "value": "0.85",
+              "context": "Over the full event window, the model achieves POD 0.85, FAR 0.06, and CSI 0.81, demonstrating strong detection with minimal false alarms under nominal conditions."
+            },
+            {
+              "value": "0.06",
+              "context": "Over the full event window, the model achieves POD 0.85, FAR 0.06, and CSI 0.81, demonstrating strong detection with minimal false alarms under nominal conditions."
+            },
+            {
+              "value": "0.81",
+              "context": "Over the full event window, the model achieves POD 0.85, FAR 0.06, and CSI 0.81, demonstrating strong detection with minimal false alarms under nominal conditions."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p003",
+          "text": "Event 2 (2025-01-26): Fig. [ref:fig_event2] presents a case where observation coverage drops sharply during the event window, falling to as few as 3 active IPPs per snapshot. The cause of the reduced coverage is not attributable to geomagnetic activity or anomalous SNR conditions; it likely reflects a combination of unfavorable satellite geometry and quality-control filtering at the preprocessing stage. Despite the sparse coverage, the model identifies the transition from disturbed (01:30 LT, mean P( event ) = 0.82 ) to quiet conditions (03:30 LT, mean P( event ) = 0.36 ). Errors are highest during the early transition phase (Brier 0.19) when few nodes are available for spatial message passing. Over the event window, the model achieves POD 0.59, FAR 0.28, and CSI 0.48. These metrics are lower than Event 1, consistent with the reduced observation density and weaker signal (peak ROTI 1.01\\,TECU/min), but still demonstrate the model's ability to detect irregularities under challenging conditions.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Event 2 (2025-01-26): Fig."
+            },
+            {
+              "value": "2025",
+              "context": "Event 2 (2025-01-26): Fig."
+            },
+            {
+              "value": "-01",
+              "context": "Event 2 (2025-01-26): Fig."
+            },
+            {
+              "value": "-26",
+              "context": "Event 2 (2025-01-26): Fig."
+            },
+            {
+              "value": "3",
+              "context": "[ref:fig_event2] presents a case where observation coverage drops sharply during the event window, falling to as few as 3 active IPPs per snapshot."
+            },
+            {
+              "value": "01",
+              "context": "Despite the sparse coverage, the model identifies the transition from disturbed (01:30 LT, mean P( event ) = 0.82 ) to quiet conditions (03:30 LT, mean P( event ) = 0.36 )."
+            },
+            {
+              "value": "30",
+              "context": "Despite the sparse coverage, the model identifies the transition from disturbed (01:30 LT, mean P( event ) = 0.82 ) to quiet conditions (03:30 LT, mean P( event ) = 0.36 )."
+            },
+            {
+              "value": "0.82",
+              "context": "Despite the sparse coverage, the model identifies the transition from disturbed (01:30 LT, mean P( event ) = 0.82 ) to quiet conditions (03:30 LT, mean P( event ) = 0.36 )."
+            },
+            {
+              "value": "03",
+              "context": "Despite the sparse coverage, the model identifies the transition from disturbed (01:30 LT, mean P( event ) = 0.82 ) to quiet conditions (03:30 LT, mean P( event ) = 0.36 )."
+            },
+            {
+              "value": "30",
+              "context": "Despite the sparse coverage, the model identifies the transition from disturbed (01:30 LT, mean P( event ) = 0.82 ) to quiet conditions (03:30 LT, mean P( event ) = 0.36 )."
+            },
+            {
+              "value": "0.36",
+              "context": "Despite the sparse coverage, the model identifies the transition from disturbed (01:30 LT, mean P( event ) = 0.82 ) to quiet conditions (03:30 LT, mean P( event ) = 0.36 )."
+            },
+            {
+              "value": "0.19",
+              "context": "Errors are highest during the early transition phase (Brier 0.19) when few nodes are available for spatial message passing."
+            },
+            {
+              "value": "0.59",
+              "context": "Over the event window, the model achieves POD 0.59, FAR 0.28, and CSI 0.48."
+            },
+            {
+              "value": "0.28",
+              "context": "Over the event window, the model achieves POD 0.59, FAR 0.28, and CSI 0.48."
+            },
+            {
+              "value": "0.48",
+              "context": "Over the event window, the model achieves POD 0.59, FAR 0.28, and CSI 0.48."
+            },
+            {
+              "value": "1",
+              "context": "These metrics are lower than Event 1, consistent with the reduced observation density and weaker signal (peak ROTI 1.01\\,TECU/min), but still demonstrate the model's ability to detect irregularities under challenging conditions."
+            },
+            {
+              "value": "1.01",
+              "context": "These metrics are lower than Event 1, consistent with the reduced observation density and weaker signal (peak ROTI 1.01\\,TECU/min), but still demonstrate the model's ability to detect irregularities under challenging conditions."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p004",
+          "text": "New IPPs (diamond markers) appear throughout both events as satellites rise into view during the forecast horizon. In Event 1, these nodes generally receive high event probabilities consistent with their disturbed neighbors, and in Event 2, new nodes at 02:00 LT correctly reflect the transitional state.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "In Event 1, these nodes generally receive high event probabilities consistent with their disturbed neighbors, and in Event 2, new nodes at 02:00 LT correctly reflect the transitional state."
+            },
+            {
+              "value": "2",
+              "context": "In Event 1, these nodes generally receive high event probabilities consistent with their disturbed neighbors, and in Event 2, new nodes at 02:00 LT correctly reflect the transitional state."
+            },
+            {
+              "value": "02",
+              "context": "In Event 1, these nodes generally receive high event probabilities consistent with their disturbed neighbors, and in Event 2, new nodes at 02:00 LT correctly reflect the transitional state."
+            },
+            {
+              "value": "00",
+              "context": "In Event 1, these nodes generally receive high event probabilities consistent with their disturbed neighbors, and in Event 2, new nodes at 02:00 LT correctly reflect the transitional state."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p005",
+          "text": "However, reliance on neighbor context introduces a systematic bias: new nodes inherit the prevailing prediction of their spatial neighborhood regardless of their own true state. In Event 1 (21:30 LT), one new IPP surrounded by correctly predicted events shows a large absolute error; it belongs to the opposite class. A similar pattern appears in Event 2, where a new IPP entering from the north in the first three snapshots is predicted as an event due to proximity to the disturbed region, despite being quiet. As this IPP drifts closer to the event cluster, the model's confidence fluctuates even though the ground truth does not change.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "In Event 1 (21:30 LT), one new IPP surrounded by correctly predicted events shows a large absolute error; it belongs to the opposite class."
+            },
+            {
+              "value": "21",
+              "context": "In Event 1 (21:30 LT), one new IPP surrounded by correctly predicted events shows a large absolute error; it belongs to the opposite class."
+            },
+            {
+              "value": "30",
+              "context": "In Event 1 (21:30 LT), one new IPP surrounded by correctly predicted events shows a large absolute error; it belongs to the opposite class."
+            },
+            {
+              "value": "2",
+              "context": "A similar pattern appears in Event 2, where a new IPP entering from the north in the first three snapshots is predicted as an event due to proximity to the disturbed region, despite being quiet."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p006",
+          "text": "Without an independent signal to override the neighborhood consensus, new nodes cannot express disagreement with their surroundings. Incorporating magnetic field line mapping or signal-quality priors from the satellite's recent passes over other receivers could provide such a signal and is a direction for future work.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "subsection",
+      "title": "Prediction Under Coverage Dropout",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s019_p001",
+          "text": "In operational GNSS networks, receiver outages and data gaps are common. The model already handles variable observation density by design: satellite visibility changes continuously, and training samples range from nominal coverage to as few as 3 active IPPs per snapshot (Section [ref:sec:event_vis]). However, what if the model is asked to make predictions on nodes whose history-window observations become unavailable due to a receiver outage or data gap? This is distinct from the new IPP scenario (Section [ref:sec:ephemeris_conditioning]), where a satellite rises above the elevation mask during the forecast horizon and the corresponding IPP has no prior history because it did not exist. In a coverage dropout, the IPP was present and observable in the history window but its data is lost; the node can retain its position in the graph topology and its K -NN edges to neighboring nodes, while only its observed features x _ obs become unavailable. To simulate this, we zero x _ obs and set the history mask to false for a fraction of history-window nodes, while preserving the graph structure and edges. Dropped nodes are skipped by the history encoder but remain connected to their neighbors, allowing information to flow from observed nodes through the history GNN, providing spatially recovered context that genuinely new IPPs, absent from the history graph entirely, cannot receive.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "The model already handles variable observation density by design: satellite visibility changes continuously, and training samples range from nominal coverage to as few as 3 active IPPs per snapshot (Section [ref:sec:event_vis])."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p002",
+          "text": "Fig. [ref:fig_coverage_dropout] shows BSS and PR-AUC separately for nodes that retain their history (blue, filled) and nodes whose history is dropped (green, open). The red dashed line marks the new-node baseline from Table [ref:tab:performance].",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s019_p003",
+          "text": "Performance degrades gracefully up to 80\\% dropout. Retained nodes maintain BSS 0.48 and PR-AUC 0.75 at 40\\% dropout, with only modest losses at 60\\%. Dropped nodes decline more steeply but remain well above the new-node baseline up to 60\\%, indicating that the GNN's spatial aggregation recovers substantial context from observed neighbors. The shaded gap between the two curves quantifies information transferred through the graph: at moderate dropout rates, dropped nodes benefit significantly from their retained neighbors.",
+          "numbers": [
+            {
+              "value": "80",
+              "context": "Performance degrades gracefully up to 80\\% dropout."
+            },
+            {
+              "value": "0.48",
+              "context": "Retained nodes maintain BSS 0.48 and PR-AUC 0.75 at 40\\% dropout, with only modest losses at 60\\%."
+            },
+            {
+              "value": "0.75",
+              "context": "Retained nodes maintain BSS 0.48 and PR-AUC 0.75 at 40\\% dropout, with only modest losses at 60\\%."
+            },
+            {
+              "value": "40",
+              "context": "Retained nodes maintain BSS 0.48 and PR-AUC 0.75 at 40\\% dropout, with only modest losses at 60\\%."
+            },
+            {
+              "value": "60",
+              "context": "Retained nodes maintain BSS 0.48 and PR-AUC 0.75 at 40\\% dropout, with only modest losses at 60\\%."
+            },
+            {
+              "value": "60",
+              "context": "Dropped nodes decline more steeply but remain well above the new-node baseline up to 60\\%, indicating that the GNN's spatial aggregation recovers substantial context from observed neighbors."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p004",
+          "text": "Beyond 80\\%, the dropped-node curve falls sharply as too few observed neighbors remain for effective spatial recovery. At 100\\%, all observed inputs are removed and performance falls below the new-node baseline (BSS 0.470, Table [ref:tab:performance]). This is expected: genuine new nodes receive a clean zero-vector as their history embedding by design, whereas 100\\%-dropout nodes still pass through the history GNN with zeroed inputs, accumulating residual embeddings from learned biases in layer normalisation and linear projections. These non-zero but uninformative embeddings degrade rather than aid prediction at the fusion stage, confirming that the 100\\% case is a degenerate scenario distinct from the new-node mechanism.",
+          "numbers": [
+            {
+              "value": "80",
+              "context": "Beyond 80\\%, the dropped-node curve falls sharply as too few observed neighbors remain for effective spatial recovery."
+            },
+            {
+              "value": "100",
+              "context": "At 100\\%, all observed inputs are removed and performance falls below the new-node baseline (BSS 0.470, Table [ref:tab:performance])."
+            },
+            {
+              "value": "0.470",
+              "context": "At 100\\%, all observed inputs are removed and performance falls below the new-node baseline (BSS 0.470, Table [ref:tab:performance])."
+            },
+            {
+              "value": "100",
+              "context": "This is expected: genuine new nodes receive a clean zero-vector as their history embedding by design, whereas 100\\%-dropout nodes still pass through the history GNN with zeroed inputs, accumulating residual embeddings from learned biases in layer normalisation and linear projections."
+            },
+            {
+              "value": "100",
+              "context": "These non-zero but uninformative embeddings degrade rather than aid prediction at the fusion stage, confirming that the 100\\% case is a degenerate scenario distinct from the new-node mechanism."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p005",
+          "text": "The effectiveness of spatial recovery depends on the availability and proximity of observed neighbors. Since the two stations in this study are co-located and the model carries no station identity features, station-level and random dropout produce comparable results. Dropping station ntus removes on average 57\\% of observed nodes (dropped-node BSS\\,=\\,0.415, PR-AUC\\,=\\,0.671) and dropping sin1 removes 43\\% (BSS\\,=\\,0.397, PR-AUC\\,=\\,0.715), both consistent with the 40--60\\% range on Fig. [ref:fig_coverage_dropout] where the model retains strong predictive skill. In geographically distributed networks, a station outage would remove a spatially coherent cluster of nodes rather than a random subset, and the impact would depend on whether sufficient observed neighbors remain within the K -NN radius to support message passing. Characterising this behaviour requires multi-station deployments with diverse spatial configurations, which we leave to future work.",
+          "numbers": [
+            {
+              "value": "57",
+              "context": "Dropping station ntus removes on average 57\\% of observed nodes (dropped-node BSS\\,=\\,0.415, PR-AUC\\,=\\,0.671) and dropping sin1 removes 43\\% (BSS\\,=\\,0.397, PR-AUC\\,=\\,0.715), both consistent with the 40--60\\% range on Fig."
+            },
+            {
+              "value": "0.415",
+              "context": "Dropping station ntus removes on average 57\\% of observed nodes (dropped-node BSS\\,=\\,0.415, PR-AUC\\,=\\,0.671) and dropping sin1 removes 43\\% (BSS\\,=\\,0.397, PR-AUC\\,=\\,0.715), both consistent with the 40--60\\% range on Fig."
+            },
+            {
+              "value": "0.671",
+              "context": "Dropping station ntus removes on average 57\\% of observed nodes (dropped-node BSS\\,=\\,0.415, PR-AUC\\,=\\,0.671) and dropping sin1 removes 43\\% (BSS\\,=\\,0.397, PR-AUC\\,=\\,0.715), both consistent with the 40--60\\% range on Fig."
+            },
+            {
+              "value": "43",
+              "context": "Dropping station ntus removes on average 57\\% of observed nodes (dropped-node BSS\\,=\\,0.415, PR-AUC\\,=\\,0.671) and dropping sin1 removes 43\\% (BSS\\,=\\,0.397, PR-AUC\\,=\\,0.715), both consistent with the 40--60\\% range on Fig."
+            },
+            {
+              "value": "0.397",
+              "context": "Dropping station ntus removes on average 57\\% of observed nodes (dropped-node BSS\\,=\\,0.415, PR-AUC\\,=\\,0.671) and dropping sin1 removes 43\\% (BSS\\,=\\,0.397, PR-AUC\\,=\\,0.715), both consistent with the 40--60\\% range on Fig."
+            },
+            {
+              "value": "0.715",
+              "context": "Dropping station ntus removes on average 57\\% of observed nodes (dropped-node BSS\\,=\\,0.415, PR-AUC\\,=\\,0.671) and dropping sin1 removes 43\\% (BSS\\,=\\,0.397, PR-AUC\\,=\\,0.715), both consistent with the 40--60\\% range on Fig."
+            },
+            {
+              "value": "40",
+              "context": "Dropping station ntus removes on average 57\\% of observed nodes (dropped-node BSS\\,=\\,0.415, PR-AUC\\,=\\,0.671) and dropping sin1 removes 43\\% (BSS\\,=\\,0.397, PR-AUC\\,=\\,0.715), both consistent with the 40--60\\% range on Fig."
+            },
+            {
+              "value": "-60",
+              "context": "Dropping station ntus removes on average 57\\% of observed nodes (dropped-node BSS\\,=\\,0.415, PR-AUC\\,=\\,0.671) and dropping sin1 removes 43\\% (BSS\\,=\\,0.397, PR-AUC\\,=\\,0.715), both consistent with the 40--60\\% range on Fig."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s020",
+      "level": "subsection",
+      "title": "Sensitivity to Labeling Strategy",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s020_p001",
+          "text": "A potential concern with zero-baseline QC labeling is that the model could learn to associate events with the presence of corroborating data from the second receiver, rather than with spatially coherent ionospheric structure. If such a shortcut dominated, the model would tend to assign low event probabilities to samples where cross-station confirmation is unavailable. We test this using the ambiguous labels excluded from training (Section [ref:sec:qc_labels]).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s020_p002",
+          "text": "Fig. [ref:fig_ambiguous] shows the distribution of predicted event probabilities for these held-out samples. Unverified segments, where the second station has no data coverage during the event window, produce a bimodal distribution (mean P( event ) = 0.511 , 52\\% exceeding 0.5). If the model relied on cross-station confirmation, these cases would uniformly receive low probabilities. Instead, over half are assigned high event probability, indicating independence from the labeling mechanism.",
+          "numbers": [
+            {
+              "value": "0.511",
+              "context": "Unverified segments, where the second station has no data coverage during the event window, produce a bimodal distribution (mean P( event ) = 0.511 , 52\\% exceeding 0.5)."
+            },
+            {
+              "value": "52",
+              "context": "Unverified segments, where the second station has no data coverage during the event window, produce a bimodal distribution (mean P( event ) = 0.511 , 52\\% exceeding 0.5)."
+            },
+            {
+              "value": "0.5",
+              "context": "Unverified segments, where the second station has no data coverage during the event window, produce a bimodal distribution (mean P( event ) = 0.511 , 52\\% exceeding 0.5)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p003",
+          "text": "Invalid segments, where both stations have valid data but disagree, receive overwhelmingly low predictions (mean P( event ) = 0.085 , with 7.5\\% exceeding 0.5). This shows the model can identify data inconsistencies without access to QC labels or node identities (station, satellite ID): when a single IPP reports elevated ROTI but its spatial neighbors remain quiet, the model assigns low event probability.",
+          "numbers": [
+            {
+              "value": "0.085",
+              "context": "Invalid segments, where both stations have valid data but disagree, receive overwhelmingly low predictions (mean P( event ) = 0.085 , with 7.5\\% exceeding 0.5)."
+            },
+            {
+              "value": "7.5",
+              "context": "Invalid segments, where both stations have valid data but disagree, receive overwhelmingly low predictions (mean P( event ) = 0.085 , with 7.5\\% exceeding 0.5)."
+            },
+            {
+              "value": "0.5",
+              "context": "Invalid segments, where both stations have valid data but disagree, receive overwhelmingly low predictions (mean P( event ) = 0.085 , with 7.5\\% exceeding 0.5)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s020_p004",
+          "text": "To confirm that this behavior does not depend on the explicit zero-baseline edge feature, we evaluate a variant with this flag removed. The distributions are nearly identical (Fig. [ref:fig_ambiguous]), confirming that the model relies on spatial coherence in the graph neighborhood rather than station-pairing information.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s020_p005",
+          "text": "Taken together, the results indicate that the model has not learned to exploit the zero-baseline labeling strategy as it can assign high probabilities to single-station data. Moreover, it predominantly assigns low probabilities to station disagreements, and does so primarily through spatial structure in the graph neighborhood.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s021",
+      "level": "section",
+      "title": "Discussion",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s022",
+      "level": "subsection",
+      "title": "Limitations",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s022_p001",
+          "text": "sec:limitations This work presents the first application of observation-space dynamic graph modelling to ionospheric forecasting, and several limitations should be acknowledged. The dataset comprises two co-located stations in a single equatorial region, covering approximately two years of the Solar Cycle 25. While this period includes frequent post-sunset irregularity activity, the model has not been exposed to full solar cycle variability. No confirmed events in the dataset coincide with major geomagnetic storm periods, so model performance under storm-driven irregularities remains untested. The QC labeling scheme requires both stations to be active, making extension of the dataset difficult. The broader Singapore/Southeast Asia region has limited IGS station availability, constraining multi-station validation without dedicated instrumentation such as ionosondes or scintillation monitors.",
+          "numbers": [
+            {
+              "value": "25",
+              "context": "The dataset comprises two co-located stations in a single equatorial region, covering approximately two years of the Solar Cycle 25."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p002",
+          "text": "The QC procedure itself is a limitation. Zero-baseline receiver pairs are uncommon in operational networks, and the labeling is imperfect: the unverified category likely contains a mixture of genuine events and quiet intervals, while the invalid category may include physical events that manifest on only one receiver due to local multipath or hardware differences. The model's ability to distinguish these cases through spatial coherence (Section [ref:sec:ambiguous]) is encouraging, but the lack of independent ground truth limits full characterization of these ambiguous samples.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s022_p003",
+          "text": "Addressing these limitations will require expanding the dataset to include more stations, longer time periods, and complementary observation types for independent validation. The model architecture itself is flexible enough to accommodate these extensions, but their implementation and evaluation remain future work.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s022_p004",
+          "text": "Lastly, our current implementation uses precise orbits, not broadcast orbit products. This should make little difference as the short-time prediction horizon is nearly deterministic. However, operational usage still requires further demonstration.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s023",
+      "level": "subsection",
+      "title": "Broader Implications and Future Directions",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s023_p001",
+          "text": "A key implication of this work concerns the role of data representation in ionospheric forecasting. The results indicate that operating directly in GNSS observation space enables the model to exploit the native LoS sampling structure without requiring gridding or spatial smoothing. In this formulation, spatial relationships among simultaneous observations are explicitly modeled, and the consistent gains of the graph-based variants, together with the behavior on ambiguous labels (Section [ref:sec:ambiguous]) and the spatial recovery under coverage dropout (Section [ref:sec:coverage_dropout]), indicate that these relationships carry meaningful information for irregularity forecasting.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s023_p002",
+          "text": "Retaining the native LoS structure also enables conditioning on the known future sampling structure. Through ephemeris conditioning, the model incorporates where and how the ionosphere will be sampled in future steps. The strong degradation observed without conditioning, particularly for newly appearing nodes, highlights a new prediction capability tied to GNSS.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s023_p003",
+          "text": "A further consequence of operating on native observations using graphs is the ability to predict on nodes whose history becomes unavailable due to coverage gaps. The dropout analysis (Section [ref:sec:coverage_dropout]) shows that the graph attention mechanism transfers information from observed neighbors, maintaining meaningful predictions on affected nodes without external interpolation. Unlike gridded approaches, where gap-filling is a separate preprocessing step decoupled from prediction, the graph formulation performs spatial recovery and forecasting jointly within the same learned architecture. Together, these results suggest that representation plays a non-trivial role in model performance, although isolating its impact relative to gridded approaches requires direct comparison against equivalent grid-based baselines.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s023_p004",
+          "text": "Beyond representation, the dynamic graph framework opens several directions for further research. The graph topology itself is a largely unexplored design space: the current K -NN construction is purely geometric, whereas edges could encode physical priors such as magnetic field line connectivity, reflecting the field-aligned structure of ionospheric irregularities . Node features could likewise be augmented with additional physical drivers such as vertical plasma drift associated with pre-reversal enhancement . Because historical and ephemeris-conditioning graphs can be constructed separately, such physics-informed modifications remain fully compatible with the conditioning mechanism.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s023_p005",
+          "text": "Scaling to larger and more diverse observation networks is an immediate next step and introduces considerations along two axes. The first is size: as more stations are added, the graph becomes denser and spans a broader spatial extent, which can help capture the regional evolution of irregularities. The number of nodes and edges also grows, raising the computational cost of training. Dynamic graph frameworks such as PyTorch Geometric Temporal and TGM provide mechanisms for handling large spatiotemporal graphs, and comparable approaches have been used on graphs with substantially larger node counts . The second axis concerns the mix of instruments. Different ionospheric sensors operate at different cadences, spatial resolutions, and coverage patterns. A heterogeneous graph with distinct node and edge types lets each sensor retain its native sampling, rather than being forced onto a common grid through resampling. In this setting, measurement availability becomes part of the learning problem itself, and GNSS can in principle be combined with other ionospheric sensing systems in a single framework, though doing so demands a complex graph design and careful attention to data consistency across sensors.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s023_p006",
+          "text": "The predictions on ambiguous labels (Section [ref:sec:ambiguous]) suggest that the model implicitly learns aspects of data consistency through spatial coherence: when an anomalous signal appears on a single IPP while its neighbors remain quiet, the model assigns low event probability without explicit quality flags. In a denser graph this property could complement existing quality control by providing a continuous, learned assessment of data reliability alongside the forecast itself, particularly in the cases where zero-baseline cross-validation of the kind used in this study is not feasible.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s023_p007",
+          "text": "The proposed formulation is not tied to a specific choice of ionospheric observable. In the current implementation, ROTI is used as the primary input, but the graph construction and model architecture depend only on the LoS configuration and sampling schedule. As a result, other GNSS-derived quantities, such as scintillation indices (S4, _ ), calibrated STEC, or VTEC, can be incorporated by redefining the node features without modifying the underlying framework. This reflects a separation between how observations are represented (through the dynamic graph) and what physical quantity is being predicted. The extent to which performance transfers across different observables depends on their statistical properties and noise characteristics, and requires further investigation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s023_p008",
+          "text": "Finally, ephemeris conditioning as a concept is not specific to ionospheric applications. It relies on the availability of known future sampling locations, a property shared by several remote sensing systems such as satellite altimetry, SAR interferometry, and radio occultation. Whether this leads to similar gains depends on the characteristics of each domain but can be a promising way to enhance forecasting skill in other geophysical contexts where sampling density changes and the prediction target exhibits spatial relationships.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s024",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s024_p001",
+          "text": "In this work, we propose a dynamic graph neural network for ionospheric irregularity forecasting that models evolving GNSS LoS structure rather than training on gridded approximations. We also introduce ephemeris conditioning, using known future satellite positions to construct forecast-horizon graphs before observations are made. The model forecasts ROTI-defined irregularities at 5-minute cadence up to 2 hours ahead under a 7\\% climatological event rate.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "The model forecasts ROTI-defined irregularities at 5-minute cadence up to 2 hours ahead under a 7\\% climatological event rate."
+            },
+            {
+              "value": "2",
+              "context": "The model forecasts ROTI-defined irregularities at 5-minute cadence up to 2 hours ahead under a 7\\% climatological event rate."
+            },
+            {
+              "value": "7",
+              "context": "The model forecasts ROTI-defined irregularities at 5-minute cadence up to 2 hours ahead under a 7\\% climatological event rate."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s024_p002",
+          "text": "The resulting model, IonoDGNN, achieves a Brier Skill Score of 0.49 and PR-AUC of 0.75, representing 35\\% and 52\\% relative improvements over the persistence baseline, respectively. The advantage widens with lead time: at the 2-hour horizon, IonoDGNN maintains BSS 0.35 while persistence degrades to near-zero skill.",
+          "numbers": [
+            {
+              "value": "0.49",
+              "context": "The resulting model, IonoDGNN, achieves a Brier Skill Score of 0.49 and PR-AUC of 0.75, representing 35\\% and 52\\% relative improvements over the persistence baseline, respectively."
+            },
+            {
+              "value": "0.75",
+              "context": "The resulting model, IonoDGNN, achieves a Brier Skill Score of 0.49 and PR-AUC of 0.75, representing 35\\% and 52\\% relative improvements over the persistence baseline, respectively."
+            },
+            {
+              "value": "35",
+              "context": "The resulting model, IonoDGNN, achieves a Brier Skill Score of 0.49 and PR-AUC of 0.75, representing 35\\% and 52\\% relative improvements over the persistence baseline, respectively."
+            },
+            {
+              "value": "52",
+              "context": "The resulting model, IonoDGNN, achieves a Brier Skill Score of 0.49 and PR-AUC of 0.75, representing 35\\% and 52\\% relative improvements over the persistence baseline, respectively."
+            },
+            {
+              "value": "2",
+              "context": "The advantage widens with lead time: at the 2-hour horizon, IonoDGNN maintains BSS 0.35 while persistence degrades to near-zero skill."
+            },
+            {
+              "value": "0.35",
+              "context": "The advantage widens with lead time: at the 2-hour horizon, IonoDGNN maintains BSS 0.35 while persistence degrades to near-zero skill."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s024_p003",
+          "text": "Graph message passing contributes a 22\\% improvement in BSS and 15\\% in PR-AUC over the no-graph ablation, confirming that spatial context through the K -NN topology provides meaningful information beyond what temporal attention alone can capture. Ephemeris conditioning contributes 15\\% in BSS and 14\\% in PR-AUC relative to the variant without it, and is essential for new nodes: the full model achieves ROC-AUC 0.95 on IPPs absent from the history window, compared to 0.52 without conditioning.",
+          "numbers": [
+            {
+              "value": "22",
+              "context": "Graph message passing contributes a 22\\% improvement in BSS and 15\\% in PR-AUC over the no-graph ablation, confirming that spatial context through the K -NN topology provides meaningful information beyond what temporal attention alone can capture."
+            },
+            {
+              "value": "15",
+              "context": "Graph message passing contributes a 22\\% improvement in BSS and 15\\% in PR-AUC over the no-graph ablation, confirming that spatial context through the K -NN topology provides meaningful information beyond what temporal attention alone can capture."
+            },
+            {
+              "value": "15",
+              "context": "Ephemeris conditioning contributes 15\\% in BSS and 14\\% in PR-AUC relative to the variant without it, and is essential for new nodes: the full model achieves ROC-AUC 0.95 on IPPs absent from the history window, compared to 0.52 without conditioning."
+            },
+            {
+              "value": "14",
+              "context": "Ephemeris conditioning contributes 15\\% in BSS and 14\\% in PR-AUC relative to the variant without it, and is essential for new nodes: the full model achieves ROC-AUC 0.95 on IPPs absent from the history window, compared to 0.52 without conditioning."
+            },
+            {
+              "value": "0.95",
+              "context": "Ephemeris conditioning contributes 15\\% in BSS and 14\\% in PR-AUC relative to the variant without it, and is essential for new nodes: the full model achieves ROC-AUC 0.95 on IPPs absent from the history window, compared to 0.52 without conditioning."
+            },
+            {
+              "value": "0.52",
+              "context": "Ephemeris conditioning contributes 15\\% in BSS and 14\\% in PR-AUC relative to the variant without it, and is essential for new nodes: the full model achieves ROC-AUC 0.95 on IPPs absent from the history window, compared to 0.52 without conditioning."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s024_p004",
+          "text": "The model degrades gracefully under simulated coverage dropout, maintaining useful skill on affected nodes through spatial message passing from observed neighbors. Analysis of ambiguous labels shows that the model does not exploit the QC labeling scheme and instead relies on spatial context to identify data inconsistencies.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s024_p005",
+          "text": "These results demonstrate that treating GNSS observations as a dynamic graph with known future graph topology is a viable approach to ionospheric forecasting. The framework places no constraint on the choice of observable, and can in principle accommodate heterogeneous observation types and physics-informed graph construction, though these extensions remain to be demonstrated. The dataset, dynamic graph pipeline, and model will be made publicly available to facilitate further research in this direction.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s025",
+      "level": "section",
+      "title": "Acknowledgments",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s025_p001",
+          "text": "This work was supported by Nanyang Technological University (NTU) and Thales Alenia Space. The authors wish to thank Erick Lansard, Yung-Sze Gan, Mathias Vanden Bossche, Sebastien Trilles, and Louis Hecker of Thales Alenia Space for their helpful discussions and support during the course of this work. Claude (Anthropic) were used for programming assistance and language editing support during manuscript preparation. All scientific content, results, and conclusions are the authors' own.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s026",
+      "level": "section",
+      "title": "Data Availability Statement",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s026_p001",
+          "text": "The 30-second GNSS observation data for stations NTUS and SIN1 are available through the IGS data archive . Precise satellite orbits are available from the Wuhan University ultra-rapid combined products . Geomagnetic and solar indices are sourced from the NASA OMNIWeb database . GNSS data were downloaded using GAMPII-GOOD , available at https://github.com/zhouforme0318/GAMPII-GOOD .",
+          "numbers": [
+            {
+              "value": "30",
+              "context": "The 30-second GNSS observation data for stations NTUS and SIN1 are available through the IGS data archive ."
+            },
+            {
+              "value": "318",
+              "context": "GNSS data were downloaded using GAMPII-GOOD , available at https://github.com/zhouforme0318/GAMPII-GOOD ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s014",
+    "s015",
+    "s016",
+    "s017",
+    "s018",
+    "s019",
+    "s020"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 26,
+    "result_section_count": 7,
+    "paragraph_count": 95,
+    "table_count": 3,
+    "equation_count": 3,
+    "number_mention_count": 186
+  }
+}

@@ -1,0 +1,841 @@
+{
+  "paper_id": "2602.17182v1",
+  "metadata": {
+    "arxiv_id": "2602.17182v1",
+    "title": "NRGS-SLAM: Monocular Non-Rigid SLAM for Endoscopy via Deformation-Aware 3D Gaussian Splatting",
+    "authors": [
+      "Jiwei Shan",
+      "Zeyu Cai",
+      "Yirui Li",
+      "Yongbo Chen",
+      "Lijun Han",
+      "Yun-hui Liu",
+      "Hesheng Wang",
+      "Shing Shin Cheng"
+    ],
+    "published": "2026-02-19T09:03:47Z",
+    "updated": "2026-02-19T09:03:47Z",
+    "summary": "Visual simultaneous localization and mapping (V-SLAM) is a fundamental capability for autonomous perception and navigation. However, endoscopic scenes violate the rigidity assumption due to persistent soft-tissue deformations, creating a strong coupling ambiguity between camera ego-motion and intrinsic deformation. Although recent monocular non-rigid SLAM methods have made notable progress, they often lack effective decoupling mechanisms and rely on sparse or low-fidelity scene representations, which leads to tracking drift and limited reconstruction quality. To address these limitations, we propose NRGS-SLAM, a monocular non-rigid SLAM system for endoscopy based on 3D Gaussian Splatting. To resolve the coupling ambiguity, we introduce a deformation-aware 3D Gaussian map that augments each Gaussian primitive with a learnable deformation probability, optimized via a Bayesian self-supervision strategy without requiring external non-rigidity labels. Building on this representation, we design a deformable tracking module that performs robust coarse-to-fine pose estimation by prioritizing low-deformation regions, followed by efficient per-frame deformation updates. A carefully designed deformable mapping module progressively expands and refines the map, balancing representational capacity and computational efficiency. In addition, a unified robust geometric loss incorporates external geometric priors to mitigate the inherent ill-posedness of monocular non-rigid SLAM. Extensive experiments on multiple public endoscopic datasets demonstrate that NRGS-SLAM achieves more accurate camera pose estimation (up to 50\\% reduction in RMSE) and higher-quality photo-realistic reconstructions than state-of-the-art methods. Comprehensive ablation studies further validate the effectiveness of our key design choices. Source code will be publicly available upon paper acceptance.",
+    "categories": [
+      "cs.CV",
+      "cs.RO"
+    ],
+    "primary_category": "cs.CV",
+    "pdf_url": "https://arxiv.org/pdf/2602.17182v1",
+    "abs_url": "https://arxiv.org/abs/2602.17182v1",
+    "source_url": "https://arxiv.org/e-print/2602.17182",
+    "matched_query": "cat:cs.CV AND all:\"mAP\" AND all:\"ablation study\"",
+    "candidate_score": 7,
+    "matched_keywords": [
+      "ablation",
+      "experiments",
+      "map",
+      "table"
+    ]
+  },
+  "source_archive": "paper_collection/source/2602.17182v1.tar.gz",
+  "main_tex": "content/sections/experiment.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Experiments",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "subsection",
+      "title": "Experimental Setup",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "content/tables/camera_localization_stereomis",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsubsection",
+      "title": "Datasets",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "We evaluate NRGS-SLAM on three public endoscopic datasets: StereoMIS , Hamlyn , and C3VDv2 . These datasets are widely utilized in prior research and contain diverse types of deformations. Although the EndoMapper dataset is also a prominent benchmark in the field, it was not accessible during this study. Detailed descriptions are provided below:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "StereoMIS Dataset contains in-vivo endoscopic videos recorded with the da Vinci Xi surgical system. The public release includes 11 sequences from three porcine subjects, capturing tissue deformation caused by respiration and instrument manipulation. Ground-truth camera trajectories derived from robot kinematics are provided for quantitative evaluation of localization accuracy.",
+          "numbers": [
+            {
+              "value": "11",
+              "context": "The public release includes 11 sequences from three porcine subjects, capturing tissue deformation caused by respiration and instrument manipulation."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p003",
+          "text": "Hamlyn Dataset is collected by the Hamlyn Centre at Imperial College London and contains a diverse collection of laparoscopic and endoscopic videos. It captures deformations induced by respiration, heartbeat, and instrument-tissue interactions. In this work, we utilize the rectified version of the dataset provided by .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p004",
+          "text": "C3VDv2 Dataset offers enhanced scale and realism compared to its predecessor . We evaluate our method on the colon deformation subset, where non-rigid motion is externally induced via balloon pressurization, accompanied by challenging environmental conditions such as occlusions by fecal matter. Furthermore, it provides ground-truth camera poses for localization accuracy assessment.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsubsection",
+      "title": "Evaluation Metrics",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "To evaluate localization performance, we adopt the widely used Absolute Trajectory Error (ATE) , which measures the discrepancy between estimated and ground-truth camera trajectories. We report both the Root Mean Square Error (RMSE) and the Standard Deviation (SD) of ATE. All trajectory errors are reported in millimeters. To assess mapping performance, following prior works , we evaluate rendered image fidelity using Peak Signal-to-Noise Ratio (PSNR), Structural Similarity Index (SSIM), and Learned Perceptual Image Patch Similarity (LPIPS).",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsubsection",
+      "title": "Implementation Details",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "All experiments were conducted on an NVIDIA RTX 4090 GPU. In the measurement preprocessing, the hyperparameters of are set as follows: grid size is 6, buffer size is 3. The validity mask threshold is 0.2, and the transparency threshold is 0.1. In deformable tracking, the exponential annealing schedule for the geometric loss uses _g^0 = 1.0 , _g^ = 0.01 , and _g = 10 . The deformation filtering threshold in the first stage is _ def = 0.5 , and the second stage runs for 40 iterations. The learning rates are set to 4 10^ -4 for camera rotation and 1 10^ -3 for camera translation. In per-frame deformation estimation, the deformation update gating threshold is _ def = 0.5 , with regularization weights _ reg = 0.01 and _ tem = 0.01 , a learning rate of 5 10^ -4 , and 40 iterations. In the deformable mapping, the sliding window size is set to 7, and keyframe poses optimization runs for 20 iterations. In global deformable bundle adjustment, _w = 1 , _ temp = 0.01 , and _ spatial = 0.01 . The initial learning rates are set to 1.6 10^ -4 for Gaussian means, scale and rotation, 2 10^ -4 for camera rotation, and 5 10^ -4 for camera translation. The initial learning rate of the deformation field is 1.6 10^ -4 . In dynamic deformation field management, the coverage maintenance threshold is _ cov = 0.5 , the RGB threshold is _ rgb = 5 10^ -2 , and the probability threshold is _ prob = 0.5 . In the merging strategy, _ = 0.5 and _ = 1 10^ -1 . In pruning and freezing, the activity threshold is _ act = 5 10^ -2 .",
+          "numbers": [
+            {
+              "value": "4090",
+              "context": "All experiments were conducted on an NVIDIA RTX 4090 GPU."
+            },
+            {
+              "value": "6",
+              "context": "In the measurement preprocessing, the hyperparameters of are set as follows: grid size is 6, buffer size is 3."
+            },
+            {
+              "value": "3",
+              "context": "In the measurement preprocessing, the hyperparameters of are set as follows: grid size is 6, buffer size is 3."
+            },
+            {
+              "value": "0.2",
+              "context": "The validity mask threshold is 0.2, and the transparency threshold is 0.1."
+            },
+            {
+              "value": "0.1",
+              "context": "The validity mask threshold is 0.2, and the transparency threshold is 0.1."
+            },
+            {
+              "value": "0",
+              "context": "In deformable tracking, the exponential annealing schedule for the geometric loss uses _g^0 = 1.0 , _g^ = 0.01 , and _g = 10 ."
+            },
+            {
+              "value": "1.0",
+              "context": "In deformable tracking, the exponential annealing schedule for the geometric loss uses _g^0 = 1.0 , _g^ = 0.01 , and _g = 10 ."
+            },
+            {
+              "value": "0.01",
+              "context": "In deformable tracking, the exponential annealing schedule for the geometric loss uses _g^0 = 1.0 , _g^ = 0.01 , and _g = 10 ."
+            },
+            {
+              "value": "10",
+              "context": "In deformable tracking, the exponential annealing schedule for the geometric loss uses _g^0 = 1.0 , _g^ = 0.01 , and _g = 10 ."
+            },
+            {
+              "value": "0.5",
+              "context": "The deformation filtering threshold in the first stage is _ def = 0.5 , and the second stage runs for 40 iterations."
+            },
+            {
+              "value": "40",
+              "context": "The deformation filtering threshold in the first stage is _ def = 0.5 , and the second stage runs for 40 iterations."
+            },
+            {
+              "value": "4",
+              "context": "The learning rates are set to 4 10^ -4 for camera rotation and 1 10^ -3 for camera translation."
+            },
+            {
+              "value": "10",
+              "context": "The learning rates are set to 4 10^ -4 for camera rotation and 1 10^ -3 for camera translation."
+            },
+            {
+              "value": "-4",
+              "context": "The learning rates are set to 4 10^ -4 for camera rotation and 1 10^ -3 for camera translation."
+            },
+            {
+              "value": "1",
+              "context": "The learning rates are set to 4 10^ -4 for camera rotation and 1 10^ -3 for camera translation."
+            },
+            {
+              "value": "10",
+              "context": "The learning rates are set to 4 10^ -4 for camera rotation and 1 10^ -3 for camera translation."
+            },
+            {
+              "value": "-3",
+              "context": "The learning rates are set to 4 10^ -4 for camera rotation and 1 10^ -3 for camera translation."
+            },
+            {
+              "value": "0.5",
+              "context": "In per-frame deformation estimation, the deformation update gating threshold is _ def = 0.5 , with regularization weights _ reg = 0.01 and _ tem = 0.01 , a learning rate of 5 10^ -4 , and 40 iterations."
+            },
+            {
+              "value": "0.01",
+              "context": "In per-frame deformation estimation, the deformation update gating threshold is _ def = 0.5 , with regularization weights _ reg = 0.01 and _ tem = 0.01 , a learning rate of 5 10^ -4 , and 40 iterations."
+            },
+            {
+              "value": "0.01",
+              "context": "In per-frame deformation estimation, the deformation update gating threshold is _ def = 0.5 , with regularization weights _ reg = 0.01 and _ tem = 0.01 , a learning rate of 5 10^ -4 , and 40 iterations."
+            },
+            {
+              "value": "5",
+              "context": "In per-frame deformation estimation, the deformation update gating threshold is _ def = 0.5 , with regularization weights _ reg = 0.01 and _ tem = 0.01 , a learning rate of 5 10^ -4 , and 40 iterations."
+            },
+            {
+              "value": "10",
+              "context": "In per-frame deformation estimation, the deformation update gating threshold is _ def = 0.5 , with regularization weights _ reg = 0.01 and _ tem = 0.01 , a learning rate of 5 10^ -4 , and 40 iterations."
+            },
+            {
+              "value": "-4",
+              "context": "In per-frame deformation estimation, the deformation update gating threshold is _ def = 0.5 , with regularization weights _ reg = 0.01 and _ tem = 0.01 , a learning rate of 5 10^ -4 , and 40 iterations."
+            },
+            {
+              "value": "40",
+              "context": "In per-frame deformation estimation, the deformation update gating threshold is _ def = 0.5 , with regularization weights _ reg = 0.01 and _ tem = 0.01 , a learning rate of 5 10^ -4 , and 40 iterations."
+            },
+            {
+              "value": "7",
+              "context": "In the deformable mapping, the sliding window size is set to 7, and keyframe poses optimization runs for 20 iterations."
+            },
+            {
+              "value": "20",
+              "context": "In the deformable mapping, the sliding window size is set to 7, and keyframe poses optimization runs for 20 iterations."
+            },
+            {
+              "value": "1",
+              "context": "In global deformable bundle adjustment, _w = 1 , _ temp = 0.01 , and _ spatial = 0.01 ."
+            },
+            {
+              "value": "0.01",
+              "context": "In global deformable bundle adjustment, _w = 1 , _ temp = 0.01 , and _ spatial = 0.01 ."
+            },
+            {
+              "value": "0.01",
+              "context": "In global deformable bundle adjustment, _w = 1 , _ temp = 0.01 , and _ spatial = 0.01 ."
+            },
+            {
+              "value": "1.6",
+              "context": "The initial learning rates are set to 1.6 10^ -4 for Gaussian means, scale and rotation, 2 10^ -4 for camera rotation, and 5 10^ -4 for camera translation."
+            },
+            {
+              "value": "10",
+              "context": "The initial learning rates are set to 1.6 10^ -4 for Gaussian means, scale and rotation, 2 10^ -4 for camera rotation, and 5 10^ -4 for camera translation."
+            },
+            {
+              "value": "-4",
+              "context": "The initial learning rates are set to 1.6 10^ -4 for Gaussian means, scale and rotation, 2 10^ -4 for camera rotation, and 5 10^ -4 for camera translation."
+            },
+            {
+              "value": "2",
+              "context": "The initial learning rates are set to 1.6 10^ -4 for Gaussian means, scale and rotation, 2 10^ -4 for camera rotation, and 5 10^ -4 for camera translation."
+            },
+            {
+              "value": "10",
+              "context": "The initial learning rates are set to 1.6 10^ -4 for Gaussian means, scale and rotation, 2 10^ -4 for camera rotation, and 5 10^ -4 for camera translation."
+            },
+            {
+              "value": "-4",
+              "context": "The initial learning rates are set to 1.6 10^ -4 for Gaussian means, scale and rotation, 2 10^ -4 for camera rotation, and 5 10^ -4 for camera translation."
+            },
+            {
+              "value": "5",
+              "context": "The initial learning rates are set to 1.6 10^ -4 for Gaussian means, scale and rotation, 2 10^ -4 for camera rotation, and 5 10^ -4 for camera translation."
+            },
+            {
+              "value": "10",
+              "context": "The initial learning rates are set to 1.6 10^ -4 for Gaussian means, scale and rotation, 2 10^ -4 for camera rotation, and 5 10^ -4 for camera translation."
+            },
+            {
+              "value": "-4",
+              "context": "The initial learning rates are set to 1.6 10^ -4 for Gaussian means, scale and rotation, 2 10^ -4 for camera rotation, and 5 10^ -4 for camera translation."
+            },
+            {
+              "value": "1.6",
+              "context": "The initial learning rate of the deformation field is 1.6 10^ -4 ."
+            },
+            {
+              "value": "10",
+              "context": "The initial learning rate of the deformation field is 1.6 10^ -4 ."
+            },
+            {
+              "value": "-4",
+              "context": "The initial learning rate of the deformation field is 1.6 10^ -4 ."
+            },
+            {
+              "value": "0.5",
+              "context": "In dynamic deformation field management, the coverage maintenance threshold is _ cov = 0.5 , the RGB threshold is _ rgb = 5 10^ -2 , and the probability threshold is _ prob = 0.5 ."
+            },
+            {
+              "value": "5",
+              "context": "In dynamic deformation field management, the coverage maintenance threshold is _ cov = 0.5 , the RGB threshold is _ rgb = 5 10^ -2 , and the probability threshold is _ prob = 0.5 ."
+            },
+            {
+              "value": "10",
+              "context": "In dynamic deformation field management, the coverage maintenance threshold is _ cov = 0.5 , the RGB threshold is _ rgb = 5 10^ -2 , and the probability threshold is _ prob = 0.5 ."
+            },
+            {
+              "value": "-2",
+              "context": "In dynamic deformation field management, the coverage maintenance threshold is _ cov = 0.5 , the RGB threshold is _ rgb = 5 10^ -2 , and the probability threshold is _ prob = 0.5 ."
+            },
+            {
+              "value": "0.5",
+              "context": "In dynamic deformation field management, the coverage maintenance threshold is _ cov = 0.5 , the RGB threshold is _ rgb = 5 10^ -2 , and the probability threshold is _ prob = 0.5 ."
+            },
+            {
+              "value": "0.5",
+              "context": "In the merging strategy, _ = 0.5 and _ = 1 10^ -1 ."
+            },
+            {
+              "value": "1",
+              "context": "In the merging strategy, _ = 0.5 and _ = 1 10^ -1 ."
+            },
+            {
+              "value": "10",
+              "context": "In the merging strategy, _ = 0.5 and _ = 1 10^ -1 ."
+            },
+            {
+              "value": "-1",
+              "context": "In the merging strategy, _ = 0.5 and _ = 1 10^ -1 ."
+            },
+            {
+              "value": "5",
+              "context": "In pruning and freezing, the activity threshold is _ act = 5 10^ -2 ."
+            },
+            {
+              "value": "10",
+              "context": "In pruning and freezing, the activity threshold is _ act = 5 10^ -2 ."
+            },
+            {
+              "value": "-2",
+              "context": "In pruning and freezing, the activity threshold is _ act = 5 10^ -2 ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "content/tables/camera_localization_c3vdv2 content/figures/traj_stereomisv2",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Comparison with State-of-the-art Approaches",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsubsection",
+      "title": "Methods for Comparison",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "To validate the effectiveness of NRGS-SLAM, we conduct comprehensive comparisons against representative state-of-the-art approaches discussed in Sec. [ref:sec:related work]. These baselines are categorized into three groups based on their methodological paradigms and application domains:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "Traditional Monocular Non-rigid SLAM. This group includes classical approaches based on traditional scene representations, such as points or meshes. We select DefSLAM and NR-SLAM as representative state-of-the-art monocular non-rigid SLAM methods.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "General-Purpose GS-based SLAM. This group includes GS-based SLAM methods developed for general scenes.We include them due to their methodological relevance. MonoGS is a representative GS-based system and supports multiple sensor modalities. In this paper, we configure it in monocular mode. S3PO is an RGB-only system that, similar to our approach, leverages geometric priors to compensate for the lack of depth input. 4DTAM combines 2D Gaussian Splatting with deformation fields and supports non-rigid mapping.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "4DTAM combines 2D Gaussian Splatting with deformation fields and supports non-rigid mapping."
+            },
+            {
+              "value": "2",
+              "context": "4DTAM combines 2D Gaussian Splatting with deformation fields and supports non-rigid mapping."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p004",
+          "text": "Endoscopy-Specific Differentiable Rendering SLAM. This group consists of recent methods tailored for endoscopic environments using implicit neural representations or Gaussian Splatting. DDS-SLAM characterizes deformable endoscopic scenes using neural implicit representations coupled with an MLP-based deformation network. EndoGSLAM and Endo-2DTAM recent the latest Gaussian Splatting-based approaches for endoscopy, primarily designed for static scenes.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "EndoGSLAM and Endo-2DTAM recent the latest Gaussian Splatting-based approaches for endoscopy, primarily designed for static scenes."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p005",
+          "text": "on Input Modality: Several baselines, including 4DTAM, DDS-SLAM, EndoGSLAM, and Endo-2DTAM, natively require RGB-D input, which is incompatible with our monocular setup. For fair comparison, we provide these methods with depth maps generated via offline inference using the same geometric foundation model adopted in our system, thereby constructing pseudo RGB-D inputs. In addition, we remove the original semantic mask requirement of DDS-SLAM.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "on Input Modality: Several baselines, including 4DTAM, DDS-SLAM, EndoGSLAM, and Endo-2DTAM, natively require RGB-D input, which is incompatible with our monocular setup."
+            },
+            {
+              "value": "2",
+              "context": "on Input Modality: Several baselines, including 4DTAM, DDS-SLAM, EndoGSLAM, and Endo-2DTAM, natively require RGB-D input, which is incompatible with our monocular setup."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsubsection",
+      "title": "Camera Localization",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "We evaluate the camera localization accuracy on the StereoMIS and C3VDv2 datasets. Since the Hamlyn dataset lacks ground truth camera poses, quantitative evaluation is omitted for it. The quantitative results are reported in Table [ref:tab:camera_localization_stereomis] and Table [ref:tab:camera_localization_c3vdv2], with qualitative visualizations provided in Fig. [ref:fig:traj stereomisv2] and Fig. [ref:fig:traj c3vdv2]. Overall, NRGS-SLAM consistently outperforms state-of-the-art methods, demonstrating superior robustness and accuracy in challenging deformable endoscopic environments. Detailed analysis is provided below.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "content/tables/rendering_stereomis content/figures/traj-c3vdv2",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p003",
+          "text": "Evaluation on StereoMIS Dataset: We evaluate four sequences: P2-2 (4,278 frames), P2-3 (4,223 frames), P2-4 (4,281 frames), and P2-5 (5,368 frames). P2-3 is characterized by tissue deformation with a relatively static camera, while the remaining sequences exhibit large-scale camera motion coupled with scene deformation. Some endoscopy-specific methods (EndoGSLAM and Endo-2DTAM) fail to complete tracking on full-length sequences due to the excessive sequence length and complex dynamics. To enable fair comparison, we additionally evaluate all methods on continuous 1,000-frame segments, denoted as the Clip mode.",
+          "numbers": [
+            {
+              "value": "-2",
+              "context": "Evaluation on StereoMIS Dataset: We evaluate four sequences: P2-2 (4,278 frames), P2-3 (4,223 frames), P2-4 (4,281 frames), and P2-5 (5,368 frames)."
+            },
+            {
+              "value": "4,278",
+              "context": "Evaluation on StereoMIS Dataset: We evaluate four sequences: P2-2 (4,278 frames), P2-3 (4,223 frames), P2-4 (4,281 frames), and P2-5 (5,368 frames)."
+            },
+            {
+              "value": "-3",
+              "context": "Evaluation on StereoMIS Dataset: We evaluate four sequences: P2-2 (4,278 frames), P2-3 (4,223 frames), P2-4 (4,281 frames), and P2-5 (5,368 frames)."
+            },
+            {
+              "value": "4,223",
+              "context": "Evaluation on StereoMIS Dataset: We evaluate four sequences: P2-2 (4,278 frames), P2-3 (4,223 frames), P2-4 (4,281 frames), and P2-5 (5,368 frames)."
+            },
+            {
+              "value": "-4",
+              "context": "Evaluation on StereoMIS Dataset: We evaluate four sequences: P2-2 (4,278 frames), P2-3 (4,223 frames), P2-4 (4,281 frames), and P2-5 (5,368 frames)."
+            },
+            {
+              "value": "4,281",
+              "context": "Evaluation on StereoMIS Dataset: We evaluate four sequences: P2-2 (4,278 frames), P2-3 (4,223 frames), P2-4 (4,281 frames), and P2-5 (5,368 frames)."
+            },
+            {
+              "value": "-5",
+              "context": "Evaluation on StereoMIS Dataset: We evaluate four sequences: P2-2 (4,278 frames), P2-3 (4,223 frames), P2-4 (4,281 frames), and P2-5 (5,368 frames)."
+            },
+            {
+              "value": "5,368",
+              "context": "Evaluation on StereoMIS Dataset: We evaluate four sequences: P2-2 (4,278 frames), P2-3 (4,223 frames), P2-4 (4,281 frames), and P2-5 (5,368 frames)."
+            },
+            {
+              "value": "-3",
+              "context": "P2-3 is characterized by tissue deformation with a relatively static camera, while the remaining sequences exhibit large-scale camera motion coupled with scene deformation."
+            },
+            {
+              "value": "2",
+              "context": "Some endoscopy-specific methods (EndoGSLAM and Endo-2DTAM) fail to complete tracking on full-length sequences due to the excessive sequence length and complex dynamics."
+            },
+            {
+              "value": "1,000",
+              "context": "To enable fair comparison, we additionally evaluate all methods on continuous 1,000-frame segments, denoted as the Clip mode."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p004",
+          "text": "As shown in Table [ref:tab:camera_localization_stereomis], among traditional monocular non-rigid SLAM, NR-SLAM generally outperforms DefSLAM on most sequences; however, it fails on P2-5. General-purpose GS-based methods, such as MonoGS, suffer from significant drift, yielding an average RMSE exceeding 39mm on clips and 54mm on full sequence. While S3PO reduces these errors by leveraging geometric priors, it still exhibits substantial tracking errors. Similarly, EndoGSLAM and Endo-2DTAM demonstrate improved performance on short clips compared to MonoGS but fail to maintain stability over long durations. Fundamentally, these methods struggle due to their reliance on static assumptions and their inability to handle scene deformations. DDS-SLAM and 4DTAM improve localization accuracy by modeling non-rigid deformation. Nevertheless, they still exhibit drift, likely due to the ambiguity between camera ego-motion and scene deformation. NRGS-SLAM introduces explicit mechanisms to effectively mitigate this coupling and achieves the lowest localization error among all compared methods, corresponding to a relative reduction of 50.3\\% in Clip mode and 42.8\\% on full sequences compared with the second-best method. These results are consistent with the qualitative trajectory comparisons in Fig. [ref:fig:traj stereomisv2].",
+          "numbers": [
+            {
+              "value": "-5",
+              "context": "As shown in Table [ref:tab:camera_localization_stereomis], among traditional monocular non-rigid SLAM, NR-SLAM generally outperforms DefSLAM on most sequences; however, it fails on P2-5."
+            },
+            {
+              "value": "39",
+              "context": "General-purpose GS-based methods, such as MonoGS, suffer from significant drift, yielding an average RMSE exceeding 39mm on clips and 54mm on full sequence."
+            },
+            {
+              "value": "54",
+              "context": "General-purpose GS-based methods, such as MonoGS, suffer from significant drift, yielding an average RMSE exceeding 39mm on clips and 54mm on full sequence."
+            },
+            {
+              "value": "2",
+              "context": "Similarly, EndoGSLAM and Endo-2DTAM demonstrate improved performance on short clips compared to MonoGS but fail to maintain stability over long durations."
+            },
+            {
+              "value": "4",
+              "context": "DDS-SLAM and 4DTAM improve localization accuracy by modeling non-rigid deformation."
+            },
+            {
+              "value": "50.3",
+              "context": "NRGS-SLAM introduces explicit mechanisms to effectively mitigate this coupling and achieves the lowest localization error among all compared methods, corresponding to a relative reduction of 50.3\\% in Clip mode and 42.8\\% on full sequences compared with the second-best method."
+            },
+            {
+              "value": "42.8",
+              "context": "NRGS-SLAM introduces explicit mechanisms to effectively mitigate this coupling and achieves the lowest localization error among all compared methods, corresponding to a relative reduction of 50.3\\% in Clip mode and 42.8\\% on full sequences compared with the second-best method."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p005",
+          "text": "content/tables/rendering_hamlyn content/tables/rendering_c3vdv2 content/figures/render content/figures/3d_vis",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "content/tables/rendering_hamlyn content/tables/rendering_c3vdv2 content/figures/render content/figures/3d_vis"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p006",
+          "text": "Evaluation on C3VDv2 Dataset: Compared to the StereoMIS dataset, C3VDv2 contains shorter sequences (approximately 300 frames per sequence) but presents substantially greater challenges due to large-scale geometric deformations induced by external compression. The quantitative results are reported in Table [ref:tab:camera_localization_c3vdv2]. Fig. [ref:fig:traj c3vdv2] further illustrates the severe time-varying scene deformations and the corresponding camera trajectories estimated by different methods. Methods relying on rigid-scene assumptions, including general-purpose approaches such as MonoGS and S3PO as well as endoscopy-oriented methods such as EndoGSLAM and Endo-2DTAM, exhibit significantly higher localization errors. This performance degradation arises because the fundamental assumption of scene rigidity is violated. In contrast, non-rigid approaches, DDS-SLAM and 4DTAM, achieve lower trajectory errors, underscoring the importance of deformation modeling. Our proposed NRGS-SLAM achieves the best overall performance with an average RMSE of 8.13 mm, indicating stable and accurate tracking even in the presence of substantial geometric and topological changes.",
+          "numbers": [
+            {
+              "value": "300",
+              "context": "Evaluation on C3VDv2 Dataset: Compared to the StereoMIS dataset, C3VDv2 contains shorter sequences (approximately 300 frames per sequence) but presents substantially greater challenges due to large-scale geometric deformations induced by external compression."
+            },
+            {
+              "value": "2",
+              "context": "Methods relying on rigid-scene assumptions, including general-purpose approaches such as MonoGS and S3PO as well as endoscopy-oriented methods such as EndoGSLAM and Endo-2DTAM, exhibit significantly higher localization errors."
+            },
+            {
+              "value": "4",
+              "context": "In contrast, non-rigid approaches, DDS-SLAM and 4DTAM, achieve lower trajectory errors, underscoring the importance of deformation modeling."
+            },
+            {
+              "value": "8.13",
+              "context": "Our proposed NRGS-SLAM achieves the best overall performance with an average RMSE of 8.13 mm, indicating stable and accurate tracking even in the presence of substantial geometric and topological changes."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsubsection",
+      "title": "Environment Mapping",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "We compare different methods on multiple sequences from the StereoMIS, Hamlyn, and C3VDv2 datasets. Traditional SLAM systems (e.g., DefSLAM and NR-SLAM) do not support photorealistic rendering and are therefore excluded from this evaluation. Tables [ref:tab:rendering_stereomis], [ref:tab:rendering_hamlyn], and [ref:tab:rendering_c3vdv2] report the quantitative rendering results, while Fig. [ref:fig:render] and Fig. [ref:fig:3d vis] provide qualitative comparisons. Overall, NRGS-SLAM achieves higher-quality deformable scene reconstruction than state-of-the-art methods across different deformation scenarios. Detailed analysis is provided below.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "[ref:fig:3d vis] provide qualitative comparisons."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "As shown in Fig. [ref:fig:render], on the StereoMIS dataset, GS-based methods originally designed for static scenes produce noticeable rendering artifacts, blurred textures, and geometric distortions as the camera moves and the scene undergoes non-rigid deformation. Deformation-aware methods, DDS-SLAM and 4DTAM, alleviate these issues by explicitly modeling deformation. Compared with all baselines, our proposed NRGS-SLAM produces visually coherent and photorealistic renderings while preserving fine texture details. The 3D reconstruction results at different time steps, illustrated in Fig. [ref:fig:3d vis], further support this observation. This advantage is also reflected in Tables [ref:tab:rendering_stereomis], where NRGS-SLAM achieves the best average rendering performance in both clip mode and full-sequence evaluation. Similar improvements are observed on the Hamlyn dataset, as shown in Tables [ref:tab:rendering_hamlyn].",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "Deformation-aware methods, DDS-SLAM and 4DTAM, alleviate these issues by explicitly modeling deformation."
+            },
+            {
+              "value": "3",
+              "context": "The 3D reconstruction results at different time steps, illustrated in Fig."
+            },
+            {
+              "value": "3",
+              "context": "[ref:fig:3d vis], further support this observation."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p003",
+          "text": "As further illustrated in Fig. [ref:fig:render], the C3VDv2 dataset contains extremely large deformations, which pose significant challenges to all methods. EndoGSLAM and Endo-2DTAM fail to adapt to such non-rigid variations. As deformation accumulates, both geometry and appearance become severely distorted, resulting in incorrect surface structures and blurred textures. Other rigid-scene methods, such as MonoGS and S3PO, exhibit similar issues as observed on StereoMIS, but the performance degradation is more severe. Compared with rigid baselines, DDS-SLAM and 4DTAM achieve higher PSNR and SSIM and lower LPIPS (Tables [ref:tab:rendering_c3vdv2]). However, their renderings still contain texture blurring and local geometric inaccuracies due to limited deformation modeling capacity and accumulated optimization errors. In contrast, as reported in Tables [ref:tab:rendering_c3vdv2], our proposed NRGS-SLAM achieves the best performance across all metrics on C3VDv2. The consistent improvements in PSNR, SSIM, and LPIPS indicate the effectiveness of the proposed non-rigid Gaussian representation and optimization strategy under extreme deformation conditions.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "EndoGSLAM and Endo-2DTAM fail to adapt to such non-rigid variations."
+            },
+            {
+              "value": "4",
+              "context": "Compared with rigid baselines, DDS-SLAM and 4DTAM achieve higher PSNR and SSIM and lower LPIPS (Tables [ref:tab:rendering_c3vdv2])."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Ablation Study",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "In this section, we conduct a comprehensive ablation study to evaluate the effectiveness of the key designs within our modules on the StereoMIS (sequence P2\\_5) and C3VDv2 (sequence c1\\_sigmoid1\\_t4\\_v4) datasets.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "In this section, we conduct a comprehensive ablation study to evaluate the effectiveness of the key designs within our modules on the StereoMIS (sequence P2\\_5) and C3VDv2 (sequence c1\\_sigmoid1\\_t4\\_v4) datasets."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsubsection",
+      "title": "Measurement Preprocessing and Geometric Supervision",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "We perform an ablation study on the Measurement Preprocessing module (Sec. [ref:sec:mea]), jointly assessing the geometric supervision and robust optimization strategies. The quantitative results are reported in Table [ref:tab:ablation_meas]. Removing geometric priors entirely ( Config. A1 ) leads to a catastrophic performance drop across both datasets, with the RMSE surging by approximately 87\\% on StereoMIS and 70\\% on C3VDv2. These results indicate that geometric priors are essential for constraining the ill-posed monocular non-rigid SLAM problem. Disabling the unified robust optimization strategy ( Config. A2 ), i.e., replacing it with a standard _2 loss, increases the tracking error. This result highlights the importance of the annealed geometric weights and the IRLS-based reweighting in reducing the impact of unreliable priors and maintaining stable optimization. Excluding the validity mask ( Config. A3 ) or the co-visibility mask ( Config. A4 ) consistently degrades tracking accuracy. This decline occurs because the validity mask is crucial for filtering unreliable measurements caused by specular reflections or low-illumination regions, while the co-visibility mask prevents incorrect constraints in unobserved areas.",
+          "numbers": [
+            {
+              "value": "87",
+              "context": "A1 ) leads to a catastrophic performance drop across both datasets, with the RMSE surging by approximately 87\\% on StereoMIS and 70\\% on C3VDv2."
+            },
+            {
+              "value": "70",
+              "context": "A1 ) leads to a catastrophic performance drop across both datasets, with the RMSE surging by approximately 87\\% on StereoMIS and 70\\% on C3VDv2."
+            },
+            {
+              "value": "2",
+              "context": "A2 ), i.e., replacing it with a standard _2 loss, increases the tracking error."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsubsection",
+      "title": "Deformable Tracking",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "We investigate the effectiveness of the key design components in the Deformable Tracking module (Sec. [ref:sec:tracking]), including Deformation-Aware Camera Tracking and Per-frame Deformation Estimation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "Deformation-Aware Camera Tracking. As reported in Table [ref:tab:ablation_tracking], removing Stage 1 (PnP initialization, Config. B1 ) increases the localization error on StereoMIS and C3VDv2. Furthermore, as shown in Fig. [ref:fig:tracking2 stage](a), the full model exhibits faster error reduction in the early optimization stage and stabilizes earlier than the variant without Stage 1. Moreover, removing the second stage refinement ( Config. B2 ) leads to a drastic degradation in localization accuracy, with RMSE surging by approximately 149\\% on StereoMIS and 167\\% on C3VDv2. This result indicates that PnP initialization alone is insufficient for reliable non-rigid SLAM. Disabling the deformation-aware weighting ( Config. B3 ) also degrades performance, increasing the RMSE by approximately 46\\% on StereoMIS and 69\\% on C3VDv2. As shown in Fig. [ref:fig:tracking2 stage](b), the full model produces a more stable trajectory in regions with large tracking errors. The deformation-aware weighting assigns lower importance to regions undergoing strong non-rigid deformation, which reduces their adverse effect on camera pose optimization.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "As reported in Table [ref:tab:ablation_tracking], removing Stage 1 (PnP initialization, Config."
+            },
+            {
+              "value": "1",
+              "context": "[ref:fig:tracking2 stage](a), the full model exhibits faster error reduction in the early optimization stage and stabilizes earlier than the variant without Stage 1."
+            },
+            {
+              "value": "149",
+              "context": "B2 ) leads to a drastic degradation in localization accuracy, with RMSE surging by approximately 149\\% on StereoMIS and 167\\% on C3VDv2."
+            },
+            {
+              "value": "167",
+              "context": "B2 ) leads to a drastic degradation in localization accuracy, with RMSE surging by approximately 149\\% on StereoMIS and 167\\% on C3VDv2."
+            },
+            {
+              "value": "46",
+              "context": "B3 ) also degrades performance, increasing the RMSE by approximately 46\\% on StereoMIS and 69\\% on C3VDv2."
+            },
+            {
+              "value": "69",
+              "context": "B3 ) also degrades performance, increasing the RMSE by approximately 46\\% on StereoMIS and 69\\% on C3VDv2."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p003",
+          "text": "content/tables/ablation_meas content/tables/ablation_tracking content/tables/ablation_deformation content/figures/tracking_stage2_def_pro content/tables/ablation_mapping content/figures/deformation_ablation",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p004",
+          "text": "Per-frame Deformation Estimation. As shown in Table [ref:tab:ablation_deformation], although the full parameter update ( Config. C1 ) achieves slightly lower localization errors than our residual-based method on both datasets, it incurs a heavy computational burden. By contrast, the residual-based method preserves comparable tracking accuracy while increasing the frame rate by approximately 42\\% on StereoMIS and 36\\% on C3VDv2.",
+          "numbers": [
+            {
+              "value": "42",
+              "context": "By contrast, the residual-based method preserves comparable tracking accuracy while increasing the frame rate by approximately 42\\% on StereoMIS and 36\\% on C3VDv2."
+            },
+            {
+              "value": "36",
+              "context": "By contrast, the residual-based method preserves comparable tracking accuracy while increasing the frame rate by approximately 42\\% on StereoMIS and 36\\% on C3VDv2."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsubsection",
+      "title": "Deformable Mapping",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "We conduct an ablation study on the key components of Deformable Mapping (Sec. [ref:sec:mapping]) and the related designs in Sec. [ref:sec:map], given their close coupling with the deformation-aware 3D Gaussian map.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "[ref:sec:map], given their close coupling with the deformation-aware 3D Gaussian map."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "Impact of Keyframe Poses Optimization. As shown in Table [ref:tab:ablation_mapping] ( Config. D1 ), removing the sliding-window pose optimization increases the RMSE from 7.41 to 8.04 on StereoMIS and from 7.96 to 8.24 on C3VDv2. This module performs several refinement iterations to mitigate accumulated drift, providing reliable pose initialization for subsequent map expansion and deformation probability estimation.",
+          "numbers": [
+            {
+              "value": "7.41",
+              "context": "D1 ), removing the sliding-window pose optimization increases the RMSE from 7.41 to 8.04 on StereoMIS and from 7.96 to 8.24 on C3VDv2."
+            },
+            {
+              "value": "8.04",
+              "context": "D1 ), removing the sliding-window pose optimization increases the RMSE from 7.41 to 8.04 on StereoMIS and from 7.96 to 8.24 on C3VDv2."
+            },
+            {
+              "value": "7.96",
+              "context": "D1 ), removing the sliding-window pose optimization increases the RMSE from 7.41 to 8.04 on StereoMIS and from 7.96 to 8.24 on C3VDv2."
+            },
+            {
+              "value": "8.24",
+              "context": "D1 ), removing the sliding-window pose optimization increases the RMSE from 7.41 to 8.04 on StereoMIS and from 7.96 to 8.24 on C3VDv2."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "Impact of Deformation Probability Estimation. As shown in Table [ref:tab:ablation_mapping] ( Config. D2 ), removing the Deformation Probability Estimation module significantly degrades tracking accuracy. Without this guidance, the deformation probability cannot be properly learned, which compromises the disentanglement between camera ego-motion and scene deformation during optimization. As a result, the RMSE increases by approximately 61\\% on StereoMIS and 44\\% on C3VDv2.",
+          "numbers": [
+            {
+              "value": "61",
+              "context": "As a result, the RMSE increases by approximately 61\\% on StereoMIS and 44\\% on C3VDv2."
+            },
+            {
+              "value": "44",
+              "context": "As a result, the RMSE increases by approximately 61\\% on StereoMIS and 44\\% on C3VDv2."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p004",
+          "text": "Impact of Dynamic Deformation Field Management. Disabling dynamic deformation management ( Config. D3 ) degrades both accuracy and efficiency, as redundant deformation parameters accumulate over time, increasing optimization complexity and reducing numerical stability. This parameter growth slows down the system and biases the deformation updates, resulting in higher localization errors. As illustrated in Fig. [ref:fig:def mana], the management strategy constrains parameter growth and maintains stable computational cost over long sequences.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p005",
+          "text": "Impact of w_ d,i -Gating. As shown in Table [ref:tab:ablation_mapping] ( Config. D4 ), removing the w_ d,i gating increases the RMSE to 8.15 on StereoMIS and 8.54 on C3VDv2. Without this modulation, deformation is applied uniformly to all Gaussians regardless of rigidity, leading to erroneous warping of static regions.",
+          "numbers": [
+            {
+              "value": "8.15",
+              "context": "D4 ), removing the w_ d,i gating increases the RMSE to 8.15 on StereoMIS and 8.54 on C3VDv2."
+            },
+            {
+              "value": "8.54",
+              "context": "D4 ), removing the w_ d,i gating increases the RMSE to 8.15 on StereoMIS and 8.54 on C3VDv2."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p006",
+          "text": "content/tables/runtime content/figures/runtime",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "subsection",
+      "title": "Runtime Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "Table [ref:tab:runtime] reports the runtime statistics on two representative sequences from StereoMIS and C3VDv2, where our method achieves 0.874 FPS on P2\\_4 and 0.943 FPS on C1\\_descending\\_t4\\_v4. Although the current implementation does not reach real-time performance, the computational cost is reasonable given the inherent complexity of non-rigid SLAM, which requires jointly estimating camera motion, scene geometry, and dense deformation fields. As shown in Fig. [ref:fig:runtime], both traditional and GS-based non-rigid SLAM methods exhibit increased computational cost due to deformation modeling. However, our method achieves a superior balance, delivering significantly lower trajectory error while maintaining a frame rate comparable to, or even slightly higher than, competing state-of-the-art deformable systems.",
+          "numbers": [
+            {
+              "value": "0.874",
+              "context": "Table [ref:tab:runtime] reports the runtime statistics on two representative sequences from StereoMIS and C3VDv2, where our method achieves 0.874 FPS on P2\\_4 and 0.943 FPS on C1\\_descending\\_t4\\_v4."
+            },
+            {
+              "value": "4",
+              "context": "Table [ref:tab:runtime] reports the runtime statistics on two representative sequences from StereoMIS and C3VDv2, where our method achieves 0.874 FPS on P2\\_4 and 0.943 FPS on C1\\_descending\\_t4\\_v4."
+            },
+            {
+              "value": "0.943",
+              "context": "Table [ref:tab:runtime] reports the runtime statistics on two representative sequences from StereoMIS and C3VDv2, where our method achieves 0.874 FPS on P2\\_4 and 0.943 FPS on C1\\_descending\\_t4\\_v4."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s001",
+    "s002",
+    "s003",
+    "s004",
+    "s010",
+    "s011",
+    "s012",
+    "s013"
+  ],
+  "stats": {
+    "tex_file_count": 35,
+    "section_count": 14,
+    "result_section_count": 8,
+    "paragraph_count": 35,
+    "table_count": 0,
+    "equation_count": 0,
+    "number_mention_count": 112
+  }
+}

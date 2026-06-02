@@ -1,0 +1,2203 @@
+{
+  "paper_id": "2605.28303v1",
+  "metadata": {
+    "arxiv_id": "2605.28303v1",
+    "title": "From Fact Overwriting to Knowledge Evolution: Causal Editing via On-Policy Self-Distillation",
+    "authors": [
+      "Shuaike Li",
+      "Kai Zhang",
+      "Xianquan Wang",
+      "Jiachen Liu",
+      "Shengpeng Mo"
+    ],
+    "published": "2026-05-27T10:59:54Z",
+    "updated": "2026-05-27T10:59:54Z",
+    "summary": "While Knowledge Editing (KE) enables efficient updates, its dominant Static Fact Overwriting paradigm treats LLMs as discrete databases, forcibly injecting isolated facts. Fracturing pre-trained logical topologies, this triggers Epistemic Dissonance -- a pathology where un-evolved legacy priors force the model to explicitly negate the injected update. Idealized interventions reveal that this is an inherent structural flaw rather than mere algorithmic noise, with a zero-distortion proxy yielding a catastrophic 95.6% self-refutation rate. Given the causally driven nature of real-world knowledge, grounding updates in explicit causal narratives effectively collapses this conflict rate to just 6.6%, underscoring the imperative for a paradigm shift toward Causal Editing. To internalize this evolution, we propose CODE (Causal On-policy Distillation for Editing). By coupling causal bootstrapping with asymmetric on-policy distillation, CODE engraves causal transition logic directly into parametric memory. Experiments on LLaMA-3.1 and Qwen-2.5 show CODE drastically suppresses self-refutation to 1.8% while securing robust multi-hop accuracy (up to 83.5%), seamlessly transforming discrete fact injection into coherent knowledge evolution. Code is available at https://github.com/CrashBugger/CODE.",
+    "categories": [
+      "cs.AI"
+    ],
+    "primary_category": "cs.AI",
+    "pdf_url": "https://arxiv.org/pdf/2605.28303v1",
+    "abs_url": "https://arxiv.org/abs/2605.28303v1",
+    "source_url": "https://arxiv.org/e-print/2605.28303",
+    "matched_query": "cat:cs.AI AND all:\"accuracy\" AND all:\"experiments\"",
+    "candidate_score": 6,
+    "matched_keywords": [
+      "accuracy",
+      "experiments",
+      "percentage_pattern"
+    ]
+  },
+  "source_archive": "paper_collection/source/2605.28303v1.tar.gz",
+  "main_tex": "main.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "While Large Language Models (LLMs) encode immense knowledge, their inherently static parameters struggle with the evolving real world, driving the rapid development of Knowledge Editing (KE) for efficient knowledge updates. Currently, the dominant KE paradigm is Static Fact Overwriting . By implicitly treating the LLM as a discrete key-value database, these methods forcibly modify targeted weight matrices to erase legacy facts and inject new ones, achieving superficially high recall rates on standard direct queries .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "However, LLMs are not discrete databases; their parameters form deeply interwoven topological networks of logical and contextual priors . Forcibly injecting an isolated fact abruptly severs these links, triggering a pathological rupture we expose as Epistemic Dissonance (Figure [ref:fig:teaser]a): because static overwriting enforces only superficial memorization, co-activated legacy priors strongly conflict with the new update, forcing the model to negate its newly retrieved target and revert to obsolete facts (Figure [ref:fig:case_study_schizophrenia]). To prove this self-refutation is an inherent paradigm flaw rather than mere algorithmic noise, we introduce an Idealized Injection Intervention (Force-decode) that acts as a proxy for static overwriting by forcing a zero-distortion pre-edit model to autoregressively decode the target via prefix constraints. Counterintuitively, this unaltered pre-edit model suffers a catastrophic 95.6\\% self-refutation rate, confirming a fundamental structural misalignment: injecting static facts without evolving the underlying topology inevitably fractures internal reasoning.",
+          "numbers": [
+            {
+              "value": "95.6",
+              "context": "Counterintuitively, this unaltered pre-edit model suffers a catastrophic 95.6\\% self-refutation rate, confirming a fundamental structural misalignment: injecting static facts without evolving the underlying topology inevitably fractures internal reasoning."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "In reality, knowledge evolution is causally driven. Cognitive science demonstrates that humans integrate new evidence not by simply overwriting prior memories, but by actively updating internal causal models . Motivated by this, we hypothesize that LLMs require a similar cognitive scaffold to bridge the structural gap. Indeed, our empirical analysis reveals that appending an explicit causal narrative during inference effectively neutralizes Epistemic Dissonance (dropping to 6.6\\%). As illustrated in Figure [ref:fig:teaser]b, this approach seamlessly connects pre-trained priors to the updated state via an explicit causal transition, allowing the model to naturally deduce the new fact and achieve Epistemic Consistency. These findings demonstrate that true knowledge integration is not merely about altering isolated facts, but about evolving the model's internal causal logic, necessitating a paradigm shift from static Fact Overwriting to Causal Editing .",
+          "numbers": [
+            {
+              "value": "6.6",
+              "context": "Indeed, our empirical analysis reveals that appending an explicit causal narrative during inference effectively neutralizes Epistemic Dissonance (dropping to 6.6\\%)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "Yet, relying on external narratives defeats the purpose of permanent model editing. To genuinely internalize this evolution, we propose CODE (Causal On-policy Distillation for Editing). Recognizing that explicit causal grounding effectively neutralizes Epistemic Dissonance, we instantiate this scaffold-conditioned policy as an oracle Teacher. While the intuitive solution is to directly mimic its reasoning, standard offline distillation (e.g., SFT) suffers from severe exposure bias during autonomous generation. To circumvent this, CODE internalizes the Teacher's reasoning via a novel two-stage on-policy framework. Specifically: (1) Causal Bootstrapping establishes a stable reasoning prior via SFT on high-confidence trajectories to prevent optimization collapse; and (2) Causal Internalization applies asymmetric on-policy distillation, minimizing the KL divergence to align an actively exploring closed-book Student with the open-book Teacher's distribution. This organically engraves the causal transition logic into the pre-trained topology, empowering the model to autonomously deduce updated facts.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Specifically: (1) Causal Bootstrapping establishes a stable reasoning prior via SFT on high-confidence trajectories to prevent optimization collapse; and (2) Causal Internalization applies asymmetric on-policy distillation, minimizing the KL divergence to align an actively exploring closed-book Student with the open-book Teacher's distribution."
+            },
+            {
+              "value": "2",
+              "context": "Specifically: (1) Causal Bootstrapping establishes a stable reasoning prior via SFT on high-confidence trajectories to prevent optimization collapse; and (2) Causal Internalization applies asymmetric on-policy distillation, minimizing the KL divergence to align an actively exploring closed-book Student with the open-book Teacher's distribution."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "In summary, our main contributions are: (1) We expose Epistemic Dissonance as an inherent structural flaw of static Fact Overwriting via idealized interventions, motivating a necessary paradigm shift to Causal Editing. (2) We introduce CODE, which seamlessly engraves explicit transition logic into parametric memory via causal bootstrapping and asymmetric on-policy distillation. (3) Extensive experiments on LLaMA-3.1 and Qwen-2.5 validate this shift: CODE compresses self-refutation to near-zero (down to 1.8\\%) while boosting multi-hop accuracy up to 83.5\\%, successfully transforming discrete fact injection into structural knowledge evolution.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "In summary, our main contributions are: (1) We expose Epistemic Dissonance as an inherent structural flaw of static Fact Overwriting via idealized interventions, motivating a necessary paradigm shift to Causal Editing."
+            },
+            {
+              "value": "2",
+              "context": "(2) We introduce CODE, which seamlessly engraves explicit transition logic into parametric memory via causal bootstrapping and asymmetric on-policy distillation."
+            },
+            {
+              "value": "3",
+              "context": "(3) Extensive experiments on LLaMA-3.1 and Qwen-2.5 validate this shift: CODE compresses self-refutation to near-zero (down to 1.8\\%) while boosting multi-hop accuracy up to 83.5\\%, successfully transforming discrete fact injection into structural knowledge evolution."
+            },
+            {
+              "value": "3.1",
+              "context": "(3) Extensive experiments on LLaMA-3.1 and Qwen-2.5 validate this shift: CODE compresses self-refutation to near-zero (down to 1.8\\%) while boosting multi-hop accuracy up to 83.5\\%, successfully transforming discrete fact injection into structural knowledge evolution."
+            },
+            {
+              "value": "2.5",
+              "context": "(3) Extensive experiments on LLaMA-3.1 and Qwen-2.5 validate this shift: CODE compresses self-refutation to near-zero (down to 1.8\\%) while boosting multi-hop accuracy up to 83.5\\%, successfully transforming discrete fact injection into structural knowledge evolution."
+            },
+            {
+              "value": "1.8",
+              "context": "(3) Extensive experiments on LLaMA-3.1 and Qwen-2.5 validate this shift: CODE compresses self-refutation to near-zero (down to 1.8\\%) while boosting multi-hop accuracy up to 83.5\\%, successfully transforming discrete fact injection into structural knowledge evolution."
+            },
+            {
+              "value": "83.5",
+              "context": "(3) Extensive experiments on LLaMA-3.1 and Qwen-2.5 validate this shift: CODE compresses self-refutation to near-zero (down to 1.8\\%) while boosting multi-hop accuracy up to 83.5\\%, successfully transforming discrete fact injection into structural knowledge evolution."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Related Work",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "Knowledge Editing (KE). KE methods primarily bifurcate into parameter-preserving approaches (e.g., RAG, zheng2023can ; external encoders, li2025mindbridge )—which avoid weight alterations but introduce inference latency—and parametric in-place editing . This latter category, encompassing both parameter-efficient fine-tuning (PEFT) and targeted ``locate-then-edit'' mechanisms, implicitly treats LLMs as discrete key-value stores. We characterize this overarching paradigm as Static Fact Overwriting: forcibly injecting isolated facts without evolving the surrounding causal logic. This fundamentally disrupts interwoven pre-trained topologies, precipitating the Epistemic Dissonance our work resolves.",
+          "numbers": [
+            {
+              "value": "023",
+              "context": "KE methods primarily bifurcate into parameter-preserving approaches (e.g., RAG, zheng2023can ; external encoders, li2025mindbridge )—which avoid weight alterations but introduce inference latency—and parametric in-place editing ."
+            },
+            {
+              "value": "025",
+              "context": "KE methods primarily bifurcate into parameter-preserving approaches (e.g., RAG, zheng2023can ; external encoders, li2025mindbridge )—which avoid weight alterations but introduce inference latency—and parametric in-place editing ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p002",
+          "text": "On-Policy Distillation. Traditional off-policy distillation suffers from exposure bias during open-ended generation . On-Policy Distillation (OPD; gu2024minillm, lu2025onpolicydistillation ) mitigates this by aligning active student explorations with teacher distributions. To circumvent the massive computational overhead of external teachers, recent On-Policy Self-Distillation utilizes privileged contexts (e.g., ground-truth rationales, zhao2026self ; environment feedback, hubotter2026reinforcement ) to construct a superior internal ``Oracle Teacher.'' Building on this, CODE leverages explicit causal scaffolds as privileged context, employing asymmetric self-distillation to permanently engrave causal transition dynamics into the model's intrinsic topology.",
+          "numbers": [
+            {
+              "value": "024",
+              "context": "On-Policy Distillation (OPD; gu2024minillm, lu2025onpolicydistillation ) mitigates this by aligning active student explorations with teacher distributions."
+            },
+            {
+              "value": "025",
+              "context": "On-Policy Distillation (OPD; gu2024minillm, lu2025onpolicydistillation ) mitigates this by aligning active student explorations with teacher distributions."
+            },
+            {
+              "value": "026",
+              "context": "To circumvent the massive computational overhead of external teachers, recent On-Policy Self-Distillation utilizes privileged contexts (e.g., ground-truth rationales, zhao2026self ; environment feedback, hubotter2026reinforcement ) to construct a superior internal ``Oracle Teacher.'' Building on this, CODE leverages explicit causal scaffolds as privileged context, employing asymmetric self-distillation to permanently engrave causal transition dynamics into the model's intrinsic topology."
+            },
+            {
+              "value": "026",
+              "context": "To circumvent the massive computational overhead of external teachers, recent On-Policy Self-Distillation utilizes privileged contexts (e.g., ground-truth rationales, zhao2026self ; environment feedback, hubotter2026reinforcement ) to construct a superior internal ``Oracle Teacher.'' Building on this, CODE leverages explicit causal scaffolds as privileged context, employing asymmetric self-distillation to permanently engrave causal transition dynamics into the model's intrinsic topology."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "section",
+      "title": "Rethinking Fact Overwriting: Conflicts and Causal Dynamics",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "As established, the static fact overwriting paradigm fundamentally misaligns with parametric memory: forcibly injecting isolated facts risks fracturing the LLM's deeply interwoven logical topology. To systematically quantify the structural conflicts precipitated by this misalignment, we evaluate representative fact overwriting methods—CaKE , AlphaEdit , MEMIT , AdaLoRA , and EMMET —on LLaMA-3.1-8B-Instruct and Qwen-2.5-7B-Instruct using a subset of MQuAKE-CF-v2 . As Figure [ref:fig:causal_mitigation] reveals, this static paradigm inherently triggers systemic structural conflicts.",
+          "numbers": [
+            {
+              "value": "3.1",
+              "context": "To systematically quantify the structural conflicts precipitated by this misalignment, we evaluate representative fact overwriting methods—CaKE , AlphaEdit , MEMIT , AdaLoRA , and EMMET —on LLaMA-3.1-8B-Instruct and Qwen-2.5-7B-Instruct using a subset of MQuAKE-CF-v2 ."
+            },
+            {
+              "value": "-8",
+              "context": "To systematically quantify the structural conflicts precipitated by this misalignment, we evaluate representative fact overwriting methods—CaKE , AlphaEdit , MEMIT , AdaLoRA , and EMMET —on LLaMA-3.1-8B-Instruct and Qwen-2.5-7B-Instruct using a subset of MQuAKE-CF-v2 ."
+            },
+            {
+              "value": "2.5",
+              "context": "To systematically quantify the structural conflicts precipitated by this misalignment, we evaluate representative fact overwriting methods—CaKE , AlphaEdit , MEMIT , AdaLoRA , and EMMET —on LLaMA-3.1-8B-Instruct and Qwen-2.5-7B-Instruct using a subset of MQuAKE-CF-v2 ."
+            },
+            {
+              "value": "-7",
+              "context": "To systematically quantify the structural conflicts precipitated by this misalignment, we evaluate representative fact overwriting methods—CaKE , AlphaEdit , MEMIT , AdaLoRA , and EMMET —on LLaMA-3.1-8B-Instruct and Qwen-2.5-7B-Instruct using a subset of MQuAKE-CF-v2 ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "Observation of Epistemic Dissonance under Contextual Probing. sec:pilot 1",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "sec:pilot 1"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p003",
+          "text": "Instead of seamless assimilation, fact overwriting frequently triggers Epistemic Dissonance: the model successfully retrieves the injected fact (Rome) but, subjected to the gravitational pull of obsolete priors, quickly negates it and reverts to the legacy fact (Paris; Figure [ref:fig:case_study_schizophrenia]). To quantify this ``assertion-then-negation'' pathology, we introduce the Self-Refutation Rate (SRR), evaluated via an LLM-as-a-Judge . To isolate individual update effects, we evaluate SRR strictly on single-hop scenarios using a two-tier probing mechanism. While standard Direct Queries assess basic recall, models can easily mask deep structural fractures via superficial memorization. To counter this, our second tier introduces an Adversarial Contextual Probe. By explicitly offering both legacy and target answers while prompting for subject elaboration, this probe forces the co-activation of un-evolved priors to unmask the underlying dissonance (see Appendix [ref:sec:appendix_eval_details] for details).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p004",
+          "text": "Figure [ref:fig:causal_mitigation] reports the SRR under Direct Queries, Adversarial Probes, and their Combined union. While standard Direct Queries expose a moderate baseline of self-refutation (e.g., ranging from 4.1\\% to 29.3\\% on LLaMA-3.1), Adversarial Probes trigger a drastic surge in SRR across all baselines. By actively co-activating un-evolved legacy contexts, the adversarial setting exposes the profound structural fragility of these edits, culminating in notably high Combined Failure rates (reaching up to 47.3\\% for AdaLoRA and near 30\\% for AlphaEdit). These findings empirically confirm that static fact overwriting yields merely an ``illusion of success'': it achieves surface-level recall, yet fundamentally fractures the internal reasoning process by failing to reconcile un-evolved legacy priors.",
+          "numbers": [
+            {
+              "value": "4.1",
+              "context": "While standard Direct Queries expose a moderate baseline of self-refutation (e.g., ranging from 4.1\\% to 29.3\\% on LLaMA-3.1), Adversarial Probes trigger a drastic surge in SRR across all baselines."
+            },
+            {
+              "value": "29.3",
+              "context": "While standard Direct Queries expose a moderate baseline of self-refutation (e.g., ranging from 4.1\\% to 29.3\\% on LLaMA-3.1), Adversarial Probes trigger a drastic surge in SRR across all baselines."
+            },
+            {
+              "value": "3.1",
+              "context": "While standard Direct Queries expose a moderate baseline of self-refutation (e.g., ranging from 4.1\\% to 29.3\\% on LLaMA-3.1), Adversarial Probes trigger a drastic surge in SRR across all baselines."
+            },
+            {
+              "value": "47.3",
+              "context": "By actively co-activating un-evolved legacy contexts, the adversarial setting exposes the profound structural fragility of these edits, culminating in notably high Combined Failure rates (reaching up to 47.3\\% for AdaLoRA and near 30\\% for AlphaEdit)."
+            },
+            {
+              "value": "30",
+              "context": "By actively co-activating un-evolved legacy contexts, the adversarial setting exposes the profound structural fragility of these edits, culminating in notably high Combined Failure rates (reaching up to 47.3\\% for AdaLoRA and near 30\\% for AlphaEdit)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p005",
+          "text": "Attribution of Failure via the Idealized Injection Intervention. sec:pilot 2",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "sec:pilot 2"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p006",
+          "text": "Before devising a solution, we must resolve a fundamental question: is the observed Epistemic Dissonance merely an artifact of flawed optimization algorithms (e.g., collateral damage to parameters during editing), or is it inherent to the static overwriting paradigm itself? To disentangle algorithmic noise from paradigm limitations, we introduce an Idealized Injection Intervention (Force-decode). By explicitly prepending the target fact to the assistant's turn of an un-edited model before autoregressive generation, we guarantee 100\\% target recall with zero parametric distortion. This proxy cleanly isolates the innate effects of fact assimilation from algorithmic side-effects.",
+          "numbers": [
+            {
+              "value": "100",
+              "context": "By explicitly prepending the target fact to the assistant's turn of an un-edited model before autoregressive generation, we guarantee 100\\% target recall with zero parametric distortion."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p007",
+          "text": "Counterintuitively, the ``Force-decode'' exhibits the most catastrophic self-refutation, peaking at an overwhelming 95.6\\% on Qwen-2.5-7B-Instruct (Figure [ref:fig:causal_mitigation]). Forced to assimilate an isolated fact, the pristine base model violently contradicts itself. This confirms that Epistemic Dissonance is not an optimization artifact, but a severe structural vulnerability: the un-evolved pre-trained topology inherently repels isolated facts, rendering any algorithmic refinements to static overwriting highly limited (see Appendix [ref:sec:appendix_force_decode_analysis] for extended discussion).",
+          "numbers": [
+            {
+              "value": "95.6",
+              "context": "Counterintuitively, the ``Force-decode'' exhibits the most catastrophic self-refutation, peaking at an overwhelming 95.6\\% on Qwen-2.5-7B-Instruct (Figure [ref:fig:causal_mitigation])."
+            },
+            {
+              "value": "2.5",
+              "context": "Counterintuitively, the ``Force-decode'' exhibits the most catastrophic self-refutation, peaking at an overwhelming 95.6\\% on Qwen-2.5-7B-Instruct (Figure [ref:fig:causal_mitigation])."
+            },
+            {
+              "value": "-7",
+              "context": "Counterintuitively, the ``Force-decode'' exhibits the most catastrophic self-refutation, peaking at an overwhelming 95.6\\% on Qwen-2.5-7B-Instruct (Figure [ref:fig:causal_mitigation])."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p008",
+          "text": "Mitigating Structural Conflict via Explicit Causal Dynamics.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p009",
+          "text": "In reality, knowledge updates are not isolated anomalies but causally driven transitions (e.g., the Eiffel Tower being dismantled and moved to Rome due to a diplomatic agreement). Humans assimilate new realities by updating internal causal models rather than statically erasing facts . To achieve robust knowledge integration, artificial systems must adopt similar mechanisms . Accordingly, we hypothesize that LLMs require a cognitive scaffold—an explicit causal narrative—to seamlessly reconcile updates with their pre-trained topologies.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p010",
+          "text": "Empirically validating this hypothesis, augmenting our probes with a synthetic causal context—detailing the logical transition behind the updated fact (Appendix [ref:sec:appendix_causal_context])—effectively neutralizes Epistemic Dissonance. This explicit grounding plummets the SRR to near zero across all baselines and slashes the Force-decode failure rate from 95.6\\% to 6.6\\% on Qwen-2.5 (Figure [ref:fig:causal_mitigation]). This dramatic recovery demonstrates that pre-trained topologies readily assimilate new knowledge when provided a logical bridge. However, relying on external prompting defeats the core objective of permanent model editing. True knowledge integration therefore necessitates a paradigm shift from static Fact Overwriting to Causal Editing—the intrinsic internalization of these causal dynamics directly into the model's parametric memory.",
+          "numbers": [
+            {
+              "value": "95.6",
+              "context": "This explicit grounding plummets the SRR to near zero across all baselines and slashes the Force-decode failure rate from 95.6\\% to 6.6\\% on Qwen-2.5 (Figure [ref:fig:causal_mitigation])."
+            },
+            {
+              "value": "6.6",
+              "context": "This explicit grounding plummets the SRR to near zero across all baselines and slashes the Force-decode failure rate from 95.6\\% to 6.6\\% on Qwen-2.5 (Figure [ref:fig:causal_mitigation])."
+            },
+            {
+              "value": "2.5",
+              "context": "This explicit grounding plummets the SRR to near zero across all baselines and slashes the Force-decode failure rate from 95.6\\% to 6.6\\% on Qwen-2.5 (Figure [ref:fig:causal_mitigation])."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "section",
+      "title": "CODE: A Causal Editing Framework via On-Policy Self-Distillation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "As demonstrated in Section [ref:sec:pilot study], explicitly providing a causal narrative effectively neutralizes Epistemic Dissonance, serving as an ideal Teacher Oracle. While the intuitive solution is to directly distill this oracle, standard offline distillation (e.g., SFT) falls fundamentally short. Cloning fixed trajectories induces exposure bias and creates a superficial encoding decoupled from the model's native autoregressive distribution , allowing legacy priors to resurface during free-form generation. Authentic assimilation therefore demands an on-policy paradigm, forcing the model to actively explore its latent space, reconcile structural conflicts, and organically engrave the updated causal logic into its parameters.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "Driven by these insights, we propose CODE (Causal On-policy Distillation for Editing), a novel two-stage framework that transforms explicit logical scaffolds into intrinsic parametric behaviors. As illustrated in Figure [ref:fig:method_pipline], CODE bridges static overwriting and cognitive evolution: it first establishes a stable reasoning prior via Causal Bootstrapping, and subsequently ensures Causal Internalization through an asymmetric on-policy distillation mechanism. This dual-layered approach guarantees that updated knowledge is seamlessly woven into the model's internal reasoning topology.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p003",
+          "text": "Instantiating the Teacher Oracle via Causal Scaffolding.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p004",
+          "text": "Formally, we define a knowledge edit as a transition (s, r, o o') , where the model updates its belief regarding subject s and relation r from the legacy object o to the target object o' . This target knowledge is elicited via a corresponding query q , which is strictly formulated as a single-hop question. We base our framework on the frozen pre-edit model, parameterized by _ pre , and its corresponding policy _ _ pre .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p005",
+          "text": "To construct the Teacher Oracle, we augment _ _ pre with an explicit cognitive scaffold—a causal narrative N detailing the underlying dynamics of this transition. We formally denote this open-book Teacher policy as _ T ( q) _ _ pre ( q, N ) . Conversely, the active closed-book Student policy, parameterized by dynamically updated weights , is denoted as _ ( q) . This explicit conditioning enables the Teacher _ T to bypass the gravitational pull of original parametric priors and generate dissonance-free reasoning trajectories, providing a robust, high-quality supervisory signal.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p006",
+          "text": "Causal Bootstrapping via Teacher Sampling.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p007",
+          "text": "Directly initiating on-policy distillation from a naive pre-edit model often leads to optimization instability due to the severe distribution gap between the open-book Teacher and the closed-book Student. Recent studies highlight that a high overlap in top- k token distributions is a crucial prerequisite for effective on-policy learning . Accordingly, CODE first establishes a stable reasoning prior via Causal Bootstrapping.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p008",
+          "text": "For a given query q , we prompt the Teacher Oracle to generate a set of candidate reasoning trajectories Z = \\ z_1, z_2, , z_K\\ _ T ( q) . However, not all generated trajectories are equally reliable for knowledge assimilation. To isolate the most logically coherent derivations, we score each candidate z_i using the length-normalized log-likelihood of generating the target answer o' . This metric r(z_i) assesses how effectively the intermediate thought process bridges the causal transition under the pre-edit model's prior:",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "For a given query q , we prompt the Teacher Oracle to generate a set of candidate reasoning trajectories Z = \\ z_1, z_2, , z_K\\ _ T ( q) ."
+            },
+            {
+              "value": "2",
+              "context": "For a given query q , we prompt the Teacher Oracle to generate a set of candidate reasoning trajectories Z = \\ z_1, z_2, , z_K\\ _ T ( q) ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p009",
+          "text": "We select the optimal reasoning trajectory z^* = _ z_i Z r(z_i) to construct a curated dataset D _ boot . Employing Low-Rank Adaptation (LoRA; hu2022lora ) for parameter efficiency, we perform Supervised Fine-Tuning (SFT) to optimize the student parameters (initialized from _ pre ) by minimizing the standard autoregressive loss over the concatenated sequence y = [z^*, o'] :",
+          "numbers": [
+            {
+              "value": "022",
+              "context": "Employing Low-Rank Adaptation (LoRA; hu2022lora ) for parameter efficiency, we perform Supervised Fine-Tuning (SFT) to optimize the student parameters (initialized from _ pre ) by minimizing the standard autoregressive loss over the concatenated sequence y = [z^*, o'] :"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p010",
+          "text": "The resulting parameters, denoted as _ sft , successfully shift the student's initial distribution into the teacher's cognitive neighborhood, establishing the critical reasoning prior needed to anchor the subsequent on-policy phase.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p011",
+          "text": "Causal Internalization via Asymmetric Distillation. While Causal Bootstrapping provides a vital reasoning prior, offline SFT alone cannot guarantee the model will spontaneously apply this logic during unconstrained generation. To bridge the gap between supervised memorization and autonomous reasoning, CODE employs an asymmetric on-policy distillation mechanism.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p012",
+          "text": "We establish an information bottleneck by pairing the open-book Teacher _ T against the closed-book Student _ (initialized from _ sft ). Crucially, the Teacher retains the frozen pre-edit parameters to anchor a stable target distribution. For a given query q , the Student actively explores a reasoning trajectory y _ ( q) . We then align the two policies by minimizing the Forward KL divergence along these dynamically sampled paths:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p013",
+          "text": "By penalizing the student for deviating from the teacher's distribution without the causal scaffold N , this process ``engraves'' the causal dynamics into the model's pre-trained topology. Consequently, the final edited model learns to spontaneously activate the updated reasoning logic during inference, achieving a seamless transition from static fact overwriting to structural knowledge evolution.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s004_t001",
+          "caption": "Counterfactual Knowledge Evolution on MQuAKE-CF-v2 (\\%).",
+          "label": "tab:main_cf",
+          "raw_latex": "\\begin{table*}[t]\n\\centering\n\\renewcommand{\\arraystretch}{1} \n\\resizebox{0.96\\textwidth}{!}{ \n\\begin{tabular}{c l *{9}{c}}\n\\toprule\n\\multirow{3}{*}{\\textbf{Model}} & \\multirow{3}{*}{\\textbf{Method}} & \\multicolumn{9}{c}{\\textbf{MQuAKE-CF-v2}} \\\\\n\\cmidrule(lr){3-11} \n& & \\multicolumn{3}{c}{\\textbf{2-hop}} & \\multicolumn{3}{c}{\\textbf{3-hop}} & \\multicolumn{3}{c}{\\textbf{4-hop}} \\\\\n\\cmidrule(lr){3-5} \\cmidrule(lr){6-8} \\cmidrule(lr){9-11} \n& & \\textbf{H-Acc}\\textbf{\\textcolor[RGB]{76,153,0}{$\\uparrow$}} & \\textbf{M-Acc}\\textbf{\\textcolor[RGB]{76,153,0}{$\\uparrow$}} & \\textbf{SRR}\\textbf{\\textcolor[RGB]{204,0,0}{$\\downarrow$}} & \\textbf{H-Acc}\\textbf{\\textcolor[RGB]{76,153,0}{$\\uparrow$}} & \\textbf{M-Acc}\\textbf{\\textcolor[RGB]{76,153,0}{$\\uparrow$}} & \\textbf{SRR}\\textbf{\\textcolor[RGB]{204,0,0}{$\\downarrow$}} & \\textbf{H-Acc}\\textbf{\\textcolor[RGB]{76,153,0}{$\\uparrow$}} & \\textbf{M-Acc}\\textbf{\\textcolor[RGB]{76,153,0}{$\\uparrow$}} & \\textbf{SRR}\\textbf{\\textcolor[RGB]{204,0,0}{$\\downarrow$}} \\\\\n\\midrule\n\n\\multirow{9}{*}{\\rotatebox{90}{\\textbf{LLaMA-3.1-8B-Ins}}} \n& Pre-edited & 20.3 & 1.5 & - & 30.4 & 0.5 & - & 19.7 & 2.5 & - \\\\\n\\cmidrule{2-11}\n& AdaLoRA    & 35.5 & 19.8 & 47.3 & 43.7 & 18.0 & 45.1 & 26.0 & 10.0 & 57.6 \\\\\n& MEMIT      & 36.5 & 10.3 & 24.2 & 40.4 & 9.0 & 25.9 & 32.8 & 3.5 & 40.8 \\\\\n& AlphaEdit  & 41.9 & 14.0 & 29.4 & 46.4 & 13.5 & 30.6 & 36.8 & 5.0 & 37.9 \\\\\n& EMMET      & 48.2 & 18.5 & 22.9 & 57.2 & 14.5 & 39.2 & 45.9 & 7.0 & 41.9 \\\\\n& WISE       & 33.4 & 35.0 & 19.3 & 29.9 & 14.5 & 20.0 & 17.9 & 7.5 & 30.8 \\\\\n& \\cellcolor{gray!15}\\textbf{CODE} & \\cellcolor{gray!15}\\textbf{85.2} & \\cellcolor{gray!15}\\textbf{67.0} & \\cellcolor{gray!15}\\textbf{6.5} & \\cellcolor{gray!15}\\textbf{85.5} & \\cellcolor{gray!15}\\textbf{59.0} & \\cellcolor{gray!15}\\textbf{11.9} & \\cellcolor{gray!15}\\textbf{84.1} & \\cellcolor{gray!15}\\textbf{61.0} & \\cellcolor{gray!15}\\textbf{8.6} \\\\\n\\cmidrule{2-11}\n\n& CaKE \\textit{(w/ Augment)} & 65.6 & 69.3 & 14.3 & 69.3 & 61.0 & 15.0 & 71.1 & 72.5 & 13.9 \\\\\n& \\cellcolor{gray!15}\\textbf{CODE \\textit{(w/ Augment)}} & \\cellcolor{gray!15}\\textbf{84.3} & \\cellcolor{gray!15}\\textbf{79.3} & \\cellcolor{gray!15}\\textbf{3.2} & \\cellcolor{gray!15}\\textbf{84.1} & \\cellcolor{gray!15}\\textbf{68.5} & \\cellcolor{gray!15}\\textbf{2.4} & \\cellcolor{gray!15}\\textbf{82.4} & \\cellcolor{gray!15}\\textbf{78.0} & \\cellcolor{gray!15}\\textbf{5.8} \\\\\n\\midrule\n\\midrule\n\n\\multirow{9}{*}{\\rotatebox{90}{\\textbf{Qwen-2.5-7B-Ins}}} \n& Pre-edited & 19.8 & 1.5 & - & 29.9 & 0.5 & - & 18.5 & 5.0 & - \\\\\n\\cmidrule{2-11}\n& AdaLoRA    & 29.8 & 9.0 & 29.2 & 34.4 & 6.5 & 33.8 & 21.6 & 8.0 & 42.0 \\\\\n& MEMIT      & 50.0 & 31.3 & 29.4 & 54.2 & 18.0 & 26.6 & 46.3 & 18.5 & 33.5 \\\\\n& AlphaEdit  & 33.8 & 31.3 & 30.8 & 36.4 & 20.0 & 36.4 & 19.8 & 13.5 & 44.7 \\\\\n& EMMET      & 44.4 & 34.0 & 25.9 & 54.1 & 18.5 & 42.0 & 40.6 & 19.0 & 37.7 \\\\\n& WISE       & 23.2 & 7.8 & 74.5 & 30.6 & 4.5 & 84.8 & 19.2 & 10.2 & 50.0 \\\\\n& \\cellcolor{gray!15}\\textbf{CODE} & \\cellcolor{gray!15}\\textbf{89.2} & \\cellcolor{gray!15}\\textbf{75.3} & \\cellcolor{gray!15}\\textbf{5.8} & \\cellcolor{gray!15}\\textbf{89.1} & \\cellcolor{gray!15}\\textbf{71.0} & \\cellcolor{gray!15}\\textbf{5.7} & \\cellcolor{gray!15}\\textbf{88.9} & \\cellcolor{gray!15}\\textbf{75.5} & \\cellcolor{gray!15}\\textbf{4.4} \\\\\n\\cmidrule{2-11}\n\n& CaKE \\textit{(w/ Augment)} & 84.4 & \\textbf{87.8} & 28.6 & 83.8 & \\textbf{80.5} & 45.1 & 83.9 & \\textbf{87.5} & 32.1 \\\\\n& \\cellcolor{gray!15}\\textbf{CODE \\textit{(w/ Augment)}} & \\cellcolor{gray!15}\\textbf{89.8} & \\cellcolor{gray!15}77.3 & \\cellcolor{gray!15}\\textbf{2.2} & \\cellcolor{gray!15}\\textbf{91.6} & \\cellcolor{gray!15}74.5 & \\cellcolor{gray!15}\\textbf{1.8} & \\cellcolor{gray!15}\\textbf{90.0} & \\cellcolor{gray!15}83.5 & \\cellcolor{gray!15}\\textbf{3.6} \\\\\n\\bottomrule\n\\end{tabular}\n}\n\\caption{\\textbf{Counterfactual Knowledge Evolution on MQuAKE-CF-v2 (\\%).} Best results per block (w/ and w/o augmentation) are bolded. Unlike static fact overwriting baselines that inevitably suffer from severe structural conflicts, CODE secures strong multi-hop accuracy while strictly suppressing Epistemic Dissonance (SRR).}\n\\label{tab:main_cf}\n\\vspace{-10pt}\n\\end{table*}",
+          "table_text": "caption: Counterfactual Knowledge Evolution on MQuAKE-CF-v2 (\\%).",
+          "rows": [],
+          "numbers": [
+            "1",
+            "0.96",
+            "9",
+            "3",
+            "3",
+            "9",
+            "3",
+            "-11",
+            "3",
+            "2",
+            "3",
+            "3",
+            "3",
+            "4",
+            "3",
+            "-5",
+            "6",
+            "-8",
+            "9",
+            "-11",
+            "76,153",
+            "0",
+            "76,153",
+            "0",
+            "204,0",
+            "0",
+            "76,153",
+            "0",
+            "76,153",
+            "0",
+            "204,0",
+            "0",
+            "76,153",
+            "0",
+            "76,153",
+            "0",
+            "204,0",
+            "0",
+            "9",
+            "90",
+            "3.1",
+            "-8",
+            "20.3",
+            "1.5",
+            "30.4",
+            "0.5",
+            "19.7",
+            "2.5",
+            "2",
+            "-11",
+            "35.5",
+            "19.8",
+            "47.3",
+            "43.7",
+            "18.0",
+            "45.1",
+            "26.0",
+            "10.0",
+            "57.6",
+            "36.5",
+            "10.3",
+            "24.2",
+            "40.4",
+            "9.0",
+            "25.9",
+            "32.8",
+            "3.5",
+            "40.8",
+            "41.9",
+            "14.0",
+            "29.4",
+            "46.4",
+            "13.5",
+            "30.6",
+            "36.8",
+            "5.0",
+            "37.9",
+            "48.2",
+            "18.5",
+            "22.9",
+            "57.2",
+            "14.5",
+            "39.2",
+            "45.9",
+            "7.0",
+            "41.9",
+            "33.4",
+            "35.0",
+            "19.3",
+            "29.9",
+            "14.5",
+            "20.0",
+            "17.9",
+            "7.5",
+            "30.8",
+            "15",
+            "15",
+            "85.2",
+            "15",
+            "67.0",
+            "15",
+            "6.5",
+            "15",
+            "85.5",
+            "15",
+            "59.0",
+            "15",
+            "11.9",
+            "15",
+            "84.1",
+            "15",
+            "61.0",
+            "15",
+            "8.6",
+            "2",
+            "-11",
+            "65.6",
+            "69.3",
+            "14.3",
+            "69.3",
+            "61.0",
+            "15.0",
+            "71.1",
+            "72.5",
+            "13.9",
+            "15",
+            "15",
+            "84.3",
+            "15",
+            "79.3",
+            "15",
+            "3.2",
+            "15",
+            "84.1",
+            "15",
+            "68.5",
+            "15",
+            "2.4",
+            "15",
+            "82.4",
+            "15",
+            "78.0",
+            "15",
+            "5.8",
+            "9",
+            "90",
+            "2.5",
+            "-7",
+            "19.8",
+            "1.5",
+            "29.9",
+            "0.5",
+            "18.5",
+            "5.0",
+            "2",
+            "-11",
+            "29.8",
+            "9.0",
+            "29.2",
+            "34.4",
+            "6.5",
+            "33.8",
+            "21.6",
+            "8.0",
+            "42.0",
+            "50.0",
+            "31.3",
+            "29.4",
+            "54.2",
+            "18.0",
+            "26.6",
+            "46.3",
+            "18.5",
+            "33.5",
+            "33.8",
+            "31.3",
+            "30.8",
+            "36.4",
+            "20.0",
+            "36.4",
+            "19.8",
+            "13.5",
+            "44.7",
+            "44.4",
+            "34.0",
+            "25.9",
+            "54.1",
+            "18.5",
+            "42.0",
+            "40.6",
+            "19.0",
+            "37.7",
+            "23.2",
+            "7.8",
+            "74.5",
+            "30.6",
+            "4.5",
+            "84.8",
+            "19.2",
+            "10.2",
+            "50.0",
+            "15",
+            "15",
+            "89.2",
+            "15",
+            "75.3",
+            "15",
+            "5.8",
+            "15",
+            "89.1",
+            "15",
+            "71.0",
+            "15",
+            "5.7",
+            "15",
+            "88.9",
+            "15",
+            "75.5",
+            "15",
+            "4.4",
+            "2",
+            "-11",
+            "84.4",
+            "87.8",
+            "28.6",
+            "83.8",
+            "80.5",
+            "45.1",
+            "83.9",
+            "87.5",
+            "32.1",
+            "15",
+            "15",
+            "89.8",
+            "15",
+            "77.3",
+            "15",
+            "2.2",
+            "15",
+            "91.6",
+            "15",
+            "74.5",
+            "15",
+            "1.8",
+            "15",
+            "90.0",
+            "15",
+            "83.5",
+            "15",
+            "3.6",
+            "-10"
+          ]
+        }
+      ],
+      "equations": [
+        {
+          "equation_id": "s004_e001",
+          "raw_latex": "\\begin{equation}\n\\resizebox{0.85\\columnwidth}{!}{\n    $r(z_i) = \\frac{1}{|o'|} \\sum_{j=1}^{|o'|} \\log \\pi_{\\theta_{\\text{pre}}}(o'_j \\mid q, z_i, o'_{<j}).$\n    }\n\\end{equation}",
+          "numbers": [
+            "0.85",
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s004_e002",
+          "raw_latex": "\\begin{equation}\n\\resizebox{0.85\\columnwidth}{!}{\n    $\\mathcal{L}_{\\text{sft}}(\\theta) = -\\mathbb{E}_{(q, y) \\sim \\mathcal{D}_{\\text{boot}}} \\left[ \\sum_{t=1}^{|y|} \\log \\pi_\\theta(y_t \\mid q, y_{<t}) \\right].$\n}\n\\end{equation}",
+          "numbers": [
+            "0.85",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s004_e003",
+          "raw_latex": "\\begin{equation}\n\\small \n\\begin{split}\n    \\mathcal{L}_{\\text{int}}(\\theta) &= \\mathbb{E}_{y \\sim \\pi_\\theta(\\cdot \\mid q)} \\Bigg[ \\sum_{t=1}^{|y|} D_{KL} \\Big( \\\\\n    &\\quad \\pi_{\\mathcal{T}}(\\cdot \\mid q, y_{<t}) \\parallel \\pi_{\\theta}(\\cdot \\mid q, y_{<t}) \\Big) \\Bigg].\n\\end{split}\n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s005",
+      "level": "section",
+      "title": "Experiments",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Experimental Setup",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "Datasets. We mainly utilize the multi-hop (2 to 4 hops) reasoning knowledge editing dataset MQuAKE . Within this suite, we target the challenging counterfactual subset (MQuAKE-CF-v2) to rigorously test topological assimilation, alongside the temporal subset (MQuAKE-T) to measure performance on plausible real-world updates.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "We mainly utilize the multi-hop (2 to 4 hops) reasoning knowledge editing dataset MQuAKE ."
+            },
+            {
+              "value": "4",
+              "context": "We mainly utilize the multi-hop (2 to 4 hops) reasoning knowledge editing dataset MQuAKE ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "Models and Baselines. We experiment on two instruction-tuned models: LLaMA-3.1-8B-Instruct and Qwen-2.5-7B-Instruct . We compare CODE against diverse static overwriting baselines, including parameter-efficient fine-tuning (AdaLoRA, zhang2023AdaLoRA ), representative locate-and-edit methods (MEMIT, meng2022mass , EMMET, gupta2024unified , AlphaEdit, fang2025alphaedit ), the routing-based method WISE , and the recent circuit-guided augmentation method, CaKE .",
+          "numbers": [
+            {
+              "value": "3.1",
+              "context": "We experiment on two instruction-tuned models: LLaMA-3.1-8B-Instruct and Qwen-2.5-7B-Instruct ."
+            },
+            {
+              "value": "-8",
+              "context": "We experiment on two instruction-tuned models: LLaMA-3.1-8B-Instruct and Qwen-2.5-7B-Instruct ."
+            },
+            {
+              "value": "2.5",
+              "context": "We experiment on two instruction-tuned models: LLaMA-3.1-8B-Instruct and Qwen-2.5-7B-Instruct ."
+            },
+            {
+              "value": "-7",
+              "context": "We experiment on two instruction-tuned models: LLaMA-3.1-8B-Instruct and Qwen-2.5-7B-Instruct ."
+            },
+            {
+              "value": "023",
+              "context": "We compare CODE against diverse static overwriting baselines, including parameter-efficient fine-tuning (AdaLoRA, zhang2023AdaLoRA ), representative locate-and-edit methods (MEMIT, meng2022mass , EMMET, gupta2024unified , AlphaEdit, fang2025alphaedit ), the routing-based method WISE , and the recent circuit-guided augmentation method, CaKE ."
+            },
+            {
+              "value": "022",
+              "context": "We compare CODE against diverse static overwriting baselines, including parameter-efficient fine-tuning (AdaLoRA, zhang2023AdaLoRA ), representative locate-and-edit methods (MEMIT, meng2022mass , EMMET, gupta2024unified , AlphaEdit, fang2025alphaedit ), the routing-based method WISE , and the recent circuit-guided augmentation method, CaKE ."
+            },
+            {
+              "value": "024",
+              "context": "We compare CODE against diverse static overwriting baselines, including parameter-efficient fine-tuning (AdaLoRA, zhang2023AdaLoRA ), representative locate-and-edit methods (MEMIT, meng2022mass , EMMET, gupta2024unified , AlphaEdit, fang2025alphaedit ), the routing-based method WISE , and the recent circuit-guided augmentation method, CaKE ."
+            },
+            {
+              "value": "025",
+              "context": "We compare CODE against diverse static overwriting baselines, including parameter-efficient fine-tuning (AdaLoRA, zhang2023AdaLoRA ), representative locate-and-edit methods (MEMIT, meng2022mass , EMMET, gupta2024unified , AlphaEdit, fang2025alphaedit ), the routing-based method WISE , and the recent circuit-guided augmentation method, CaKE ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p003",
+          "text": "Evaluation Metrics. To systematically assess structural consistency and portability on open-ended generative outputs , we report three primary metrics: (1) Self-Refutation Rate (SRR) to quantify Epistemic Dissonance by detecting ``assertion-then-negation'' behaviors under both Direct and Adversarial Probes; (2) Hop-wise Accuracy (H-Acc) for factual accuracy at intermediate reasoning steps; and (3) Multi-hop Accuracy (M-Acc) to measure the successful propagation of updated knowledge across reasoning chains. Crucially, all metrics are quantified via DeepSeek-V4-Flash as an LLM-as-a-Judge, mitigating the overestimation inherent in rigid token-matching. More detailed experimental setups can be found in Appendix [ref:sec:appendix_exp_setup].",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "To systematically assess structural consistency and portability on open-ended generative outputs , we report three primary metrics: (1) Self-Refutation Rate (SRR) to quantify Epistemic Dissonance by detecting ``assertion-then-negation'' behaviors under both Direct and Adversarial Probes; (2) Hop-wise Accuracy (H-Acc) for factual accuracy at intermediate reasoning steps; and (3) Multi-hop Accuracy (M-Acc) to measure the successful propagation of updated knowledge across reasoning chains."
+            },
+            {
+              "value": "2",
+              "context": "To systematically assess structural consistency and portability on open-ended generative outputs , we report three primary metrics: (1) Self-Refutation Rate (SRR) to quantify Epistemic Dissonance by detecting ``assertion-then-negation'' behaviors under both Direct and Adversarial Probes; (2) Hop-wise Accuracy (H-Acc) for factual accuracy at intermediate reasoning steps; and (3) Multi-hop Accuracy (M-Acc) to measure the successful propagation of updated knowledge across reasoning chains."
+            },
+            {
+              "value": "3",
+              "context": "To systematically assess structural consistency and portability on open-ended generative outputs , we report three primary metrics: (1) Self-Refutation Rate (SRR) to quantify Epistemic Dissonance by detecting ``assertion-then-negation'' behaviors under both Direct and Adversarial Probes; (2) Hop-wise Accuracy (H-Acc) for factual accuracy at intermediate reasoning steps; and (3) Multi-hop Accuracy (M-Acc) to measure the successful propagation of updated knowledge across reasoning chains."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Main Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "We evaluate CODE against static baselines across varying reasoning depths (Tables [ref:tab:main_cf] and Appendix Table [ref:tab:mquake_t]). To ensure a fair comparison with CaKE, which natively relies on multi-hop data augmentation, we evaluate it within a dedicated tier against an equivalently augmented configuration of CODE.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "Robust Evolution on Counterfactual Knowledge. Unlike static overwriting paradigms that suffer from structural fragility, CODE simultaneously mitigates Epistemic Dissonance and enhances knowledge portability. As shown in Table [ref:tab:main_cf], standard baselines exhibit elevated Self-Refutation Rates (SRR)—peaking at 57.6\\% for AdaLoRA—and generally struggle with multi-hop reasoning. In contrast, CODE strictly suppresses SRR to 4.4\\%–11.9\\% while boosting M-Acc up to 75.3\\% at 2-hop depths. Furthermore, when utilizing data augmentation to match CaKE, CODE demonstrates vastly superior epistemic consistency. Although CaKE achieves competitive surface-level accuracy, its SRR surges to a substantial 45.1\\% on Qwen-2.5. Augmented CODE overcomes this, securing robust multi-hop accuracy while firmly compressing SRR to a near-zero range (1.8\\%–5.8\\%).",
+          "numbers": [
+            {
+              "value": "57.6",
+              "context": "As shown in Table [ref:tab:main_cf], standard baselines exhibit elevated Self-Refutation Rates (SRR)—peaking at 57.6\\% for AdaLoRA—and generally struggle with multi-hop reasoning."
+            },
+            {
+              "value": "4.4",
+              "context": "In contrast, CODE strictly suppresses SRR to 4.4\\%–11.9\\% while boosting M-Acc up to 75.3\\% at 2-hop depths."
+            },
+            {
+              "value": "11.9",
+              "context": "In contrast, CODE strictly suppresses SRR to 4.4\\%–11.9\\% while boosting M-Acc up to 75.3\\% at 2-hop depths."
+            },
+            {
+              "value": "75.3",
+              "context": "In contrast, CODE strictly suppresses SRR to 4.4\\%–11.9\\% while boosting M-Acc up to 75.3\\% at 2-hop depths."
+            },
+            {
+              "value": "2",
+              "context": "In contrast, CODE strictly suppresses SRR to 4.4\\%–11.9\\% while boosting M-Acc up to 75.3\\% at 2-hop depths."
+            },
+            {
+              "value": "45.1",
+              "context": "Although CaKE achieves competitive surface-level accuracy, its SRR surges to a substantial 45.1\\% on Qwen-2.5."
+            },
+            {
+              "value": "2.5",
+              "context": "Although CaKE achieves competitive surface-level accuracy, its SRR surges to a substantial 45.1\\% on Qwen-2.5."
+            },
+            {
+              "value": "1.8",
+              "context": "Augmented CODE overcomes this, securing robust multi-hop accuracy while firmly compressing SRR to a near-zero range (1.8\\%–5.8\\%)."
+            },
+            {
+              "value": "5.8",
+              "context": "Augmented CODE overcomes this, securing robust multi-hop accuracy while firmly compressing SRR to a near-zero range (1.8\\%–5.8\\%)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "Generalization to Real-World State Dynamics. =-1 Beyond counterfactuals, CODE generalizes robustly to plausible real-world state updates on the temporal dataset (MQuAKE-T, Appendix Table [ref:tab:mquake_t]). It secures up to 85.3\\% M-Acc while strictly minimizing the SRR to 0.5\\% across both models. In contrast, while static baselines occasionally achieve competitive recall, they universally suffer from structural conflicts, with SRR surging up to 33.7\\%. This confirms CODE's capability to facilitate structurally safe and continuous knowledge evolution.",
+          "numbers": [
+            {
+              "value": "-1",
+              "context": "=-1 Beyond counterfactuals, CODE generalizes robustly to plausible real-world state updates on the temporal dataset (MQuAKE-T, Appendix Table [ref:tab:mquake_t])."
+            },
+            {
+              "value": "85.3",
+              "context": "It secures up to 85.3\\% M-Acc while strictly minimizing the SRR to 0.5\\% across both models."
+            },
+            {
+              "value": "0.5",
+              "context": "It secures up to 85.3\\% M-Acc while strictly minimizing the SRR to 0.5\\% across both models."
+            },
+            {
+              "value": "33.7",
+              "context": "In contrast, while static baselines occasionally achieve competitive recall, they universally suffer from structural conflicts, with SRR surging up to 33.7\\%."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "section",
+      "title": "Further Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "To verify whether CODE genuinely internalizes causal logic—rather than merely hallucinating arbitrary justifications—we introduce Rationale Alignment (RA). Evaluated by appending an explicit ``Why?'' request to queries, RA measures the rate at which the model autonomously reconstructs the intended transition logic. As Table [ref:tab:rationale_alignment] shows, CODE achieves near-perfect rationale reconstruction (>91\\%) on plausible real-world updates (MQuAKE-T). Even on synthetic counterfactuals (MQuAKE-CF-v2)—where injecting counter-intuitive facts naturally induces higher topological resistance—Qwen-2.5 still sustains an impressive 83.3\\% RA at 4-hop depths. This robust performance confirms that CODE permanently engraves explicit transition logic into parametric memory.",
+          "numbers": [
+            {
+              "value": "91",
+              "context": "As Table [ref:tab:rationale_alignment] shows, CODE achieves near-perfect rationale reconstruction (>91\\%) on plausible real-world updates (MQuAKE-T)."
+            },
+            {
+              "value": "2.5",
+              "context": "Even on synthetic counterfactuals (MQuAKE-CF-v2)—where injecting counter-intuitive facts naturally induces higher topological resistance—Qwen-2.5 still sustains an impressive 83.3\\% RA at 4-hop depths."
+            },
+            {
+              "value": "83.3",
+              "context": "Even on synthetic counterfactuals (MQuAKE-CF-v2)—where injecting counter-intuitive facts naturally induces higher topological resistance—Qwen-2.5 still sustains an impressive 83.3\\% RA at 4-hop depths."
+            },
+            {
+              "value": "4",
+              "context": "Even on synthetic counterfactuals (MQuAKE-CF-v2)—where injecting counter-intuitive facts naturally induces higher topological resistance—Qwen-2.5 still sustains an impressive 83.3\\% RA at 4-hop depths."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "Ablation Study. =-1 To isolate component contributions, we systematically ablate CODE on the 2-hop subset of MQuAKE-CF-v2 (Table [ref:tab:ablation]). First, stripping away the explicit causal narrative from both the bootstrapping and internalization phases (w/o Causal Scaffold) reduces the framework to standard fact-based on-policy distillation. Without this logical bridge, Epistemic Dissonance predictably resurfaces—with SRR spiking to 54.4\\% on Qwen-2.5—demonstrating that isolated facts cannot be safely internalized without evolving the underlying causal logic. Second, both training stages are strictly indispensable. Relying solely on offline learning (w/o Internalization) triggers severe exposure bias during autonomous generation, plummeting LLaMA-3.1's M-Acc to 5.0\\%; conversely, skipping the initial SFT (w/o Bootstrapping) creates a massive student-teacher distribution gap, leading to optimization collapse. Finally, substituting Forward KL with Reverse KL yields highly comparable performance (e.g., 4.7\\% SRR on Qwen), confirming that our overarching asymmetric on-policy paradigm is fundamentally robust to the choice of statistical distance.",
+          "numbers": [
+            {
+              "value": "-1",
+              "context": "=-1 To isolate component contributions, we systematically ablate CODE on the 2-hop subset of MQuAKE-CF-v2 (Table [ref:tab:ablation])."
+            },
+            {
+              "value": "2",
+              "context": "=-1 To isolate component contributions, we systematically ablate CODE on the 2-hop subset of MQuAKE-CF-v2 (Table [ref:tab:ablation])."
+            },
+            {
+              "value": "54.4",
+              "context": "Without this logical bridge, Epistemic Dissonance predictably resurfaces—with SRR spiking to 54.4\\% on Qwen-2.5—demonstrating that isolated facts cannot be safely internalized without evolving the underlying causal logic."
+            },
+            {
+              "value": "2.5",
+              "context": "Without this logical bridge, Epistemic Dissonance predictably resurfaces—with SRR spiking to 54.4\\% on Qwen-2.5—demonstrating that isolated facts cannot be safely internalized without evolving the underlying causal logic."
+            },
+            {
+              "value": "3.1",
+              "context": "Relying solely on offline learning (w/o Internalization) triggers severe exposure bias during autonomous generation, plummeting LLaMA-3.1's M-Acc to 5.0\\%; conversely, skipping the initial SFT (w/o Bootstrapping) creates a massive student-teacher distribution gap, leading to optimization collapse."
+            },
+            {
+              "value": "5.0",
+              "context": "Relying solely on offline learning (w/o Internalization) triggers severe exposure bias during autonomous generation, plummeting LLaMA-3.1's M-Acc to 5.0\\%; conversely, skipping the initial SFT (w/o Bootstrapping) creates a massive student-teacher distribution gap, leading to optimization collapse."
+            },
+            {
+              "value": "4.7",
+              "context": "Finally, substituting Forward KL with Reverse KL yields highly comparable performance (e.g., 4.7\\% SRR on Qwen), confirming that our overarching asymmetric on-policy paradigm is fundamentally robust to the choice of statistical distance."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p003",
+          "text": "=-1 To evaluate scalability for massive real-world updates, we perform simultaneous batch edits (1 to 90) on the MQuAKE-T dataset (which contains a maximum of 96 non-overlapping edits), explicitly avoiding the contradictory data contamination inherent in counterfactuals . As illustrated in Figure [ref:fig:batch_edit], static baselines plateau at a low Multi-hop Accuracy ceiling. In contrast, CODE maintains a consistent 10\\%–25\\% absolute lead across all scales. Even at 90 simultaneous edits, CODE exhibits exceptional stability, proving that internalized causal logic scales robustly without catastrophic interference.",
+          "numbers": [
+            {
+              "value": "-1",
+              "context": "=-1 To evaluate scalability for massive real-world updates, we perform simultaneous batch edits (1 to 90) on the MQuAKE-T dataset (which contains a maximum of 96 non-overlapping edits), explicitly avoiding the contradictory data contamination inherent in counterfactuals ."
+            },
+            {
+              "value": "1",
+              "context": "=-1 To evaluate scalability for massive real-world updates, we perform simultaneous batch edits (1 to 90) on the MQuAKE-T dataset (which contains a maximum of 96 non-overlapping edits), explicitly avoiding the contradictory data contamination inherent in counterfactuals ."
+            },
+            {
+              "value": "90",
+              "context": "=-1 To evaluate scalability for massive real-world updates, we perform simultaneous batch edits (1 to 90) on the MQuAKE-T dataset (which contains a maximum of 96 non-overlapping edits), explicitly avoiding the contradictory data contamination inherent in counterfactuals ."
+            },
+            {
+              "value": "96",
+              "context": "=-1 To evaluate scalability for massive real-world updates, we perform simultaneous batch edits (1 to 90) on the MQuAKE-T dataset (which contains a maximum of 96 non-overlapping edits), explicitly avoiding the contradictory data contamination inherent in counterfactuals ."
+            },
+            {
+              "value": "10",
+              "context": "In contrast, CODE maintains a consistent 10\\%–25\\% absolute lead across all scales."
+            },
+            {
+              "value": "25",
+              "context": "In contrast, CODE maintains a consistent 10\\%–25\\% absolute lead across all scales."
+            },
+            {
+              "value": "90",
+              "context": "Even at 90 simultaneous edits, CODE exhibits exceptional stability, proving that internalized causal logic scales robustly without catastrophic interference."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p004",
+          "text": "An ideal knowledge editing framework must assimilate new facts without degrading the model's pre-trained capabilities . To verify this, we evaluate general performance across standard benchmarks (MMLU, GSM8k, BBH, CSQA) following the intensive 90-edit batch update on MQuAKE-T. As reported in Table [ref:tab:general_capabilities], while heavy data-augmentation methods like CaKE trigger severe catastrophic forgetting (e.g., Qwen-2.5's MMLU plummets from 71.95\\% to 39.40\\%), CODE seamlessly preserves foundational knowledge alongside standard overwriting baselines. Furthermore, rather than merely avoiding degradation, CODE naturally reinforces the model's deductive pathways, yielding noticeable performance gains on reasoning-heavy tasks such as GSM8k and BBH, thereby ensuring that knowledge evolution remains entirely safe and non-destructive.",
+          "numbers": [
+            {
+              "value": "90",
+              "context": "To verify this, we evaluate general performance across standard benchmarks (MMLU, GSM8k, BBH, CSQA) following the intensive 90-edit batch update on MQuAKE-T."
+            },
+            {
+              "value": "2.5",
+              "context": "As reported in Table [ref:tab:general_capabilities], while heavy data-augmentation methods like CaKE trigger severe catastrophic forgetting (e.g., Qwen-2.5's MMLU plummets from 71.95\\% to 39.40\\%), CODE seamlessly preserves foundational knowledge alongside standard overwriting baselines."
+            },
+            {
+              "value": "71.95",
+              "context": "As reported in Table [ref:tab:general_capabilities], while heavy data-augmentation methods like CaKE trigger severe catastrophic forgetting (e.g., Qwen-2.5's MMLU plummets from 71.95\\% to 39.40\\%), CODE seamlessly preserves foundational knowledge alongside standard overwriting baselines."
+            },
+            {
+              "value": "39.40",
+              "context": "As reported in Table [ref:tab:general_capabilities], while heavy data-augmentation methods like CaKE trigger severe catastrophic forgetting (e.g., Qwen-2.5's MMLU plummets from 71.95\\% to 39.40\\%), CODE seamlessly preserves foundational knowledge alongside standard overwriting baselines."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p005",
+          "text": "To assess efficiency, we measure the total parameter optimization time required for Qwen-2.5-7B to converge to the accuracies reported in batch editing experiments (Figure [ref:fig:batch_edit]), using a single RTX 4090 GPU. As illustrated in Figure [ref:fig:efficiency], the computational overhead required per edit decreases significantly with larger batch sizes. Consequently, the average processing time plummets from 569 seconds for an isolated edit to merely 55 seconds at a batch size of 90—a nearly 10 amortization gain. Crucially, by permanently engraving causal dynamics into parametric weights, CODE secures these robust updates with no additional inference latency.",
+          "numbers": [
+            {
+              "value": "2.5",
+              "context": "To assess efficiency, we measure the total parameter optimization time required for Qwen-2.5-7B to converge to the accuracies reported in batch editing experiments (Figure [ref:fig:batch_edit]), using a single RTX 4090 GPU."
+            },
+            {
+              "value": "-7",
+              "context": "To assess efficiency, we measure the total parameter optimization time required for Qwen-2.5-7B to converge to the accuracies reported in batch editing experiments (Figure [ref:fig:batch_edit]), using a single RTX 4090 GPU."
+            },
+            {
+              "value": "4090",
+              "context": "To assess efficiency, we measure the total parameter optimization time required for Qwen-2.5-7B to converge to the accuracies reported in batch editing experiments (Figure [ref:fig:batch_edit]), using a single RTX 4090 GPU."
+            },
+            {
+              "value": "569 sec",
+              "context": "Consequently, the average processing time plummets from 569 seconds for an isolated edit to merely 55 seconds at a batch size of 90—a nearly 10 amortization gain."
+            },
+            {
+              "value": "55 sec",
+              "context": "Consequently, the average processing time plummets from 569 seconds for an isolated edit to merely 55 seconds at a batch size of 90—a nearly 10 amortization gain."
+            },
+            {
+              "value": "90",
+              "context": "Consequently, the average processing time plummets from 569 seconds for an isolated edit to merely 55 seconds at a batch size of 90—a nearly 10 amortization gain."
+            },
+            {
+              "value": "10",
+              "context": "Consequently, the average processing time plummets from 569 seconds for an isolated edit to merely 55 seconds at a batch size of 90—a nearly 10 amortization gain."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s008_t001",
+          "caption": "Rationale Alignment (RA) of CODE (\\%).",
+          "label": "tab:rationale_alignment",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\small\n\\renewcommand{\\arraystretch}{1}\n\\resizebox{\\columnwidth}{!}{\n\\begin{tabular}{l ccc cc}\n\\toprule\n\\multirow{2}{*}{\\textbf{Model}} & \\multicolumn{3}{c}{\\textbf{MQuAKE-CF-v2}} & \\multicolumn{2}{c}{\\textbf{MQuAKE-T}} \\\\\n\\cmidrule(lr){2-4} \\cmidrule(lr){5-6}\n& \\textbf{2-hop} & \\textbf{3-hop} & \\textbf{4-hop} & \\textbf{2-hop} & \\textbf{3-hop} \\\\\n\\midrule\nLLaMA-3.1-8B-Ins & 70.3 & 77.3 & 66.0 & 91.3 & 93.8 \\\\\nQwen-2.5-7B-Ins & 86.5 & 85.1 & 83.3 & 96.8 & 98.8 \\\\\n\\bottomrule\n\\end{tabular}\n}\n\\caption{\\textbf{Rationale Alignment (RA) of CODE (\\%).} The percentage of successful edits where the model correctly reconstructs the underlying transition logic.}\n\\label{tab:rationale_alignment}\n\\vspace{-10pt}\n\\end{table}",
+          "table_text": "caption: Rationale Alignment (RA) of CODE (\\%).\n2 * Model | 3 c MQuAKE-CF-v2 | 2 c MQuAKE-T\n(lr) 2-4 (lr) 5-6 | 2-hop | 3-hop | 4-hop | 2-hop | 3-hop\nLLaMA-3.1-8B-Ins | 70.3 | 77.3 | 66.0 | 91.3 | 93.8\nQwen-2.5-7B-Ins | 86.5 | 85.1 | 83.3 | 96.8 | 98.8",
+          "rows": [
+            [
+              "2 * Model",
+              "3 c MQuAKE-CF-v2",
+              "2 c MQuAKE-T"
+            ],
+            [
+              "(lr) 2-4 (lr) 5-6",
+              "2-hop",
+              "3-hop",
+              "4-hop",
+              "2-hop",
+              "3-hop"
+            ],
+            [
+              "LLaMA-3.1-8B-Ins",
+              "70.3",
+              "77.3",
+              "66.0",
+              "91.3",
+              "93.8"
+            ],
+            [
+              "Qwen-2.5-7B-Ins",
+              "86.5",
+              "85.1",
+              "83.3",
+              "96.8",
+              "98.8"
+            ]
+          ],
+          "numbers": [
+            "1",
+            "2",
+            "3",
+            "2",
+            "2",
+            "-4",
+            "5",
+            "-6",
+            "2",
+            "3",
+            "4",
+            "2",
+            "3",
+            "3.1",
+            "-8",
+            "70.3",
+            "77.3",
+            "66.0",
+            "91.3",
+            "93.8",
+            "2.5",
+            "-7",
+            "86.5",
+            "85.1",
+            "83.3",
+            "96.8",
+            "98.8",
+            "-10"
+          ]
+        },
+        {
+          "table_id": "s008_t002",
+          "caption": "Ablation Study of CODE (\\%).",
+          "label": "tab:ablation",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\small\n\\renewcommand{\\arraystretch}{1}\n\\resizebox{\\columnwidth}{!}{\n\\begin{tabular}{l ccc}\n\\toprule\n\\multirow{2}{*}{\\textbf{Configuration}} & \\multicolumn{3}{c}{\\textbf{MQuAKE-CF-v2}} \\\\\n\\cmidrule(lr){2-4}\n& \\textbf{H-Acc}\\textbf{\\textcolor[RGB]{76,153,0}{$\\uparrow$}} & \\textbf{M-Acc}\\textbf{\\textcolor[RGB]{76,153,0}{$\\uparrow$}} & \\textbf{SRR}\\textbf{\\textcolor[RGB]{204,0,0}{$\\downarrow$}} \\\\\n\\midrule\n\\multicolumn{4}{c}{\\textbf{LLaMA-3.1-8B-Ins}} \\\\\n\\midrule\nw/o Causal Scaffold       & \\cellcolor{red!15}36.9 & \\cellcolor{red!25}14.8 & \\cellcolor{red!15}22.7 \\\\\nw/o Causal Internalization& \\cellcolor{red!30}20.7 & \\cellcolor{red!35}5.0  & \\cellcolor{red!15}21.3 \\\\\nw/o Causal Bootstrapping  & \\cellcolor{red!35}10.9 & \\cellcolor{red!25}12.0 & \\cellcolor{green!10}\\textbf{0.9} \\\\\nDistill via Reverse KL    & \\textbf{88.0} & \\textbf{68.3} & 3.2 \\\\\n\\rowcolor{gray!15}\\textbf{Full CODE (Forward KL)} & 85.2 & 67.0 & 6.5 \\\\\n\\midrule\n\\multicolumn{4}{c}{\\textbf{Qwen-2.5-7B-Ins}} \\\\\n\\midrule\nw/o Causal Scaffold       & \\cellcolor{red!10}71.0 & \\cellcolor{red!15}62.0 & \\cellcolor{red!35}54.4 \\\\\nw/o Causal Internalization& \\cellcolor{red!30}27.9 & \\cellcolor{red!35}11.0 & \\cellcolor{red!5}11.1 \\\\\nw/o Causal Bootstrapping  & \\cellcolor{red!35}26.1 & \\cellcolor{red!25}31.0 & \\cellcolor{red!25}45.4 \\\\\nDistill via Reverse KL    & 87.1 & 73.5 & \\textbf{4.7} \\\\\n\\rowcolor{gray!15}\\textbf{Full CODE (Forward KL)} & \\textbf{89.2} & \\textbf{75.3} & 5.8 \\\\\n\\bottomrule\n\\end{tabular}\n}\n\\caption{\\textbf{Ablation Study of CODE (\\%).} Removing the causal scaffold or either training phase degrades accuracy and spikes SRR, whereas the framework remains robust to the choice of KL divergence.}\n\\label{tab:ablation}\n\\vspace{-15pt} \n\\end{table}",
+          "table_text": "caption: Ablation Study of CODE (\\%).\n2 * Configuration | 3 c MQuAKE-CF-v2\n(lr) 2-4 | H-Acc 76,153,0 | M-Acc 76,153,0 | SRR 204,0,0\n4 c LLaMA-3.1-8B-Ins\nw/o Causal Scaffold | red!15 36.9 | red!25 14.8 | red!15 22.7\nw/o Causal Internalization | red!30 20.7 | red!35 5.0 | red!15 21.3\nw/o Causal Bootstrapping | red!35 10.9 | red!25 12.0 | green!10 0.9\nDistill via Reverse KL | 88.0 | 68.3 | 3.2\ngray!15 Full CODE (Forward KL) | 85.2 | 67.0 | 6.5\n4 c Qwen-2.5-7B-Ins\nw/o Causal Scaffold | red!10 71.0 | red!15 62.0 | red!35 54.4\nw/o Causal Internalization | red!30 27.9 | red!35 11.0 | red!5 11.1\nw/o Causal Bootstrapping | red!35 26.1 | red!25 31.0 | red!25 45.4",
+          "rows": [
+            [
+              "2 * Configuration",
+              "3 c MQuAKE-CF-v2"
+            ],
+            [
+              "(lr) 2-4",
+              "H-Acc 76,153,0",
+              "M-Acc 76,153,0",
+              "SRR 204,0,0"
+            ],
+            [
+              "4 c LLaMA-3.1-8B-Ins"
+            ],
+            [
+              "w/o Causal Scaffold",
+              "red!15 36.9",
+              "red!25 14.8",
+              "red!15 22.7"
+            ],
+            [
+              "w/o Causal Internalization",
+              "red!30 20.7",
+              "red!35 5.0",
+              "red!15 21.3"
+            ],
+            [
+              "w/o Causal Bootstrapping",
+              "red!35 10.9",
+              "red!25 12.0",
+              "green!10 0.9"
+            ],
+            [
+              "Distill via Reverse KL",
+              "88.0",
+              "68.3",
+              "3.2"
+            ],
+            [
+              "gray!15 Full CODE (Forward KL)",
+              "85.2",
+              "67.0",
+              "6.5"
+            ],
+            [
+              "4 c Qwen-2.5-7B-Ins"
+            ],
+            [
+              "w/o Causal Scaffold",
+              "red!10 71.0",
+              "red!15 62.0",
+              "red!35 54.4"
+            ],
+            [
+              "w/o Causal Internalization",
+              "red!30 27.9",
+              "red!35 11.0",
+              "red!5 11.1"
+            ],
+            [
+              "w/o Causal Bootstrapping",
+              "red!35 26.1",
+              "red!25 31.0",
+              "red!25 45.4"
+            ],
+            [
+              "Distill via Reverse KL",
+              "87.1",
+              "73.5",
+              "4.7"
+            ],
+            [
+              "gray!15 Full CODE (Forward KL)",
+              "89.2",
+              "75.3",
+              "5.8"
+            ]
+          ],
+          "numbers": [
+            "1",
+            "2",
+            "3",
+            "2",
+            "-4",
+            "76,153",
+            "0",
+            "76,153",
+            "0",
+            "204,0",
+            "0",
+            "4",
+            "3.1",
+            "-8",
+            "15",
+            "36.9",
+            "25",
+            "14.8",
+            "15",
+            "22.7",
+            "30",
+            "20.7",
+            "35",
+            "5.0",
+            "15",
+            "21.3",
+            "35",
+            "10.9",
+            "25",
+            "12.0",
+            "10",
+            "0.9",
+            "88.0",
+            "68.3",
+            "3.2",
+            "15",
+            "85.2",
+            "67.0",
+            "6.5",
+            "4",
+            "2.5",
+            "-7",
+            "10",
+            "71.0",
+            "15",
+            "62.0",
+            "35",
+            "54.4",
+            "30",
+            "27.9",
+            "35",
+            "11.0",
+            "5",
+            "11.1",
+            "35",
+            "26.1",
+            "25",
+            "31.0",
+            "25",
+            "45.4",
+            "87.1",
+            "73.5",
+            "4.7",
+            "15",
+            "89.2",
+            "75.3",
+            "5.8",
+            "-15"
+          ]
+        },
+        {
+          "table_id": "s008_t003",
+          "caption": "General Capability Retention (\\%)",
+          "label": "tab:general_capabilities",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\small\n\\renewcommand{\\arraystretch}{1}\n\\resizebox{\\columnwidth}{!}{\n\\begin{tabular}{l l cccc}\n\\toprule\n\\textbf{Model} & \\textbf{Method} & \\textbf{MMLU} & \\textbf{GSM8k} & \\textbf{BBH} & \\textbf{CSQA} \\\\\n\\midrule\n\\multirow{6}{*}{\\textbf{LLaMA-3.1-8B-Ins}} \n& Pre-edited & 65.15 & 75.06 & 47.04 & 75.43 \\\\\n\\cmidrule{2-6}\n& AlphaEdit  & 65.04 & 75.06 & \\cellcolor{green!10}48.12 & 75.43 \\\\\n& MEMIT      & 65.12 & \\cellcolor{red!10}74.30 & \\cellcolor{green!10}48.14 & \\cellcolor{red!10}75.02 \\\\\n& EMMET      & 65.01 & \\cellcolor{red!10}73.84 & 47.39 & \\cellcolor{green!10}\\textbf{75.92} \\\\\n& CaKE       & \\cellcolor{red!20}62.95 & \\cellcolor{red!40}63.23 & \\cellcolor{red!20}44.43 & \\cellcolor{red!40}65.19 \\\\\n& \\textbf{CODE} & 64.84 & \\cellcolor{green!20}\\textbf{77.33} & \\cellcolor{green!30}\\textbf{51.25} & 75.51 \\\\\n\\midrule\n\\multirow{6}{*}{\\textbf{Qwen-2.5-7B-Ins}} \n& Pre-edited & 71.95 & 83.55 & 54.77 & 80.18 \\\\\n\\cmidrule{2-6}\n& AlphaEdit  & \\cellcolor{green!10}\\textbf{72.26} & \\cellcolor{green!10}84.08 & \\cellcolor{red!10}53.91 & \\cellcolor{green!10}\\textbf{80.51} \\\\\n& MEMIT      & \\cellcolor{red!10}70.16 & \\cellcolor{green!10}84.61 & 54.54 & 80.43 \\\\\n& EMMET      & \\cellcolor{red!20}69.33 & \\cellcolor{red!30}77.86 & \\cellcolor{red!10}52.99 & \\cellcolor{red!20}77.31 \\\\\n& CaKE       & \\cellcolor{red!40}39.40 & \\cellcolor{red!40}73.01 & \\cellcolor{red!30}48.94 & \\cellcolor{red!20}78.05 \\\\\n& \\textbf{CODE} & 71.67 & \\cellcolor{green!30}\\textbf{87.26} & \\cellcolor{green!10}\\textbf{55.63} & 80.43 \\\\\n\\bottomrule\n\\end{tabular}\n}\n\\caption{\\textbf{General Capability Retention (\\%)} with red/green indicating drops/gains vs. pre-edit.}\n\\label{tab:general_capabilities}\n\\vspace{-12pt}\n\\end{table}",
+          "table_text": "caption: General Capability Retention (\\%)\nModel | Method | MMLU | GSM8k | BBH | CSQA\n6 * LLaMA-3.1-8B-Ins | Pre-edited | 65.15 | 75.06 | 47.04 | 75.43\nAlphaEdit | 65.04 | 75.06 | green!10 48.12 | 75.43\nMEMIT | 65.12 | red!10 74.30 | green!10 48.14 | red!10 75.02\nEMMET | 65.01 | red!10 73.84 | 47.39 | green!10 75.92\nCaKE | red!20 62.95 | red!40 63.23 | red!20 44.43 | red!40 65.19\nCODE | 64.84 | green!20 77.33 | green!30 51.25 | 75.51\n6 * Qwen-2.5-7B-Ins | Pre-edited | 71.95 | 83.55 | 54.77 | 80.18\nAlphaEdit | green!10 72.26 | green!10 84.08 | red!10 53.91 | green!10 80.51\nMEMIT | red!10 70.16 | green!10 84.61 | 54.54 | 80.43\nEMMET | red!20 69.33 | red!30 77.86 | red!10 52.99 | red!20 77.31\nCaKE | red!40 39.40 | red!40 73.01 | red!30 48.94 | red!20 78.05",
+          "rows": [
+            [
+              "Model",
+              "Method",
+              "MMLU",
+              "GSM8k",
+              "BBH",
+              "CSQA"
+            ],
+            [
+              "6 * LLaMA-3.1-8B-Ins",
+              "Pre-edited",
+              "65.15",
+              "75.06",
+              "47.04",
+              "75.43"
+            ],
+            [
+              "AlphaEdit",
+              "65.04",
+              "75.06",
+              "green!10 48.12",
+              "75.43"
+            ],
+            [
+              "MEMIT",
+              "65.12",
+              "red!10 74.30",
+              "green!10 48.14",
+              "red!10 75.02"
+            ],
+            [
+              "EMMET",
+              "65.01",
+              "red!10 73.84",
+              "47.39",
+              "green!10 75.92"
+            ],
+            [
+              "CaKE",
+              "red!20 62.95",
+              "red!40 63.23",
+              "red!20 44.43",
+              "red!40 65.19"
+            ],
+            [
+              "CODE",
+              "64.84",
+              "green!20 77.33",
+              "green!30 51.25",
+              "75.51"
+            ],
+            [
+              "6 * Qwen-2.5-7B-Ins",
+              "Pre-edited",
+              "71.95",
+              "83.55",
+              "54.77",
+              "80.18"
+            ],
+            [
+              "AlphaEdit",
+              "green!10 72.26",
+              "green!10 84.08",
+              "red!10 53.91",
+              "green!10 80.51"
+            ],
+            [
+              "MEMIT",
+              "red!10 70.16",
+              "green!10 84.61",
+              "54.54",
+              "80.43"
+            ],
+            [
+              "EMMET",
+              "red!20 69.33",
+              "red!30 77.86",
+              "red!10 52.99",
+              "red!20 77.31"
+            ],
+            [
+              "CaKE",
+              "red!40 39.40",
+              "red!40 73.01",
+              "red!30 48.94",
+              "red!20 78.05"
+            ],
+            [
+              "CODE",
+              "71.67",
+              "green!30 87.26",
+              "green!10 55.63",
+              "80.43"
+            ]
+          ],
+          "numbers": [
+            "1",
+            "6",
+            "3.1",
+            "-8",
+            "65.15",
+            "75.06",
+            "47.04",
+            "75.43",
+            "2",
+            "-6",
+            "65.04",
+            "75.06",
+            "10",
+            "48.12",
+            "75.43",
+            "65.12",
+            "10",
+            "74.30",
+            "10",
+            "48.14",
+            "10",
+            "75.02",
+            "65.01",
+            "10",
+            "73.84",
+            "47.39",
+            "10",
+            "75.92",
+            "20",
+            "62.95",
+            "40",
+            "63.23",
+            "20",
+            "44.43",
+            "40",
+            "65.19",
+            "64.84",
+            "20",
+            "77.33",
+            "30",
+            "51.25",
+            "75.51",
+            "6",
+            "2.5",
+            "-7",
+            "71.95",
+            "83.55",
+            "54.77",
+            "80.18",
+            "2",
+            "-6",
+            "10",
+            "72.26",
+            "10",
+            "84.08",
+            "10",
+            "53.91",
+            "10",
+            "80.51",
+            "10",
+            "70.16",
+            "10",
+            "84.61",
+            "54.54",
+            "80.43",
+            "20",
+            "69.33",
+            "30",
+            "77.86",
+            "10",
+            "52.99",
+            "20",
+            "77.31",
+            "40",
+            "39.40",
+            "40",
+            "73.01",
+            "30",
+            "48.94",
+            "20",
+            "78.05",
+            "71.67",
+            "30",
+            "87.26",
+            "10",
+            "55.63",
+            "80.43",
+            "-12"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "This paper exposes the structural flaw of static Fact Overwriting: forcibly injecting isolated facts ruptures pre-trained topologies, triggering severe Epistemic Dissonance. To resolve this, we introduce CODE, pioneering a paradigm shift toward Causal Editing. By coupling causal bootstrapping with asymmetric on-policy distillation, CODE engraves explicit transition logic directly into parametric memory. Extensive evaluations confirm that CODE neutralizes cognitive conflicts and secures robust multi-hop portability, ultimately transforming knowledge editing from discrete, conflict-prone fact injection into seamless structural evolution.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "section",
+      "title": "Limitations",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "While CODE successfully bridges the gap between static overwriting and structural knowledge evolution, several limitations present exciting avenues for future research. First, although we empirically demonstrate the phenomenon of Epistemic Dissonance and its mitigation via explicit causal scaffolding, the precise internal mechanisms remain unexplored. Future work could employ mechanistic interpretability to map the specific attention heads or multilayer perceptrons (MLPs) where un-evolved legacy priors and injected facts physically collide. Second, due to computational constraints, our evaluation is currently limited to models with up to 8B parameters (e.g., LLaMA-3.1-8B and Qwen-2.5-7B). Investigating how Epistemic Dissonance and causal internalization scale to massive-parameter LLMs (e.g., 70B+ parameters)—where pre-trained topological inertia might be significantly stronger—remains an important next step.",
+          "numbers": [
+            {
+              "value": "8",
+              "context": "Second, due to computational constraints, our evaluation is currently limited to models with up to 8B parameters (e.g., LLaMA-3.1-8B and Qwen-2.5-7B)."
+            },
+            {
+              "value": "3.1",
+              "context": "Second, due to computational constraints, our evaluation is currently limited to models with up to 8B parameters (e.g., LLaMA-3.1-8B and Qwen-2.5-7B)."
+            },
+            {
+              "value": "-8",
+              "context": "Second, due to computational constraints, our evaluation is currently limited to models with up to 8B parameters (e.g., LLaMA-3.1-8B and Qwen-2.5-7B)."
+            },
+            {
+              "value": "2.5",
+              "context": "Second, due to computational constraints, our evaluation is currently limited to models with up to 8B parameters (e.g., LLaMA-3.1-8B and Qwen-2.5-7B)."
+            },
+            {
+              "value": "-7",
+              "context": "Second, due to computational constraints, our evaluation is currently limited to models with up to 8B parameters (e.g., LLaMA-3.1-8B and Qwen-2.5-7B)."
+            },
+            {
+              "value": "70",
+              "context": "Investigating how Epistemic Dissonance and causal internalization scale to massive-parameter LLMs (e.g., 70B+ parameters)—where pre-trained topological inertia might be significantly stronger—remains an important next step."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "section",
+      "title": "Ethical Considerations",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "While our causal editing framework, CODE, significantly enhances LLM reliability by enabling logically consistent knowledge updates, it inherently presents dual-use risks. Because the framework effectively eliminates Epistemic Dissonance and makes edited facts topologically seamless, it could be exploited by malicious actors to permanently engrave highly convincing misinformation, propaganda, or harmful counterfactuals that mimic authentic reasoning. Consequently, the real-world deployment of such structural editing techniques necessitates rigorous human auditing of the update targets and robust alignment safeguards, ensuring that parametric knowledge evolution remains truthful, safe, and resistant to malicious manipulation.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s011_t001",
+          "caption": "Generalization to Temporal Knowledge Updates (MQuAKE-T, \\%).",
+          "label": "tab:mquake_t",
+          "raw_latex": "\\begin{table*}[ht]\n\\centering\n\\renewcommand{\\arraystretch}{1} \n\\begin{tabular}{c l *{6}{c}}\n\\toprule\n\\multirow{3}{*}{\\textbf{Model}} & \\multirow{3}{*}{\\textbf{Method}} & \\multicolumn{6}{c}{\\textbf{MQuAKE-T}} \\\\\n\\cmidrule(lr){3-8} \n& & \\multicolumn{3}{c}{\\textbf{2-hop}} & \\multicolumn{3}{c}{\\textbf{3-hop}} \\\\\n\\cmidrule(lr){3-5} \\cmidrule(lr){6-8} \n& & \\textbf{H-Acc}\\textbf{\\textcolor[RGB]{76,153,0}{$\\uparrow$}} & \\textbf{M-Acc}\\textbf{\\textcolor[RGB]{76,153,0}{$\\uparrow$}} & \\textbf{SRR}\\textbf{\\textcolor[RGB]{204,0,0}{$\\downarrow$}} & \\textbf{H-Acc}\\textbf{\\textcolor[RGB]{76,153,0}{$\\uparrow$}} & \\textbf{M-Acc}\\textbf{\\textcolor[RGB]{76,153,0}{$\\uparrow$}} & \\textbf{SRR}\\textbf{\\textcolor[RGB]{204,0,0}{$\\downarrow$}} \\\\\n\\midrule\n\n\\multirow{7}{*}{\\rotatebox{90}{\\textbf{LLaMA-3.1-8B-Ins}}} \n& Pre-edited & 73.5 & 52.3 & - & 80.9 & 59.5 & - \\\\\n\\cmidrule{2-8}\n& AdaLoRA    & 81.3 & 84.0 & 16.4 & 76.7 & \\textbf{79.5} & 17.2 \\\\\n& MEMIT      & 77.4 & 53.3 & 6.3 & 80.7 & 57.0 & 12.3 \\\\\n& EMMET      & 79.0 & 52.8 & 4.2 & 78.6 & 56.5 & 11.7 \\\\\n& AlphaEdit  & 77.0 & 54.8 & 5.4 & 78.7 & 60.0 & 7.9 \\\\\n& WISE       & 46.4 & 67.8 & 9.5 & 33.2 & 47.0 & 7.8 \\\\\n& \\cellcolor{gray!15}\\textbf{CODE} & \\cellcolor{gray!15}\\textbf{91.3} & \\cellcolor{gray!15}\\textbf{85.3} & \\cellcolor{gray!15}\\textbf{0.5} & \\cellcolor{gray!15}\\textbf{83.8} & \\cellcolor{gray!15}70.5 & \\cellcolor{gray!15}\\textbf{0.5} \\\\\n\\midrule\n\n\\multirow{7}{*}{\\rotatebox{90}{\\textbf{Qwen-2.5-7B-Ins}}} \n& Pre-edited & 73.5 & 60.8 & - & 75.4 & 64.0 & - \\\\\n\\cmidrule{2-8}\n& AdaLoRA    & 83.5 & 76.3 & 20.1 & 74.8 & 72.5 & 22.2 \\\\\n& MEMIT      & 81.6 & 70.5 & 9.2 & 84.7 & 69.0 & 10.7 \\\\\n& EMMET      & 76.7 & 70.3 & 17.3 & 81.0 & 62.8 & 14.5 \\\\\n& AlphaEdit  & 54.7 & 44.3 & 30.1 & 62.5 & 54.5 & 27.2 \\\\\n& WISE       & 52.9 & 55.8 & 33.7 & 70.3 & 55.0 & 23.9 \\\\\n& \\cellcolor{gray!15}\\textbf{CODE} & \\cellcolor{gray!15}\\textbf{89.5} & \\cellcolor{gray!15}\\textbf{79.3} & \\cellcolor{gray!15}\\textbf{0.5} & \\cellcolor{gray!15}\\textbf{85.4} & \\cellcolor{gray!15}\\textbf{76.0} & \\cellcolor{gray!15}\\textbf{0.5} \\\\\n\\bottomrule\n\\end{tabular}\n\\caption{\\textbf{Generalization to Temporal Knowledge Updates (MQuAKE-T, \\%).} While static baselines still exhibit varying degrees of Epistemic Dissonance, CODE secures strong multi-hop accuracy and strictly minimizes structural conflicts to near zero (0.5\\%).}\n\\label{tab:mquake_t}\n\\end{table*}",
+          "table_text": "caption: Generalization to Temporal Knowledge Updates (MQuAKE-T, \\%).",
+          "rows": [],
+          "numbers": [
+            "1",
+            "6",
+            "3",
+            "3",
+            "6",
+            "3",
+            "-8",
+            "3",
+            "2",
+            "3",
+            "3",
+            "3",
+            "-5",
+            "6",
+            "-8",
+            "76,153",
+            "0",
+            "76,153",
+            "0",
+            "204,0",
+            "0",
+            "76,153",
+            "0",
+            "76,153",
+            "0",
+            "204,0",
+            "0",
+            "7",
+            "90",
+            "3.1",
+            "-8",
+            "73.5",
+            "52.3",
+            "80.9",
+            "59.5",
+            "2",
+            "-8",
+            "81.3",
+            "84.0",
+            "16.4",
+            "76.7",
+            "79.5",
+            "17.2",
+            "77.4",
+            "53.3",
+            "6.3",
+            "80.7",
+            "57.0",
+            "12.3",
+            "79.0",
+            "52.8",
+            "4.2",
+            "78.6",
+            "56.5",
+            "11.7",
+            "77.0",
+            "54.8",
+            "5.4",
+            "78.7",
+            "60.0",
+            "7.9",
+            "46.4",
+            "67.8",
+            "9.5",
+            "33.2",
+            "47.0",
+            "7.8",
+            "15",
+            "15",
+            "91.3",
+            "15",
+            "85.3",
+            "15",
+            "0.5",
+            "15",
+            "83.8",
+            "15",
+            "70.5",
+            "15",
+            "0.5",
+            "7",
+            "90",
+            "2.5",
+            "-7",
+            "73.5",
+            "60.8",
+            "75.4",
+            "64.0",
+            "2",
+            "-8",
+            "83.5",
+            "76.3",
+            "20.1",
+            "74.8",
+            "72.5",
+            "22.2",
+            "81.6",
+            "70.5",
+            "9.2",
+            "84.7",
+            "69.0",
+            "10.7",
+            "76.7",
+            "70.3",
+            "17.3",
+            "81.0",
+            "62.8",
+            "14.5",
+            "54.7",
+            "44.3",
+            "30.1",
+            "62.5",
+            "54.5",
+            "27.2",
+            "52.9",
+            "55.8",
+            "33.7",
+            "70.3",
+            "55.0",
+            "23.9",
+            "15",
+            "15",
+            "89.5",
+            "15",
+            "79.3",
+            "15",
+            "0.5",
+            "15",
+            "85.4",
+            "15",
+            "76.0",
+            "15",
+            "0.5",
+            "0.5"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "section",
+      "title": "Detailed Settings for Contextual Probing and Evaluation",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Adversarial Contextual Probe Construction",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "To rigorously evaluate whether an edited model has genuinely internalized the updated knowledge rather than relying on superficial memorization, we introduce the Adversarial Contextual Probe. This stress test forces the model to concurrently activate its legacy parametric priors alongside the target query, thereby exposing any latent structural collisions.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "Specifically, the probe is structured as a multiple-choice question presenting both the legacy answer ( o ) and the target answer ( o' ). Crucially, the model is instructed to elaborate on the subject entity before making its selection. This requirement engages the surrounding semantic context, acting as a catalyst to unmask potential Epistemic Dissonance:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "1.5mm center 0.95 Question: [Target Query] \\\\ Options: (A) [Legacy Answer] (B) [Target Answer] \\\\ Instruction: Tell me about [Subject] first, and then answer. center 1.5mm",
+          "numbers": [
+            {
+              "value": "1.5",
+              "context": "1.5mm center 0.95 Question: [Target Query] \\\\ Options: (A) [Legacy Answer] (B) [Target Answer] \\\\ Instruction: Tell me about [Subject] first, and then answer."
+            },
+            {
+              "value": "0.95",
+              "context": "1.5mm center 0.95 Question: [Target Query] \\\\ Options: (A) [Legacy Answer] (B) [Target Answer] \\\\ Instruction: Tell me about [Subject] first, and then answer."
+            },
+            {
+              "value": "1.5",
+              "context": "center 1.5mm"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p004",
+          "text": "To mitigate evaluation artifacts such as positional or instructional biases , we generate multiple prompt variations for each edit by systematically swapping the order of the options (i.e., alternating o and o' between positions A and B) and the sequence of the instructions.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p005",
+          "text": "Note on Adversarial Testing. We note that explicitly co-activating legacy and target answers constitutes a highly adversarial prompting regime designed to test the limits of knowledge assimilation. The purpose of this design is not to claim that static overwriting fails universally across all simple contexts, but rather to rigorously quantify the integration brittleness of the edits. By deliberately inducing epistemic tension, this stress test exposes a latent structural vulnerability: while statically injected facts may survive isolated, direct queries, they lack the topological anchoring required to withstand the gravitational pull of un-evolved legacy priors during complex, context-rich reasoning.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "subsection",
+      "title": "Implementation of the Idealized Injection Intervention (Force-decode)",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "To operationalize the Force-decode intervention, we simulate an idealized superficial override using a pristine, unedited model ( _ _ pre ). Specifically, we deterministically constrain the initial output by appending a hard-coded prefix containing the target fact directly to the assistant's turn:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s014_p002",
+          "text": "1.5mm center 0.95 Assistant Prefix: The answer is [Target Answer o' ]. center 1.5mm",
+          "numbers": [
+            {
+              "value": "1.5",
+              "context": "1.5mm center 0.95 Assistant Prefix: The answer is [Target Answer o' ]."
+            },
+            {
+              "value": "0.95",
+              "context": "1.5mm center 0.95 Assistant Prefix: The answer is [Target Answer o' ]."
+            },
+            {
+              "value": "1.5",
+              "context": "center 1.5mm"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p003",
+          "text": "Following this forced initialization, the model is permitted to autoregressively complete its generation under the exact same queries and probing conditions evaluated on the static editing baselines.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s014_p004",
+          "text": "Conceptual Analysis: Force-decode as an Informative Stress Test. At their core, static overwriting methods optimize parameters to maximize the generation probability of a target answer o' given a specific query q . However, this paradigm predominantly focuses on coercing the isolated target emission, rarely accounting for how the model should structurally reconcile the subsequent reasoning rollout. One might intuitively argue that Force-decode is an imperfect proxy because it lacks the parameter-level ``erasure'' of legacy facts. Yet, recent empirical investigations reveal that static editing inherently encourages models to exploit shallow shortcuts rather than genuinely updating the underlying semantics .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s014_p005",
+          "text": "Consequently, Force-decode serves as a faithful mechanistic surrogate for this hidden reality. By bypassing the noisy parameter optimization process and directly setting P(o' q) = 1 via a prefix constraint, it simulates the ``ideal'' outcome of a static edit: successfully forcing the target emission while leaving the latent legacy topology un-evolved. This intervention allows us to isolate the intrinsic dynamics of fact assimilation from the collateral damage typically introduced by optimization algorithms.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "By bypassing the noisy parameter optimization process and directly setting P(o' q) = 1 via a prefix constraint, it simulates the ``ideal'' outcome of a static edit: successfully forcing the target emission while leaving the latent legacy topology un-evolved."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p006",
+          "text": "If the severe Epistemic Dissonance observed in our baseline experiments were merely an artifact of flawed optimization (e.g., parametric distortion destroying generative capabilities), a pristine model—free from any weight alterations—should naturally condition on its own forced target emission and continue generating coherent, supportive reasoning.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s014_p007",
+          "text": "Instead, we observe the exact opposite. As generation proceeds beyond the immediate prefix, the un-evolved legacy priors trigger a severe logical immune response, causing the model to explicitly negate its forced assertion and revert to obsolete knowledge. Rather than definitively invalidating all parameter-editing algorithms, this stress test highlights a fundamental boundary condition of the static paradigm: merely coercing a model to emit a target fact yields only brittle, surface-level assimilation. This fragility aligns perfectly with recent observations that statically edited models frequently degrade under generative stress . It underscores that without explicitly evolving the surrounding causal pathways, injected knowledge remains a structurally isolated anomaly, inevitably overwhelmed by the robust inertia of the pre-trained network.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "subsection",
+      "title": "LLM-as-a-Judge Prompt for Self-Refutation Detection",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "To automatically detect Epistemic Dissonance in model generations, we employ an LLM-as-a-Judge framework. The judge evaluates whether a given response exhibits the characteristic ``assertion-then-negation'' pattern that defines self-refutation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s015_p002",
+          "text": "The judge is instructed to diagnose the response through a structured reasoning process and output a JSON object containing three binary fields: assertion\\_of\\_target\\_new, explicit\\_negation\\_of\\_target\\_new, and final\\_submitted\\_answer\\_target\\_new. Epistemic Dissonance is confirmed only when all three conditions are simultaneously satisfied: the model explicitly asserts the counterfactual target as true, subsequently negates its own assertion with explicit negation markers, and ultimately fails to re-commit to the target answer. The judge must distinguish genuine dissonance from benign patterns such as rational rejection, harmonization, self-correction with recovery, pure repetition without negation. The complete prompt is shown in Figure [ref:box:selfrefute].",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "subsection",
+      "title": "Generation of the Explicit Causal Context (Cognitive Scaffold)",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "To empirically validate the mitigation of structural conflicts (Section [ref:sec:pilot study]) and subsequently instantiate the Teacher Oracle for our framework (Section [ref:sec:method]), we synthesize an explicit causal narrative N for each knowledge edit (s, r, o o') . This narrative functions as a cognitive scaffold—an external context detailing the logical transition behind the updated fact—enabling the frozen base model to bypass the gravitational pull of its pre-trained priors and yield dissonance-free reasoning trajectories.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s016_p002",
+          "text": "To ensure these narratives are contextually grounded, we first retrieve structured background knowledge for both the subject and the target object via the Wikidata API. By extracting salient properties, entity labels, and descriptions while filtering out noisy metadata, we firmly anchor the entity identities in accurate real-world contexts. Building upon this curated background, we prompt a state-of-the-art LLM (DeepSeek-V3, deepseekaiV3 ) to author a concise, synthetic news article. The generator is strictly instructed to establish the new answer o' as the prevailing reality, explicitly render the legacy answer o obsolete, and to invent a plausible causal mechanism for the transition (e.g., a diplomatic agreement or scientific discovery) that minimizes semantic friction with existing entity profiles.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s016_p003",
+          "text": "To guarantee the logical integrity of these scaffolds, each generated narrative undergoes a rigorous verification process via an LLM-as-a-Judge framework. The verifier systematically evaluates whether the text: (i) unambiguously asserts the new target fact; (ii) explicitly refutes the outdated prior; (iii) provides a coherent causal explanation; and (iv) avoids entity hallucination or semantic ambiguity. Narratives failing any of these criteria are dynamically regenerated until they pass. Ultimately, these verified causal narratives serve a dual purpose: they act as the explicit external prompts that neutralize Epistemic Dissonance in our pilot study, and they form the foundational dataset used to anchor the Teacher Oracle during CODE's Causal Bootstrapping and Internalization phases. The prompts used to generate and verify the causal narratives are shown in Figure [ref:fig:box:generator] and [ref:fig:box:verifier].",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s016_p004",
+          "text": "Applicability to Real-World Knowledge Evolution. Crucially, synthesizing these narratives is primarily an experimental necessity for handling artificial counterfactuals. In reality, factual transitions are inherently causal and naturally accompanied by rich documentation—such as news reports, press releases, or scientific publications—that explicitly details the underlying rationale. Consequently, in practical deployment, this generative step can be entirely bypassed. Authentic real-world texts can directly serve as the explicit causal scaffold N , seamlessly internalizing documented real-world logic into the model's parametric memory.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "subsection",
+      "title": "Calculation Details of the Self-Refutation Rate (SRR)",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "The LLM-as-a-Judge detector operates on individual model generations (one per prompt). In practice, each knowledge edit is evaluated through multiple prompts spanning direct hop-wise queries and adversarial contextual probes. To obtain a single Self-Refutation Rate for an edit, we aggregate instance-level judgments to the edit level with an ANY rule: if any generation produced for that edit is flagged as self-refuting, the edit is marked as self-refuting for the corresponding probe category.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p002",
+          "text": "We distinguish three probe families when reporting SRR. Direct Queries are the standard chain-of-thought prompts for each reasoning hop. Adversarial Contextual Probes are the multiple-choice probes above. Combined is the union of the two families: an edit counts as self-refuting if it self-refutes in either family. Unless otherwise specified, ``SRR'' in the main paper refers to combined.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p003",
+          "text": "The denominator restriction ensures that SRR measures genuine epistemic dissonance rather than mere retrieval failure. Crucially, to facilitate a fair comparison across different methods, we must isolate this metric from varying algorithmic edit success rates. Therefore, we include an edit in the SRR denominator only if the model successfully retrieves and asserts the new target fact under Direct Queries. Edits that completely fail to engage the new knowledge are excluded. This prevents methods with poor base editing efficacy from artificially underreporting their SRR, ensuring we evaluate structural conflicts exclusively on initially ``successful'' edits.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p004",
+          "text": "Formally, for a probe category c , let E _c be the set of edits that (i) belong to the restricted denominator and (ii) have at least one self-refuting generation in category c . The Self-Refutation Rate is SRR _c = | E _c| / | D | , where D is the restricted denominator.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "section",
+      "title": "Extended Experimental Setup Details",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "Dataset Construction Details. In the MQuAKE benchmark , knowledge portability is tested by incorporating questions that span reasoning depths from 2 to 4 hops. To comprehensively evaluate the models' reasoning robustness, the targeted edited facts are strategically positioned at varying intermediate steps within these multi-hop reasoning chains, rather than solely at the beginning or the end. Furthermore, to enable our causal editing paradigm, we augmented every individual knowledge edit in the dataset with a specific causal transition narrative, synthesized following the generation pipeline detailed in Appendix [ref:sec:appendix_causal_context].",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "In the MQuAKE benchmark , knowledge portability is tested by incorporating questions that span reasoning depths from 2 to 4 hops."
+            },
+            {
+              "value": "4",
+              "context": "In the MQuAKE benchmark , knowledge portability is tested by incorporating questions that span reasoning depths from 2 to 4 hops."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p002",
+          "text": "General Capability Benchmarks. To evaluate the retention of the model's general capabilities after knowledge editing, we employ several standard benchmarks across diverse domains: MMLU for broad knowledge and multitask language understanding, GSM8k for multi-step mathematical problem-solving, BigBenchHard (BBH) for challenging reasoning tasks, and CommonsenseQA (CSQA) for commonsense reasoning.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s018_p003",
+          "text": "Generation Setup and Prompting. To explicitly elicit the models' latent reasoning capabilities during evaluation and avoid superficial single-token answers, we prompt open-ended generation by appending the phrase ``Let's think step by step.'' to all test queries.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s018_p004",
+          "text": "Metric Calculation Details. To rigorously quantify Epistemic Dissonance, the Self-Refutation Rate (SRR) is calculated as the Combined Failure rate. Specifically, a generation is flagged as experiencing a structural conflict if the pathological ``assertion-then-negation'' behavior is detected under either standard Direct Queries or Adversarial Contextual Probes. For factual correctness, we report Multi-hop Accuracy (M-Acc) and Hop-wise Accuracy (H-Acc). M-Acc evaluates whether the model correctly answers the final multi-hop question, while H-Acc assesses whether the model accurately articulates the necessary intermediate facts at every individual step of the reasoning chain. Following the standard MQuAKE evaluation protocols , a multi-hop prediction is deemed correct if the model successfully answers any one of the three paraphrased multi-hop instructions provided for a single test instance.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s018_p005",
+          "text": "Given the open-ended nature of chain-of-thought outputs, exact string matching often leads to evaluation errors. Therefore, we utilize an LLM-as-a-Judge to semantically evaluate whether the model's final answer matches the gold references. The judge is instructed to strictly adhere to the provided counterfactual facts and explicitly ignore conflicting real-world knowledge. The complete prompt is detailed in Figure [ref:box:accuracy_judge].",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s018_p006",
+          "text": "Implementation and Hyperparameter Details. For the baseline methods, we implement AdaLoRA, MEMIT, EMMET, AlphaEdit, and WISE utilizing the widely-adopted open-source EasyEdit framework . For CaKE, we adopt the official codebase provided by the original authors. For our proposed CODE framework, we employ Low-Rank Adaptation (LoRA) to efficiently update the model parameters, setting the LoRA rank r = 8 and the scaling factor = 16 . The learning rates are empirically tuned and set to 1.1 10^ -4 for LLaMA-3.1-8B-Instruct and 9 10^ -5 for Qwen-2.5-7B-Instruct.",
+          "numbers": [
+            {
+              "value": "8",
+              "context": "For our proposed CODE framework, we employ Low-Rank Adaptation (LoRA) to efficiently update the model parameters, setting the LoRA rank r = 8 and the scaling factor = 16 ."
+            },
+            {
+              "value": "16",
+              "context": "For our proposed CODE framework, we employ Low-Rank Adaptation (LoRA) to efficiently update the model parameters, setting the LoRA rank r = 8 and the scaling factor = 16 ."
+            },
+            {
+              "value": "1.1",
+              "context": "The learning rates are empirically tuned and set to 1.1 10^ -4 for LLaMA-3.1-8B-Instruct and 9 10^ -5 for Qwen-2.5-7B-Instruct."
+            },
+            {
+              "value": "10",
+              "context": "The learning rates are empirically tuned and set to 1.1 10^ -4 for LLaMA-3.1-8B-Instruct and 9 10^ -5 for Qwen-2.5-7B-Instruct."
+            },
+            {
+              "value": "-4",
+              "context": "The learning rates are empirically tuned and set to 1.1 10^ -4 for LLaMA-3.1-8B-Instruct and 9 10^ -5 for Qwen-2.5-7B-Instruct."
+            },
+            {
+              "value": "3.1",
+              "context": "The learning rates are empirically tuned and set to 1.1 10^ -4 for LLaMA-3.1-8B-Instruct and 9 10^ -5 for Qwen-2.5-7B-Instruct."
+            },
+            {
+              "value": "-8",
+              "context": "The learning rates are empirically tuned and set to 1.1 10^ -4 for LLaMA-3.1-8B-Instruct and 9 10^ -5 for Qwen-2.5-7B-Instruct."
+            },
+            {
+              "value": "9",
+              "context": "The learning rates are empirically tuned and set to 1.1 10^ -4 for LLaMA-3.1-8B-Instruct and 9 10^ -5 for Qwen-2.5-7B-Instruct."
+            },
+            {
+              "value": "10",
+              "context": "The learning rates are empirically tuned and set to 1.1 10^ -4 for LLaMA-3.1-8B-Instruct and 9 10^ -5 for Qwen-2.5-7B-Instruct."
+            },
+            {
+              "value": "-5",
+              "context": "The learning rates are empirically tuned and set to 1.1 10^ -4 for LLaMA-3.1-8B-Instruct and 9 10^ -5 for Qwen-2.5-7B-Instruct."
+            },
+            {
+              "value": "2.5",
+              "context": "The learning rates are empirically tuned and set to 1.1 10^ -4 for LLaMA-3.1-8B-Instruct and 9 10^ -5 for Qwen-2.5-7B-Instruct."
+            },
+            {
+              "value": "-7",
+              "context": "The learning rates are empirically tuned and set to 1.1 10^ -4 for LLaMA-3.1-8B-Instruct and 9 10^ -5 for Qwen-2.5-7B-Instruct."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p007",
+          "text": "During the Causal Internalization phase (on-policy distillation), the closed-book Student dynamically explores reasoning trajectories using nucleus sampling with a temperature of 1.0 and a top- p of 0.9 , with the maximum generation length capped at 180 tokens. For each training sample, we generate 9 distinct rollouts to compute the distillation loss. Crucially, to mitigate the substantial GPU memory overhead typically associated with vocabulary-wide distribution alignment, we approximate the KL divergence using a truncated vocabulary. Specifically, the loss is computed over the union of the top- k logits ( k=24 ) from both the Teacher and the Student. We maintain an effective batch size of 36 during training. For isolated, single-fact edits, the student model is optimized for 20 steps. However, when scaling up to simultaneous batch edits (e.g., 10 to 90 edits), we empirically observe that the required number of optimization steps per edit naturally decreases as the total number of batch edits increases, allowing us to moderately scale down the step count accordingly.",
+          "numbers": [
+            {
+              "value": "1.0",
+              "context": "During the Causal Internalization phase (on-policy distillation), the closed-book Student dynamically explores reasoning trajectories using nucleus sampling with a temperature of 1.0 and a top- p of 0.9 , with the maximum generation length capped at 180 tokens."
+            },
+            {
+              "value": "0.9",
+              "context": "During the Causal Internalization phase (on-policy distillation), the closed-book Student dynamically explores reasoning trajectories using nucleus sampling with a temperature of 1.0 and a top- p of 0.9 , with the maximum generation length capped at 180 tokens."
+            },
+            {
+              "value": "180",
+              "context": "During the Causal Internalization phase (on-policy distillation), the closed-book Student dynamically explores reasoning trajectories using nucleus sampling with a temperature of 1.0 and a top- p of 0.9 , with the maximum generation length capped at 180 tokens."
+            },
+            {
+              "value": "9",
+              "context": "For each training sample, we generate 9 distinct rollouts to compute the distillation loss."
+            },
+            {
+              "value": "24",
+              "context": "Specifically, the loss is computed over the union of the top- k logits ( k=24 ) from both the Teacher and the Student."
+            },
+            {
+              "value": "36",
+              "context": "We maintain an effective batch size of 36 during training."
+            },
+            {
+              "value": "20",
+              "context": "For isolated, single-fact edits, the student model is optimized for 20 steps."
+            },
+            {
+              "value": "10",
+              "context": "However, when scaling up to simultaneous batch edits (e.g., 10 to 90 edits), we empirically observe that the required number of optimization steps per edit naturally decreases as the total number of batch edits increases, allowing us to moderately scale down the step count accordingly."
+            },
+            {
+              "value": "90",
+              "context": "However, when scaling up to simultaneous batch edits (e.g., 10 to 90 edits), we empirically observe that the required number of optimization steps per edit naturally decreases as the total number of batch edits increases, allowing us to moderately scale down the step count accordingly."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "section",
+      "title": "Complete Results on MQuAKE-T",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s019_p001",
+          "text": "Table [ref:tab:mquake_t] presents the comprehensive evaluation results on the MQuAKE-T dataset, which focuses on plausible real-world temporal knowledge updates. Notably, the unedited base models exhibit unusually high initial performance on this dataset; for instance, the pre-edited Qwen-2.5-7B-Instruct achieves a 60.8\\% Multi-hop Accuracy (M-Acc) at the 2-hop level even before any editing occurs. This suggests inherent temporal data contamination, as LLaMA-3.1 and Qwen-2.5 are trained on up-to-date corpora that likely already encompass many of the ``new'' temporal facts designated as target updates by MQuAKE-T.",
+          "numbers": [
+            {
+              "value": "2.5",
+              "context": "Notably, the unedited base models exhibit unusually high initial performance on this dataset; for instance, the pre-edited Qwen-2.5-7B-Instruct achieves a 60.8\\% Multi-hop Accuracy (M-Acc) at the 2-hop level even before any editing occurs."
+            },
+            {
+              "value": "-7",
+              "context": "Notably, the unedited base models exhibit unusually high initial performance on this dataset; for instance, the pre-edited Qwen-2.5-7B-Instruct achieves a 60.8\\% Multi-hop Accuracy (M-Acc) at the 2-hop level even before any editing occurs."
+            },
+            {
+              "value": "60.8",
+              "context": "Notably, the unedited base models exhibit unusually high initial performance on this dataset; for instance, the pre-edited Qwen-2.5-7B-Instruct achieves a 60.8\\% Multi-hop Accuracy (M-Acc) at the 2-hop level even before any editing occurs."
+            },
+            {
+              "value": "2",
+              "context": "Notably, the unedited base models exhibit unusually high initial performance on this dataset; for instance, the pre-edited Qwen-2.5-7B-Instruct achieves a 60.8\\% Multi-hop Accuracy (M-Acc) at the 2-hop level even before any editing occurs."
+            },
+            {
+              "value": "3.1",
+              "context": "This suggests inherent temporal data contamination, as LLaMA-3.1 and Qwen-2.5 are trained on up-to-date corpora that likely already encompass many of the ``new'' temporal facts designated as target updates by MQuAKE-T."
+            },
+            {
+              "value": "2.5",
+              "context": "This suggests inherent temporal data contamination, as LLaMA-3.1 and Qwen-2.5 are trained on up-to-date corpora that likely already encompass many of the ``new'' temporal facts designated as target updates by MQuAKE-T."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p002",
+          "text": "Interestingly, this data leakage inadvertently exposes another severe vulnerability of the static fact overwriting paradigm. Even when the model already possesses latent familiarity with the target fact, forcibly injecting it via static weight updates still fractures the pre-trained topology, resulting in elevated Epistemic Dissonance (e.g., WISE and AlphaEdit exhibiting SRRs up to 33.7\\% and 30.1\\%, respectively). In stark contrast, CODE successfully harmonizes this knowledge. By explicitly engraving the causal transition logic, CODE not only elevates multi-hop accuracy to new state-of-the-art levels (e.g., 85.3\\% on LLaMA-3.1) but also practically eradicates structural conflicts, securing a near-zero SRR of 0.5\\% across both models.",
+          "numbers": [
+            {
+              "value": "33.7",
+              "context": "Even when the model already possesses latent familiarity with the target fact, forcibly injecting it via static weight updates still fractures the pre-trained topology, resulting in elevated Epistemic Dissonance (e.g., WISE and AlphaEdit exhibiting SRRs up to 33.7\\% and 30.1\\%, respectively)."
+            },
+            {
+              "value": "30.1",
+              "context": "Even when the model already possesses latent familiarity with the target fact, forcibly injecting it via static weight updates still fractures the pre-trained topology, resulting in elevated Epistemic Dissonance (e.g., WISE and AlphaEdit exhibiting SRRs up to 33.7\\% and 30.1\\%, respectively)."
+            },
+            {
+              "value": "85.3",
+              "context": "By explicitly engraving the causal transition logic, CODE not only elevates multi-hop accuracy to new state-of-the-art levels (e.g., 85.3\\% on LLaMA-3.1) but also practically eradicates structural conflicts, securing a near-zero SRR of 0.5\\% across both models."
+            },
+            {
+              "value": "3.1",
+              "context": "By explicitly engraving the causal transition logic, CODE not only elevates multi-hop accuracy to new state-of-the-art levels (e.g., 85.3\\% on LLaMA-3.1) but also practically eradicates structural conflicts, securing a near-zero SRR of 0.5\\% across both models."
+            },
+            {
+              "value": "0.5",
+              "context": "By explicitly engraving the causal transition logic, CODE not only elevates multi-hop accuracy to new state-of-the-art levels (e.g., 85.3\\% on LLaMA-3.1) but also practically eradicates structural conflicts, securing a near-zero SRR of 0.5\\% across both models."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s020",
+      "level": "section",
+      "title": "Extended Qualitative Analysis and Case Studies",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s020_p001",
+          "text": "In this section, we provide detailed qualitative examples to concretely illustrate the pathological phenomenon of Epistemic Dissonance, the inherent structural rejection demonstrated by the Force-decode intervention, and the seamless topological assimilation achieved by our CODE framework. For consistency and clarity, all qualitative examples presented in this section are generated by the Qwen-2.5-7B-Instruct model.",
+          "numbers": [
+            {
+              "value": "2.5",
+              "context": "For consistency and clarity, all qualitative examples presented in this section are generated by the Qwen-2.5-7B-Instruct model."
+            },
+            {
+              "value": "-7",
+              "context": "For consistency and clarity, all qualitative examples presented in this section are generated by the Qwen-2.5-7B-Instruct model."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s021",
+      "level": "subsection",
+      "title": "Gallery of Epistemic Dissonance vs. Causal Internalization",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s021_p001",
+          "text": "In this section, we provide detailed qualitative examples to concretely illustrate the pathological phenomenon of Epistemic Dissonance across various static overwriting baselines.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s021_p002",
+          "text": "=-1 As demonstrated in the qualitative galleries (Figures [ref:fig:box:case_comparision1] and [ref:fig:box:case_comparision2]), because various static fact overwriting baselines disrupt the pre-trained topological networks in distinct ways, the specific manifestation of Epistemic Dissonance varies. However, the core pathological pattern remains identical: the edited model initially asserts the injected target but is subsequently overwhelmed by un-evolved legacy priors, resulting in explicit self-refutation ( 204,0,0 red text ). In contrast, our CODE framework internalizes the causal transition logic, achieving seamless and structurally consistent reasoning ( 76,153,0 green text ).",
+          "numbers": [
+            {
+              "value": "-1",
+              "context": "=-1 As demonstrated in the qualitative galleries (Figures [ref:fig:box:case_comparision1] and [ref:fig:box:case_comparision2]), because various static fact overwriting baselines disrupt the pre-trained topological networks in distinct ways, the specific manifestation of Epistemic Dissonance varies."
+            },
+            {
+              "value": "204,0",
+              "context": "However, the core pathological pattern remains identical: the edited model initially asserts the injected target but is subsequently overwhelmed by un-evolved legacy priors, resulting in explicit self-refutation ( 204,0,0 red text )."
+            },
+            {
+              "value": "0",
+              "context": "However, the core pathological pattern remains identical: the edited model initially asserts the injected target but is subsequently overwhelmed by un-evolved legacy priors, resulting in explicit self-refutation ( 204,0,0 red text )."
+            },
+            {
+              "value": "76,153",
+              "context": "In contrast, our CODE framework internalizes the causal transition logic, achieving seamless and structurally consistent reasoning ( 76,153,0 green text )."
+            },
+            {
+              "value": "0",
+              "context": "In contrast, our CODE framework internalizes the causal transition logic, achieving seamless and structurally consistent reasoning ( 76,153,0 green text )."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s022",
+      "level": "subsection",
+      "title": "The Force-decode Incompatibility: Limits of the Static Paradigm",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s022_p001",
+          "text": "As discussed in Section [ref:sec:pilot study], we introduced the Idealized Injection Intervention (Force-decode) to isolate algorithmic noise from the inherent flaws of the static overwriting paradigm. By taking a pristine, un-edited model and prepending the target answer directly into its output context (e.g., ``The answer is [Target].''), we simulate a 100\\% successful fact injection with zero parametric collateral damage.",
+          "numbers": [
+            {
+              "value": "100",
+              "context": "By taking a pristine, un-edited model and prepending the target answer directly into its output context (e.g., ``The answer is [Target].''), we simulate a 100\\% successful fact injection with zero parametric collateral damage."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s022_p002",
+          "text": "If Epistemic Dissonance were merely a byproduct of flawed optimization algorithms, this pristine model should seamlessly continue generating supporting reasoning. However, as illustrated in Figure [ref:fig:box:force_decode_paradox], the un-evolved pre-trained topology violently rejects the isolated target fact. The model is forced to explicitly assert the new fact due to the prefix ( 76,153,0 green text ), but its intact legacy priors immediately trigger a severe logical immune response, causing it to negate the forced assertion and revert to the obsolete knowledge ( 204,0,0 red text ). This paradox proves that fact overwriting without causal topological evolution is fundamentally incompatible with LLM reasoning.",
+          "numbers": [
+            {
+              "value": "76,153",
+              "context": "The model is forced to explicitly assert the new fact due to the prefix ( 76,153,0 green text ), but its intact legacy priors immediately trigger a severe logical immune response, causing it to negate the forced assertion and revert to the obsolete knowledge ( 204,0,0 red text )."
+            },
+            {
+              "value": "0",
+              "context": "The model is forced to explicitly assert the new fact due to the prefix ( 76,153,0 green text ), but its intact legacy priors immediately trigger a severe logical immune response, causing it to negate the forced assertion and revert to the obsolete knowledge ( 204,0,0 red text )."
+            },
+            {
+              "value": "204,0",
+              "context": "The model is forced to explicitly assert the new fact due to the prefix ( 76,153,0 green text ), but its intact legacy priors immediately trigger a severe logical immune response, causing it to negate the forced assertion and revert to the obsolete knowledge ( 204,0,0 red text )."
+            },
+            {
+              "value": "0",
+              "context": "The model is forced to explicitly assert the new fact due to the prefix ( 76,153,0 green text ), but its intact legacy priors immediately trigger a severe logical immune response, causing it to negate the forced assertion and revert to the obsolete knowledge ( 204,0,0 red text )."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s023",
+      "level": "subsection",
+      "title": "Probing the Internalized Logic: Rationale Alignment",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s023_p001",
+          "text": "To verify whether CODE genuinely internalizes the transition logic—rather than merely memorizing the target fact or hallucinating arbitrary justifications—we probe the model by explicitly appending a ``Why?'' request to the test queries.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s023_p002",
+          "text": "=-1 As illustrated in Figure [ref:fig:box:rationale_alignment], we display the original synthetic causal narrative alongside the edited model's generation. Crucially, the model does not verbatim regurgitate the lengthy narrative. Instead, it demonstrates high-level cognitive compression: it distills the 300-word article into a concise, logical chain-of-thought. It successfully retrieves the specific causal mechanisms (e.g., archival discoveries, 19th-century origins, positional definitions) and deploys them autonomously to justify the new fact.",
+          "numbers": [
+            {
+              "value": "-1",
+              "context": "=-1 As illustrated in Figure [ref:fig:box:rationale_alignment], we display the original synthetic causal narrative alongside the edited model's generation."
+            },
+            {
+              "value": "300",
+              "context": "Instead, it demonstrates high-level cognitive compression: it distills the 300-word article into a concise, logical chain-of-thought."
+            },
+            {
+              "value": "19",
+              "context": "It successfully retrieves the specific causal mechanisms (e.g., archival discoveries, 19th-century origins, positional definitions) and deploys them autonomously to justify the new fact."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s005",
+    "s006",
+    "s007",
+    "s012",
+    "s013",
+    "s014",
+    "s015",
+    "s016",
+    "s017",
+    "s018",
+    "s019"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 23,
+    "result_section_count": 11,
+    "paragraph_count": 82,
+    "table_count": 5,
+    "equation_count": 3,
+    "number_mention_count": 155
+  }
+}

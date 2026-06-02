@@ -1,0 +1,755 @@
+{
+  "paper_id": "2605.13623v1",
+  "metadata": {
+    "arxiv_id": "2605.13623v1",
+    "title": "Multimodal Graph-based Classification of Esophageal Motility Disorders",
+    "authors": [
+      "Alexander Geiger",
+      "Lars Wagner",
+      "Daniel Rueckert",
+      "Alois Knoll",
+      "Dirk Wilhelm",
+      "Alissa Jell"
+    ],
+    "published": "2026-05-13T14:52:12Z",
+    "updated": "2026-05-13T14:52:12Z",
+    "summary": "Diagnosing esophageal motility disorders pose significant challenges due to the complexity of high-resolution impedance manometry (HRIM) data and variability in clinical interpretation. This work explores the feasibility of a multimodal Machine Learning (ML)-based classification approach that combines HRIM recordings with patient-specific information and incorporates a graph-based modeling of esophageal physiology. We analyze HRIM recordings with corresponding patient information from 104 patients with esophageal motility disorders. Patient data includes demographic, clinical, and symptom information extracted from structured questionnaires and free-text notes using keyword detection and large language model-based processing. HRIM data is represented as spatio-temporal graphs, where nodes correspond to pressure values along the esophagus and edges encode spatial adjacency and impedance dynamics. A graph neural network (GNN) is applied to learn physiologically meaningful representations, which are fused with patient embeddings for multi-category, multi-class classification of swallow events. The impact of patient features and graph-based modeling is evaluated by ablation studies and comparison to vision-based classifier baselines. The proposed multimodal approach indicates improvements over models that rely solely on HRIM-derived features across all classification categories. Additionally, the graph-based modeling provides gains compared to vision-based baselines. Our experiments systematically assess the complementary contribution of multiple modalities, as well as demonstrate the feasibility of our proposed graph-based approach. Our initial findings demonstrate that integrating patient-level data with graph-based representations of HRIM signals appears to be a promising direction for more accurate classification of esophageal motility disorders.",
+    "categories": [
+      "cs.LG"
+    ],
+    "primary_category": "cs.LG",
+    "pdf_url": "https://arxiv.org/pdf/2605.13623v1",
+    "abs_url": "https://arxiv.org/abs/2605.13623v1",
+    "source_url": "https://arxiv.org/e-print/2605.13623",
+    "matched_query": "cat:cs.LG AND all:\"ablation study\"",
+    "candidate_score": 6,
+    "matched_keywords": [
+      "ablation",
+      "experiments",
+      "significant"
+    ]
+  },
+  "source_archive": "paper_collection/source/2605.13623v1.tar.gz",
+  "main_tex": "main.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Benign esophageal diseases pose substantial health and socio‑economic burdens, particularly in aging populations. Dysphagia, defined as difficulty swallowing food, liquids, or even saliva, becomes increasingly common with advancing age and presents significant challenges for both patients and healthcare systems . These disorders may originate from impairments across the oral, pharyngeal, or esophageal phases of swallowing, and their intermittent nature often makes them difficult to diagnose . High-resolution manometry (HRM) is the current gold standard for evaluating esophageal motility disorders During HRM, a transnasally inserted catheter equipped with multiple pressure sensors records intraluminal esophageal motility patterns along its length. Additionally, HRM can also be combined with impedance measurement using a specialized catheter, a technique referred to as high-resolution impedance manometry (HRIM), which allows simultaneous assessment of bolus transit and pressure dynamics. Interpreting HRIM recordings is inherently challenging. The procedure generates complex spatio-temporal pressure and impedance patterns that require substantial expertise to analyze accurately. Clinicians must undergo extensive training to recognize subtle deviations from normal motility, and even experienced practitioners can face difficulties when distinguishing between overlapping or borderline patterns. This results in a limited inter-rater reliability of examination results due to varying expertise of clinicians . These challenges contribute to variability in interpretation and underscore the need for more robust, standardized diagnostic approaches.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "To address these limitations, prior research has primarily focused on applying ML-based methods to analyze HRIM data, aiming to improve classification accuracy, reduce inter-observer variability, and support clinical decision-making. However, existing approaches rely almost exclusively on HRIM-derived features and do not incorporate patient-specific information, such as demographic, clinical, or comorbidity data. Integrating these factors could enable more personalized and comprehensive assessments. Therefore, in this work we explore a multimodal approach to classify esophageal motility disorders, combining patient information with HRIM.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "Furthermore, while it has been investigated to use a graph-based approach in analyzing HRM data, no work exists that directly models the anatomical and physiological structure of the esophagus as a graph. Therefore, we additionally propose a method that represents HRIM data itself as a graph, where nodes correspond to pressure sensors and edges encode spatial adjacency and impedance dynamics. This design enables graph-based learning to capture intrinsic topological and physiological dependencies of esophageal motility without depending on handcrafted feature engineering, aiming to improve diagnostic accuracy.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "The overview of our proposed multimodal, graph-based classification pipeline can be seen in Fig. [ref:fig:visual_abstract].",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Motivation and related work",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "Computer-aided approaches, including artificial intelligence (AI), have been widely explored to improve the analysis and diagnosis of esophageal disorders . Most efforts focus on HRM and impedance data, addressing tasks such as sphincter motility analysis , swallow detection in long-term HRM , and visualization . In addition, automated swallow assessment has also been actively studied. In this domain, early work applied simple neural networks on HRM data for pattern recognition and classification into specified categories. . Other approaches include physiological parametric models for swallow categorization and using distension-contraction features for motility disorder classification . Recent work increasingly leverages deep learning, such as image-based classification approaches with CNNs , LSTM-based swallow classification and multi-stage pipelines , and CNN–BiLSTM hybrids for sequence analysis . Other approaches include graph-based feature selection with fuzzy classification and ensemble learning with attention mechanisms . These methods report classification accuracies of up to 98\\%, though most rely on internal datasets and address varying classification targets, limiting comparability.",
+          "numbers": [
+            {
+              "value": "98",
+              "context": "These methods report classification accuracies of up to 98\\%, though most rely on internal datasets and address varying classification targets, limiting comparability."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p002",
+          "text": "Despite these advances, prior work has focused almost exclusively on HRIM-derived features. To our knowledge, no study has integrated additional patient-specific information, such as demographic or clinical data, into the modeling process so far, even though associations between patient characteristics and swallowing disorders have been investigated. Previous research has explored relationships involving age , gender , heartburn , obesity , medication use, comorbidities, and other clinical characteristics , as well as ethnic differences . These findings underscore the potential value of incorporating patient-specific factors into computational models to enable more comprehensive and personalized assessments of esophageal motility disorders.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p003",
+          "text": "In addition, while graph-based approaches have been explored in this domain, they have not directly modeled the anatomical and physiological structure of the esophagus. For example, constructed a feature-level graph after computing correlations and extracting spatio-temporal features from HRM signals, using this representation for feature selection prior to fuzzy classification. In contrast, our approach represents the HRIM data itself as a graph, where nodes correspond to catheter sensors and encode pressure values, while edges encode spatial adjacency and impedance values, exploiting the intrinsic topology and physiological dependencies without relying on correlation-based feature engineering.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "section",
+      "title": "Methods",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Data set",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "The dataset used in this study was collected at the TUM University Hospital in Munich and comprises HRIM examinations from 104 patients with esophageal motility disorders between 2020 and 2025. Prior to the procedure, each patient completed a standardized questionnaire together with the attending medical personnel. This document includes structured sections capturing demographic information, comorbidities, and symptom profiles, as well as a free-text field for additional clinical notes provided by the examiner.",
+          "numbers": [
+            {
+              "value": "104",
+              "context": "The dataset used in this study was collected at the TUM University Hospital in Munich and comprises HRIM examinations from 104 patients with esophageal motility disorders between 2020 and 2025."
+            },
+            {
+              "value": "2020",
+              "context": "The dataset used in this study was collected at the TUM University Hospital in Munich and comprises HRIM examinations from 104 patients with esophageal motility disorders between 2020 and 2025."
+            },
+            {
+              "value": "2025",
+              "context": "The dataset used in this study was collected at the TUM University Hospital in Munich and comprises HRIM examinations from 104 patients with esophageal motility disorders between 2020 and 2025."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "HRIM examinations were conducted according to the Chicago Classification protocol version 3.0 . For each swallow event (in total 1,800 swallows across all patients), medical personnel annotated three distinct categories: peristaltic pattern, contraction type, and pressure characteristics. Each category contains multiple possible labels, resulting in a multi-category, multi-class classification task for our predictive model. Fig. [ref:fig:distributions] (b) shows the target categories and their respective values and distribution, reflecting a strong class imbalance due to the natural prevalence of certain patterns.",
+          "numbers": [
+            {
+              "value": "3.0",
+              "context": "HRIM examinations were conducted according to the Chicago Classification protocol version 3.0 ."
+            },
+            {
+              "value": "1,800",
+              "context": "For each swallow event (in total 1,800 swallows across all patients), medical personnel annotated three distinct categories: peristaltic pattern, contraction type, and pressure characteristics."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Patient information feature representation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "sec:patient_info Information from the standardized questionnaire was processed using two complementary approaches. First, structured fields were extracted via keyword-based detection, yielding 4 numeric features (e.g., age, BMI) and 28 categorical or ordinal features (e.g., weight loss, smoking). Second, unstructured clinical notes from the free-text field were analyzed using a large language model (LLM) (in our experiments Qwen3-14B ). The LLM was initially provided with all free-text entries to generate a comprehensive list of clinically relevant attributes. Subsequently, the LLM processed each individual note to identify the presence or absence of these attributes, resulting in 19 binary features. Thus, 51 patient-specific features were obtained in total. Fig. [ref:fig:distributions] (a) shows the features as well as their distributions across the patients which are used in our evaluation. All features were standardized to zero mean and unit variance. For a single patient, this results in a patient information feature vector \\( x ^ ( p ) R ^ 1 51 \\). These features are then encoded using a simple feed-forward encoder neural network, producing a dense representation suitable for integration with HRIM-derived features in the multimodal classification pipeline.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "First, structured fields were extracted via keyword-based detection, yielding 4 numeric features (e.g., age, BMI) and 28 categorical or ordinal features (e.g., weight loss, smoking)."
+            },
+            {
+              "value": "28",
+              "context": "First, structured fields were extracted via keyword-based detection, yielding 4 numeric features (e.g., age, BMI) and 28 categorical or ordinal features (e.g., weight loss, smoking)."
+            },
+            {
+              "value": "-14",
+              "context": "Second, unstructured clinical notes from the free-text field were analyzed using a large language model (LLM) (in our experiments Qwen3-14B )."
+            },
+            {
+              "value": "19",
+              "context": "Subsequently, the LLM processed each individual note to identify the presence or absence of these attributes, resulting in 19 binary features."
+            },
+            {
+              "value": "51",
+              "context": "Thus, 51 patient-specific features were obtained in total."
+            },
+            {
+              "value": "1",
+              "context": "For a single patient, this results in a patient information feature vector \\( x ^ ( p ) R ^ 1 51 \\)."
+            },
+            {
+              "value": "51",
+              "context": "For a single patient, this results in a patient information feature vector \\( x ^ ( p ) R ^ 1 51 \\)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "For an initial assessment of the relationship between patient features and target classes, we compute three correlation measures for each feature against the three individual classes and the combined target. Each correlation score is scaled to [0,1] and averaged across the three measures to obtain a single value per target category. Finally, we average these values across targets, yielding one representative correlation score for each feature. The correlation results are shown in Fig. [ref:fig:correlations].",
+          "numbers": [
+            {
+              "value": "0,1",
+              "context": "Each correlation score is scaled to [0,1] and averaged across the three measures to obtain a single value per target category."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Graph-based HRIM feature representations",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "The HRIM data is represented as a spatio-temporal graph to capture the anatomical and functional organization of the esophagus in a domain-specific way. The esophagus is a sequential structure and the HRIM catheter includes multiple pressure and impedance sensors along its length, recording bolus transit and pressure wave propagation. By modeling pressure sensors as nodes and their spatial relationships and impedance values as edges, we encode the medical structure of the esophagus directly into the graph. This enables graph-based learning, which is well-suited for capturing complex dependencies across space and time. Such a representation provides a physiologically meaningful alternative to traditional feature-based approaches.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "The overview of the graph-based feature representation can be seen in Fig. [ref:fig:graph_setup].",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p003",
+          "text": "The HRIM data originates from 36 pressure sensors and 15 impedance sensors along the catheter. For each swallow, we use 750 time steps (15 seconds), forming spatio-temporal manometry and impedance matrices \\( X ^ ( m ) R ^ 750 36 \\) and \\( X ^ ( i ) R ^ 750 15 \\). To represent this information as a graph, we model a swallow event as a fixed-length sequence of 750 graphs G = \\ G _ 1 , ..., G _ 750 \\ , where each time step t of a swallow event is modeled as a graph G _t = ( V _t, E _t) , with a set of nodes V _t and a set of edges E _t . Each node v_i V _t represents a pressure sensor i \\ 1, 2, , 36\\ along the catheter. The feature of each node at time step t , h _i^t R ^d , consists of the pressure value recorded by sensor \\( i \\) at time t . The nodes are connected along the catheter via edges e_ ij E _t , representing the spatial adjacency between neighboring sensors. Every second node, beginning from the third sensor, is connected via an additional edge reflecting the impedance measurements of the catheter. This impedance relationship is encoded as an edge feature f _ ij ^t R ^d , capturing the physiological interaction between sensor pairs at each time step t . We apply a GNN layer to aggregate spatial information, updating the features of a node h_i^ (l) at layer l by aggregating messages from its neighboring nodes j N(i) :",
+          "numbers": [
+            {
+              "value": "36",
+              "context": "The HRIM data originates from 36 pressure sensors and 15 impedance sensors along the catheter."
+            },
+            {
+              "value": "15",
+              "context": "The HRIM data originates from 36 pressure sensors and 15 impedance sensors along the catheter."
+            },
+            {
+              "value": "750",
+              "context": "For each swallow, we use 750 time steps (15 seconds), forming spatio-temporal manometry and impedance matrices \\( X ^ ( m ) R ^ 750 36 \\) and \\( X ^ ( i ) R ^ 750 15 \\)."
+            },
+            {
+              "value": "15 sec",
+              "context": "For each swallow, we use 750 time steps (15 seconds), forming spatio-temporal manometry and impedance matrices \\( X ^ ( m ) R ^ 750 36 \\) and \\( X ^ ( i ) R ^ 750 15 \\)."
+            },
+            {
+              "value": "750",
+              "context": "For each swallow, we use 750 time steps (15 seconds), forming spatio-temporal manometry and impedance matrices \\( X ^ ( m ) R ^ 750 36 \\) and \\( X ^ ( i ) R ^ 750 15 \\)."
+            },
+            {
+              "value": "36",
+              "context": "For each swallow, we use 750 time steps (15 seconds), forming spatio-temporal manometry and impedance matrices \\( X ^ ( m ) R ^ 750 36 \\) and \\( X ^ ( i ) R ^ 750 15 \\)."
+            },
+            {
+              "value": "750",
+              "context": "For each swallow, we use 750 time steps (15 seconds), forming spatio-temporal manometry and impedance matrices \\( X ^ ( m ) R ^ 750 36 \\) and \\( X ^ ( i ) R ^ 750 15 \\)."
+            },
+            {
+              "value": "15",
+              "context": "For each swallow, we use 750 time steps (15 seconds), forming spatio-temporal manometry and impedance matrices \\( X ^ ( m ) R ^ 750 36 \\) and \\( X ^ ( i ) R ^ 750 15 \\)."
+            },
+            {
+              "value": "750",
+              "context": "To represent this information as a graph, we model a swallow event as a fixed-length sequence of 750 graphs G = \\ G _ 1 , ..., G _ 750 \\ , where each time step t of a swallow event is modeled as a graph G _t = ( V _t, E _t) , with a set of nodes V _t and a set of edges E _t ."
+            },
+            {
+              "value": "1",
+              "context": "To represent this information as a graph, we model a swallow event as a fixed-length sequence of 750 graphs G = \\ G _ 1 , ..., G _ 750 \\ , where each time step t of a swallow event is modeled as a graph G _t = ( V _t, E _t) , with a set of nodes V _t and a set of edges E _t ."
+            },
+            {
+              "value": "750",
+              "context": "To represent this information as a graph, we model a swallow event as a fixed-length sequence of 750 graphs G = \\ G _ 1 , ..., G _ 750 \\ , where each time step t of a swallow event is modeled as a graph G _t = ( V _t, E _t) , with a set of nodes V _t and a set of edges E _t ."
+            },
+            {
+              "value": "1",
+              "context": "Each node v_i V _t represents a pressure sensor i \\ 1, 2, , 36\\ along the catheter."
+            },
+            {
+              "value": "2",
+              "context": "Each node v_i V _t represents a pressure sensor i \\ 1, 2, , 36\\ along the catheter."
+            },
+            {
+              "value": "36",
+              "context": "Each node v_i V _t represents a pressure sensor i \\ 1, 2, , 36\\ along the catheter."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p004",
+          "text": "Here, the node features h _j^ (l-1) (pressure) and edge features f _ ij ^ (l-1) (impedance) are concatenated during message passing. The functions MSG and AGG are defined according to the specific GNN layer used (in this work: GATv2 and GENConv ). For temporal modeling, the graph data at each time step t is represented as a feature matrix X_t R ^k , where k corresponds to the number of features per node. The sequence of these feature matrices \\ X_t \\ _ t=1 ^ 750 is then passed into a temporal model (in this work a Temporal Convolutional Network (TCN) and a Transformer), producing a compact embedding of the swallow event. This embedding is followed by hierarchical attention pooling. First, node-level attention pooling aggregates information across sensors at each time step, yielding a compact representation of the spatial esophageal activity. Subsequently, temporal attention pooling summarizes the evolution of this representation over the entire swallow sequence. This pooling strategy is performed independently for all three classification categories (peristaltic pattern, contraction type, and pressure characteristics), allowing the model to learn category-specific representations.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Here, the node features h _j^ (l-1) (pressure) and edge features f _ ij ^ (l-1) (impedance) are concatenated during message passing."
+            },
+            {
+              "value": "1",
+              "context": "Here, the node features h _j^ (l-1) (pressure) and edge features f _ ij ^ (l-1) (impedance) are concatenated during message passing."
+            },
+            {
+              "value": "1",
+              "context": "The sequence of these feature matrices \\ X_t \\ _ t=1 ^ 750 is then passed into a temporal model (in this work a Temporal Convolutional Network (TCN) and a Transformer), producing a compact embedding of the swallow event."
+            },
+            {
+              "value": "750",
+              "context": "The sequence of these feature matrices \\ X_t \\ _ t=1 ^ 750 is then passed into a temporal model (in this work a Temporal Convolutional Network (TCN) and a Transformer), producing a compact embedding of the swallow event."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s006_e001",
+          "raw_latex": "\\begin{equation}\nh_i^{(l)} = \\sigma \\; AGG^{(l)}\\left(\\left\\{\\;MSG^{(l)} \\left(\\left[\\mathbf{h}_{j}^{(l-1)} \\big\\Vert \\mathbf{f}_{ij}^{(l-1)}\\right]+b \\right), \\forall j \\in N(i)\\right\\}\\right).\n\\label{eq:a}\n\\end{equation}",
+          "numbers": [
+            "1",
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Multimodal classification",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "In the joint classification network, the graph-based category-specific representations of a swallow event are fused with the patient information feature representation using a fusion module, which employs a simple concatenation of both embeddings. Then, each fused embedding is passed through a category-specific multilayer perceptron to produce the corresponding class predictions.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "The model is trained in a multi-category classification setting with three parallel classification heads, one per category. Each category \\(c \\ 1,2,3\\ \\) predicts a label from a category-specific label set \\( Y ^ (c) \\). To mitigate class imbalance, we employ a class-weighted cross-entropy loss with label smoothing for each category. For a sample with ground-truth label \\(y_i^ (c) Y ^ (c) \\), we compute the class-weighted cross-entropy loss with label smoothing as",
+          "numbers": [
+            {
+              "value": "1,2",
+              "context": "Each category \\(c \\ 1,2,3\\ \\) predicts a label from a category-specific label set \\( Y ^ (c) \\)."
+            },
+            {
+              "value": "3",
+              "context": "Each category \\(c \\ 1,2,3\\ \\) predicts a label from a category-specific label set \\( Y ^ (c) \\)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "where \\(N\\) is the batch size, \\(w_k^ (c) \\) is the weight associated with class \\(k\\) for category \\(c\\) (computed as an inverse function of the training fold class frequencies), and \\(p_ i,k ^ (c) \\) denotes the predicted probability for class \\(k\\). The smoothed target distribution \\( y _i^ (c) \\) is given by",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p004",
+          "text": "with label smoothing parameter \\( [0,1)\\) and indicator function \\( I [ ]\\).",
+          "numbers": [
+            {
+              "value": "0,1",
+              "context": "with label smoothing parameter \\( [0,1)\\) and indicator function \\( I [ ]\\)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p005",
+          "text": "To further regularize the learned representations, we apply a supervised contrastive loss to the category-specific embeddings, encouraging samples sharing the same class label to form compact clusters in the embedding space. For category \\(c\\), the supervised contrastive loss is defined as",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p006",
+          "text": "where \\( z _i^ (c) R ^ d_c \\) denotes the category-specific embedding of sample \\(i\\) for category \\(c\\), \\( P _i^ (c) = \\ p i y_p^ (c) = y_i^ (c) \\ \\) denotes the set of indices corresponding to samples that share the same label as \\(i\\), \\( > 0\\) is a temperature hyperparameter, and \\( sim ( , )\\) denotes the cosine similarity between embeddings. Figure [ref:fig:tsne] illustrates the post-training embeddings projected into two dimensions using t-SNE, with points colored by class label, demonstrating that the learned representations exhibit clear inter-class separation.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "where \\( z _i^ (c) R ^ d_c \\) denotes the category-specific embedding of sample \\(i\\) for category \\(c\\), \\( P _i^ (c) = \\ p i y_p^ (c) = y_i^ (c) \\ \\) denotes the set of indices corresponding to samples that share the same label as \\(i\\), \\( > 0\\) is a temperature hyperparameter, and \\( sim ( , )\\) denotes the cosine similarity between embeddings."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p007",
+          "text": "The overall training objective combines both losses across all three classification categories:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p008",
+          "text": "where \\( _ con \\) is a scalar hyperparameter controlling the relative contribution of the supervised contrastive regularization term.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s007_e001",
+          "raw_latex": "\\begin{equation}\n\t\\mathcal{L}_{\\mathrm{ce}}^{(c)} \n\t= - \\frac{1}{N} \\sum_{i=1}^{N} \n\t\\sum_{k \\in \\mathcal{Y}^{(c)}} \n\tw_k^{(c)} \\, \\tilde{y}_{i,k}^{(c)} \\, \\log p_{i,k}^{(c)},\n\\end{equation}",
+          "numbers": [
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s007_e002",
+          "raw_latex": "\\begin{equation}\n\t\\tilde{y}_{i,k}^{(c)} =\n\t(1 - \\varepsilon)\\,\\mathbb{I}[k = y_i^{(c)}] \n\t+ \\frac{\\varepsilon}{|\\mathcal{Y}^{(c)}|},\n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s007_e003",
+          "raw_latex": "\\begin{equation}\n\t\\mathcal{L}_{\\mathrm{con}}^{(c)} \n\t= \\frac{1}{N} \\sum_{i=1}^{N} \n\t\\frac{-1}{|\\mathcal{P}_i^{(c)}|}\n\t\\sum_{p \\in \\mathcal{P}_i^{(c)}}\n\t\\log\n\t\\frac{\n\t\t\\exp\\left( \\mathrm{sim}(\\mathbf{z}_i^{(c)}, \\mathbf{z}_p^{(c)}) / \\tau \\right)\n\t}{\n\t\t\\sum\\limits_{\\substack{a=1 \\\\ a \\neq i}}^{N}\n\t\t\\exp\\left( \\mathrm{sim}(\\mathbf{z}_i^{(c)}, \\mathbf{z}_a^{(c)}) / \\tau \\right)\n\t},\n\\end{equation}",
+          "numbers": [
+            "1",
+            "1",
+            "-1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s007_e004",
+          "raw_latex": "\\begin{equation}\n\t\\mathcal{L} \n\t= \\sum_{c=1}^{3} \\mathcal{L}_{\\mathrm{ce}}^{(c)} \n\t+ \\lambda_{\\mathrm{con}} \\sum_{c=1}^{3} \\mathcal{L}_{\\mathrm{con}}^{(c)},\n\\end{equation}",
+          "numbers": [
+            "1",
+            "3",
+            "1",
+            "3"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s008",
+      "level": "section",
+      "title": "Results",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsection",
+      "title": "Experimental setup",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "We evaluate our approach using a 5-fold cross-validation defined at the patient level to avoid information leakage between training and validation sets. To construct balanced folds in the presence of multiple target variables, we employ an iterative multilabel stratified k-fold strategy. For each patient, a fixed-length label representation is computed by aggregating all swallow-level labels into normalized histograms for each classification category. These patient-level label vectors are then used for stratified splitting, ensuring that the joint label distribution across all three categories is preserved across folds. Model performance is evaluated using weighted averaged F1 scores (wAF1) for each classification category to account for class imbalance. All experiments were implemented in PyTorch and performed on a single NVIDIA L40S GPU.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "We evaluate our approach using a 5-fold cross-validation defined at the patient level to avoid information leakage between training and validation sets."
+            },
+            {
+              "value": "0",
+              "context": "All experiments were implemented in PyTorch and performed on a single NVIDIA L40S GPU."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "General results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "We compare the graph-based HRIM models with three vision-based baselines (i.e. ResNet50 , Vision Transformer (ViT) , and Swin Transformer V2 (Swinv2) ) to assess the impact of different spatial–temporal modeling choices. For the vision-based baselines, each swallow event is transformed into an image-like representation by resampling and reshaping pressure and impedance data into a two-channel input tensor X R ^ 2 224 224 . To obtain a three-channel representation compatible with standard visual backbones, a third channel is generated via an attention-based mixing of the two modalities. Table [ref:tab:general_results] summarizes the overall classification performance across all evaluated models, reported as weighted F1 scores for each classification category (peristaltic pattern, contraction type, and pressure characteristics). Results are averaged over the five folds and reported as mean standard deviation. Across all three classification category, the proposed graph-based approaches (especially those using GEN-Conv) consistently achieve the highest mean performance, with the Gen-TCN model showing the strongest overall results. While statistical tests (Friedman test: peristaltic pattern p=.151 , contraction type p=.592 , pressure characteristics p=.547 ) and pairwise Wilcoxon signed-rank with Holm correction did not indicate significant differences between the models (likely due to limited number of cross-validation folds ( n=5 ), the limited sample size and class imbalance), the performance patterns and noticeable mean differences consistently favor Gen-TCN. These results indicate a promising trend that warrants further investigation with larger, more representative cohorts.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "ResNet50 , Vision Transformer (ViT) , and Swin Transformer V2 (Swinv2) ) to assess the impact of different spatial–temporal modeling choices."
+            },
+            {
+              "value": "2",
+              "context": "For the vision-based baselines, each swallow event is transformed into an image-like representation by resampling and reshaping pressure and impedance data into a two-channel input tensor X R ^ 2 224 224 ."
+            },
+            {
+              "value": "224",
+              "context": "For the vision-based baselines, each swallow event is transformed into an image-like representation by resampling and reshaping pressure and impedance data into a two-channel input tensor X R ^ 2 224 224 ."
+            },
+            {
+              "value": "224",
+              "context": "For the vision-based baselines, each swallow event is transformed into an image-like representation by resampling and reshaping pressure and impedance data into a two-channel input tensor X R ^ 2 224 224 ."
+            },
+            {
+              "value": "151",
+              "context": "While statistical tests (Friedman test: peristaltic pattern p=.151 , contraction type p=.592 , pressure characteristics p=.547 ) and pairwise Wilcoxon signed-rank with Holm correction did not indicate significant differences between the models (likely due to limited number of cross-validation folds ( n=5 ), the limited sample size and class imbalance), the performance patterns and noticeable mean differences consistently favor Gen-TCN."
+            },
+            {
+              "value": "592",
+              "context": "While statistical tests (Friedman test: peristaltic pattern p=.151 , contraction type p=.592 , pressure characteristics p=.547 ) and pairwise Wilcoxon signed-rank with Holm correction did not indicate significant differences between the models (likely due to limited number of cross-validation folds ( n=5 ), the limited sample size and class imbalance), the performance patterns and noticeable mean differences consistently favor Gen-TCN."
+            },
+            {
+              "value": "547",
+              "context": "While statistical tests (Friedman test: peristaltic pattern p=.151 , contraction type p=.592 , pressure characteristics p=.547 ) and pairwise Wilcoxon signed-rank with Holm correction did not indicate significant differences between the models (likely due to limited number of cross-validation folds ( n=5 ), the limited sample size and class imbalance), the performance patterns and noticeable mean differences consistently favor Gen-TCN."
+            },
+            {
+              "value": "5",
+              "context": "While statistical tests (Friedman test: peristaltic pattern p=.151 , contraction type p=.592 , pressure characteristics p=.547 ) and pairwise Wilcoxon signed-rank with Holm correction did not indicate significant differences between the models (likely due to limited number of cross-validation folds ( n=5 ), the limited sample size and class imbalance), the performance patterns and noticeable mean differences consistently favor Gen-TCN."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s010_t001",
+          "caption": "Classification results comparing vision- and graph-based models. Mean weighted F1-score ( standard deviation) over five-fold cross-validation is shown for the three classification categories. The two best values across category are highlighted.",
+          "label": "tab:general_results",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\small\n\\caption{Classification results comparing vision- and graph-based models. Mean weighted F1-score ($\\pm$ standard deviation) over five-fold cross-validation is shown for the three classification categories. The two best values across category are highlighted.}\n\\begin{tabular}{\np{0.05\\linewidth}\np{0.22\\linewidth}\n>{\\centering\\arraybackslash}p{0.17\\linewidth}\n>{\\centering\\arraybackslash}p{0.17\\linewidth}\n>{\\centering\\arraybackslash}p{0.17\\linewidth}\n}\n    \\toprule\n    & Model & $wAF1_{peristaltic}$ & $wAF1_{contraction}$ & $wAF1_{pressure}$ \\\\\n    \\midrule\n    \\multirow{3}{*}{\\rotatebox[origin=c]{90}{\\textbf{vision}}} & \n    ResNet50            & $74.82 \\pm 7.28$ & \\cellcolor{rocket2!30}$80.94 \\pm 1.70$ & $86.61 \\pm 3.83$ \\\\\n    & ViT               & $74.21 \\pm 4.99$ & $79.93 \\pm 2.66$ & $87.18 \\pm 1.88$ \\\\\n    & Swinv2            & $64.43 \\pm 17.78$ & $74.43 \\pm 12.96$ & $76.23 \\pm 19.30$ \\\\\n    \\hdashline[2pt/2pt]\n\\noalign{\\vskip 0.3ex}\n    \\multirow{4}{*}{\\rotatebox[origin=c]{90}{\\textbf{graph}}} & \n    Gatv2-TCN           & $63.88 \\pm 6.84$ & $75.71 \\pm 6.74$ & $80.44 \\pm 8.46$ \\\\\n    & Gatv2-Transformer & $66.30 \\pm 4.30$ & $77.73 \\pm 3.77$ & $83.78 \\pm 4.95$ \\\\\n    & Gen-TCN           & \\cellcolor{rocket2!30}$74.98 \\pm 4.34$ & \\cellcolor{rocket3!40}$83.05 \\pm 3.18$ & \\cellcolor{rocket3!40}$88.47 \\pm 1.56$ \\\\\n    & Gen-Transformer   & \\cellcolor{rocket3!40}$75.96 \\pm 7.63$ & $80.78\\pm 5.06$ & \\cellcolor{rocket2!30}$87.44 \\pm 2.44$ \\\\\n    \\bottomrule\n\\end{tabular}\n\\label{tab:general_results}\n\\end{table}",
+          "table_text": "caption: Classification results comparing vision- and graph-based models. Mean weighted F1-score ( standard deviation) over five-fold cross-validation is shown for the three classification categories. The two best values across category are highlighted.",
+          "rows": [],
+          "numbers": [
+            "0.05",
+            "0.22",
+            "0.17",
+            "0.17",
+            "0.17",
+            "3",
+            "90",
+            "0",
+            "74.82",
+            "7.28",
+            "30",
+            "80.94",
+            "1.70",
+            "86.61",
+            "3.83",
+            "74.21",
+            "4.99",
+            "79.93",
+            "2.66",
+            "87.18",
+            "1.88",
+            "64.43",
+            "17.78",
+            "74.43",
+            "12.96",
+            "76.23",
+            "19.30",
+            "2",
+            "2",
+            "0.3",
+            "4",
+            "90",
+            "63.88",
+            "6.84",
+            "75.71",
+            "6.74",
+            "80.44",
+            "8.46",
+            "66.30",
+            "4.30",
+            "77.73",
+            "3.77",
+            "83.78",
+            "4.95",
+            "30",
+            "74.98",
+            "4.34",
+            "40",
+            "83.05",
+            "3.18",
+            "40",
+            "88.47",
+            "1.56",
+            "40",
+            "75.96",
+            "7.63",
+            "80.78",
+            "5.06",
+            "30",
+            "87.44",
+            "2.44"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Ablation tests",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "In order to assess the impact of each modality, we structurally ablate them, i.e. train and test the best model (Gen-TCN) without the respective modality. Table [ref:tab:ablation_tests] reports the weighted averaged F1 scores for each output class. The model using all modalities achieved the highest overall performance across all three output classes, indicating the benefit of our multimodal integration. Removing individual modalities resulted in consistent performance degradation, with the largest drops observed when manometry was excluded, confirming expectations that manometry is the dominant modality. Removing patient information caused a smaller drop, suggesting that while it adds value, its contribution is less critical in our dataset. Interestingly, when comparing just manometry alone to manometry combined with either impedance or patient information, manometry by itself performed slightly better. This may indicate that impedance and patient features are conditionally informative but individually misleading or that a more sophisticated integration strategy is required to fully leverage their potential.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "To also statistically assess the effect of modality ablation, we applied a Friedman test for each output class. Results indicated a significant global effect of data ablation for peristaltic pattern ( p=.0088 ), contraction type ( p=.0106 ), and pressure characteristics ( p=.0021 ), confirming that input composition significantly influences model performance across all targets. Post-hoc pairwise comparisons using Wilcoxon signed-rank tests with Holm correction did not reach significance, likely due to the same dataset related reasons listed above. Nevertheless, performance trends were consistent across classification categories. Configurations lacking certain modalities showed substantial mean reductions (approximately 0.13–0.20 in weighted F1), underscoring the critical role of choosing the right modalities in achieving robust performance.",
+          "numbers": [
+            {
+              "value": "0088",
+              "context": "Results indicated a significant global effect of data ablation for peristaltic pattern ( p=.0088 ), contraction type ( p=.0106 ), and pressure characteristics ( p=.0021 ), confirming that input composition significantly influences model performance across all targets."
+            },
+            {
+              "value": "0106",
+              "context": "Results indicated a significant global effect of data ablation for peristaltic pattern ( p=.0088 ), contraction type ( p=.0106 ), and pressure characteristics ( p=.0021 ), confirming that input composition significantly influences model performance across all targets."
+            },
+            {
+              "value": "0021",
+              "context": "Results indicated a significant global effect of data ablation for peristaltic pattern ( p=.0088 ), contraction type ( p=.0106 ), and pressure characteristics ( p=.0021 ), confirming that input composition significantly influences model performance across all targets."
+            },
+            {
+              "value": "0.13",
+              "context": "Configurations lacking certain modalities showed substantial mean reductions (approximately 0.13–0.20 in weighted F1), underscoring the critical role of choosing the right modalities in achieving robust performance."
+            },
+            {
+              "value": "0.20",
+              "context": "Configurations lacking certain modalities showed substantial mean reductions (approximately 0.13–0.20 in weighted F1), underscoring the critical role of choosing the right modalities in achieving robust performance."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s011_t001",
+          "caption": "Modality ablation results of the best model (Gen-TCN). Mean weighted F1-score ( standard deviation) over five-fold cross-validation is shown for the three classification categories. Checkmark ( ) denotes included modalities. The three best values across categories are highlighted.",
+          "label": "tab:ablation_tests",
+          "raw_latex": "\\begin{table}[t]\n\\centering\n\\small\n\\caption{Modality ablation results of the best model (Gen-TCN). Mean weighted F1-score ($\\pm$ standard deviation) over five-fold cross-validation is shown for the three classification categories. Checkmark (\\checkmark) denotes included modalities. The three best values across categories are highlighted.}\n\\begin{tabular}{\n>{\\centering\\arraybackslash}p{0.135\\linewidth}\n>{\\centering\\arraybackslash}p{0.12\\linewidth}\n>{\\centering\\arraybackslash}p{0.105\\linewidth}\n@{\\hspace{0.04\\linewidth}} \n>{\\centering\\arraybackslash}p{0.18\\linewidth}\n>{\\centering\\arraybackslash}p{0.18\\linewidth}\n>{\\centering\\arraybackslash}p{0.18\\linewidth}\n}\n    \\toprule\n    \\multicolumn{3}{c}{\\textbf{Modality}} & \\multicolumn{3}{c}{\\textbf{Metrics}} \\\\\n    \\cmidrule(l{0.3em}r{2.5em}){1-3} \\cmidrule(l{0.3em}r){4-6}\n    Manometry & Impedance & Patient & $wAF1_{peristaltic}$ & $wAF1_{contraction}$ & $wAF1_{pressure}$ \\\\\n    \\midrule\n    \\checkmark & \\checkmark & \\checkmark & \\cellcolor{rocket3!40}$74.98 \\pm 4.34$ & \\cellcolor{rocket3!40}$83.05 \\pm 3.18$ & \\cellcolor{rocket3!40}$88.47 \\pm 1.56$ \\\\\n    \\checkmark & \\checkmark &            & $71.52 \\pm 6.32$ & $79.68 \\pm 7.22$ & \\cellcolor{rocket2!30}$87.08 \\pm 1.73$ \\\\\n    \\checkmark &            & \\checkmark & \\cellcolor{rocket1!20}$71.95 \\pm 7.74$ & \\cellcolor{rocket1!20}$79.81 \\pm 6.86$ & $86.31 \\pm 1.32$ \\\\\n               & \\checkmark & \\checkmark & $57.12 \\pm 10.04$ & $68.63 \\pm 8.19$ & $72.37 \\pm 12.14$ \\\\\n    \\checkmark &            &            & \\cellcolor{rocket2!30}$74.73 \\pm 3.46$ & \\cellcolor{rocket2!30}$81.23 \\pm 3.73$ & \\cellcolor{rocket1!20}$86.74 \\pm 3.09$ \\\\\n               & \\checkmark &            & $54.75 \\pm 8.37$ & $65.92 \\pm 7.23$ & $73.17 \\pm 7.95$ \\\\\n    \\bottomrule\n\\end{tabular}\n\\label{tab:ablation_tests}\n\\end{table}",
+          "table_text": "caption: Modality ablation results of the best model (Gen-TCN). Mean weighted F1-score ( standard deviation) over five-fold cross-validation is shown for the three classification categories. Checkmark ( ) denotes included modalities. The three best values across categories are highlighted.",
+          "rows": [],
+          "numbers": [
+            "0.135",
+            "0.12",
+            "0.105",
+            "0.04",
+            "0.18",
+            "0.18",
+            "0.18",
+            "3",
+            "3",
+            "0.3",
+            "2.5",
+            "1",
+            "-3",
+            "0.3",
+            "4",
+            "-6",
+            "40",
+            "74.98",
+            "4.34",
+            "40",
+            "83.05",
+            "3.18",
+            "40",
+            "88.47",
+            "1.56",
+            "71.52",
+            "6.32",
+            "79.68",
+            "7.22",
+            "30",
+            "87.08",
+            "1.73",
+            "20",
+            "71.95",
+            "7.74",
+            "20",
+            "79.81",
+            "6.86",
+            "86.31",
+            "1.32",
+            "57.12",
+            "10.04",
+            "68.63",
+            "8.19",
+            "72.37",
+            "12.14",
+            "30",
+            "74.73",
+            "3.46",
+            "30",
+            "81.23",
+            "3.73",
+            "20",
+            "86.74",
+            "3.09",
+            "54.75",
+            "8.37",
+            "65.92",
+            "7.23",
+            "73.17",
+            "7.95"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "section",
+      "title": "Discussion and Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "The results indicate that the proposed graph-based approach achieves competitive performance and consistently outperforms vision-based baselines, although statistical significance could not be established with the current sample size. It is important to note that this work represents an initial exploration, and several methodological aspects, such as graph construction strategies, hyperparameter optimization, and integration of additional physiological features, offer opportunities for refinement.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "A key limitation of this study is the relatively small dataset (104 patients) and the uneven distribution of classes. Expanding the dataset would improve robustness, enable more reliable statistical comparisons, and support generalization across diverse patient populations. Despite these constraints, the findings are encouraging: graph-based representations effectively capture the spatio-temporal dependencies inherent in HRIM data, and incorporating patient-specific information such as demographic and clinical features provides additional gains, underscoring the potential of multimodal modeling for personalized diagnostics.",
+          "numbers": [
+            {
+              "value": "104",
+              "context": "A key limitation of this study is the relatively small dataset (104 patients) and the uneven distribution of classes."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p003",
+          "text": "In summary, this study provides initial evidence that combining graph-based modeling of HRIM signals with patient-level data can enhance automated classification of esophageal motility disorders. Future work should focus on scaling the dataset, refining graph architectures, and exploring advanced fusion strategies to further improve diagnostic accuracy and interpretability.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "section",
+      "title": "Declarations",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "No funding was received for conducting this study.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "of interest All authors (Alexander Geiger, Lars Wagner, Daniel Rueckert, Alois Knoll, Dirk Wilhelm, Alissa Jell) declare that they have no conflict of interest.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "Ethics approval All patient data was used anonymously with ethical approval and informed consent. Approval was granted by the local Ethics Committee of the TUM University Hospital rechts der Isar, Technical University Munich. The study was performed in line with the principles of the Declaration of Helsinki.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s008",
+    "s009",
+    "s010",
+    "s011"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 13,
+    "result_section_count": 4,
+    "paragraph_count": 33,
+    "table_count": 2,
+    "equation_count": 5,
+    "number_mention_count": 52
+  }
+}

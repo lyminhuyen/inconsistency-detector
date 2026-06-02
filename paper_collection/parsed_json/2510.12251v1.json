@@ -1,0 +1,3101 @@
+{
+  "paper_id": "2510.12251v1",
+  "metadata": {
+    "arxiv_id": "2510.12251v1",
+    "title": "DSAS: A Universal Plug-and-Play Framework for Attention Optimization in Multi-Document Question Answering",
+    "authors": [
+      "Jiakai Li",
+      "Rongzheng Wang",
+      "Yizhuo Ma",
+      "Shuang Liang",
+      "Guangchun Luo",
+      "Ke Qin"
+    ],
+    "published": "2025-10-14T08:01:59Z",
+    "updated": "2025-10-14T08:01:59Z",
+    "summary": "While large language models (LLMs) show considerable promise across various fields, they have notable limitations in handling multi-document question answering (Multi-doc QA) tasks. The first challenge is long-range dependency modeling, where LLMs struggle to focus on key information in long texts, which weakens important semantic connections. Second, most LLMs suffer from the ''lost-in-the-middle'' issue, where they have difficulty processing information in the middle of long inputs. Current solutions either truncate global dependencies or demand costly finetuning, ultimately lacking a universal and simple solution for these challenges. To resolve these limitations, we propose Dual-Stage Adaptive Sharpening (DSAS) containing two modules. (i) The Contextual Gate Weighting (CGW) module alleviates ''lost-in-the-middle'' by assessing paragraph relevance through layer-wise attention tracking and position-aware weighting. (ii) The Reciprocal Attention Suppression (RAS) module enhances focus on critical paragraphs by suppressing information exchange between key and irrelevant texts, thus mitigating the limitations in long-range dependency modeling. Notably, DSAS functions as a plug-and-play solution requiring no architectural modifications or extra training parameters. Extensive experiments on four benchmarks demonstrate DSAS's efficacy across mainstream LLMs (Llama, Qwen, Mistral, and Deepseek), with an average F1-score improvement of 4.2% in Multi-doc QA tasks on Llama-3.1-8B-Instruct and Qwen2.5-14B-Instruct. Ablation studies confirm the essential contributions of both the CGW and RAS modules. In addition, detailed discussions in the Appendix further validate the robustness and scalability of DSAS.",
+    "categories": [
+      "cs.CL"
+    ],
+    "primary_category": "cs.CL",
+    "pdf_url": "https://arxiv.org/pdf/2510.12251v1",
+    "abs_url": "https://arxiv.org/abs/2510.12251v1",
+    "source_url": "https://arxiv.org/e-print/2510.12251",
+    "matched_query": "cat:cs.CL AND all:\"F1\" AND all:\"ablation study\"",
+    "candidate_score": 10,
+    "matched_keywords": [
+      "ablation",
+      "experiments",
+      "f1",
+      "percentage_pattern",
+      "table"
+    ]
+  },
+  "source_archive": "paper_collection/source/2510.12251v1.tar.gz",
+  "main_tex": "neurips_2025.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Transformer-based large language models (LLMs) have demonstrated remarkable performance, which have extensively promoted various complex natural language processing applications . Building on the progress, recent advancements have shifted research focus toward enhancing LLMs' long-context processing capabilities , giving rise to LLMs that significantly expand context windows from 4K tokens to 128K or even 1M tokens, e.g., Llama-3.1-8B-Instruct and Gemini-1.5 . These LLMs have unlocked unprecedented potential for complex tasks requiring cross-document reasoning, such as legal case analysis and multi-source academic synthesis . However, simply concatenating multiple documents into these long contexts often results in degraded performance due to attention dilution , a phenomenon where critical inter-document dependencies are overshadowed by irrelevant tokens. While solutions like StreamingLLM and Selective Self-attention are introduced, they either truncate global dependencies or lack generalizability, leaving the core challenge of context-aware attention prioritization unresolved.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "Building on the progress, recent advancements have shifted research focus toward enhancing LLMs' long-context processing capabilities , giving rise to LLMs that significantly expand context windows from 4K tokens to 128K or even 1M tokens, e.g., Llama-3.1-8B-Instruct and Gemini-1.5 ."
+            },
+            {
+              "value": "128",
+              "context": "Building on the progress, recent advancements have shifted research focus toward enhancing LLMs' long-context processing capabilities , giving rise to LLMs that significantly expand context windows from 4K tokens to 128K or even 1M tokens, e.g., Llama-3.1-8B-Instruct and Gemini-1.5 ."
+            },
+            {
+              "value": "1",
+              "context": "Building on the progress, recent advancements have shifted research focus toward enhancing LLMs' long-context processing capabilities , giving rise to LLMs that significantly expand context windows from 4K tokens to 128K or even 1M tokens, e.g., Llama-3.1-8B-Instruct and Gemini-1.5 ."
+            },
+            {
+              "value": "3.1",
+              "context": "Building on the progress, recent advancements have shifted research focus toward enhancing LLMs' long-context processing capabilities , giving rise to LLMs that significantly expand context windows from 4K tokens to 128K or even 1M tokens, e.g., Llama-3.1-8B-Instruct and Gemini-1.5 ."
+            },
+            {
+              "value": "-8",
+              "context": "Building on the progress, recent advancements have shifted research focus toward enhancing LLMs' long-context processing capabilities , giving rise to LLMs that significantly expand context windows from 4K tokens to 128K or even 1M tokens, e.g., Llama-3.1-8B-Instruct and Gemini-1.5 ."
+            },
+            {
+              "value": "1.5",
+              "context": "Building on the progress, recent advancements have shifted research focus toward enhancing LLMs' long-context processing capabilities , giving rise to LLMs that significantly expand context windows from 4K tokens to 128K or even 1M tokens, e.g., Llama-3.1-8B-Instruct and Gemini-1.5 ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "As shown in Figure [ref:fig:intro], the aforementioned attention dilution phenomenon reveals two critical limitations in multi-document question answering (Multi-doc QA) scenarios: (i) Limited long-range dependency modeling: Despite claims of 128K-token support, RULER reveals that LLMs often struggle with real-world tasks requiring combinatorial reasoning. While recent efforts (e.g., StreamingLLM , LM-Infinite ) explore attention mechanism optimization to address the challenge, they sacrifice global token interactions, compromising Multi-doc QA performance. (ii) Persistent ``lost-in-the-middle'' issue: Nelson et al. demonstrate that LLMs perform poorly when key information appears in the middle of long inputs. Current solutions like LongAlign using a hybrid strategy (combining long-instruction examples with short data) require additional training using curated datasets, making them less adaptable to mainstream LLMs. These challenges highlight the critical need for universal, plug-and-play modules that enhance Multi-doc QA capabilities without architectural constraints or task-specific fine-tuning.",
+          "numbers": [
+            {
+              "value": "128",
+              "context": "As shown in Figure [ref:fig:intro], the aforementioned attention dilution phenomenon reveals two critical limitations in multi-document question answering (Multi-doc QA) scenarios: (i) Limited long-range dependency modeling: Despite claims of 128K-token support, RULER reveals that LLMs often struggle with real-world tasks requiring combinatorial reasoning."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "Recent studies demonstrate that attention-driven information flow analysis provides critical insights into model reasoning patterns. Inspired by this insight, we adapt the methodology to Multi-doc QA tasks. To address these issues, we introduce Dual-Stage Adaptive Sharpening ( ) as shown in Figure [ref:fig:intro], a training-free attention optimization mechanism comprising two modules: Contextual Gate Weighting (CGW) and Reciprocal Attention Suppression (RAS). Specifically, our method works as follows: CGW tracks attention scores across selected model layers and calculates a contextual gate weight for each paragraph. Additionally, CGW introduces a position-aware weighting mechanism to enhance focus on information in the middle. Then RAS identifies critical paragraphs and attenuates information exchange between critical paragraphs and irrelevant content. requires no architectural changes or extra finetuning, serving as a universal plug-in for Transformer-based LLMs to strengthen Multi-doc QA capabilities.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "Our contributions are as follows: (i) We systematically investigate the information flows on several LLMs in Multi-doc QA through paragraph disparity level and answer quality level analysis. (ii) Based on the findings, we propose , a training-free universal plug-in for Transformer-based LLMs, which enhances focus on critical information through CGW and RAS, while suppressing irrelevant content. (iii) Extensive experiments on four public benchmark datasets demonstrate the effectiveness of for various LLMs including Llama, Qwen, Mistral and Deepseek, achieving an average F1-score improvement of up to 4.2\\% on Llama-3.1-8B-Instruct and Qwen2.5-14B-Instruct .",
+          "numbers": [
+            {
+              "value": "4.2",
+              "context": "(iii) Extensive experiments on four public benchmark datasets demonstrate the effectiveness of for various LLMs including Llama, Qwen, Mistral and Deepseek, achieving an average F1-score improvement of up to 4.2\\% on Llama-3.1-8B-Instruct and Qwen2.5-14B-Instruct ."
+            },
+            {
+              "value": "3.1",
+              "context": "(iii) Extensive experiments on four public benchmark datasets demonstrate the effectiveness of for various LLMs including Llama, Qwen, Mistral and Deepseek, achieving an average F1-score improvement of up to 4.2\\% on Llama-3.1-8B-Instruct and Qwen2.5-14B-Instruct ."
+            },
+            {
+              "value": "-8",
+              "context": "(iii) Extensive experiments on four public benchmark datasets demonstrate the effectiveness of for various LLMs including Llama, Qwen, Mistral and Deepseek, achieving an average F1-score improvement of up to 4.2\\% on Llama-3.1-8B-Instruct and Qwen2.5-14B-Instruct ."
+            },
+            {
+              "value": "5",
+              "context": "(iii) Extensive experiments on four public benchmark datasets demonstrate the effectiveness of for various LLMs including Llama, Qwen, Mistral and Deepseek, achieving an average F1-score improvement of up to 4.2\\% on Llama-3.1-8B-Instruct and Qwen2.5-14B-Instruct ."
+            },
+            {
+              "value": "-14",
+              "context": "(iii) Extensive experiments on four public benchmark datasets demonstrate the effectiveness of for various LLMs including Llama, Qwen, Mistral and Deepseek, achieving an average F1-score improvement of up to 4.2\\% on Llama-3.1-8B-Instruct and Qwen2.5-14B-Instruct ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Information Flow Analysis on Multi-doc QA",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "sec:2 Identifying key factors for effective Multi-doc QA reasoning is essential. To achieve this, we conduct a systematic analysis of LLMs' inference processes across three core components: input paragraphs (p) , question (q) , and target (t) . A critical step lies in selecting suitable methods to study the semantic interactions among these components. Attention score analysis , a method widely used to examine information flow, is adapted here to investigate how LLMs integrate cross-document information.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "sec:2 Identifying key factors for effective Multi-doc QA reasoning is essential."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "Preliminaries",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "sec:pre Let A_ h,l ^S, A_ h,l ^W denote the attention score matrix and the attention weight matrix of the h -th head in the l -th layer, respectively. We obtain the layer-specific matrices A_l^S and A_l^W by summing across all attention heads. Here, A_l^W(i,j) represents the information flow from the j -th to the i -th token.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "To analyze interactions among three key components: (i) paragraphs ( p^1 , , p^C ): Each paragraph p^m spans input token indices \\ p^m_s , p^m_s+1 , , p^m_e \\ , where p^m_s and p^m_e denote the start/end positions and C is the total paragraph count; (ii) question q ; and (iii) target t : the answer generation position (i.e., the final token in the input), we propose two metrics. I _ p^m,q and I _ p^m,t are the Top-K significance of the information flow from the m -th paragraph p^m to q and p^m to t , respectively:",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "To analyze interactions among three key components: (i) paragraphs ( p^1 , , p^C ): Each paragraph p^m spans input token indices \\ p^m_s , p^m_s+1 , , p^m_e \\ , where p^m_s and p^m_e denote the start/end positions and C is the total paragraph count; (ii) question q ; and (iii) target t : the answer generation position (i.e., the final token in the input), we propose two metrics."
+            },
+            {
+              "value": "1",
+              "context": "To analyze interactions among three key components: (i) paragraphs ( p^1 , , p^C ): Each paragraph p^m spans input token indices \\ p^m_s , p^m_s+1 , , p^m_e \\ , where p^m_s and p^m_e denote the start/end positions and C is the total paragraph count; (ii) question q ; and (iii) target t : the answer generation position (i.e., the final token in the input), we propose two metrics."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p003",
+          "text": "where Q denote the token length of the question. I _ p^m,q and I _ p^m,t serve as information flow indicators to analyze the inference process for LLMs. The larger their values are, the more the generated results pay attention to the corresponding paragraphs.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p004",
+          "text": "Experimental Settings. We choose Llama-3.1-8B-Instruct and Qwen2.5-7B-Instruct as our primary models for investigation, due to their moderate model size and strong instruction following ability. For datasets, since LongBench lacks supporting facts (labels for supporting paragraphs), we use HotpotQA , 2WikiMultiHopQA and MuSiQue . We sample 1000 examples from the training set for evaluation. Templates for constructing inputs are provided in Appendix [ref:app:templ].",
+          "numbers": [
+            {
+              "value": "3.1",
+              "context": "We choose Llama-3.1-8B-Instruct and Qwen2.5-7B-Instruct as our primary models for investigation, due to their moderate model size and strong instruction following ability."
+            },
+            {
+              "value": "-8",
+              "context": "We choose Llama-3.1-8B-Instruct and Qwen2.5-7B-Instruct as our primary models for investigation, due to their moderate model size and strong instruction following ability."
+            },
+            {
+              "value": "5",
+              "context": "We choose Llama-3.1-8B-Instruct and Qwen2.5-7B-Instruct as our primary models for investigation, due to their moderate model size and strong instruction following ability."
+            },
+            {
+              "value": "-7",
+              "context": "We choose Llama-3.1-8B-Instruct and Qwen2.5-7B-Instruct as our primary models for investigation, due to their moderate model size and strong instruction following ability."
+            },
+            {
+              "value": "2",
+              "context": "For datasets, since LongBench lacks supporting facts (labels for supporting paragraphs), we use HotpotQA , 2WikiMultiHopQA and MuSiQue ."
+            },
+            {
+              "value": "1000",
+              "context": "We sample 1000 examples from the training set for evaluation."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s003_e001",
+          "raw_latex": "\\begin{align}\n    \\mathcal{I}_{p^m,q} &= \\frac{1}{Q}\\sum \\text{Top-K}\\left( \\left\\{ \\sum_{i \\in q} A_l^W(i,j) | j \\in p^m\\right\\}\\right), \\\\\n    \\mathcal{I}_{p^m,t} &= \\sum \\text{Top-K}\\left( \\left\\{ A_l^W(t,j) | j \\in p^m\\right\\}\\right), m \\in \\{1,\\ldots,C\\},\n\\end{align}",
+          "numbers": [
+            "1",
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Paragraph Disparity Level Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "sec:lay_ana Most LLMs adopt a multi-layer Transformer architecture, with each decoder block processing semantic information differently during inference. We intend to check layer-wise information flows of I _ p^m,q and I _ p^m,t . Figure [ref:fig:layer_ana] visualizes layer-wise attention weight values. These values serve as a quantified metric to display how the different paragraphs contribute to the generated answer from the paragraph disparity perspective: Information flows from distinct paragraphs diverge only slightly in the shallow layers of the LLM, which suggests that the LLM first establishes basic semantic understanding to support deeper processing. As layers deepen, a clear divergence emerges between I _ p^s,q and I _ p^n,q , demonstrating the LLM progressively distinguishes task-relevant paragraphs through its layer-wise semantic processing, enabling rational attention allocation. Ultimately, in the deep layers of the LLM, LLM recognizes and utilizes key paragraphs for answer generation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "Our analysis uncovers a two-stage reasoning pattern: (i) Information initially converges on the question, with supporting paragraphs exhibiting stronger information flows than negative paragraphs, confirming the model's ability to prioritize semantically relevant content. (ii) Subsequently, the information from supporting paragraphs aggregates to the target, where the LLM strategically leverages critical paragraphs to formulate answers. These observations highlight the inherent interpretability of LLMs, proving their capabilities to integrate task-specific information during inference.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsection",
+      "title": "Answer Quality Level Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "sec:rea_ana wrapfigure r 0.6 -1em pics/bar_llama.pdf -1.2em Comparison between mean values of the good and bad instances from the 1000 samples of Llama-3.1-8B. The results of Qwen2.5-7B are shown in Appendix [ref:app:ans_ana]. -1em fig:rea_ana wrapfigure",
+          "numbers": [
+            {
+              "value": "0.6",
+              "context": "sec:rea_ana wrapfigure r 0.6 -1em pics/bar_llama.pdf -1.2em Comparison between mean values of the good and bad instances from the 1000 samples of Llama-3.1-8B."
+            },
+            {
+              "value": "-1",
+              "context": "sec:rea_ana wrapfigure r 0.6 -1em pics/bar_llama.pdf -1.2em Comparison between mean values of the good and bad instances from the 1000 samples of Llama-3.1-8B."
+            },
+            {
+              "value": "-1.2",
+              "context": "sec:rea_ana wrapfigure r 0.6 -1em pics/bar_llama.pdf -1.2em Comparison between mean values of the good and bad instances from the 1000 samples of Llama-3.1-8B."
+            },
+            {
+              "value": "1000",
+              "context": "sec:rea_ana wrapfigure r 0.6 -1em pics/bar_llama.pdf -1.2em Comparison between mean values of the good and bad instances from the 1000 samples of Llama-3.1-8B."
+            },
+            {
+              "value": "3.1",
+              "context": "sec:rea_ana wrapfigure r 0.6 -1em pics/bar_llama.pdf -1.2em Comparison between mean values of the good and bad instances from the 1000 samples of Llama-3.1-8B."
+            },
+            {
+              "value": "-8",
+              "context": "sec:rea_ana wrapfigure r 0.6 -1em pics/bar_llama.pdf -1.2em Comparison between mean values of the good and bad instances from the 1000 samples of Llama-3.1-8B."
+            },
+            {
+              "value": "5",
+              "context": "The results of Qwen2.5-7B are shown in Appendix [ref:app:ans_ana]."
+            },
+            {
+              "value": "-7",
+              "context": "The results of Qwen2.5-7B are shown in Appendix [ref:app:ans_ana]."
+            },
+            {
+              "value": "-1",
+              "context": "-1em fig:rea_ana wrapfigure"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "We define a reasoning process as good if its output exactly matches the reference answer, and bad if it contains no word-level overlap with the reference answer (see Appendix [ref:app:ans_ass] for more details). To investigate the divergence between good and bad reasoning patterns, we aggregate information flow values across all model layers and conduct a comparative analysis of two distinct groups: I _ p^s,q and I _ p^s,t from supporting paragraphs, along with I _ p^n,q and I _ p^n,t from negative paragraphs. As shown in Figure [ref:fig:rea_ana], good reasoning exhibits higher values of I _ p^s,q and I _ p^s,t , and lower values of I _ p^n,q and I _ p^n,t . The MuSiQue dataset reveals the largest gaps between good and bad reasonings across all four metrics, which is probably attributable to its multi-hop reasoning complexity.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p003",
+          "text": "Notably, even in bad reasoning instances, I _ p^s,q and I _ p^s,t for supporting paragraphs consistently exceed those of I _ p^n,q and I _ p^n,t for negative paragraphs. This observation indicates that LLMs possess inherent discrimination capabilities between supporting and negative paragraphs regardless of reasoning quality, though the information flows of supporting paragraphs remain insufficient for optimal answer generation. Our framework addresses this core issue by introducing a quantitative information flow analysis that measures I _ p,q and I _ p,t for each paragraph. This analysis enables the selective and precise amplification of relevant semantic information, as detailed in Section [ref:sec:method].",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "section",
+      "title": "Methodology",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "sec:method To explore the Multi-doc QA capabilities of LLMs, we analyze the attention score matrix in each layer and identify the key paragraphs through the information flows. Building on the above findings, we propose Dual-Stage Adaptive Sharpening ( ), which consists of two key modules. In Section [ref:sec:CGW], we introduce Contextual Gate Weighting (CGW), which identifies key paragraphs and strengthens the attention of the question and target position toward these texts. Section [ref:sec:RAS] describes Reciprocal Attention Suppression (RAS), which aims to suppress interactions between key paragraphs and irrelevant information. At a high level, we strategically integrate CGW and RAS modules into the computation of multi-head attention to implement :",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "where W_ h,l ^Q, W_ h,l ^K, W_ h,l ^V are projection matrices of the h -th head in the l -th layer, W_l^O is the output projection matrix. We Stack tensors along the first dim and Concat them along the last dim. The framework of is shown in Figure [ref:fig:method]. To avoid ambiguity, descriptions of key symbols appearing in the following text are provided in Table [ref:tab:symbol] in Appendix [ref:app:symb].",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s006_e001",
+          "raw_latex": "\\begin{equation}\n    \\begin{aligned}\n        A_{h,l}^S&=\\frac{QW_{h,l}^Q(KW_{h,l}^K)^T}{\\sqrt{d_k}},\\quad A_l^S=\\text{Stack}(A_{1,l}^S,\\ldots,A_{H,l}^S),\\\\\n        A_{h,l}^S&=\\text{RAS}(\\text{CGW}(A_{h,l}^S,A_l^S)),\\\\\n        A_{h,l}^W&=\\text{Softmax}(A_{h,l}^S,\\text{dim}=-1),\\\\\n        O_{h,l}&=A_{h,l}^W(VW_{h,l}^V),\\quad O_l=\\text{Concat}(O_{1,l},\\ldots,O_{H,l})W_l^O,\n    \\end{aligned}\n    \\label{eq:CGW_RAS}\n\\end{equation}",
+          "numbers": [
+            "1",
+            "-1",
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Stage 1: Contextual Gate Weighting (CGW)",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "sec:CGW For each selected layer, we compute the combined information flows of each paragraph using the attention score matrix A_ l ^S . Specifically, we extract the attention sub-matrix corresponding to the positions of each paragraph, question and target as follows:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "where Q, p^m denote the token length of the question and the m -th paragraph, respectively, and ^ (Q) represents the expand operation to match the question length. The combined information flow for the m -th paragraph is then calculated by averaging the column-wise Top-K values of M :",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "We then compute v_m through Z-normalization and sigmoid scaling:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p004",
+          "text": "where ( ) is the sigmoid function and _I, _I are the mean and the standard deviation of I _ Comb . The minimum value of v_m is set to 0.5 to prevent overlooking the paragraphs excessively.",
+          "numbers": [
+            {
+              "value": "0.5",
+              "context": "The minimum value of v_m is set to 0.5 to prevent overlooking the paragraphs excessively."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p005",
+          "text": "In addition, to mitigate the ``lost-in-the-middle'' issue, we introduce position-aware weighting that assigns greater weights to central key paragraphs. Hsieh et al. attribute this limitation to the inherent U-shaped attention bias in LLMs, which places more emphasis on content at the beginning and end of the sequence. We correct this bias through the probability density function (PDF) of a Gaussian distribution, which is defined as follows:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p006",
+          "text": "where _p, _p are the mean and the standard deviation of the input token indices \\ 0,1, ,L-1\\ (i.e., _p equals 0.5 (L-1) , _p equals L^2-1 12 ), and F(x) is the cumulative distribution function (CDF) of a Gaussian distribution. Then the positional value _m for the m -th paragraph is computed based on the token indices \\ p^m_s , p^m_s+1 , , p^m_e \\ within the segment:",
+          "numbers": [
+            {
+              "value": "0,1",
+              "context": "where _p, _p are the mean and the standard deviation of the input token indices \\ 0,1, ,L-1\\ (i.e., _p equals 0.5 (L-1) , _p equals L^2-1 12 ), and F(x) is the cumulative distribution function (CDF) of a Gaussian distribution."
+            },
+            {
+              "value": "1",
+              "context": "where _p, _p are the mean and the standard deviation of the input token indices \\ 0,1, ,L-1\\ (i.e., _p equals 0.5 (L-1) , _p equals L^2-1 12 ), and F(x) is the cumulative distribution function (CDF) of a Gaussian distribution."
+            },
+            {
+              "value": "0.5",
+              "context": "where _p, _p are the mean and the standard deviation of the input token indices \\ 0,1, ,L-1\\ (i.e., _p equals 0.5 (L-1) , _p equals L^2-1 12 ), and F(x) is the cumulative distribution function (CDF) of a Gaussian distribution."
+            },
+            {
+              "value": "1",
+              "context": "where _p, _p are the mean and the standard deviation of the input token indices \\ 0,1, ,L-1\\ (i.e., _p equals 0.5 (L-1) , _p equals L^2-1 12 ), and F(x) is the cumulative distribution function (CDF) of a Gaussian distribution."
+            },
+            {
+              "value": "2",
+              "context": "where _p, _p are the mean and the standard deviation of the input token indices \\ 0,1, ,L-1\\ (i.e., _p equals 0.5 (L-1) , _p equals L^2-1 12 ), and F(x) is the cumulative distribution function (CDF) of a Gaussian distribution."
+            },
+            {
+              "value": "-1",
+              "context": "where _p, _p are the mean and the standard deviation of the input token indices \\ 0,1, ,L-1\\ (i.e., _p equals 0.5 (L-1) , _p equals L^2-1 12 ), and F(x) is the cumulative distribution function (CDF) of a Gaussian distribution."
+            },
+            {
+              "value": "12",
+              "context": "where _p, _p are the mean and the standard deviation of the input token indices \\ 0,1, ,L-1\\ (i.e., _p equals 0.5 (L-1) , _p equals L^2-1 12 ), and F(x) is the cumulative distribution function (CDF) of a Gaussian distribution."
+            },
+            {
+              "value": "1",
+              "context": "Then the positional value _m for the m -th paragraph is computed based on the token indices \\ p^m_s , p^m_s+1 , , p^m_e \\ within the segment:"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p007",
+          "text": "where z_1,z_2 denote the normalized value of p^m_s and p^m_e , respectively. Next, we rank paragraphs by v_m , compute position-aware weights for the top 50\\% paragraphs, and assign a value of 1 to the rest, aiming to prevent the model from attracting excessive attention to non-critical middle paragraphs. The position-aware weight g_m is calculated as follows:",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "where z_1,z_2 denote the normalized value of p^m_s and p^m_e , respectively."
+            },
+            {
+              "value": "2",
+              "context": "where z_1,z_2 denote the normalized value of p^m_s and p^m_e , respectively."
+            },
+            {
+              "value": "50",
+              "context": "Next, we rank paragraphs by v_m , compute position-aware weights for the top 50\\% paragraphs, and assign a value of 1 to the rest, aiming to prevent the model from attracting excessive attention to non-critical middle paragraphs."
+            },
+            {
+              "value": "1",
+              "context": "Next, we rank paragraphs by v_m , compute position-aware weights for the top 50\\% paragraphs, and assign a value of 1 to the rest, aiming to prevent the model from attracting excessive attention to non-critical middle paragraphs."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p008",
+          "text": "The final contextual gate weight w_m is derived as:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p009",
+          "text": "where hyperparameters and balance positional and content relevance and determine the minimum value of w_m , respectively. The attention score matrix A_ h,l ^S is dynamically adjusted by applying contextual gate weights of each paragraph, thereby refining the model's focus based on their importance:",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s007_e001",
+          "raw_latex": "\\begin{equation}\nM \\in \\mathbb{R}^{2Q \\times p^m} = \\underset{\\text{Question Matrix}}{\\underbrace{[A_l^S(q,p^m)]}} \n\\Vert \\ \n\\underset{\\text{Target Matrix}}{\\underbrace{[A_l^S(t,p^m)\\uparrow^{(Q)}]}},  \n\\end{equation}",
+          "numbers": [
+            "2"
+          ]
+        },
+        {
+          "equation_id": "s007_e002",
+          "raw_latex": "\\begin{equation}\n\\mathcal{I}_{Comb^m} = \\frac{1}{K}\\sum\\text{Top-K} \\left[ \\sum_{i=1}^{2Q} M_{i,j} \\right]_{j=1}^{p^m}, m \\in \\{1,\\ldots,C\\}.\n\\label{eq:top_k}\n\\end{equation}",
+          "numbers": [
+            "1",
+            "1",
+            "2",
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s007_e003",
+          "raw_latex": "\\begin{equation}\nv_m = 0.5\\cdot\\sigma\\left( \\frac{\\mathcal{I}_{Comb^m} - \\mu_I}{\\sigma_I} \\right)+0.5,m \\in \\{1,\\ldots,C\\}\n\\end{equation}",
+          "numbers": [
+            "0.5",
+            "+0.5",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s007_e004",
+          "raw_latex": "\\begin{equation}\n    f(x) = \\frac{1}{\\sigma_p\\sqrt{2\\pi}} \\cdot \\exp\\left(-\\frac{(x-\\mu_p)^2}{2\\sigma_p^2}\\right), \\quad F(x)=\\int_{-\\infty}^{x} f(t) \\, \\mathrm{d}t\n\\end{equation}",
+          "numbers": [
+            "1",
+            "2",
+            "2",
+            "2",
+            "2"
+          ]
+        },
+        {
+          "equation_id": "s007_e005",
+          "raw_latex": "\\begin{align}\n    z_1&=\\frac{p^m_s-\\mu_p}{\\sigma_p}, \\quad z_2=\\frac{p^m_e-\\mu_p}{\\sigma_p}, \\\\\n    \\gamma_m&=\\frac{F(z_2)-F(z_1)}{z_2-z_1},\n\\end{align}",
+          "numbers": [
+            "1",
+            "2",
+            "2",
+            "1",
+            "2",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s007_e006",
+          "raw_latex": "\\begin{equation}\n    g_m = \\left\\{ \n\\begin{array}{ll}\n\\left(\\frac{0.5C+1}{\\text{rank}_m}\\right)^{\\gamma_m}, & \\text{if } \\text{rank}_m \\le 0.5C, \\\\\n1, & \\text{otherwise.}\n\\end{array}\n\\right.\n\\label{eq:gm}\n\\end{equation}",
+          "numbers": [
+            "0.5",
+            "1",
+            "0.5",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s007_e007",
+          "raw_latex": "\\begin{align}\n    w_m^{'}&=v_m \\cdot {g_m}^\\alpha, \\label{eq:alpha}\\\\\n    w_m&=(1-\\beta)\\frac{w_m^{'}-\\text{min}(w_i^{'})}{\\text{max}(w_i^{'})-\\text{min}(w_i^{'})}+\\beta,i \\in \\{1,\\ldots,C\\} \\label{eq:beta}\n\\end{align}",
+          "numbers": [
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s007_e008",
+          "raw_latex": "\\begin{equation}\n    A_{h,l}^S(i,j)=w_m \\cdot A_{h,l}^S(i,j),\\quad \\text{if }i\\in\\{q,t\\},j\\in\\{p_s^m,p_s^m+1,\\ldots,p_e^m\\} \n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Stage 2: Reciprocal Attention Suppression (RAS)",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "sec:RAS The CGW module computes contextual gate weights for each paragraph to evaluate their relevance to answer generation, enabling clear distinction between critical and irrelevant paragraphs. The RAS module aims to suppress interactions between non-critical and key paragraphs. To achieve this, we classify paragraphs using a threshold-based method: paragraphs with contextual gate weights higher than the mean value of all w_m are identified as key paragraphs, while those below the threshold are labeled as irrelevant paragraphs. The key and irrelevant paragraphs are denoted as P_ key,l and P_ irr,l in the l -th layer. Next, reciprocal attention suppression is applied between these categories. This process adjusts the attention score matrix A_ h,l ^S by suppressing values between key and irrelevant paragraphs. The reciprocal suppression is bidirectional, affecting both interactions between P_ key,l and P_ irr,l to break cross-paragraph interference. Formally, the suppression is implemented as:",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s008_e001",
+          "raw_latex": "\\begin{equation}\n    \\begin{aligned}\n        &A_{h,l}^S(i,j)=\\min(w_{m_1}, w_{m_2}) \\cdot A_{h,l}^S(i,j),\\\\\n        &\\text{if } \\ j < i,\\ i \\in \\{p_s^{m_1}, p_s^{m_1}{+}1, \\ldots, p_e^{m_1}\\}, \\text{and }\n        j \\in \\{p_s^{m_2}, p_s^{m_2}{+}1, \\ldots, p_e^{m_2}\\}, \\\\\n        &\\text{where } (m_1 \\in P_{\\text{key},l},\\, m_2 \\in P_{\\text{irr},l}) \\text{ or} \\ (m_2 \\in P_{\\text{key},l},\\, m_1 \\in P_{\\text{irr},l}).\n    \\end{aligned}\n\\end{equation}",
+          "numbers": [
+            "1",
+            "2",
+            "1",
+            "1",
+            "1",
+            "1",
+            "2",
+            "2",
+            "1",
+            "2",
+            "1",
+            "2",
+            "2",
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s009",
+      "level": "section",
+      "title": "Experiments",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "sec:exp This section assesses , a plug-and-play attention mechanism designed to enhance Multi-doc QA performance across diverse models and downstream tasks. Our experiments are structured as follows: Section [ref:sec:imp] details the implementation of , covering datasets, metrics, models and hyperparameter settings. In Section [ref:sec:main_res], we show that achieves improvements on all Multi-doc QA benchmarks, including HotpotQA , 2WikiMultiHopQA , MuSiQue , and LongBench , without requiring any additional training. Section [ref:sec:abla] presents ablation studies to examine the effectiveness of under different variants and hyperparameters. Section [ref:sec:further] further explores the robustness of .",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "In Section [ref:sec:main_res], we show that achieves improvements on all Multi-doc QA benchmarks, including HotpotQA , 2WikiMultiHopQA , MuSiQue , and LongBench , without requiring any additional training."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Implementation",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "Datasets \\& Metrics. We evaluate our method on three classic Multi-doc QA benchmarks and a long-context dataset. Following previous works, we utilize the validation splits of HotpotQA , 2WikiMultiHopQA , and MuSiQue to test our effectiveness, as they provide reference answers. To further assess generalization, we extend experiments to LongBench's corresponding subsets on Multi-doc QA tasks. Referring to HotpotQA and LongBench, we consider the F1-score as the evaluation metric for these datasets. The metrics details are shown in Appendix [ref:app:ans_ass].",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Following previous works, we utilize the validation splits of HotpotQA , 2WikiMultiHopQA , and MuSiQue to test our effectiveness, as they provide reference answers."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p002",
+          "text": "Baselines \\& Models. PINE analyzes attention patterns to re-assign input paragraph positions. Given its similar operation and target to , we include PINE as a baseline for comparison, alongside a vanilla LLM baseline that performs inference without altering the original pipeline. We select six popular LLMs, including Llama-3.2-3B-Instruct , Mistral-7B-Instruct-v0.2 , Qwen2.5-7B-Instruct , DeepSeek-R1-Distill-Llama-8B , Llama-3.1-8B-Instruct , Qwen2.5-14B-Instruct , and Qwen2.5-32B-Instruct , since they are popular Transformer-based decoder-only LLMs, which are convenient for exploiting and analyzing inside architectures. All models are deployed with the ``bfloat16'' data format due to the balance between efficiency and performance. We set the generation mode to greedy-decoding for all methods with deterministic sampling parameters: do\\_sample=False, temperature=0, top\\_p=1, max\\_new\\_tokens=32 (follow the setting in LongBench ). This setting minimizes the impact of irrelevant confounders during inference, thereby ensuring that identical models and inputs always produce the same answers to fixed questions. All experiments are implemented using PyTorch 2.2.1, and executed on the CPU of two 32-core Intel(R) Xeon(R) @ 2.80GHz and GPU of 8 NVIDIA A800. The codebase is compatible with Python 3.12, and computations were accelerated using CUDA 12.1.",
+          "numbers": [
+            {
+              "value": "3.2",
+              "context": "We select six popular LLMs, including Llama-3.2-3B-Instruct , Mistral-7B-Instruct-v0.2 , Qwen2.5-7B-Instruct , DeepSeek-R1-Distill-Llama-8B , Llama-3.1-8B-Instruct , Qwen2.5-14B-Instruct , and Qwen2.5-32B-Instruct , since they are popular Transformer-based decoder-only LLMs, which are convenient for exploiting and analyzing inside architectures."
+            },
+            {
+              "value": "-3",
+              "context": "We select six popular LLMs, including Llama-3.2-3B-Instruct , Mistral-7B-Instruct-v0.2 , Qwen2.5-7B-Instruct , DeepSeek-R1-Distill-Llama-8B , Llama-3.1-8B-Instruct , Qwen2.5-14B-Instruct , and Qwen2.5-32B-Instruct , since they are popular Transformer-based decoder-only LLMs, which are convenient for exploiting and analyzing inside architectures."
+            },
+            {
+              "value": "7",
+              "context": "We select six popular LLMs, including Llama-3.2-3B-Instruct , Mistral-7B-Instruct-v0.2 , Qwen2.5-7B-Instruct , DeepSeek-R1-Distill-Llama-8B , Llama-3.1-8B-Instruct , Qwen2.5-14B-Instruct , and Qwen2.5-32B-Instruct , since they are popular Transformer-based decoder-only LLMs, which are convenient for exploiting and analyzing inside architectures."
+            },
+            {
+              "value": "2",
+              "context": "We select six popular LLMs, including Llama-3.2-3B-Instruct , Mistral-7B-Instruct-v0.2 , Qwen2.5-7B-Instruct , DeepSeek-R1-Distill-Llama-8B , Llama-3.1-8B-Instruct , Qwen2.5-14B-Instruct , and Qwen2.5-32B-Instruct , since they are popular Transformer-based decoder-only LLMs, which are convenient for exploiting and analyzing inside architectures."
+            },
+            {
+              "value": "5",
+              "context": "We select six popular LLMs, including Llama-3.2-3B-Instruct , Mistral-7B-Instruct-v0.2 , Qwen2.5-7B-Instruct , DeepSeek-R1-Distill-Llama-8B , Llama-3.1-8B-Instruct , Qwen2.5-14B-Instruct , and Qwen2.5-32B-Instruct , since they are popular Transformer-based decoder-only LLMs, which are convenient for exploiting and analyzing inside architectures."
+            },
+            {
+              "value": "-7",
+              "context": "We select six popular LLMs, including Llama-3.2-3B-Instruct , Mistral-7B-Instruct-v0.2 , Qwen2.5-7B-Instruct , DeepSeek-R1-Distill-Llama-8B , Llama-3.1-8B-Instruct , Qwen2.5-14B-Instruct , and Qwen2.5-32B-Instruct , since they are popular Transformer-based decoder-only LLMs, which are convenient for exploiting and analyzing inside architectures."
+            },
+            {
+              "value": "8",
+              "context": "We select six popular LLMs, including Llama-3.2-3B-Instruct , Mistral-7B-Instruct-v0.2 , Qwen2.5-7B-Instruct , DeepSeek-R1-Distill-Llama-8B , Llama-3.1-8B-Instruct , Qwen2.5-14B-Instruct , and Qwen2.5-32B-Instruct , since they are popular Transformer-based decoder-only LLMs, which are convenient for exploiting and analyzing inside architectures."
+            },
+            {
+              "value": "3.1",
+              "context": "We select six popular LLMs, including Llama-3.2-3B-Instruct , Mistral-7B-Instruct-v0.2 , Qwen2.5-7B-Instruct , DeepSeek-R1-Distill-Llama-8B , Llama-3.1-8B-Instruct , Qwen2.5-14B-Instruct , and Qwen2.5-32B-Instruct , since they are popular Transformer-based decoder-only LLMs, which are convenient for exploiting and analyzing inside architectures."
+            },
+            {
+              "value": "-8",
+              "context": "We select six popular LLMs, including Llama-3.2-3B-Instruct , Mistral-7B-Instruct-v0.2 , Qwen2.5-7B-Instruct , DeepSeek-R1-Distill-Llama-8B , Llama-3.1-8B-Instruct , Qwen2.5-14B-Instruct , and Qwen2.5-32B-Instruct , since they are popular Transformer-based decoder-only LLMs, which are convenient for exploiting and analyzing inside architectures."
+            },
+            {
+              "value": "5",
+              "context": "We select six popular LLMs, including Llama-3.2-3B-Instruct , Mistral-7B-Instruct-v0.2 , Qwen2.5-7B-Instruct , DeepSeek-R1-Distill-Llama-8B , Llama-3.1-8B-Instruct , Qwen2.5-14B-Instruct , and Qwen2.5-32B-Instruct , since they are popular Transformer-based decoder-only LLMs, which are convenient for exploiting and analyzing inside architectures."
+            },
+            {
+              "value": "-14",
+              "context": "We select six popular LLMs, including Llama-3.2-3B-Instruct , Mistral-7B-Instruct-v0.2 , Qwen2.5-7B-Instruct , DeepSeek-R1-Distill-Llama-8B , Llama-3.1-8B-Instruct , Qwen2.5-14B-Instruct , and Qwen2.5-32B-Instruct , since they are popular Transformer-based decoder-only LLMs, which are convenient for exploiting and analyzing inside architectures."
+            },
+            {
+              "value": "5",
+              "context": "We select six popular LLMs, including Llama-3.2-3B-Instruct , Mistral-7B-Instruct-v0.2 , Qwen2.5-7B-Instruct , DeepSeek-R1-Distill-Llama-8B , Llama-3.1-8B-Instruct , Qwen2.5-14B-Instruct , and Qwen2.5-32B-Instruct , since they are popular Transformer-based decoder-only LLMs, which are convenient for exploiting and analyzing inside architectures."
+            },
+            {
+              "value": "-32",
+              "context": "We select six popular LLMs, including Llama-3.2-3B-Instruct , Mistral-7B-Instruct-v0.2 , Qwen2.5-7B-Instruct , DeepSeek-R1-Distill-Llama-8B , Llama-3.1-8B-Instruct , Qwen2.5-14B-Instruct , and Qwen2.5-32B-Instruct , since they are popular Transformer-based decoder-only LLMs, which are convenient for exploiting and analyzing inside architectures."
+            },
+            {
+              "value": "6",
+              "context": "All models are deployed with the ``bfloat16'' data format due to the balance between efficiency and performance."
+            },
+            {
+              "value": "0",
+              "context": "We set the generation mode to greedy-decoding for all methods with deterministic sampling parameters: do\\_sample=False, temperature=0, top\\_p=1, max\\_new\\_tokens=32 (follow the setting in LongBench )."
+            },
+            {
+              "value": "1",
+              "context": "We set the generation mode to greedy-decoding for all methods with deterministic sampling parameters: do\\_sample=False, temperature=0, top\\_p=1, max\\_new\\_tokens=32 (follow the setting in LongBench )."
+            },
+            {
+              "value": "32",
+              "context": "We set the generation mode to greedy-decoding for all methods with deterministic sampling parameters: do\\_sample=False, temperature=0, top\\_p=1, max\\_new\\_tokens=32 (follow the setting in LongBench )."
+            },
+            {
+              "value": "2.2",
+              "context": "All experiments are implemented using PyTorch 2.2.1, and executed on the CPU of two 32-core Intel(R) Xeon(R) @ 2.80GHz and GPU of 8 NVIDIA A800."
+            },
+            {
+              "value": "1",
+              "context": "All experiments are implemented using PyTorch 2.2.1, and executed on the CPU of two 32-core Intel(R) Xeon(R) @ 2.80GHz and GPU of 8 NVIDIA A800."
+            },
+            {
+              "value": "32",
+              "context": "All experiments are implemented using PyTorch 2.2.1, and executed on the CPU of two 32-core Intel(R) Xeon(R) @ 2.80GHz and GPU of 8 NVIDIA A800."
+            },
+            {
+              "value": "2.80",
+              "context": "All experiments are implemented using PyTorch 2.2.1, and executed on the CPU of two 32-core Intel(R) Xeon(R) @ 2.80GHz and GPU of 8 NVIDIA A800."
+            },
+            {
+              "value": "8",
+              "context": "All experiments are implemented using PyTorch 2.2.1, and executed on the CPU of two 32-core Intel(R) Xeon(R) @ 2.80GHz and GPU of 8 NVIDIA A800."
+            },
+            {
+              "value": "00",
+              "context": "All experiments are implemented using PyTorch 2.2.1, and executed on the CPU of two 32-core Intel(R) Xeon(R) @ 2.80GHz and GPU of 8 NVIDIA A800."
+            },
+            {
+              "value": "3.12",
+              "context": "The codebase is compatible with Python 3.12, and computations were accelerated using CUDA 12.1."
+            },
+            {
+              "value": "12.1",
+              "context": "The codebase is compatible with Python 3.12, and computations were accelerated using CUDA 12.1."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s010_p003",
+          "text": "Hyperparameters. The hyperparameters in Equations [ref:eq:top_k], [ref:eq:alpha], and [ref:eq:beta] are set to K = 10, = 1, and = 0.7 for all benchmarks and LLMs. is applied to the final 50\\% layers of all LLMs.",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "The hyperparameters in Equations [ref:eq:top_k], [ref:eq:alpha], and [ref:eq:beta] are set to K = 10, = 1, and = 0.7 for all benchmarks and LLMs."
+            },
+            {
+              "value": "1",
+              "context": "The hyperparameters in Equations [ref:eq:top_k], [ref:eq:alpha], and [ref:eq:beta] are set to K = 10, = 1, and = 0.7 for all benchmarks and LLMs."
+            },
+            {
+              "value": "0.7",
+              "context": "The hyperparameters in Equations [ref:eq:top_k], [ref:eq:alpha], and [ref:eq:beta] are set to K = 10, = 1, and = 0.7 for all benchmarks and LLMs."
+            },
+            {
+              "value": "50",
+              "context": "is applied to the final 50\\% layers of all LLMs."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Main Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "Table [ref:tab:main_res] presents the main experimental results, revealing three principal insights: (i) Simply replacing the original attention module with our enhances LLMs' performance across all Multi-doc QA benchmarks without requiring additional training, achieving average F1-score gains between 0.9\\% and 4.2\\%. Llama-3.1-8B and Qwen2.5-14B achieve the most significant improvements, particularly on LongBench tasks. These results demonstrate that acts as a catalyst to enhance Multi-doc QA performance across diverse model architectures and task configurations. In contrast, although PINE achieves performance gains under certain configurations, its improvements are not consistently observed. (ii) Performance improvements hold consistently across model scales ranging from 3B to 32B parameters, with medium-sized LLMs generally exhibiting greater performance gains (e.g., maximum improvement of Llama-3.1-8B and Qwen2.5-14B, followed by Qwen2.5-7B). We attribute the pattern to two main reasons. (a) Medium-sized LLMs (e.g., Llama-3.1-8B, Qwen2.5-14B) demonstrate adequate semantic understanding yet remain vulnerable to input noise, especially in long-context scenarios. overcomes this by analyzing information flows to precisely identify critical paragraphs and amplify model focus. In contrast, smaller models (e.g., Llama-3.2-3B) lack sufficient comprehension capacity, while larger models (e.g., Qwen2.5-32B) approach the task performance ceiling, leaving little room for further gains. (b) Medium-sized LLMs exhibit greater vulnerability to the ``lost-in-the-middle'' phenomenon, while larger models are generally more robust to this issue. Overall, effectively unlocks the latent capabilities of diverse LLMs on Multi-doc QA tasks, regardless of their architecture or scale.",
+          "numbers": [
+            {
+              "value": "0.9",
+              "context": "Table [ref:tab:main_res] presents the main experimental results, revealing three principal insights: (i) Simply replacing the original attention module with our enhances LLMs' performance across all Multi-doc QA benchmarks without requiring additional training, achieving average F1-score gains between 0.9\\% and 4.2\\%."
+            },
+            {
+              "value": "4.2",
+              "context": "Table [ref:tab:main_res] presents the main experimental results, revealing three principal insights: (i) Simply replacing the original attention module with our enhances LLMs' performance across all Multi-doc QA benchmarks without requiring additional training, achieving average F1-score gains between 0.9\\% and 4.2\\%."
+            },
+            {
+              "value": "3.1",
+              "context": "Llama-3.1-8B and Qwen2.5-14B achieve the most significant improvements, particularly on LongBench tasks."
+            },
+            {
+              "value": "-8",
+              "context": "Llama-3.1-8B and Qwen2.5-14B achieve the most significant improvements, particularly on LongBench tasks."
+            },
+            {
+              "value": "5",
+              "context": "Llama-3.1-8B and Qwen2.5-14B achieve the most significant improvements, particularly on LongBench tasks."
+            },
+            {
+              "value": "-14",
+              "context": "Llama-3.1-8B and Qwen2.5-14B achieve the most significant improvements, particularly on LongBench tasks."
+            },
+            {
+              "value": "3",
+              "context": "(ii) Performance improvements hold consistently across model scales ranging from 3B to 32B parameters, with medium-sized LLMs generally exhibiting greater performance gains (e.g., maximum improvement of Llama-3.1-8B and Qwen2.5-14B, followed by Qwen2.5-7B)."
+            },
+            {
+              "value": "32",
+              "context": "(ii) Performance improvements hold consistently across model scales ranging from 3B to 32B parameters, with medium-sized LLMs generally exhibiting greater performance gains (e.g., maximum improvement of Llama-3.1-8B and Qwen2.5-14B, followed by Qwen2.5-7B)."
+            },
+            {
+              "value": "3.1",
+              "context": "(ii) Performance improvements hold consistently across model scales ranging from 3B to 32B parameters, with medium-sized LLMs generally exhibiting greater performance gains (e.g., maximum improvement of Llama-3.1-8B and Qwen2.5-14B, followed by Qwen2.5-7B)."
+            },
+            {
+              "value": "-8",
+              "context": "(ii) Performance improvements hold consistently across model scales ranging from 3B to 32B parameters, with medium-sized LLMs generally exhibiting greater performance gains (e.g., maximum improvement of Llama-3.1-8B and Qwen2.5-14B, followed by Qwen2.5-7B)."
+            },
+            {
+              "value": "5",
+              "context": "(ii) Performance improvements hold consistently across model scales ranging from 3B to 32B parameters, with medium-sized LLMs generally exhibiting greater performance gains (e.g., maximum improvement of Llama-3.1-8B and Qwen2.5-14B, followed by Qwen2.5-7B)."
+            },
+            {
+              "value": "-14",
+              "context": "(ii) Performance improvements hold consistently across model scales ranging from 3B to 32B parameters, with medium-sized LLMs generally exhibiting greater performance gains (e.g., maximum improvement of Llama-3.1-8B and Qwen2.5-14B, followed by Qwen2.5-7B)."
+            },
+            {
+              "value": "5",
+              "context": "(ii) Performance improvements hold consistently across model scales ranging from 3B to 32B parameters, with medium-sized LLMs generally exhibiting greater performance gains (e.g., maximum improvement of Llama-3.1-8B and Qwen2.5-14B, followed by Qwen2.5-7B)."
+            },
+            {
+              "value": "-7",
+              "context": "(ii) Performance improvements hold consistently across model scales ranging from 3B to 32B parameters, with medium-sized LLMs generally exhibiting greater performance gains (e.g., maximum improvement of Llama-3.1-8B and Qwen2.5-14B, followed by Qwen2.5-7B)."
+            },
+            {
+              "value": "3.1",
+              "context": "(a) Medium-sized LLMs (e.g., Llama-3.1-8B, Qwen2.5-14B) demonstrate adequate semantic understanding yet remain vulnerable to input noise, especially in long-context scenarios."
+            },
+            {
+              "value": "-8",
+              "context": "(a) Medium-sized LLMs (e.g., Llama-3.1-8B, Qwen2.5-14B) demonstrate adequate semantic understanding yet remain vulnerable to input noise, especially in long-context scenarios."
+            },
+            {
+              "value": "5",
+              "context": "(a) Medium-sized LLMs (e.g., Llama-3.1-8B, Qwen2.5-14B) demonstrate adequate semantic understanding yet remain vulnerable to input noise, especially in long-context scenarios."
+            },
+            {
+              "value": "-14",
+              "context": "(a) Medium-sized LLMs (e.g., Llama-3.1-8B, Qwen2.5-14B) demonstrate adequate semantic understanding yet remain vulnerable to input noise, especially in long-context scenarios."
+            },
+            {
+              "value": "3.2",
+              "context": "In contrast, smaller models (e.g., Llama-3.2-3B) lack sufficient comprehension capacity, while larger models (e.g., Qwen2.5-32B) approach the task performance ceiling, leaving little room for further gains."
+            },
+            {
+              "value": "-3",
+              "context": "In contrast, smaller models (e.g., Llama-3.2-3B) lack sufficient comprehension capacity, while larger models (e.g., Qwen2.5-32B) approach the task performance ceiling, leaving little room for further gains."
+            },
+            {
+              "value": "5",
+              "context": "In contrast, smaller models (e.g., Llama-3.2-3B) lack sufficient comprehension capacity, while larger models (e.g., Qwen2.5-32B) approach the task performance ceiling, leaving little room for further gains."
+            },
+            {
+              "value": "-32",
+              "context": "In contrast, smaller models (e.g., Llama-3.2-3B) lack sufficient comprehension capacity, while larger models (e.g., Qwen2.5-32B) approach the task performance ceiling, leaving little room for further gains."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "(iii) The improvement varies across different benchmarks. For medium-sized LLMs (parameters 7B, 8B, and 14B), greater improvements emerge on MuSiQue (including its LongBench extensions) compared to other benchmarks. This discrepancy suggests that particularly enhances LLMs' performance on complex tasks, where their inherent Multi-doc QA abilities can be better activated. The performance gap between HotpotQA and L-HotpotQA of these LLMs may be attributed to two factors. (a) Ansong et al. identify annotation inconsistencies in HotpotQA that could result in unreliable assessments. (b) HotpotQA and L-HotpotQA only involve two-hop reasoning tasks with relatively lower complexity which are easy for these LLMs.",
+          "numbers": [
+            {
+              "value": "7",
+              "context": "For medium-sized LLMs (parameters 7B, 8B, and 14B), greater improvements emerge on MuSiQue (including its LongBench extensions) compared to other benchmarks."
+            },
+            {
+              "value": "8",
+              "context": "For medium-sized LLMs (parameters 7B, 8B, and 14B), greater improvements emerge on MuSiQue (including its LongBench extensions) compared to other benchmarks."
+            },
+            {
+              "value": "14",
+              "context": "For medium-sized LLMs (parameters 7B, 8B, and 14B), greater improvements emerge on MuSiQue (including its LongBench extensions) compared to other benchmarks."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s011_t001",
+          "caption": "Comparsion results on HotpotQA, 2WikiMultiHopQA, MuSiQue and LongBench benchmarks. 2WikiMQA denotes 2WikiMultiHopQA. The evaluation for all tasks is assessed through the F1-score (\\%).",
+          "label": "tab:main_res",
+          "raw_latex": "\\begin{table*}[t]\n    \n    \\caption{Comparsion results on HotpotQA, 2WikiMultiHopQA, MuSiQue and LongBench benchmarks. 2WikiMQA denotes 2WikiMultiHopQA. The evaluation for all tasks is assessed through the F1-score (\\%).}\n    \\label{tab:main_res}\n    \\resizebox{\\textwidth}{!}{\n    \\begin{tabular}{c|c|cccccc|c} \\toprule\n    \\multirow{2}{*}{Models} & \\multirow{2}{*}{Methods} & \\multirow{2}{*}{HotpotQA} & \\multirow{2}{*}{2WikiMQA} & \\multirow{2}{*}{MuSiQue} & \\multicolumn{3}{c|}{LongBench} & \\multirow{2}{*}{Average} \\\\ \\cmidrule{6-8} \n    & & & & & HotpotQA & 2WikiMQA & MuSiQue & \\\\ \\midrule\n    \\multirow{3}{*}{Llama-3.2-3B} \n    & Vanilla & 39.1 & 39.4 & 20.8 & 41.9 & 34.1 & 12.7 & 31.3\\\\\n    & PINE & 39.0 & 39.6 & \\bf 21.3 & 42.4 & 35.3 & 12.5 & 31.6\\\\\n    & \\ourmethod & \\bf 40.6 \\textcolor{tab_green}{(+1.5)} & \\bf 39.7 \\textcolor{tab_green}{(+0.3)} & 21.2 \\textcolor{tab_green}{(+0.4)} & \\bf 42.7 \\textcolor{tab_green}{(+0.8)} & \\bf 35.9 \\textcolor{tab_green}{(+1.8)} & \\bf 13.2 \\textcolor{tab_green}{(+0.5)} & \\bf 32.2 \\textcolor{tab_green}{(+0.9)} \\\\ \\midrule\n    \\multirow{3}{*}{Mistral-7B} \n    & Vanilla & 32.0 & 19.0 & 24.3 & 39.3 & 16.6 & 22.2 & 25.6\\\\\n    & PINE & 32.4 & 19.5 & 24.6 & 40.2 & \\bf16.9 & 24.1 & 26.3\\\\\n    & \\ourmethod & \\bf 33.8 \\textcolor{tab_green}{(+1.8)} & \\bf 20.2 \\textcolor{tab_green}{(+1.2)} & \\bf 26.8 \\textcolor{tab_green}{(+2.5)} & \\bf 41.9 \\textcolor{tab_green}{(+2.6)} & 16.6 \\textcolor{tab_green}{(+0)} & \\bf 25.3 \\textcolor{tab_green}{(+3.1)} & \\bf 27.4 \\textcolor{tab_green}{(+1.8)} \\\\ \\midrule\n    \\multirow{3}{*}{Qwen2.5-7B} \n    & Vanilla & 42.3 & 46.0 & 30.5 & 55.1 & 50.3 & 28.1 & 42.1 \\\\\n    & PINE & 44.5 & 47.2 & 31.4 & 57.3 & 52.3 & 30.4 & 43.9\\\\\n    & \\ourmethod & \\bf 46.1 \\textcolor{tab_green}{(+3.8)} & \\bf 49.9 \\textcolor{tab_green}{(+3.9)} & \\bf 35.0 \\textcolor{tab_green}{(+4.5)}& \\bf 57.7 \\textcolor{tab_green}{(+2.6)} & \\bf 52.7 \\textcolor{tab_green}{(+2.4)} & \\bf 33.4 \\textcolor{tab_green}{(+5.3)} & \\bf 45.8 \\textcolor {tab_green}{(+3.7)} \\\\ \\midrule\n    \\multirow{3}{*}{DeepSeek-R1-8B} \n    & Vanilla & 37.2 & 22.9 & 26.8 & 45.1 & 20.3 & 24.8 & 29.5 \\\\\n    & PINE & 36.8 & 22.6 & 26.5 & 45.2 & 20.1 & 23.9 & 29.2\\\\\n    & \\ourmethod & \\bf 39.0 \\textcolor{tab_green}{(+1.8)} & \\bf 23.4 \\textcolor{tab_green}{(+0.5)} & \\bf 28.0 \\textcolor{tab_green}{(+1.2)}& \\bf 47.2 \\textcolor{tab_green}{(+2.1)} & \\bf 21.2 \\textcolor{tab_green}{(+0.8)} & \\bf 26.7 \\textcolor{tab_green}{(+1.9)} & \\bf 30.9 \\textcolor{tab_green}{(+1.4)} \\\\ \\midrule\n    \\multirow{3}{*}{Llama-3.1-8B} \n    & Vanilla & 43.6 & 47.3 & 34.6 & 53.3 & 42.6 & 25.4  & 41.1 \\\\\n    & PINE & 46.6 & 49.2 & 37.0 & 54.4 & 46.9 & 30.6 & 44.1\\\\\n    & \\ourmethod & \\bf 47.1 \\textcolor{tab_green}{(+3.5)} & \\bf 50.8 \\textcolor{tab_green}{(+3.5)} & \\bf 39.2 \\textcolor{tab_green}{(+4.6)} & \\bf 56.5 \\textcolor{tab_green}{(+3.2)} & \\bf 47.3 \\textcolor{tab_green}{(+4.7)} & \\bf 32.0 \\textcolor{tab_green}{(+6.6)} &  \\bf 45.5 \\textcolor{tab_green}{(+4.2)} \\\\ \\midrule\n    \\multirow{3}{*}{Qwen2.5-14B} \n    & Vanilla & 48.2 & 55.3 & 38.0 & 57.6 & 53.1 & 32.8  & 47.5\\\\\n    & PINE & 50.4 & 57.0 & 41.8 & 59.8 & 56.4 & 36.7 & 50.4\\\\\n    & \\ourmethod & \\bf 51.8 \\textcolor{tab_green}{(+3.6)} & \\bf 58.2 \\textcolor{tab_green}{(+2.9)} & \\bf 43.8 \\textcolor{tab_green}{(+5.8)} & \\bf 60.9 \\textcolor{tab_green}{(+3.3)} & \\bf 56.1 \\textcolor{tab_green}{(+3.0)} & \\bf 39.3 \\textcolor{tab_green}{(+6.5)} & \\bf 51.7 \\textcolor{tab_green}{(+4.2)} \\\\ \\midrule \n    \\multirow{3}{*}{Qwen2.5-32B} \n    & Vanilla & 48.8 & 60.7 & 42.3 & 58.6 & 48.2 & 35.0 & 48.9\\\\\n    & PINE & 50.8 & 61.0 & 44.5 & 58.1 & 47.9 & 36.4 & 49.8\\\\\n    & \\ourmethod & \\bf 50.8 \\textcolor{tab_green}{(+2.0)} & \\bf 62.2 \\textcolor{tab_green}{(+1.5)} & \\bf 45.4 \\textcolor{tab_green}{(+3.1)} & \\bf 59.5 \\textcolor{tab_green}{(+0.9)} & \\bf 50.5 \\textcolor{tab_green}{(+2.3)} & \\bf 39.9 \\textcolor{tab_green}{(+4.9)} & \\bf 51.4 \\textcolor{tab_green}{(+2.5)} \\\\  \n    \\bottomrule\n    \\end{tabular}}\n\\end{table*}",
+          "table_text": "caption: Comparsion results on HotpotQA, 2WikiMultiHopQA, MuSiQue and LongBench benchmarks. 2WikiMQA denotes 2WikiMultiHopQA. The evaluation for all tasks is assessed through the F1-score (\\%).\nModels | Methods | HotpotQA | 2WikiMQA | MuSiQue | LongBench | Average\nHotpotQA | 2WikiMQA | MuSiQue\nLlama-3.2-3B | Vanilla | 39.1 | 39.4 | 20.8 | 41.9 | 34.1 | 12.7 | 31.3\nPINE | 39.0 | 39.6 | 21.3 | 42.4 | 35.3 | 12.5 | 31.6\n40.6 tab_green (+1.5) | 39.7 tab_green (+0.3) | 21.2 tab_green (+0.4) | 42.7 tab_green (+0.8) | 35.9 tab_green (+1.8) | 13.2 tab_green (+0.5) | 32.2 tab_green (+0.9)\nMistral-7B | Vanilla | 32.0 | 19.0 | 24.3 | 39.3 | 16.6 | 22.2 | 25.6\nPINE | 32.4 | 19.5 | 24.6 | 40.2 | 16.9 | 24.1 | 26.3\n33.8 tab_green (+1.8) | 20.2 tab_green (+1.2) | 26.8 tab_green (+2.5) | 41.9 tab_green (+2.6) | 16.6 tab_green (+0) | 25.3 tab_green (+3.1) | 27.4 tab_green (+1.8)\nQwen2.5-7B | Vanilla | 42.3 | 46.0 | 30.5 | 55.1 | 50.3 | 28.1 | 42.1\nPINE | 44.5 | 47.2 | 31.4 | 57.3 | 52.3 | 30.4 | 43.9\n46.1 tab_green (+3.8) | 49.9 tab_green (+3.9) | 35.0 tab_green (+4.5) | 57.7 tab_green (+2.6) | 52.7 tab_green (+2.4) | 33.4 tab_green (+5.3) | 45.8 tab_green (+3.7)\nDeepSeek-R1-8B | Vanilla | 37.2 | 22.9 | 26.8 | 45.1 | 20.3 | 24.8 | 29.5",
+          "rows": [
+            [
+              "Models",
+              "Methods",
+              "HotpotQA",
+              "2WikiMQA",
+              "MuSiQue",
+              "LongBench",
+              "Average"
+            ],
+            [
+              "HotpotQA",
+              "2WikiMQA",
+              "MuSiQue"
+            ],
+            [
+              "Llama-3.2-3B",
+              "Vanilla",
+              "39.1",
+              "39.4",
+              "20.8",
+              "41.9",
+              "34.1",
+              "12.7",
+              "31.3"
+            ],
+            [
+              "PINE",
+              "39.0",
+              "39.6",
+              "21.3",
+              "42.4",
+              "35.3",
+              "12.5",
+              "31.6"
+            ],
+            [
+              "40.6 tab_green (+1.5)",
+              "39.7 tab_green (+0.3)",
+              "21.2 tab_green (+0.4)",
+              "42.7 tab_green (+0.8)",
+              "35.9 tab_green (+1.8)",
+              "13.2 tab_green (+0.5)",
+              "32.2 tab_green (+0.9)"
+            ],
+            [
+              "Mistral-7B",
+              "Vanilla",
+              "32.0",
+              "19.0",
+              "24.3",
+              "39.3",
+              "16.6",
+              "22.2",
+              "25.6"
+            ],
+            [
+              "PINE",
+              "32.4",
+              "19.5",
+              "24.6",
+              "40.2",
+              "16.9",
+              "24.1",
+              "26.3"
+            ],
+            [
+              "33.8 tab_green (+1.8)",
+              "20.2 tab_green (+1.2)",
+              "26.8 tab_green (+2.5)",
+              "41.9 tab_green (+2.6)",
+              "16.6 tab_green (+0)",
+              "25.3 tab_green (+3.1)",
+              "27.4 tab_green (+1.8)"
+            ],
+            [
+              "Qwen2.5-7B",
+              "Vanilla",
+              "42.3",
+              "46.0",
+              "30.5",
+              "55.1",
+              "50.3",
+              "28.1",
+              "42.1"
+            ],
+            [
+              "PINE",
+              "44.5",
+              "47.2",
+              "31.4",
+              "57.3",
+              "52.3",
+              "30.4",
+              "43.9"
+            ],
+            [
+              "46.1 tab_green (+3.8)",
+              "49.9 tab_green (+3.9)",
+              "35.0 tab_green (+4.5)",
+              "57.7 tab_green (+2.6)",
+              "52.7 tab_green (+2.4)",
+              "33.4 tab_green (+5.3)",
+              "45.8 tab_green (+3.7)"
+            ],
+            [
+              "DeepSeek-R1-8B",
+              "Vanilla",
+              "37.2",
+              "22.9",
+              "26.8",
+              "45.1",
+              "20.3",
+              "24.8",
+              "29.5"
+            ],
+            [
+              "PINE",
+              "36.8",
+              "22.6",
+              "26.5",
+              "45.2",
+              "20.1",
+              "23.9",
+              "29.2"
+            ],
+            [
+              "39.0 tab_green (+1.8)",
+              "23.4 tab_green (+0.5)",
+              "28.0 tab_green (+1.2)",
+              "47.2 tab_green (+2.1)",
+              "21.2 tab_green (+0.8)",
+              "26.7 tab_green (+1.9)",
+              "30.9 tab_green (+1.4)"
+            ],
+            [
+              "Llama-3.1-8B",
+              "Vanilla",
+              "43.6",
+              "47.3",
+              "34.6",
+              "53.3",
+              "42.6",
+              "25.4",
+              "41.1"
+            ],
+            [
+              "PINE",
+              "46.6",
+              "49.2",
+              "37.0",
+              "54.4",
+              "46.9",
+              "30.6",
+              "44.1"
+            ],
+            [
+              "47.1 tab_green (+3.5)",
+              "50.8 tab_green (+3.5)",
+              "39.2 tab_green (+4.6)",
+              "56.5 tab_green (+3.2)",
+              "47.3 tab_green (+4.7)",
+              "32.0 tab_green (+6.6)",
+              "45.5 tab_green (+4.2)"
+            ],
+            [
+              "Qwen2.5-14B",
+              "Vanilla",
+              "48.2",
+              "55.3",
+              "38.0",
+              "57.6",
+              "53.1",
+              "32.8",
+              "47.5"
+            ],
+            [
+              "PINE",
+              "50.4",
+              "57.0",
+              "41.8",
+              "59.8",
+              "56.4",
+              "36.7",
+              "50.4"
+            ],
+            [
+              "51.8 tab_green (+3.6)",
+              "58.2 tab_green (+2.9)",
+              "43.8 tab_green (+5.8)",
+              "60.9 tab_green (+3.3)",
+              "56.1 tab_green (+3.0)",
+              "39.3 tab_green (+6.5)",
+              "51.7 tab_green (+4.2)"
+            ],
+            [
+              "Qwen2.5-32B",
+              "Vanilla",
+              "48.8",
+              "60.7",
+              "42.3",
+              "58.6",
+              "48.2",
+              "35.0",
+              "48.9"
+            ],
+            [
+              "PINE",
+              "50.8",
+              "61.0",
+              "44.5",
+              "58.1",
+              "47.9",
+              "36.4",
+              "49.8"
+            ],
+            [
+              "50.8 tab_green (+2.0)",
+              "62.2 tab_green (+1.5)",
+              "45.4 tab_green (+3.1)",
+              "59.5 tab_green (+0.9)",
+              "50.5 tab_green (+2.3)",
+              "39.9 tab_green (+4.9)",
+              "51.4 tab_green (+2.5)"
+            ]
+          ],
+          "numbers": [
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "3",
+            "2",
+            "6",
+            "-8",
+            "2",
+            "3",
+            "3.2",
+            "-3",
+            "39.1",
+            "39.4",
+            "20.8",
+            "41.9",
+            "34.1",
+            "12.7",
+            "31.3",
+            "39.0",
+            "39.6",
+            "21.3",
+            "42.4",
+            "35.3",
+            "12.5",
+            "31.6",
+            "40.6",
+            "+1.5",
+            "39.7",
+            "+0.3",
+            "21.2",
+            "+0.4",
+            "42.7",
+            "+0.8",
+            "35.9",
+            "+1.8",
+            "13.2",
+            "+0.5",
+            "32.2",
+            "+0.9",
+            "3",
+            "7",
+            "32.0",
+            "19.0",
+            "24.3",
+            "39.3",
+            "16.6",
+            "22.2",
+            "25.6",
+            "32.4",
+            "19.5",
+            "24.6",
+            "40.2",
+            "6.9",
+            "24.1",
+            "26.3",
+            "33.8",
+            "+1.8",
+            "20.2",
+            "+1.2",
+            "26.8",
+            "+2.5",
+            "41.9",
+            "+2.6",
+            "16.6",
+            "+0",
+            "25.3",
+            "+3.1",
+            "27.4",
+            "+1.8",
+            "3",
+            "5",
+            "-7",
+            "42.3",
+            "46.0",
+            "30.5",
+            "55.1",
+            "50.3",
+            "28.1",
+            "42.1",
+            "44.5",
+            "47.2",
+            "31.4",
+            "57.3",
+            "52.3",
+            "30.4",
+            "43.9",
+            "46.1",
+            "+3.8",
+            "49.9",
+            "+3.9",
+            "35.0",
+            "+4.5",
+            "57.7",
+            "+2.6",
+            "52.7",
+            "+2.4",
+            "33.4",
+            "+5.3",
+            "45.8",
+            "+3.7",
+            "3",
+            "-8",
+            "37.2",
+            "22.9",
+            "26.8",
+            "45.1",
+            "20.3",
+            "24.8",
+            "29.5",
+            "36.8",
+            "22.6",
+            "26.5",
+            "45.2",
+            "20.1",
+            "23.9",
+            "29.2",
+            "39.0",
+            "+1.8",
+            "23.4",
+            "+0.5",
+            "28.0",
+            "+1.2",
+            "47.2",
+            "+2.1",
+            "21.2",
+            "+0.8",
+            "26.7",
+            "+1.9",
+            "30.9",
+            "+1.4",
+            "3",
+            "3.1",
+            "-8",
+            "43.6",
+            "47.3",
+            "34.6",
+            "53.3",
+            "42.6",
+            "25.4",
+            "41.1",
+            "46.6",
+            "49.2",
+            "37.0",
+            "54.4",
+            "46.9",
+            "30.6",
+            "44.1",
+            "47.1",
+            "+3.5",
+            "50.8",
+            "+3.5",
+            "39.2",
+            "+4.6",
+            "56.5",
+            "+3.2",
+            "47.3",
+            "+4.7",
+            "32.0",
+            "+6.6",
+            "45.5",
+            "+4.2",
+            "3",
+            "5",
+            "-14",
+            "48.2",
+            "55.3",
+            "38.0",
+            "57.6",
+            "53.1",
+            "32.8",
+            "47.5",
+            "50.4",
+            "57.0",
+            "41.8",
+            "59.8",
+            "56.4",
+            "36.7",
+            "50.4",
+            "51.8",
+            "+3.6",
+            "58.2",
+            "+2.9",
+            "43.8",
+            "+5.8",
+            "60.9",
+            "+3.3",
+            "56.1",
+            "+3.0",
+            "39.3",
+            "+6.5",
+            "51.7",
+            "+4.2",
+            "3",
+            "5",
+            "-32",
+            "48.8",
+            "60.7",
+            "42.3",
+            "58.6",
+            "48.2",
+            "35.0",
+            "48.9",
+            "50.8",
+            "61.0",
+            "44.5",
+            "58.1",
+            "47.9",
+            "36.4",
+            "49.8",
+            "50.8",
+            "+2.0",
+            "62.2",
+            "+1.5",
+            "45.4",
+            "+3.1",
+            "59.5",
+            "+0.9",
+            "50.5",
+            "+2.3",
+            "39.9",
+            "+4.9",
+            "51.4",
+            "+2.5"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "Ablation Studies",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "sec:abla In this section, we conduct ablation studies to evaluate the effectiveness of each component in . Table [ref:tab:abla] summarizes the performance of different variants on all tasks.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "w/o CGW. Applying contextual gate weight w_m only in RAS to regulate paragraph interactions degrades all metrics. This indicates that enhancing information propagation from key paragraphs to both the question and the target is essential for answer generation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p003",
+          "text": "w/o RAS. Results reveal that removing w_m during information aggregation lowers LLMs' performance, suggesting that the absence of RAS allows irrelevant content in P_ irr,l to introduce noise into the semantics of key paragraphs P_ key,l .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p004",
+          "text": "w/o p-a weight. Setting = 0 in Equation [ref:eq:alpha] weakens resistance to the ``lost-in-the-middle'' issue, confirming that adaptively weighting middle paragraphs through g_m enhances answer quality on most benchmarks. Notably, Qwen2.5-14B with this configuration achieves competitive results relative to , indicating larger LLMs inherently mitigate ``lost-in-the-middle'' more effectively, which aligns with the observations in LongPiBench . Nevertheless, the position-aware weight generally improves performance on all benchmarks and LLMs, mitigating ``lost-in-the-middle'' issue.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Setting = 0 in Equation [ref:eq:alpha] weakens resistance to the ``lost-in-the-middle'' issue, confirming that adaptively weighting middle paragraphs through g_m enhances answer quality on most benchmarks."
+            },
+            {
+              "value": "5",
+              "context": "Notably, Qwen2.5-14B with this configuration achieves competitive results relative to , indicating larger LLMs inherently mitigate ``lost-in-the-middle'' more effectively, which aligns with the observations in LongPiBench ."
+            },
+            {
+              "value": "-14",
+              "context": "Notably, Qwen2.5-14B with this configuration achieves competitive results relative to , indicating larger LLMs inherently mitigate ``lost-in-the-middle'' more effectively, which aligns with the observations in LongPiBench ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p005",
+          "text": "Hyperparameter Study. The parameter K in Equation [ref:eq:top_k] controls the number of tokens that the question and target attend to within each paragraph. Lower K values risk insufficient contextual focus on the paragraphs, while higher values may degrade performance due to interference from irrelevant content. We evaluate K with 5,10,20 and observe that K = 10 achieves optimal performance of Llama-3.1-8B, as shown in Figure [ref:fig:hypers_llama8] (a). Furthermore, we investigate the optimal number of insertion layers n of . Section [ref:sec:2] shows minimal divergence in shallow layers. Most LLMs have layer counts in multiples of four (e.g., 28, 32). We therefore position at three types of depths: the final 25\\%, 50\\%, and 75\\% layers ( n = 25\\%, 50\\%, 75\\%, respectively) of the LLM. Figure [ref:fig:hypers_llama8] (b) demonstrates that best performance is achieved with at the final 50\\% layers position. This could be because n = 25\\% inadequately improves information flows, while n = 75\\% causes misjudgment of critical content due to the slight divergence among information flows of different paragraphs in LLMs' shallow layers. Finally, we discuss the most appropriate values for in Equation [ref:eq:alpha] and in Equation [ref:eq:beta], which are used to balance v_m and g_m and determine the minimum value of w_m , respectively. Figure [ref:fig:hypers_llama8] (c)(d) demonstrate = 1 and = 0.7 are the best choices.",
+          "numbers": [
+            {
+              "value": "5,10",
+              "context": "We evaluate K with 5,10,20 and observe that K = 10 achieves optimal performance of Llama-3.1-8B, as shown in Figure [ref:fig:hypers_llama8] (a)."
+            },
+            {
+              "value": "20",
+              "context": "We evaluate K with 5,10,20 and observe that K = 10 achieves optimal performance of Llama-3.1-8B, as shown in Figure [ref:fig:hypers_llama8] (a)."
+            },
+            {
+              "value": "10",
+              "context": "We evaluate K with 5,10,20 and observe that K = 10 achieves optimal performance of Llama-3.1-8B, as shown in Figure [ref:fig:hypers_llama8] (a)."
+            },
+            {
+              "value": "3.1",
+              "context": "We evaluate K with 5,10,20 and observe that K = 10 achieves optimal performance of Llama-3.1-8B, as shown in Figure [ref:fig:hypers_llama8] (a)."
+            },
+            {
+              "value": "-8",
+              "context": "We evaluate K with 5,10,20 and observe that K = 10 achieves optimal performance of Llama-3.1-8B, as shown in Figure [ref:fig:hypers_llama8] (a)."
+            },
+            {
+              "value": "2",
+              "context": "Section [ref:sec:2] shows minimal divergence in shallow layers."
+            },
+            {
+              "value": "28",
+              "context": "Most LLMs have layer counts in multiples of four (e.g., 28, 32)."
+            },
+            {
+              "value": "32",
+              "context": "Most LLMs have layer counts in multiples of four (e.g., 28, 32)."
+            },
+            {
+              "value": "25",
+              "context": "We therefore position at three types of depths: the final 25\\%, 50\\%, and 75\\% layers ( n = 25\\%, 50\\%, 75\\%, respectively) of the LLM."
+            },
+            {
+              "value": "50",
+              "context": "We therefore position at three types of depths: the final 25\\%, 50\\%, and 75\\% layers ( n = 25\\%, 50\\%, 75\\%, respectively) of the LLM."
+            },
+            {
+              "value": "75",
+              "context": "We therefore position at three types of depths: the final 25\\%, 50\\%, and 75\\% layers ( n = 25\\%, 50\\%, 75\\%, respectively) of the LLM."
+            },
+            {
+              "value": "25",
+              "context": "We therefore position at three types of depths: the final 25\\%, 50\\%, and 75\\% layers ( n = 25\\%, 50\\%, 75\\%, respectively) of the LLM."
+            },
+            {
+              "value": "50",
+              "context": "We therefore position at three types of depths: the final 25\\%, 50\\%, and 75\\% layers ( n = 25\\%, 50\\%, 75\\%, respectively) of the LLM."
+            },
+            {
+              "value": "75",
+              "context": "We therefore position at three types of depths: the final 25\\%, 50\\%, and 75\\% layers ( n = 25\\%, 50\\%, 75\\%, respectively) of the LLM."
+            },
+            {
+              "value": "50",
+              "context": "Figure [ref:fig:hypers_llama8] (b) demonstrates that best performance is achieved with at the final 50\\% layers position."
+            },
+            {
+              "value": "25",
+              "context": "This could be because n = 25\\% inadequately improves information flows, while n = 75\\% causes misjudgment of critical content due to the slight divergence among information flows of different paragraphs in LLMs' shallow layers."
+            },
+            {
+              "value": "75",
+              "context": "This could be because n = 25\\% inadequately improves information flows, while n = 75\\% causes misjudgment of critical content due to the slight divergence among information flows of different paragraphs in LLMs' shallow layers."
+            },
+            {
+              "value": "1",
+              "context": "Figure [ref:fig:hypers_llama8] (c)(d) demonstrate = 1 and = 0.7 are the best choices."
+            },
+            {
+              "value": "0.7",
+              "context": "Figure [ref:fig:hypers_llama8] (c)(d) demonstrate = 1 and = 0.7 are the best choices."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s012_t001",
+          "caption": "Ablation study of on HotpotQA, 2WikiMultiHopQA, MuSiQue and LongBench benchmarks. 2WikiMQA denotes 2WikiMultiHopQA. p-a denotes position-aware weight g_m in Equation eq:gm",
+          "label": "tab:abla",
+          "raw_latex": "\\begin{table*}[t]\n    \\caption{Ablation study of \\ourmethod on HotpotQA, 2WikiMultiHopQA, MuSiQue and LongBench benchmarks. 2WikiMQA denotes 2WikiMultiHopQA. p-a denotes position-aware weight $g_m$ in Equation~\\eqref{eq:gm}. The evaluation for all tasks is assessed through the F1-score (\\%).}\n    \\label{tab:abla}\n    \\resizebox{\\textwidth}{!}{\n    \\begin{tabular}{c|c|cccccc|c} \\toprule\n    \\multirow{2}{*}{Models} & \\multirow{2}{*}{Variants} & \\multirow{2}{*}{HotpotQA} & \\multirow{2}{*}{2WikiMQA} & \\multirow{2}{*}{MuSiQue} & \\multicolumn{3}{c|}{LongBench} & \\multirow{2}{*}{Average} \\\\ \\cmidrule{6-8} \n    & & & & & HotpotQA & 2WikiMQA & MuSiQue & \\\\ \\midrule\n    \\multirow{4}{*}{Llama-3.2-3B} \n    & \\ourmethod & \\bf 40.6 & \\bf 39.7 & 21.2 & 42.7 & \\bf 35.9 & \\bf 13.2  & \\bf 32.2 \\\\\n    & w/o CGW & 40.6 & 39.5 & 20.4 & \\bf 43.5 & 34.6 & 12.9  & 31.9 \\\\\n    & w/o RAS & 39.7 & 39.0 & \\bf 21.7 & 42.9 & 34.6 & 11.4  & 31.6 \\\\\n    & w/o p-a & 39.1 & 36.8 & 19.0 & 42.4 & 34.5 & 10.6  & 30.4 \\\\ \\midrule\n    \\multirow{4}{*}{Qwen2.5-7B} \n    & \\ourmethod & \\bf 46.1 & 49.9 & \\bf 35.0 & \\bf 57.7 & \\bf 52.7 & \\bf 33.4 & \\bf 45.8 \\\\\n    & w/o CGW & 45.5 & 48.2 & 33.8 & 56.6 & 50.3 & 31.1 & 44.3 \\\\\n    & w/o RAS & 45.4 & 47.8 & 32.6 & 56.7 & 51.3 & 32.0 & 44.3 \\\\\n    & w/o p-a & 44.7 & \\bf 50.5 & 33.2 & 56.2 & 49.6 & 30.6 & 44.1 \\\\\n    \\midrule\n    \\multirow{4}{*}{Llama-3.1-8B} \n    & \\ourmethod & \\bf 47.1 & \\bf 50.8 & \\bf 39.2 & \\bf 56.5 & \\bf 47.3 & \\bf 32.0  & \\bf 45.5 \\\\\n    & w/o CGW & 46.6 & 48.9 & 38.4 & 55.6 & 46.6 & 30.9  & 44.5 \\\\\n    & w/o RAS & 45.7 & 49.0 & 38.7 & 54.9 & 46.8 & 31.4  & 44.4 \\\\\n    & w/o p-a & 45.9 & 49.7 & 37.8 & 56.2 & 46.2 & 30.4 & 44.4 \\\\ \\midrule\n    \\multirow{4}{*}{Qwen2.5-14B} \n    & \\ourmethod & \\bf 51.8 & 58.2 & \\bf 43.8 & 60.9 & \\bf 56.1 & \\bf 39.3 & \\bf 51.7 \\\\\n    & w/o CGW & 49.5 & 57.2 & 40.8 & 58.6 & 55.3 & 38.2 & 50.0 \\\\\n    & w/o RAS & 50.2 & 57.6 & 41.4 & 59.9 & 54.1 & 38.6 & 50.3 \\\\\n    & w/o p-a & 51.3 & \\bf 58.9 & 43.1 & \\bf 61.2 & 55.6 & 39.2 & 51.6 \\\\\n    \\bottomrule\n    \\end{tabular}}\n\\end{table*}",
+          "table_text": "caption: Ablation study of on HotpotQA, 2WikiMultiHopQA, MuSiQue and LongBench benchmarks. 2WikiMQA denotes 2WikiMultiHopQA. p-a denotes position-aware weight g_m in Equation eq:gm\nModels | Variants | HotpotQA | 2WikiMQA | MuSiQue | LongBench | Average\nHotpotQA | 2WikiMQA | MuSiQue\nLlama-3.2-3B | 40.6 | 39.7 | 21.2 | 42.7 | 35.9 | 13.2 | 32.2\nw/o CGW | 40.6 | 39.5 | 20.4 | 43.5 | 34.6 | 12.9 | 31.9\nw/o RAS | 39.7 | 39.0 | 21.7 | 42.9 | 34.6 | 11.4 | 31.6\nw/o p-a | 39.1 | 36.8 | 19.0 | 42.4 | 34.5 | 10.6 | 30.4\nQwen2.5-7B | 46.1 | 49.9 | 35.0 | 57.7 | 52.7 | 33.4 | 45.8\nw/o CGW | 45.5 | 48.2 | 33.8 | 56.6 | 50.3 | 31.1 | 44.3\nw/o RAS | 45.4 | 47.8 | 32.6 | 56.7 | 51.3 | 32.0 | 44.3\nw/o p-a | 44.7 | 50.5 | 33.2 | 56.2 | 49.6 | 30.6 | 44.1\nLlama-3.1-8B | 47.1 | 50.8 | 39.2 | 56.5 | 47.3 | 32.0 | 45.5\nw/o CGW | 46.6 | 48.9 | 38.4 | 55.6 | 46.6 | 30.9 | 44.5",
+          "rows": [
+            [
+              "Models",
+              "Variants",
+              "HotpotQA",
+              "2WikiMQA",
+              "MuSiQue",
+              "LongBench",
+              "Average"
+            ],
+            [
+              "HotpotQA",
+              "2WikiMQA",
+              "MuSiQue"
+            ],
+            [
+              "Llama-3.2-3B",
+              "40.6",
+              "39.7",
+              "21.2",
+              "42.7",
+              "35.9",
+              "13.2",
+              "32.2"
+            ],
+            [
+              "w/o CGW",
+              "40.6",
+              "39.5",
+              "20.4",
+              "43.5",
+              "34.6",
+              "12.9",
+              "31.9"
+            ],
+            [
+              "w/o RAS",
+              "39.7",
+              "39.0",
+              "21.7",
+              "42.9",
+              "34.6",
+              "11.4",
+              "31.6"
+            ],
+            [
+              "w/o p-a",
+              "39.1",
+              "36.8",
+              "19.0",
+              "42.4",
+              "34.5",
+              "10.6",
+              "30.4"
+            ],
+            [
+              "Qwen2.5-7B",
+              "46.1",
+              "49.9",
+              "35.0",
+              "57.7",
+              "52.7",
+              "33.4",
+              "45.8"
+            ],
+            [
+              "w/o CGW",
+              "45.5",
+              "48.2",
+              "33.8",
+              "56.6",
+              "50.3",
+              "31.1",
+              "44.3"
+            ],
+            [
+              "w/o RAS",
+              "45.4",
+              "47.8",
+              "32.6",
+              "56.7",
+              "51.3",
+              "32.0",
+              "44.3"
+            ],
+            [
+              "w/o p-a",
+              "44.7",
+              "50.5",
+              "33.2",
+              "56.2",
+              "49.6",
+              "30.6",
+              "44.1"
+            ],
+            [
+              "Llama-3.1-8B",
+              "47.1",
+              "50.8",
+              "39.2",
+              "56.5",
+              "47.3",
+              "32.0",
+              "45.5"
+            ],
+            [
+              "w/o CGW",
+              "46.6",
+              "48.9",
+              "38.4",
+              "55.6",
+              "46.6",
+              "30.9",
+              "44.5"
+            ],
+            [
+              "w/o RAS",
+              "45.7",
+              "49.0",
+              "38.7",
+              "54.9",
+              "46.8",
+              "31.4",
+              "44.4"
+            ],
+            [
+              "w/o p-a",
+              "45.9",
+              "49.7",
+              "37.8",
+              "56.2",
+              "46.2",
+              "30.4",
+              "44.4"
+            ],
+            [
+              "Qwen2.5-14B",
+              "51.8",
+              "58.2",
+              "43.8",
+              "60.9",
+              "56.1",
+              "39.3",
+              "51.7"
+            ],
+            [
+              "w/o CGW",
+              "49.5",
+              "57.2",
+              "40.8",
+              "58.6",
+              "55.3",
+              "38.2",
+              "50.0"
+            ],
+            [
+              "w/o RAS",
+              "50.2",
+              "57.6",
+              "41.4",
+              "59.9",
+              "54.1",
+              "38.6",
+              "50.3"
+            ],
+            [
+              "w/o p-a",
+              "51.3",
+              "58.9",
+              "43.1",
+              "61.2",
+              "55.6",
+              "39.2",
+              "51.6"
+            ]
+          ],
+          "numbers": [
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "3",
+            "2",
+            "6",
+            "-8",
+            "2",
+            "4",
+            "3.2",
+            "-3",
+            "40.6",
+            "39.7",
+            "21.2",
+            "42.7",
+            "35.9",
+            "13.2",
+            "32.2",
+            "40.6",
+            "39.5",
+            "20.4",
+            "43.5",
+            "34.6",
+            "12.9",
+            "31.9",
+            "39.7",
+            "39.0",
+            "21.7",
+            "42.9",
+            "34.6",
+            "11.4",
+            "31.6",
+            "39.1",
+            "36.8",
+            "19.0",
+            "42.4",
+            "34.5",
+            "10.6",
+            "30.4",
+            "4",
+            "5",
+            "-7",
+            "46.1",
+            "49.9",
+            "35.0",
+            "57.7",
+            "52.7",
+            "33.4",
+            "45.8",
+            "45.5",
+            "48.2",
+            "33.8",
+            "56.6",
+            "50.3",
+            "31.1",
+            "44.3",
+            "45.4",
+            "47.8",
+            "32.6",
+            "56.7",
+            "51.3",
+            "32.0",
+            "44.3",
+            "44.7",
+            "50.5",
+            "33.2",
+            "56.2",
+            "49.6",
+            "30.6",
+            "44.1",
+            "4",
+            "3.1",
+            "-8",
+            "47.1",
+            "50.8",
+            "39.2",
+            "56.5",
+            "47.3",
+            "32.0",
+            "45.5",
+            "46.6",
+            "48.9",
+            "38.4",
+            "55.6",
+            "46.6",
+            "30.9",
+            "44.5",
+            "45.7",
+            "49.0",
+            "38.7",
+            "54.9",
+            "46.8",
+            "31.4",
+            "44.4",
+            "45.9",
+            "49.7",
+            "37.8",
+            "56.2",
+            "46.2",
+            "30.4",
+            "44.4",
+            "4",
+            "5",
+            "-14",
+            "51.8",
+            "58.2",
+            "43.8",
+            "60.9",
+            "56.1",
+            "39.3",
+            "51.7",
+            "49.5",
+            "57.2",
+            "40.8",
+            "58.6",
+            "55.3",
+            "38.2",
+            "50.0",
+            "50.2",
+            "57.6",
+            "41.4",
+            "59.9",
+            "54.1",
+            "38.6",
+            "50.3",
+            "51.3",
+            "58.9",
+            "43.1",
+            "61.2",
+            "55.6",
+            "39.2",
+            "51.6"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Further Analysis on Different Subsets",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "Since enhances attention on centrally located critical paragraphs, thereby mitigating the LLMs' inherent ``lost‑in‑the‑middle'' issue. It is essential to evaluate its robustness to different input orders. To this end, we conduct an experiment in which we randomize the ordering of paragraphs in all test samples while deliberately increasing the probability of supporting paragraphs occurring at the edges. This shuffled configuration intentionally weakens the attention of to these important information. As shown in Table [ref:tab:order], results under both settings (using the fixed configuration K = 10, n =50\\%, = 1, and = 0.7) reveal only minor performance fluctuations across ordering conditions. This stability demonstrates the robustness of to input order, primarily benefitting from our weighting strategy. Specifically, when evidence appears at the edges (where g_m in Equation [ref:eq:gm] is reduced), attenuates the adjustments to the model's native attention distribution. This design intentionally leverages the model's inherent capacity to identify and amplify information flows from edge-positioned evidence, which aligns with the ``U-shaped attention bias'' phenomenon .",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "As shown in Table [ref:tab:order], results under both settings (using the fixed configuration K = 10, n =50\\%, = 1, and = 0.7) reveal only minor performance fluctuations across ordering conditions."
+            },
+            {
+              "value": "50",
+              "context": "As shown in Table [ref:tab:order], results under both settings (using the fixed configuration K = 10, n =50\\%, = 1, and = 0.7) reveal only minor performance fluctuations across ordering conditions."
+            },
+            {
+              "value": "1",
+              "context": "As shown in Table [ref:tab:order], results under both settings (using the fixed configuration K = 10, n =50\\%, = 1, and = 0.7) reveal only minor performance fluctuations across ordering conditions."
+            },
+            {
+              "value": "0.7",
+              "context": "As shown in Table [ref:tab:order], results under both settings (using the fixed configuration K = 10, n =50\\%, = 1, and = 0.7) reveal only minor performance fluctuations across ordering conditions."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "In addition, we further analyze how paragraph counts affect . Since the MuSiQue dataset contains 2-4 supporting paragraphs per sample, we group results by supporting paragraph count and report the comparative results in Table [ref:tab:count]. We observe minimal performance gaps across the groups, indicating that better captures relevant information flows to improve accuracy. To examine the effect of total paragraph count, we select all samples from MuSiQue and construct inputs with 10, 20, 30, and 40 paragraphs. The 20‑paragraph setting uses the original sample inputs; the 10‑paragraph setting randomly removes ten of the negative paragraphs; the 30‑paragraph and 40‑paragraph settings add 10/20 paragraphs sampled from other examples. Table [ref:tab:count] shows that performance generally declines as the total paragraph count increases. However, degrades more slowly, since it suppresses information flow from negative paragraphs.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Since the MuSiQue dataset contains 2-4 supporting paragraphs per sample, we group results by supporting paragraph count and report the comparative results in Table [ref:tab:count]."
+            },
+            {
+              "value": "-4",
+              "context": "Since the MuSiQue dataset contains 2-4 supporting paragraphs per sample, we group results by supporting paragraph count and report the comparative results in Table [ref:tab:count]."
+            },
+            {
+              "value": "10",
+              "context": "To examine the effect of total paragraph count, we select all samples from MuSiQue and construct inputs with 10, 20, 30, and 40 paragraphs."
+            },
+            {
+              "value": "20",
+              "context": "To examine the effect of total paragraph count, we select all samples from MuSiQue and construct inputs with 10, 20, 30, and 40 paragraphs."
+            },
+            {
+              "value": "30",
+              "context": "To examine the effect of total paragraph count, we select all samples from MuSiQue and construct inputs with 10, 20, 30, and 40 paragraphs."
+            },
+            {
+              "value": "40",
+              "context": "To examine the effect of total paragraph count, we select all samples from MuSiQue and construct inputs with 10, 20, 30, and 40 paragraphs."
+            },
+            {
+              "value": "20",
+              "context": "The 20‑paragraph setting uses the original sample inputs; the 10‑paragraph setting randomly removes ten of the negative paragraphs; the 30‑paragraph and 40‑paragraph settings add 10/20 paragraphs sampled from other examples."
+            },
+            {
+              "value": "10",
+              "context": "The 20‑paragraph setting uses the original sample inputs; the 10‑paragraph setting randomly removes ten of the negative paragraphs; the 30‑paragraph and 40‑paragraph settings add 10/20 paragraphs sampled from other examples."
+            },
+            {
+              "value": "30",
+              "context": "The 20‑paragraph setting uses the original sample inputs; the 10‑paragraph setting randomly removes ten of the negative paragraphs; the 30‑paragraph and 40‑paragraph settings add 10/20 paragraphs sampled from other examples."
+            },
+            {
+              "value": "40",
+              "context": "The 20‑paragraph setting uses the original sample inputs; the 10‑paragraph setting randomly removes ten of the negative paragraphs; the 30‑paragraph and 40‑paragraph settings add 10/20 paragraphs sampled from other examples."
+            },
+            {
+              "value": "10",
+              "context": "The 20‑paragraph setting uses the original sample inputs; the 10‑paragraph setting randomly removes ten of the negative paragraphs; the 30‑paragraph and 40‑paragraph settings add 10/20 paragraphs sampled from other examples."
+            },
+            {
+              "value": "20",
+              "context": "The 20‑paragraph setting uses the original sample inputs; the 10‑paragraph setting randomly removes ten of the negative paragraphs; the 30‑paragraph and 40‑paragraph settings add 10/20 paragraphs sampled from other examples."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s013_t001",
+          "caption": "Results of original and shuffled input orderings when applying .",
+          "label": "tab:order",
+          "raw_latex": "\\begin{table*}[t]\n    \\centering\n    \\caption{Results of original and shuffled input orderings when applying \\ourmethod.}\n    \\label{tab:order}\n    \\resizebox{\\textwidth}{!}{\n    \\begin{tabular}{c|c|cccccc|c} \\toprule\n    \\multirow{2}{*}{Models} & \\multirow{2}{*}{Variants} & \\multirow{2}{*}{HotpotQA} & \\multirow{2}{*}{2WikiMQA} & \\multirow{2}{*}{MuSiQue} & \\multicolumn{3}{c|}{LongBench} & \\multirow{2}{*}{Average} \\\\ \\cmidrule{6-8} \n    & & & & & HotpotQA & 2WikiMQA & MuSiQue & \\\\ \\midrule\n    \\multirow{2}{*}{Qwen2.5-7B} \n    & Original & \\bf 46.1 & \\bf 49.9 & 35.0 & \\bf 57.7 & 52.7 & \\bf 33.4 & 45.8 \\\\\n    & Shuffled & 46.1 & 49.7 & \\bf 35.4 & 57.6 & \\bf 53.0 & 33.3 & \\bf 45.9 \\\\\n    \\midrule\n    \\multirow{2}{*}{Llama-3.1-8B} \n    & Original & 47.1 & 50.8 & \\bf 39.2 & \\bf 56.5 & 47.3 & \\bf 32.0  & \\bf 45.5 \\\\\n    & Shuffled & \\bf 47.2 & \\bf 51.1 & 39.0 & 56.2 & \\bf 47.5 & 31.8  & 45.5 \\\\\n    \\midrule\n    \\multirow{2}{*}{Qwen2.5-14B} \n    & Original & \\bf 51.8 & 58.2 & \\bf 43.8 & 60.9 & \\bf 56.1 & \\bf 39.3 & \\bf 51.7 \\\\\n    & Shuffled & 51.7 & \\bf 58.3 & 43.8 & 60.9 & 56.0 & 39.3 & 51.7 \\\\\n    \\bottomrule\n    \\end{tabular}}\n\\end{table*}",
+          "table_text": "caption: Results of original and shuffled input orderings when applying .\nModels | Variants | HotpotQA | 2WikiMQA | MuSiQue | LongBench | Average\nHotpotQA | 2WikiMQA | MuSiQue\nQwen2.5-7B | Original | 46.1 | 49.9 | 35.0 | 57.7 | 52.7 | 33.4 | 45.8\nShuffled | 46.1 | 49.7 | 35.4 | 57.6 | 53.0 | 33.3 | 45.9\nLlama-3.1-8B | Original | 47.1 | 50.8 | 39.2 | 56.5 | 47.3 | 32.0 | 45.5\nShuffled | 47.2 | 51.1 | 39.0 | 56.2 | 47.5 | 31.8 | 45.5\nQwen2.5-14B | Original | 51.8 | 58.2 | 43.8 | 60.9 | 56.1 | 39.3 | 51.7\nShuffled | 51.7 | 58.3 | 43.8 | 60.9 | 56.0 | 39.3 | 51.7",
+          "rows": [
+            [
+              "Models",
+              "Variants",
+              "HotpotQA",
+              "2WikiMQA",
+              "MuSiQue",
+              "LongBench",
+              "Average"
+            ],
+            [
+              "HotpotQA",
+              "2WikiMQA",
+              "MuSiQue"
+            ],
+            [
+              "Qwen2.5-7B",
+              "Original",
+              "46.1",
+              "49.9",
+              "35.0",
+              "57.7",
+              "52.7",
+              "33.4",
+              "45.8"
+            ],
+            [
+              "Shuffled",
+              "46.1",
+              "49.7",
+              "35.4",
+              "57.6",
+              "53.0",
+              "33.3",
+              "45.9"
+            ],
+            [
+              "Llama-3.1-8B",
+              "Original",
+              "47.1",
+              "50.8",
+              "39.2",
+              "56.5",
+              "47.3",
+              "32.0",
+              "45.5"
+            ],
+            [
+              "Shuffled",
+              "47.2",
+              "51.1",
+              "39.0",
+              "56.2",
+              "47.5",
+              "31.8",
+              "45.5"
+            ],
+            [
+              "Qwen2.5-14B",
+              "Original",
+              "51.8",
+              "58.2",
+              "43.8",
+              "60.9",
+              "56.1",
+              "39.3",
+              "51.7"
+            ],
+            [
+              "Shuffled",
+              "51.7",
+              "58.3",
+              "43.8",
+              "60.9",
+              "56.0",
+              "39.3",
+              "51.7"
+            ]
+          ],
+          "numbers": [
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "3",
+            "2",
+            "6",
+            "-8",
+            "2",
+            "2",
+            "5",
+            "-7",
+            "46.1",
+            "49.9",
+            "35.0",
+            "57.7",
+            "52.7",
+            "33.4",
+            "45.8",
+            "46.1",
+            "49.7",
+            "35.4",
+            "57.6",
+            "53.0",
+            "33.3",
+            "45.9",
+            "2",
+            "3.1",
+            "-8",
+            "47.1",
+            "50.8",
+            "39.2",
+            "56.5",
+            "47.3",
+            "32.0",
+            "45.5",
+            "47.2",
+            "51.1",
+            "39.0",
+            "56.2",
+            "47.5",
+            "31.8",
+            "45.5",
+            "2",
+            "5",
+            "-14",
+            "51.8",
+            "58.2",
+            "43.8",
+            "60.9",
+            "56.1",
+            "39.3",
+            "51.7",
+            "51.7",
+            "58.3",
+            "43.8",
+            "60.9",
+            "56.0",
+            "39.3",
+            "51.7"
+          ]
+        },
+        {
+          "table_id": "s013_t002",
+          "caption": "Results on different subsets of MuSiQue. \\#Sup, \\#T denote supporting paragraph count and total paragraph count, respectively.",
+          "label": "tab:count",
+          "raw_latex": "\\begin{table*}[t]\n    \\centering\n    \\small\n    \\caption{Results on different subsets of MuSiQue. \\#Sup, \\#T denote supporting paragraph count and total paragraph count, respectively.}\n    \\label{tab:count}\n    \\begin{tabular}{c|c|ccccccc} \\toprule\n    Models & Variants & \\#Sup=2 & \\#Sup=3 & \\#Sup=4 & \\#T=10 & \\#T=20 & \\#T=30 & \\#T=40 \\\\ \\midrule\n    \\multirow{2}{*}{Qwen2.5-7B} \n    & Vanilla & 30.4 & 30.9 & 30.3 & 32.3 & 30.5 & 29.8 & 29.4 \\\\\n    & \\ourmethod & \\bf 35.0 & \\bf 35.2 & \\bf 34.7 & \\bf 36.7 & \\bf 35.0 & \\bf 34.8 & \\bf 34.3 \\\\\n    \\midrule\n    \\multirow{2}{*}{Llama-3.1-8B} \n    & Vanilla & 35.8 & 32.9 & 33.6 & 35.4 & 34.6 & 33.8 & 32.0 \\\\\n    & \\ourmethod & \\bf 40.2 & \\bf 35.7 & \\bf 36.5 & \\bf 39.5 & \\bf 39.2 & \\bf 38.7 & \\bf 38.3 \\\\\n    \\midrule\n    \\multirow{2}{*}{Qwen2.5-14B} \n    & Vanilla & 38.1 & 37.3 & 38.7 & 39.3 & 38.0 & 36.9 & 36.1 \\\\\n    & \\ourmethod & \\bf 44.0 & \\bf 43.3 & \\bf 44.3 & \\bf 44.7 & \\bf 43.8 & \\bf 43.5 & \\bf 42.9 \\\\\n    \\bottomrule\n    \\end{tabular}\n\\end{table*}",
+          "table_text": "caption: Results on different subsets of MuSiQue. \\#Sup, \\#T denote supporting paragraph count and total paragraph count, respectively.\nModels | Variants | \\#Sup=2 | \\#Sup=3 | \\#Sup=4 | \\#T=10 | \\#T=20 | \\#T=30 | \\#T=40\nQwen2.5-7B | Vanilla | 30.4 | 30.9 | 30.3 | 32.3 | 30.5 | 29.8 | 29.4\n35.0 | 35.2 | 34.7 | 36.7 | 35.0 | 34.8 | 34.3\nLlama-3.1-8B | Vanilla | 35.8 | 32.9 | 33.6 | 35.4 | 34.6 | 33.8 | 32.0\n40.2 | 35.7 | 36.5 | 39.5 | 39.2 | 38.7 | 38.3\nQwen2.5-14B | Vanilla | 38.1 | 37.3 | 38.7 | 39.3 | 38.0 | 36.9 | 36.1\n44.0 | 43.3 | 44.3 | 44.7 | 43.8 | 43.5 | 42.9",
+          "rows": [
+            [
+              "Models",
+              "Variants",
+              "\\#Sup=2",
+              "\\#Sup=3",
+              "\\#Sup=4",
+              "\\#T=10",
+              "\\#T=20",
+              "\\#T=30",
+              "\\#T=40"
+            ],
+            [
+              "Qwen2.5-7B",
+              "Vanilla",
+              "30.4",
+              "30.9",
+              "30.3",
+              "32.3",
+              "30.5",
+              "29.8",
+              "29.4"
+            ],
+            [
+              "35.0",
+              "35.2",
+              "34.7",
+              "36.7",
+              "35.0",
+              "34.8",
+              "34.3"
+            ],
+            [
+              "Llama-3.1-8B",
+              "Vanilla",
+              "35.8",
+              "32.9",
+              "33.6",
+              "35.4",
+              "34.6",
+              "33.8",
+              "32.0"
+            ],
+            [
+              "40.2",
+              "35.7",
+              "36.5",
+              "39.5",
+              "39.2",
+              "38.7",
+              "38.3"
+            ],
+            [
+              "Qwen2.5-14B",
+              "Vanilla",
+              "38.1",
+              "37.3",
+              "38.7",
+              "39.3",
+              "38.0",
+              "36.9",
+              "36.1"
+            ],
+            [
+              "44.0",
+              "43.3",
+              "44.3",
+              "44.7",
+              "43.8",
+              "43.5",
+              "42.9"
+            ]
+          ],
+          "numbers": [
+            "2",
+            "3",
+            "4",
+            "10",
+            "20",
+            "30",
+            "40",
+            "2",
+            "5",
+            "-7",
+            "30.4",
+            "30.9",
+            "30.3",
+            "32.3",
+            "30.5",
+            "29.8",
+            "29.4",
+            "35.0",
+            "35.2",
+            "34.7",
+            "36.7",
+            "35.0",
+            "34.8",
+            "34.3",
+            "2",
+            "3.1",
+            "-8",
+            "35.8",
+            "32.9",
+            "33.6",
+            "35.4",
+            "34.6",
+            "33.8",
+            "32.0",
+            "40.2",
+            "35.7",
+            "36.5",
+            "39.5",
+            "39.2",
+            "38.7",
+            "38.3",
+            "2",
+            "5",
+            "-14",
+            "38.1",
+            "37.3",
+            "38.7",
+            "39.3",
+            "38.0",
+            "36.9",
+            "36.1",
+            "44.0",
+            "43.3",
+            "44.3",
+            "44.7",
+            "43.8",
+            "43.5",
+            "42.9"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "section",
+      "title": "Background and Related Works",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "Long-context Reasoning in LLMs. Recent advances in LLMs have spurred the development of long-context models (e.g., Llama-3.1-8B-Instruct and Qwen2.5-7B-Instruct , claiming 128k-token capacities). However, mainstream capacity benchmarks like Needle-in-a-Haystack (NIAH) mainly assess simple retrieval tasks, insufficiently reflecting complex real-world applications such as Multi-doc QA requiring cross-document information aggregation and multi-step reasoning. Current methods to enhance LLMs' long-context reasoning abilities follow two directions: (i) Positional encoding extensions (e.g., PI , CLEX , and CREAM ) effectively expand context windows by adjusting position embeddings, but demand extra training resources and struggle to integrate with existing LLMs with inherently large context windows. (ii) Attention mechanism optimizations reduce computational costs and support longer inputs with minimal additional training. However, most approaches prioritize efficiency over actual reasoning improvements. Both strategies leave significant gaps in enhancing LLMs' reasoning abilities within their designated context windows.",
+          "numbers": [
+            {
+              "value": "3.1",
+              "context": "Recent advances in LLMs have spurred the development of long-context models (e.g., Llama-3.1-8B-Instruct and Qwen2.5-7B-Instruct , claiming 128k-token capacities)."
+            },
+            {
+              "value": "-8",
+              "context": "Recent advances in LLMs have spurred the development of long-context models (e.g., Llama-3.1-8B-Instruct and Qwen2.5-7B-Instruct , claiming 128k-token capacities)."
+            },
+            {
+              "value": "5",
+              "context": "Recent advances in LLMs have spurred the development of long-context models (e.g., Llama-3.1-8B-Instruct and Qwen2.5-7B-Instruct , claiming 128k-token capacities)."
+            },
+            {
+              "value": "-7",
+              "context": "Recent advances in LLMs have spurred the development of long-context models (e.g., Llama-3.1-8B-Instruct and Qwen2.5-7B-Instruct , claiming 128k-token capacities)."
+            },
+            {
+              "value": "128",
+              "context": "Recent advances in LLMs have spurred the development of long-context models (e.g., Llama-3.1-8B-Instruct and Qwen2.5-7B-Instruct , claiming 128k-token capacities)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p002",
+          "text": "Attention mechanism. The Transformer architecture LLMs currently face two challenges: quadratic computational and memory scaling with input length and the ``lost-in-the-middle'' phenomenon. To overcome these constraints, recent studies are proposed to optimize the standard attention framework, including StreamingLLM , LM-Infinite , H2O , PINE , and SSC . StreamingLLM and LM-Infinite optimize memory usage by retaining initial tokens and recent tokens for next-token prediction, balancing efficiency and performance. H2O preserves recent tokens while dynamically selecting critical tokens (termed heavy hitters) to balance local relevance and global importance. PINE employs bidirectional inter-segment attention and re-assigns paragraph positions. SSC scales hidden states to enable more balanced attention distribution across different segments. Collectively, current approaches either truncate long contexts to reduce computational and memory demands (e.g., StreamingLLM, LM-Infinite, H2O) or overlook the long-range modeling among paragraphs (e.g., PINE, SSC). Therefore, we propose , a training-free framework that adaptively optimizes attention matrices. Other approaches (e.g., prompt compression , retrieval-augmented generation , memory tree ) require external models or higher computation.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "In this work, we address the critical challenges of limited long-range modeling and persistent ``lost-in-the-middle'' issue in Multi-doc QA for LLMs. Through a systematic analysis of information flow patterns from the paragraph disparity level and the answer quality level, our study reveals layer-wise aggregation patterns in distinct information flows and differences between good and bad reasoning instances. To resolve these issues, we propose Dual-Stage Adaptive Sharpening ( ), a training-free, plug-and-play mechanism that adaptively sharpens attention focus through two synergistic components: Contextual Gate Weighting (CGW) and Reciprocal Attention Suppression (RAS).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s015_p002",
+          "text": "This work highlights the unexploited potential of attention optimization for LLMs. By adaptively sharpening attention score matrices, offers a practical solution for real-world applications requiring cross-document reasoning. Future directions include extending to diverse long-context scenarios, exploring its integration with retrieval-augmented generation frameworks (e.g., RAG , GraphRAG ), and investigating related LLM applications (i.e., backdoor attacks , data distillation , graph reasoning ). Our findings underscore the importance of optimal attention optimization in unlocking the full capabilities of modern LLMs for complex tasks.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "section",
+      "title": "Acknowledgements",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "This work is supported by National Natural Science Foundation of China No.62406057, No.62176046, the Fundamental Research Funds for the Central Universities No.ZYGX2025XJ042, the Noncommunicable Chronic Diseases-National Science and Technology Major Project No.2023ZD0501806, and the Sichuan Science and Technology Program under Grant No.2024ZDZX0011.",
+          "numbers": [
+            {
+              "value": "62406057",
+              "context": "This work is supported by National Natural Science Foundation of China No.62406057, No.62176046, the Fundamental Research Funds for the Central Universities No.ZYGX2025XJ042, the Noncommunicable Chronic Diseases-National Science and Technology Major Project No.2023ZD0501806, and the Sichuan Science and Technology Program under Grant No.2024ZDZX0011."
+            },
+            {
+              "value": "62176046",
+              "context": "This work is supported by National Natural Science Foundation of China No.62406057, No.62176046, the Fundamental Research Funds for the Central Universities No.ZYGX2025XJ042, the Noncommunicable Chronic Diseases-National Science and Technology Major Project No.2023ZD0501806, and the Sichuan Science and Technology Program under Grant No.2024ZDZX0011."
+            },
+            {
+              "value": "025X",
+              "context": "This work is supported by National Natural Science Foundation of China No.62406057, No.62176046, the Fundamental Research Funds for the Central Universities No.ZYGX2025XJ042, the Noncommunicable Chronic Diseases-National Science and Technology Major Project No.2023ZD0501806, and the Sichuan Science and Technology Program under Grant No.2024ZDZX0011."
+            },
+            {
+              "value": "42",
+              "context": "This work is supported by National Natural Science Foundation of China No.62406057, No.62176046, the Fundamental Research Funds for the Central Universities No.ZYGX2025XJ042, the Noncommunicable Chronic Diseases-National Science and Technology Major Project No.2023ZD0501806, and the Sichuan Science and Technology Program under Grant No.2024ZDZX0011."
+            },
+            {
+              "value": "2023",
+              "context": "This work is supported by National Natural Science Foundation of China No.62406057, No.62176046, the Fundamental Research Funds for the Central Universities No.ZYGX2025XJ042, the Noncommunicable Chronic Diseases-National Science and Technology Major Project No.2023ZD0501806, and the Sichuan Science and Technology Program under Grant No.2024ZDZX0011."
+            },
+            {
+              "value": "501806",
+              "context": "This work is supported by National Natural Science Foundation of China No.62406057, No.62176046, the Fundamental Research Funds for the Central Universities No.ZYGX2025XJ042, the Noncommunicable Chronic Diseases-National Science and Technology Major Project No.2023ZD0501806, and the Sichuan Science and Technology Program under Grant No.2024ZDZX0011."
+            },
+            {
+              "value": "2024",
+              "context": "This work is supported by National Natural Science Foundation of China No.62406057, No.62176046, the Fundamental Research Funds for the Central Universities No.ZYGX2025XJ042, the Noncommunicable Chronic Diseases-National Science and Technology Major Project No.2023ZD0501806, and the Sichuan Science and Technology Program under Grant No.2024ZDZX0011."
+            },
+            {
+              "value": "011",
+              "context": "This work is supported by National Natural Science Foundation of China No.62406057, No.62176046, the Fundamental Research Funds for the Central Universities No.ZYGX2025XJ042, the Noncommunicable Chronic Diseases-National Science and Technology Major Project No.2023ZD0501806, and the Sichuan Science and Technology Program under Grant No.2024ZDZX0011."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "section",
+      "title": "NeurIPS Paper Checklist",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "Claims Question: Do the main claims made in the abstract and introduction accurately reflect the paper's contributions and scope? Answer: Justification: The abstract and introduction clearly outline the core contributions of the paper: (1) systematic analysis of information flow in LLMs for Multi-doc QA tasks. (2) proposal of Dual-Stage Adaptive Sharpening ( ), a training-free plug-and-play framework with two modules: Contextual Gate Weighting (CGW) for alleviating ``lost-in-the-middle'' and Reciprocal Attention Suppression (RAS) for long-range dependency modeling optimization. (3) extensive experiments demonstrating DSAS's universality across diverse LLMs (average 4.2\\% F1-score improvement on Llama-3.1-8B-Instruct and Qwen2.5-14B-Instruct). These align with the analysis (Section [ref:sec:2]), methodology (Section [ref:sec:method]) and experimental results (Section [ref:sec:exp]). Guidelines: itemize The answer NA means that the abstract and introduction do not include the claims made in the paper. The abstract and/or introduction should clearly state the claims made, including the contributions made in the paper and important assumptions and limitations. A No or NA answer to this question will not be perceived well by the reviewers. The claims made should match theoretical and experimental results, and reflect how much the results can be expected to generalize to other settings. It is fine to include aspirational goals as motivation as long as it is clear that these goals are not attained by the paper.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Answer: Justification: The abstract and introduction clearly outline the core contributions of the paper: (1) systematic analysis of information flow in LLMs for Multi-doc QA tasks."
+            },
+            {
+              "value": "2",
+              "context": "(2) proposal of Dual-Stage Adaptive Sharpening ( ), a training-free plug-and-play framework with two modules: Contextual Gate Weighting (CGW) for alleviating ``lost-in-the-middle'' and Reciprocal Attention Suppression (RAS) for long-range dependency modeling optimization."
+            },
+            {
+              "value": "3",
+              "context": "(3) extensive experiments demonstrating DSAS's universality across diverse LLMs (average 4.2\\% F1-score improvement on Llama-3.1-8B-Instruct and Qwen2.5-14B-Instruct)."
+            },
+            {
+              "value": "4.2",
+              "context": "(3) extensive experiments demonstrating DSAS's universality across diverse LLMs (average 4.2\\% F1-score improvement on Llama-3.1-8B-Instruct and Qwen2.5-14B-Instruct)."
+            },
+            {
+              "value": "3.1",
+              "context": "(3) extensive experiments demonstrating DSAS's universality across diverse LLMs (average 4.2\\% F1-score improvement on Llama-3.1-8B-Instruct and Qwen2.5-14B-Instruct)."
+            },
+            {
+              "value": "-8",
+              "context": "(3) extensive experiments demonstrating DSAS's universality across diverse LLMs (average 4.2\\% F1-score improvement on Llama-3.1-8B-Instruct and Qwen2.5-14B-Instruct)."
+            },
+            {
+              "value": "5",
+              "context": "(3) extensive experiments demonstrating DSAS's universality across diverse LLMs (average 4.2\\% F1-score improvement on Llama-3.1-8B-Instruct and Qwen2.5-14B-Instruct)."
+            },
+            {
+              "value": "-14",
+              "context": "(3) extensive experiments demonstrating DSAS's universality across diverse LLMs (average 4.2\\% F1-score improvement on Llama-3.1-8B-Instruct and Qwen2.5-14B-Instruct)."
+            },
+            {
+              "value": "2",
+              "context": "These align with the analysis (Section [ref:sec:2]), methodology (Section [ref:sec:method]) and experimental results (Section [ref:sec:exp])."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p002",
+          "text": "Limitations Question: Does the paper discuss the limitations of the work performed by the authors? Answer: Justification: Appendix [ref:app:limit] explicitly discuss limitations, including DSAS's limited applicability to other long-context tasks and its high memory and computational costs when handling extremely lengthy inputs. Guidelines:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p003",
+          "text": "The answer NA means that the paper has no limitation while the answer No means that the paper has limitations, but those are not discussed in the paper. The authors are encouraged to create a separate \"Limitations\" section in their paper. The paper should point out any strong assumptions and how robust the results are to violations of these assumptions (e.g., independence assumptions, noiseless settings, model well-specification, asymptotic approximations only holding locally). The authors should reflect on how these assumptions might be violated in practice and what the implications would be. The authors should reflect on the scope of the claims made, e.g., if the approach was only tested on a few datasets or with a few runs. In general, empirical results often depend on implicit assumptions, which should be articulated. The authors should reflect on the factors that influence the performance of the approach. For example, a facial recognition algorithm may perform poorly when image resolution is low or images are taken in low lighting. Or a speech-to-text system might not be used reliably to provide closed captions for online lectures because it fails to handle technical jargon. The authors should discuss the computational efficiency of the proposed algorithms and how they scale with dataset size. If applicable, the authors should discuss possible limitations of their approach to address problems of privacy and fairness. While the authors might fear that complete honesty about limitations might be used by reviewers as grounds for rejection, a worse outcome might be that reviewers discover limitations that aren't acknowledged in the paper. The authors should use their best judgment and recognize that individual actions in favor of transparency play an important role in developing norms that preserve the integrity of the community. Reviewers will be specifically instructed to not penalize honesty concerning limitations.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p004",
+          "text": "Theory assumptions and proofs Question: For each theoretical result, does the paper provide the full set of assumptions and a complete (and correct) proof? Answer: Justification: Our framework's theoretical foundation about LLMs' information flow patterns is detailed in Section [ref:sec:2]. Figures [ref:fig:layer_ana], [ref:fig:rea_ana] provide quantitative evidence of LLMs' information flow patterns. Guidelines:",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Answer: Justification: Our framework's theoretical foundation about LLMs' information flow patterns is detailed in Section [ref:sec:2]."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p005",
+          "text": "The answer NA means that the paper does not include theoretical results. All the theorems, formulas, and proofs in the paper should be numbered and cross-referenced. All assumptions should be clearly stated or referenced in the statement of any theorems. The proofs can either appear in the main paper or the supplemental material, but if they appear in the supplemental material, the authors are encouraged to provide a short proof sketch to provide intuition. Inversely, any informal proof provided in the core of the paper should be complemented by formal proofs provided in appendix or supplemental material. Theorems and Lemmas that the proof relies upon should be properly referenced.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p006",
+          "text": "Experimental result reproducibility Question: Does the paper fully disclose all the information needed to reproduce the main experimental results of the paper to the extent that it affects the main claims and/or conclusions of the paper (regardless of whether the code and data are provided or not)? Answer: Justification: The paper provides comprehensive experimental details necessary for reproducibility. Section [ref:sec:2] describes the experimental configuration for information flow analysis on the Multi-doc QA tasks, including dataset specifications and model implementations. Supplementary details such as prompt templates are provided in Appendix [ref:app:templ]. In Section [ref:sec:imp], datasets (HotpotQA, 2WikiMultiHopQA, MuSiQue, LongBench), model architectures (Llama, Qwen, Mistral, Deepseek variants), and hyperparameter settings ( K , n , , ) are explicitly defined. Furthermore, the implementations of ``bfloat16'' deployment and greedy-decoding are used to ensure consistency. Guidelines:",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Section [ref:sec:2] describes the experimental configuration for information flow analysis on the Multi-doc QA tasks, including dataset specifications and model implementations."
+            },
+            {
+              "value": "2",
+              "context": "In Section [ref:sec:imp], datasets (HotpotQA, 2WikiMultiHopQA, MuSiQue, LongBench), model architectures (Llama, Qwen, Mistral, Deepseek variants), and hyperparameter settings ( K , n , , ) are explicitly defined."
+            },
+            {
+              "value": "6",
+              "context": "Furthermore, the implementations of ``bfloat16'' deployment and greedy-decoding are used to ensure consistency."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p007",
+          "text": "The answer NA means that the paper does not include experiments. If the paper includes experiments, a No answer to this question will not be perceived well by the reviewers: Making the paper reproducible is important, regardless of whether the code and data are provided or not. If the contribution is a dataset and/or model, the authors should describe the steps taken to make their results reproducible or verifiable. Depending on the contribution, reproducibility can be accomplished in various ways. For example, if the contribution is a novel architecture, describing the architecture fully might suffice, or if the contribution is a specific model and empirical evaluation, it may be necessary to either make it possible for others to replicate the model with the same dataset, or provide access to the model. In general. releasing code and data is often one good way to accomplish this, but reproducibility can also be provided via detailed instructions for how to replicate the results, access to a hosted model (e.g., in the case of a large language model), releasing of a model checkpoint, or other means that are appropriate to the research performed. While NeurIPS does not require releasing code, the conference does require all submissions to provide some reasonable avenue for reproducibility, which may depend on the nature of the contribution. For example enumerate If the contribution is primarily a new algorithm, the paper should make it clear how to reproduce that algorithm. If the contribution is primarily a new model architecture, the paper should describe the architecture clearly and fully. If the contribution is a new model (e.g., a large language model), then there should either be a way to access this model for reproducing the results or a way to reproduce the model (e.g., with an open-source dataset or instructions for how to construct the dataset). We recognize that reproducibility may be tricky in some cases, in which case authors are welcome to describe the particular way they provide for reproducibility. In the case of closed-source models, it may be that access to the model is limited in some way (e.g., to registered users), but it should be possible for other researchers to have some path to reproducing or verifying the results.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p008",
+          "text": "Open access to data and code Question: Does the paper provide open access to the data and code, with sufficient instructions to faithfully reproduce the main experimental results, as described in supplemental material? Answer: Justification: Datasets (HotpotQA, 2WikiMultiHopQA, MuSiQue and LongBench) are publicly available with citations provided in Section [ref:sec:2] and Section [ref:sec:imp]. License information for all datasets is included in references. Our code will be available once it is organized. Guidelines:",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Answer: Justification: Datasets (HotpotQA, 2WikiMultiHopQA, MuSiQue and LongBench) are publicly available with citations provided in Section [ref:sec:2] and Section [ref:sec:imp]."
+            },
+            {
+              "value": "2",
+              "context": "Answer: Justification: Datasets (HotpotQA, 2WikiMultiHopQA, MuSiQue and LongBench) are publicly available with citations provided in Section [ref:sec:2] and Section [ref:sec:imp]."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p009",
+          "text": "The answer NA means that paper does not include experiments requiring code. Please see the NeurIPS code and data submission guidelines ( https://nips.cc/public/guides/CodeSubmissionPolicy ) for more details. While we encourage the release of code and data, we understand that this might not be possible, so “No” is an acceptable answer. Papers cannot be rejected simply for not including code, unless this is central to the contribution (e.g., for a new open-source benchmark). The instructions should contain the exact command and environment needed to run to reproduce the results. See the NeurIPS code and data submission guidelines ( https://nips.cc/public/guides/CodeSubmissionPolicy ) for more details. The authors should provide instructions on data access and preparation, including how to access the raw data, preprocessed data, intermediate data, and generated data, etc. The authors should provide scripts to reproduce all experimental results for the new proposed method and baselines. If only a subset of experiments are reproducible, they should state which ones are omitted from the script and why. At submission time, to preserve anonymity, the authors should release anonymized versions (if applicable). Providing as much information as possible in supplemental material (appended to the paper) is recommended, but including URLs to data and code is permitted.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p010",
+          "text": "Experimental setting/details Question: Does the paper specify all the training and test details (e.g., data splits, hyperparameters, how they were chosen, type of optimizer, etc.) necessary to understand the results? Answer: Justification: Section [ref:sec:2] and Section [ref:sec:imp] describe datasets, models, hyperparameter settings ( K , n , , ), and experimental environments. Appendix [ref:app:templ] and Appendix [ref:app:ans_ass] illustrate experimental templates and assessment method, respectively. Guidelines:",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Answer: Justification: Section [ref:sec:2] and Section [ref:sec:imp] describe datasets, models, hyperparameter settings ( K , n , , ), and experimental environments."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p011",
+          "text": "The answer NA means that the paper does not include experiments. The experimental setting should be presented in the core of the paper to a level of detail that is necessary to appreciate the results and make sense of them. The full details can be provided either with the code, in appendix, or as supplemental material.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p012",
+          "text": "Experiment statistical significance Question: Does the paper report error bars suitably and correctly defined or other appropriate information about the statistical significance of the experiments? Answer: Justification: The information flow analysis in Section [ref:sec:2] are conducted with 1000 test instances per task. To ensure the universality of our , we incorporate multiple LLMs (Llama, Qwen, etc.) in our experiments in Section [ref:sec:exp]. Appendix [ref:app:error] provides additional analysis of error cases. Guidelines:",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Answer: Justification: The information flow analysis in Section [ref:sec:2] are conducted with 1000 test instances per task."
+            },
+            {
+              "value": "1000",
+              "context": "Answer: Justification: The information flow analysis in Section [ref:sec:2] are conducted with 1000 test instances per task."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p013",
+          "text": "The answer NA means that the paper does not include experiments. The authors should answer \"Yes\" if the results are accompanied by error bars, confidence intervals, or statistical significance tests, at least for the experiments that support the main claims of the paper. The factors of variability that the error bars are capturing should be clearly stated (for example, train/test split, initialization, random drawing of some parameter, or overall run with given experimental conditions). The method for calculating the error bars should be explained (closed form formula, call to a library function, bootstrap, etc.) The assumptions made should be given (e.g., Normally distributed errors). It should be clear whether the error bar is the standard deviation or the standard error of the mean. It is OK to report 1-sigma error bars, but one should state it. The authors should preferably report a 2-sigma error bar than state that they have a 96\\% CI, if the hypothesis of Normality of errors is not verified. For asymmetric distributions, the authors should be careful not to show in tables or figures symmetric error bars that would yield results that are out of range (e.g. negative error rates). If error bars are reported in tables or plots, The authors should explain in the text how they were calculated and reference the corresponding figures or tables in the text.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "It is OK to report 1-sigma error bars, but one should state it."
+            },
+            {
+              "value": "2",
+              "context": "The authors should preferably report a 2-sigma error bar than state that they have a 96\\% CI, if the hypothesis of Normality of errors is not verified."
+            },
+            {
+              "value": "96",
+              "context": "The authors should preferably report a 2-sigma error bar than state that they have a 96\\% CI, if the hypothesis of Normality of errors is not verified."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p014",
+          "text": "Experiments compute resources Question: For each experiment, does the paper provide sufficient information on the computer resources (type of compute workers, memory, time of execution) needed to reproduce the experiments? Answer: Justification: The hardware specifications, including GPU type and memory, are detailed in Section [ref:sec:imp]. Additionally, the computational complexity of our method is discussed in Appendix [ref:app:complexity]. Guidelines:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p015",
+          "text": "The answer NA means that the paper does not include experiments. The paper should indicate the type of compute workers CPU or GPU, internal cluster, or cloud provider, including relevant memory and storage. The paper should provide the amount of compute required for each of the individual experimental runs as well as estimate the total compute. The paper should disclose whether the full research project required more compute than the experiments reported in the paper (e.g., preliminary or failed experiments that didn't make it into the paper).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p016",
+          "text": "Code of ethics Question: Does the research conducted in the paper conform, in every respect, with the NeurIPS Code of Ethics https://neurips.cc/public/EthicsGuidelines ? Answer: Justification: The work focuses on attention optimization for Multi-doc QA tasks without ethical risks. All datasets are publicly available for academic use, adhering to their original licenses. Guidelines:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p017",
+          "text": "The answer NA means that the authors have not reviewed the NeurIPS Code of Ethics. If the authors answer No, they should explain the special circumstances that require a deviation from the Code of Ethics. The authors should make sure to preserve anonymity (e.g., if there is a special consideration due to laws or regulations in their jurisdiction).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p018",
+          "text": "Broader impacts Question: Does the paper discuss both potential positive societal impacts and negative societal impacts of the work performed? Answer: Justification: The paper focuses on methodological contributions for attention optimization mechanism in the Multi-doc QA tasks. Broader impacts (e.g., misuse potential) are minimal as the work is foundational. Guidelines:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p019",
+          "text": "The answer NA means that there is no societal impact of the work performed. If the authors answer NA or No, they should explain why their work has no societal impact or why the paper does not address societal impact. Examples of negative societal impacts include potential malicious or unintended uses (e.g., disinformation, generating fake profiles, surveillance), fairness considerations (e.g., deployment of technologies that could make decisions that unfairly impact specific groups), privacy considerations, and security considerations. The conference expects that many papers will be foundational research and not tied to particular applications, let alone deployments. However, if there is a direct path to any negative applications, the authors should point it out. For example, it is legitimate to point out that an improvement in the quality of generative models could be used to generate deepfakes for disinformation. On the other hand, it is not needed to point out that a generic algorithm for optimizing neural networks could enable people to train models that generate Deepfakes faster. The authors should consider possible harms that could arise when the technology is being used as intended and functioning correctly, harms that could arise when the technology is being used as intended but gives incorrect results, and harms following from (intentional or unintentional) misuse of the technology. If there are negative societal impacts, the authors could also discuss possible mitigation strategies (e.g., gated release of models, providing defenses in addition to attacks, mechanisms for monitoring misuse, mechanisms to monitor how a system learns from feedback over time, improving the efficiency and accessibility of ML).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p020",
+          "text": "Safeguards Question: Does the paper describe safeguards that have been put in place for responsible release of data or models that have a high risk for misuse (e.g., pretrained language models, image generators, or scraped datasets)? Answer: Justification: This work uses publicly available LLMs (Llama, Qwen, etc.) and benchmark datasets (HotpotQA, 2WikiMultiHopQA, etc.). The paper does not introduce new pretrained language models, image generators, or scraped datasets that pose inherent misuse risks. All experiments involve standard academic datasets and LLMs cited in Section [ref:sec:imp], posing no special safety risks requiring safeguards. Guidelines:",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Answer: Justification: This work uses publicly available LLMs (Llama, Qwen, etc.) and benchmark datasets (HotpotQA, 2WikiMultiHopQA, etc.)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p021",
+          "text": "The answer NA means that the paper poses no such risks. Released models that have a high risk for misuse or dual-use should be released with necessary safeguards to allow for controlled use of the model, for example by requiring that users adhere to usage guidelines or restrictions to access the model or implementing safety filters. Datasets that have been scraped from the Internet could pose safety risks. The authors should describe how they avoided releasing unsafe images. We recognize that providing effective safeguards is challenging, and many papers do not require this, but we encourage authors to take this into account and make a best faith effort.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p022",
+          "text": "Licenses for existing assets Question: Are the creators or original owners of assets (e.g., code, data, models), used in the paper, properly credited and are the license and terms of use explicitly mentioned and properly respected? Answer: Justification: All datasets (HotpotQA, 2WikiMultiHopQA, etc.) and LLMs (Llama, Qwen, etc.) are cited with original references (Section [ref:sec:imp]). Publicly available datasets and LLMs are used under their respective licenses. Guidelines:",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Answer: Justification: All datasets (HotpotQA, 2WikiMultiHopQA, etc.) and LLMs (Llama, Qwen, etc.) are cited with original references (Section [ref:sec:imp])."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p023",
+          "text": "The answer NA means that the paper does not use existing assets. The authors should cite the original paper that produced the code package or dataset. The authors should state which version of the asset is used and, if possible, include a URL. The name of the license (e.g., CC-BY 4.0) should be included for each asset. For scraped data from a particular source (e.g., website), the copyright and terms of service of that source should be provided. If assets are released, the license, copyright information, and terms of use in the package should be provided. For popular datasets, paperswithcode.com/datasets has curated licenses for some datasets. Their licensing guide can help determine the license of a dataset. For existing datasets that are re-packaged, both the original license and the license of the derived asset (if it has changed) should be provided. If this information is not available online, the authors are encouraged to reach out to the asset's creators.",
+          "numbers": [
+            {
+              "value": "4.0",
+              "context": "The name of the license (e.g., CC-BY 4.0) should be included for each asset."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p024",
+          "text": "New assets Question: Are new assets introduced in the paper well documented and is the documentation provided alongside the assets? Answer: Justification: No new datasets, models, or codebases are released. The paper focuses on attention optimization methodology for enhanced Multi-QA performance on existing benchmarks (HotpotQA, 2WikiMultiHopQA, etc.). Experimental implementations will be shared post-acceptance following anonymity guidelines. Guidelines:",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "The paper focuses on attention optimization methodology for enhanced Multi-QA performance on existing benchmarks (HotpotQA, 2WikiMultiHopQA, etc.)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p025",
+          "text": "The answer NA means that the paper does not release new assets. Researchers should communicate the details of the dataset/code/model as part of their submissions via structured templates. This includes details about training, license, limitations, etc. The paper should discuss whether and how consent was obtained from people whose asset is used. At submission time, remember to anonymize your assets (if applicable). You can either create an anonymized URL or include an anonymized zip file.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p026",
+          "text": "Crowdsourcing and research with human subjects Question: For crowdsourcing experiments and research with human subjects, does the paper include the full text of instructions given to participants and screenshots, if applicable, as well as details about compensation (if any)? Answer: Justification: All experiments use publicly available Multi-doc QA datasets. No human subjects, crowdsourced data, or participant compensation are involved in this research. Guidelines:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p027",
+          "text": "The answer NA means that the paper does not involve crowdsourcing nor research with human subjects. Including this information in the supplemental material is fine, but if the main contribution of the paper involves human subjects, then as much detail as possible should be included in the main paper. According to the NeurIPS Code of Ethics, workers involved in data collection, curation, or other labor should be paid at least the minimum wage in the country of the data collector.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p028",
+          "text": "Institutional review board (IRB) approvals or equivalent for research with human subjects Question: Does the paper describe potential risks incurred by study participants, whether such risks were disclosed to the subjects, and whether Institutional Review Board (IRB) approvals (or an equivalent approval/review based on the requirements of your country or institution) were obtained? Answer: Justification: This work does not involve human subjects, biological data, or sensitive personal information. The research exclusively analyzes anonymized text data from academic benchmarks, exempt from IRB oversight per institutional guidelines. Guidelines:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p029",
+          "text": "The answer NA means that the paper does not involve crowdsourcing nor research with human subjects. Depending on the country in which research is conducted, IRB approval (or equivalent) may be required for any human subjects research. If you obtained IRB approval, you should clearly state this in the paper. We recognize that the procedures for this may vary significantly between institutions and locations, and we expect authors to adhere to the NeurIPS Code of Ethics and the guidelines for their institution. For initial submissions, do not include any information that would break anonymity (if applicable), such as the institution conducting the review.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p030",
+          "text": "Declaration of LLM usage Question: Does the paper describe the usage of LLMs if it is an important, original, or non-standard component of the core methods in this research? Note that if the LLM is used only for writing, editing, or formatting purposes and does not impact the core methodology, scientific rigorousness, or originality of the research, declaration is not required.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p031",
+          "text": "Answer: Justification: The paper proposes , which operates as a plug-and-play attention optimization mechanism applied to existing Transformer-based LLMs for enhanced Multi-doc QA performance. The LLMs are the basis of the methodology. Guidelines:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p032",
+          "text": "The answer NA means that the core method development in this research does not involve LLMs as any important, original, or non-standard components. Please refer to our LLM policy ( https://neurips.cc/Conferences/2025/LLM ) for what should or should not be described.",
+          "numbers": [
+            {
+              "value": "2025",
+              "context": "Please refer to our LLM policy ( https://neurips.cc/Conferences/2025/LLM ) for what should or should not be described."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "section",
+      "title": "Details of Information Flow Analysis on Multi-doc QA",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "subsection",
+      "title": "Experimental Templates",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s019_p001",
+          "text": "app:templ Consistent with LongBench , the templates for HotpotQA , 2WikiMultiHopQA , and MuSiQue remain the same. Each data instance includes a question and its context, with task instructions positioned at both the start and end of the prompt to enhance model comprehension. This template is maintained consistently throughout our experiments in Section [ref:sec:exp].",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "app:templ Consistent with LongBench , the templates for HotpotQA , 2WikiMultiHopQA , and MuSiQue remain the same."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s019_p002",
+          "text": "tcolorbox [size=title,breakable] Answer the question based on the given paragraphs. Only give me the answer and do not output any other words.\\\\ The following are given paragraphs.\\\\ \\ context\\ \\\\ Answer the question based on the given paragraphs. Only give me the answer and do not output any other words.\\\\ Question: \\ question\\ \\\\ Answer: tcolorbox",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s020",
+      "level": "subsection",
+      "title": "Paragraph Disparity Level Analysis on Qwen",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s020_p001",
+          "text": "app:para_ana Qwen2.5-7B consists of 28 stacked decoder layers. Analytical results on Figure [ref:fig:layer_qwen] demonstrate similar conclusions to Llama-3.1-8B, with minimal information flow variations in shallow layers, followed by emerging divergences between I _ p^s,q and I _ p^n,q , and finally gaps between I _ p^n,q and I _ p^n,t . Notably, Qwen2.5-7B exhibits a slower progression of these divergences compared to Llama-3.1-8B, with the HotpotQA and the MuSiQue datasets particularly showing no significant information flow variations across the first 50\\% of the model's layers.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "app:para_ana Qwen2.5-7B consists of 28 stacked decoder layers."
+            },
+            {
+              "value": "-7",
+              "context": "app:para_ana Qwen2.5-7B consists of 28 stacked decoder layers."
+            },
+            {
+              "value": "28",
+              "context": "app:para_ana Qwen2.5-7B consists of 28 stacked decoder layers."
+            },
+            {
+              "value": "3.1",
+              "context": "Analytical results on Figure [ref:fig:layer_qwen] demonstrate similar conclusions to Llama-3.1-8B, with minimal information flow variations in shallow layers, followed by emerging divergences between I _ p^s,q and I _ p^n,q , and finally gaps between I _ p^n,q and I _ p^n,t ."
+            },
+            {
+              "value": "-8",
+              "context": "Analytical results on Figure [ref:fig:layer_qwen] demonstrate similar conclusions to Llama-3.1-8B, with minimal information flow variations in shallow layers, followed by emerging divergences between I _ p^s,q and I _ p^n,q , and finally gaps between I _ p^n,q and I _ p^n,t ."
+            },
+            {
+              "value": "5",
+              "context": "Notably, Qwen2.5-7B exhibits a slower progression of these divergences compared to Llama-3.1-8B, with the HotpotQA and the MuSiQue datasets particularly showing no significant information flow variations across the first 50\\% of the model's layers."
+            },
+            {
+              "value": "-7",
+              "context": "Notably, Qwen2.5-7B exhibits a slower progression of these divergences compared to Llama-3.1-8B, with the HotpotQA and the MuSiQue datasets particularly showing no significant information flow variations across the first 50\\% of the model's layers."
+            },
+            {
+              "value": "3.1",
+              "context": "Notably, Qwen2.5-7B exhibits a slower progression of these divergences compared to Llama-3.1-8B, with the HotpotQA and the MuSiQue datasets particularly showing no significant information flow variations across the first 50\\% of the model's layers."
+            },
+            {
+              "value": "-8",
+              "context": "Notably, Qwen2.5-7B exhibits a slower progression of these divergences compared to Llama-3.1-8B, with the HotpotQA and the MuSiQue datasets particularly showing no significant information flow variations across the first 50\\% of the model's layers."
+            },
+            {
+              "value": "50",
+              "context": "Notably, Qwen2.5-7B exhibits a slower progression of these divergences compared to Llama-3.1-8B, with the HotpotQA and the MuSiQue datasets particularly showing no significant information flow variations across the first 50\\% of the model's layers."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s021",
+      "level": "subsection",
+      "title": "Answer Quality Level Analysis on Qwen",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s021_p001",
+          "text": "app:ans_ana Similar to observations in Llama-3.1-8B, significant differences in information flow patterns emerge between good and bad reasoning instances, a consistent phenomenon observed in LLMs that forms the basis of framework.",
+          "numbers": [
+            {
+              "value": "3.1",
+              "context": "app:ans_ana Similar to observations in Llama-3.1-8B, significant differences in information flow patterns emerge between good and bad reasoning instances, a consistent phenomenon observed in LLMs that forms the basis of framework."
+            },
+            {
+              "value": "-8",
+              "context": "app:ans_ana Similar to observations in Llama-3.1-8B, significant differences in information flow patterns emerge between good and bad reasoning instances, a consistent phenomenon observed in LLMs that forms the basis of framework."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s022",
+      "level": "subsection",
+      "title": "Answer Quality Assessment",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s022_p001",
+          "text": "app:ans_ass The evaluation method employed in these Multi-doc QA benchmarks adopts the answer quality assessment approach from HotpotQA. Specifically, for each data instance, both the reference answer and response first undergo normalization, including lowercase conversion of all textual content, elimination of non-essential articles (i.e., a/an/the), and redundant whitespace. Then precision and F1-score are computed between the normalized reference answer and response through exact lexical matching. This assessment ensures comparability across different benchmarks. We classify samples achieving a perfect F1-score (equal to 1) as good reasoning cases, and assign those with zero precision (equal to 0) to the bad reasoning instances. The assessment method remains the same for experiments at Section [ref:sec:exp].",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We classify samples achieving a perfect F1-score (equal to 1) as good reasoning cases, and assign those with zero precision (equal to 0) to the bad reasoning instances."
+            },
+            {
+              "value": "0",
+              "context": "We classify samples achieving a perfect F1-score (equal to 1) as good reasoning cases, and assign those with zero precision (equal to 0) to the bad reasoning instances."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s023",
+      "level": "section",
+      "title": "Symbol Explanation",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [
+        {
+          "table_id": "s023_t001",
+          "caption": "Symbols and Descriptions.",
+          "label": "tab:symbol",
+          "raw_latex": "\\begin{table}[h]\n    \\centering\n    \\caption{Symbols and Descriptions.}\n    \\begin{tabular}{l|l}\n    \\toprule\n    Symbol & Description \\\\  \\midrule\n    $A^S_{h,l}$ & the attention score matrix of the $h$-th head in the $l$-th layer \\\\\n    $A^W_{h,l}$ & the attention weight matrix of the $h$-th head in the $l$-th layer \\\\\n    $\\mathcal{I}_{{comb}^m}$ & the combined information flow for the $m$-th paragraph \\\\\n    $\\mu_I, \\sigma_I$ & the mean and the standard deviation of $\\mathcal{I}_{comb}$ \\\\\n    $v_m$ & the normalized value of $\\mathcal{I}_{{comb}^m}$ \\\\\n    $\\mu_p, \\sigma_p$ & the mean and the standard deviation of sequence $\\{0,1,\\ldots,L-1\\}$ \\\\\n    $\\gamma_m$ & the positional value of the $m$-th paragraph \\\\\n    $g_m$ & the position-aware weight of the $m$-th paragraph \\\\\n    $w_m^{'}, w_m$ & the temporary and the final contextual gate weight of the $m$-th paragraph \\\\\n    $K$ & the number of tokens selected to compute $\\mathcal{I}_{{comb}^m}$ \\\\\n    $n$ & the proportion of layers inserting \\ourmethod \\\\\n    $\\alpha, \\beta$ & hyperparameters for computing $w_m$ \\\\\n    \\bottomrule\n    \\end{tabular}\n    \\label{tab:symbol}\n\\end{table}",
+          "table_text": "caption: Symbols and Descriptions.\nSymbol | Description\nA^S_ h,l | the attention score matrix of the h -th head in the l -th layer\nA^W_ h,l | the attention weight matrix of the h -th head in the l -th layer\nI _ comb ^m | the combined information flow for the m -th paragraph\n_I, _I | the mean and the standard deviation of I _ comb\nv_m | the normalized value of I _ comb ^m\n_p, _p | the mean and the standard deviation of sequence \\ 0,1, ,L-1\\\n_m | the positional value of the m -th paragraph\ng_m | the position-aware weight of the m -th paragraph\nw_m^ ' , w_m | the temporary and the final contextual gate weight of the m -th paragraph\nK | the number of tokens selected to compute I _ comb ^m\nn | the proportion of layers inserting",
+          "rows": [
+            [
+              "Symbol",
+              "Description"
+            ],
+            [
+              "A^S_ h,l",
+              "the attention score matrix of the h -th head in the l -th layer"
+            ],
+            [
+              "A^W_ h,l",
+              "the attention weight matrix of the h -th head in the l -th layer"
+            ],
+            [
+              "I _ comb ^m",
+              "the combined information flow for the m -th paragraph"
+            ],
+            [
+              "_I, _I",
+              "the mean and the standard deviation of I _ comb"
+            ],
+            [
+              "v_m",
+              "the normalized value of I _ comb ^m"
+            ],
+            [
+              "_p, _p",
+              "the mean and the standard deviation of sequence \\ 0,1, ,L-1\\"
+            ],
+            [
+              "_m",
+              "the positional value of the m -th paragraph"
+            ],
+            [
+              "g_m",
+              "the position-aware weight of the m -th paragraph"
+            ],
+            [
+              "w_m^ ' , w_m",
+              "the temporary and the final contextual gate weight of the m -th paragraph"
+            ],
+            [
+              "K",
+              "the number of tokens selected to compute I _ comb ^m"
+            ],
+            [
+              "n",
+              "the proportion of layers inserting"
+            ],
+            [
+              ",",
+              "hyperparameters for computing w_m"
+            ]
+          ],
+          "numbers": [
+            "0,1",
+            "1"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s024",
+      "level": "section",
+      "title": "Full Hyperparameter Study",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s024_p001",
+          "text": "app:hyper_full The results presented in Figures [ref:fig:hypers_llama3], [ref:fig:hypers_qwen7], [ref:fig:hypers_qwen14] indicate that maintains consistent improvement across diverse LLMs under the hyperparameter configuration in Section [ref:sec:imp] (red regions in the radar charts). Furthermore, we observe that the robustness of to hyperparameter variations strengthens with LLMs' scale expansion (3B, 7B, 14B), with Qwen2.5-14B particularly showing notable and stable performance improvements across all benchmarks under different hyperparameter settings. We believe that this phenomenon correlates with LLMs' scales and their intrinsic capabilities. Additionally, some hyperparameter configurations of may marginally degrade performance below baseline for Llama-3.2-3B, which further validates that our method achieves maximum performance gains specifically for middle-sized LLMs (7B, 8B, 14B).",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "app:hyper_full The results presented in Figures [ref:fig:hypers_llama3], [ref:fig:hypers_qwen7], [ref:fig:hypers_qwen14] indicate that maintains consistent improvement across diverse LLMs under the hyperparameter configuration in Section [ref:sec:imp] (red regions in the radar charts)."
+            },
+            {
+              "value": "3",
+              "context": "Furthermore, we observe that the robustness of to hyperparameter variations strengthens with LLMs' scale expansion (3B, 7B, 14B), with Qwen2.5-14B particularly showing notable and stable performance improvements across all benchmarks under different hyperparameter settings."
+            },
+            {
+              "value": "7",
+              "context": "Furthermore, we observe that the robustness of to hyperparameter variations strengthens with LLMs' scale expansion (3B, 7B, 14B), with Qwen2.5-14B particularly showing notable and stable performance improvements across all benchmarks under different hyperparameter settings."
+            },
+            {
+              "value": "14",
+              "context": "Furthermore, we observe that the robustness of to hyperparameter variations strengthens with LLMs' scale expansion (3B, 7B, 14B), with Qwen2.5-14B particularly showing notable and stable performance improvements across all benchmarks under different hyperparameter settings."
+            },
+            {
+              "value": "5",
+              "context": "Furthermore, we observe that the robustness of to hyperparameter variations strengthens with LLMs' scale expansion (3B, 7B, 14B), with Qwen2.5-14B particularly showing notable and stable performance improvements across all benchmarks under different hyperparameter settings."
+            },
+            {
+              "value": "-14",
+              "context": "Furthermore, we observe that the robustness of to hyperparameter variations strengthens with LLMs' scale expansion (3B, 7B, 14B), with Qwen2.5-14B particularly showing notable and stable performance improvements across all benchmarks under different hyperparameter settings."
+            },
+            {
+              "value": "3.2",
+              "context": "Additionally, some hyperparameter configurations of may marginally degrade performance below baseline for Llama-3.2-3B, which further validates that our method achieves maximum performance gains specifically for middle-sized LLMs (7B, 8B, 14B)."
+            },
+            {
+              "value": "-3",
+              "context": "Additionally, some hyperparameter configurations of may marginally degrade performance below baseline for Llama-3.2-3B, which further validates that our method achieves maximum performance gains specifically for middle-sized LLMs (7B, 8B, 14B)."
+            },
+            {
+              "value": "7",
+              "context": "Additionally, some hyperparameter configurations of may marginally degrade performance below baseline for Llama-3.2-3B, which further validates that our method achieves maximum performance gains specifically for middle-sized LLMs (7B, 8B, 14B)."
+            },
+            {
+              "value": "8",
+              "context": "Additionally, some hyperparameter configurations of may marginally degrade performance below baseline for Llama-3.2-3B, which further validates that our method achieves maximum performance gains specifically for middle-sized LLMs (7B, 8B, 14B)."
+            },
+            {
+              "value": "14",
+              "context": "Additionally, some hyperparameter configurations of may marginally degrade performance below baseline for Llama-3.2-3B, which further validates that our method achieves maximum performance gains specifically for middle-sized LLMs (7B, 8B, 14B)."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s025",
+      "level": "section",
+      "title": "Error Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s025_p001",
+          "text": "app:error We conduct an error analysis of with a focus on attention weight interactions among paragraphs (supporting and negative paragraphs), questions, and target. Following the experimental setup in Section [ref:sec:2], we randomly selected 1,000 samples for confusion matrix visualization between components. The analysis is conducted on the HotpotQA dataset due to its standardized structure of fixed 10-paragraph inputs (including 2 supporting paragraphs), which facilitates stable observation of interaction patterns.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Following the experimental setup in Section [ref:sec:2], we randomly selected 1,000 samples for confusion matrix visualization between components."
+            },
+            {
+              "value": "1,000",
+              "context": "Following the experimental setup in Section [ref:sec:2], we randomly selected 1,000 samples for confusion matrix visualization between components."
+            },
+            {
+              "value": "10",
+              "context": "The analysis is conducted on the HotpotQA dataset due to its standardized structure of fixed 10-paragraph inputs (including 2 supporting paragraphs), which facilitates stable observation of interaction patterns."
+            },
+            {
+              "value": "2",
+              "context": "The analysis is conducted on the HotpotQA dataset due to its standardized structure of fixed 10-paragraph inputs (including 2 supporting paragraphs), which facilitates stable observation of interaction patterns."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s025_p002",
+          "text": "Technically, we first average attention weights across all layers to obtain a global attention matrix. For pairwise component analysis (e.g., between two paragraphs), we extract corresponding sub-matrix based on token index ranges. All component pairs are analyzed following this method. Similar to Equation [ref:eq:top_k], we average the column-wise Top-K values for each sub-matrix. Finally we normalize all confusion values to 0-1. This approach effectively captures salient attention patterns while minimizing noise interference. Figure [ref:fig:error] presents heatmap comparisons of reasoning processes using LLM and LLM+DSAS. The results demonstrate that LLM+DSAS not only strengthens the focus of questions and targets on relevant support paragraphs, but also enhances information interactions between these supporting paragraphs. Additionally, it effectively suppresses unnecessary interactions between supporting paragraphs and irrelevant negative paragraphs.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Finally we normalize all confusion values to 0-1."
+            },
+            {
+              "value": "-1",
+              "context": "Finally we normalize all confusion values to 0-1."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s026",
+      "level": "section",
+      "title": "Complexity Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s026_p001",
+          "text": "app:complexity Table [ref:tab:complexity] presents the complexity of . Here, L denotes the input token count, Q denotes the question token count, and C is the number of paragraphs. As illustrated in Equation [ref:eq:CGW_RAS], After computing the query, key, value matrices ( Q , K , V ) and attention scores A_ h,l ^S through traditional attention mechanisms, we refine A_ h,l ^S using the CGW and RAS modules. The updated scores are normalized via softmax to derive attention weights, which are then used to generate the final attention output. The core innovation of lies in computing contextual gate weight for dynamically weighting each paragraph. The time complexity scales linearly with L and Q , contributing only a minor fraction of the total computation compared to the quadratic O (L^2) complexity of standard attention mechanisms. Furthermore, the space complexity grows linearly with C alone. These characteristics ensure that maintains high efficiency in practice.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "The time complexity scales linearly with L and Q , contributing only a minor fraction of the total computation compared to the quadratic O (L^2) complexity of standard attention mechanisms."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s026_t001",
+          "caption": "Complexity analysis of .",
+          "label": "tab:complexity",
+          "raw_latex": "\\begin{table*}[h]\n    \\centering\n    \\caption{Complexity analysis of \\ourmethod.}\n    \\begin{tabular}{c|c}\n    \\toprule\n        Time Complexity & $\\mathcal{O}(LQ)$ \\\\\n        Space Complexity & $\\mathcal{O}(C)$ \\\\\n    \\bottomrule\n    \\end{tabular}\n    \\label{tab:complexity}\n\\end{table*}",
+          "table_text": "caption: Complexity analysis of .\nTime Complexity | O (LQ)\nSpace Complexity | O (C)",
+          "rows": [
+            [
+              "Time Complexity",
+              "O (LQ)"
+            ],
+            [
+              "Space Complexity",
+              "O (C)"
+            ]
+          ],
+          "numbers": []
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s027",
+      "level": "section",
+      "title": "Scalability",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s027_p001",
+          "text": "app:scale Evaluating the scalability of beyond multi-document QA presents an interesting research direction. To this end, we apply to several long-context tasks from LongBench , including summarization (GovReport, QMSum, MultiNews) and code completion (LCC, RepoBench-P). The success of our information flow analysis largely relies on identifying anchors, which aggregate critical information from redundant contexts to guide answer generation. While in Multi-doc QA, the question and target naturally serve as anchors, extending to broader long-context tasks requires defining appropriate anchors for each scenario. After reviewing the prompt templates, we select the final instruction sentence or the query and the final sentence as anchors for aggregating information flows (e.g., ``Now, write a one‑page summary of the report. n Summary:'' for GovReport; ``Next line of code:'' for LCC).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s027_p002",
+          "text": "Since operates on paragraph-level segments, which Multi-doc QA inherently provides, we employ fixed-length token segmentation for the other tasks. Specifically, we use 500‑token segments for GovReport, QMSum, and RepoBench‑P, and 200‑token segments for MultiNews and LCC, ensuring a medium number (5-40) of paragraphs per example. The comparison results are presented in Table [ref:tab:scale]. Based on our experimental results, we make two key observations: (i) consistently enhances performance across all five tasks under three medium-sized model architectures; and (ii) these improvements generalize to diverse tasks (summarization and code completion), demonstrating that is effective beyond multi-doc QA.",
+          "numbers": [
+            {
+              "value": "500",
+              "context": "Specifically, we use 500‑token segments for GovReport, QMSum, and RepoBench‑P, and 200‑token segments for MultiNews and LCC, ensuring a medium number (5-40) of paragraphs per example."
+            },
+            {
+              "value": "200",
+              "context": "Specifically, we use 500‑token segments for GovReport, QMSum, and RepoBench‑P, and 200‑token segments for MultiNews and LCC, ensuring a medium number (5-40) of paragraphs per example."
+            },
+            {
+              "value": "5",
+              "context": "Specifically, we use 500‑token segments for GovReport, QMSum, and RepoBench‑P, and 200‑token segments for MultiNews and LCC, ensuring a medium number (5-40) of paragraphs per example."
+            },
+            {
+              "value": "-40",
+              "context": "Specifically, we use 500‑token segments for GovReport, QMSum, and RepoBench‑P, and 200‑token segments for MultiNews and LCC, ensuring a medium number (5-40) of paragraphs per example."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s027_p003",
+          "text": "The prompt templates used for these tasks align with those in the LongBench benchmark. The sentences in red in the following template boxes serve as anchors.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s027_p004",
+          "text": "The template for L-GovReport is shown below: tcolorbox [size=title,breakable] You are given a report by a government agency. Write a one-page summary of the report.\\\\ Report:\\\\ \\ context\\ \\\\ red Now, write a one-page summary of the report. \\\\ red Summary: tcolorbox The template for L-QMSum is shown below: tcolorbox [size=title,breakable] You are given a meeting transcript and a query containing a question or instruction. Answer the query in one or more sentences.\\\\ Transcript:\\\\ \\ context\\ \\\\ Now, answer the query based on the above meeting transcript in one or more sentences. \\\\ red Query: \\ input\\ \\\\ red Answer: tcolorbox The template for L-MultiNews is shown below: tcolorbox [size=title,breakable] You are given several news passages. Write a one-page summary of all news. \\\\ News:\\\\ \\ context\\ \\\\ red Now, write a one-page summary of all the news. \\\\ red Summary: tcolorbox The template for L-LCC is shown below: tcolorbox [size=title,breakable] Please complete the code given below. \\\\ \\ context\\ \\\\ red Next line of code: tcolorbox The template for L-RepoBench-P is shown below: tcolorbox [size=title,breakable] Please complete the code given below. \\\\ \\ context\\ \\ input\\ \\\\ red Next line of code: tcolorbox",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s027_t001",
+          "caption": "Comparison results on summarization and code completion tasks with hyperparameter configuration `` K =10, n =50\\%, =1, =0.7''. The evaluation metrics for L-GovReport, L-QMSum, L-MultiNews and L-LCC, L-RBP are Rouge-L score and Edit Sim, respectively. RBP denotes RepoBench-P.",
+          "label": "tab:scale",
+          "raw_latex": "\\begin{table*}[h]\n    \\centering\n    \\small\n    \\caption{Comparison results on summarization and code completion tasks with hyperparameter configuration ``$K$=10, $n$=50\\%, $\\alpha$=1, $\\beta$=0.7''. The evaluation metrics for L-GovReport, L-QMSum, L-MultiNews and L-LCC, L-RBP are Rouge-L score and Edit Sim, respectively. RBP denotes RepoBench-P.}\n    \\begin{tabular}{c|c|cccccc} \\toprule\n    Models & Variants & L-GovReport\t&L-QMSum &L-MultiNews &L-LCC &L-RBP &Average \\\\ \\midrule\n    \\multirow{2}{*}{Qwen2.5-7B} \n    & Vanilla & 33.6 &22.4 &23.7 &53.7 &48.2 &36.3 \\\\\n    & \\ourmethod &\\bf37.0 &\\bf25.1 &\\bf26.2 &\\bf56.3 &\\bf51.5 &\\bf39.2 \\\\\n    \\midrule\n    \\multirow{2}{*}{Llama-3.1-8B} \n    & Vanilla &34.9 &24.8 &27.1 &58.1 &50.8 &39.1\\\\\n    & \\ourmethod &\\bf37.4 &\\bf26.6 &\\bf29.3 &\\bf60.0 &\\bf52.5 &\\bf41.2 \\\\\n    \\midrule\n    \\multirow{2}{*}{Qwen2.5-14B} \n    & Vanilla &38.4 &28.2 &31.8 &63.9 &55.6 &43.6 \\\\\n    & \\ourmethod &\\bf41.0 &\\bf30.4 &\\bf34.6 &\\bf66.7 &\\bf58.9 &\\bf46.3 \\\\\n    \\bottomrule\n    \\end{tabular}\n    \\label{tab:scale}\n\\end{table*}",
+          "table_text": "caption: Comparison results on summarization and code completion tasks with hyperparameter configuration `` K =10, n =50\\%, =1, =0.7''. The evaluation metrics for L-GovReport, L-QMSum, L-MultiNews and L-LCC, L-RBP are Rouge-L score and Edit Sim, respectively. RBP denotes RepoBench-P.\nModels | Variants | L-GovReport | L-QMSum | L-MultiNews | L-LCC | L-RBP | Average\nQwen2.5-7B | Vanilla | 33.6 | 22.4 | 23.7 | 53.7 | 48.2 | 36.3\n37.0 | 25.1 | 26.2 | 56.3 | 51.5 | 39.2\nLlama-3.1-8B | Vanilla | 34.9 | 24.8 | 27.1 | 58.1 | 50.8 | 39.1\n37.4 | 26.6 | 29.3 | 60.0 | 52.5 | 41.2\nQwen2.5-14B | Vanilla | 38.4 | 28.2 | 31.8 | 63.9 | 55.6 | 43.6\n41.0 | 30.4 | 34.6 | 66.7 | 58.9 | 46.3",
+          "rows": [
+            [
+              "Models",
+              "Variants",
+              "L-GovReport",
+              "L-QMSum",
+              "L-MultiNews",
+              "L-LCC",
+              "L-RBP",
+              "Average"
+            ],
+            [
+              "Qwen2.5-7B",
+              "Vanilla",
+              "33.6",
+              "22.4",
+              "23.7",
+              "53.7",
+              "48.2",
+              "36.3"
+            ],
+            [
+              "37.0",
+              "25.1",
+              "26.2",
+              "56.3",
+              "51.5",
+              "39.2"
+            ],
+            [
+              "Llama-3.1-8B",
+              "Vanilla",
+              "34.9",
+              "24.8",
+              "27.1",
+              "58.1",
+              "50.8",
+              "39.1"
+            ],
+            [
+              "37.4",
+              "26.6",
+              "29.3",
+              "60.0",
+              "52.5",
+              "41.2"
+            ],
+            [
+              "Qwen2.5-14B",
+              "Vanilla",
+              "38.4",
+              "28.2",
+              "31.8",
+              "63.9",
+              "55.6",
+              "43.6"
+            ],
+            [
+              "41.0",
+              "30.4",
+              "34.6",
+              "66.7",
+              "58.9",
+              "46.3"
+            ]
+          ],
+          "numbers": [
+            "10",
+            "50",
+            "1",
+            "0.7",
+            "2",
+            "5",
+            "-7",
+            "33.6",
+            "22.4",
+            "23.7",
+            "53.7",
+            "48.2",
+            "36.3",
+            "7.0",
+            "5.1",
+            "6.2",
+            "6.3",
+            "1.5",
+            "9.2",
+            "2",
+            "3.1",
+            "-8",
+            "34.9",
+            "24.8",
+            "27.1",
+            "58.1",
+            "50.8",
+            "39.1",
+            "7.4",
+            "6.6",
+            "9.3",
+            "0.0",
+            "2.5",
+            "1.2",
+            "2",
+            "5",
+            "-14",
+            "38.4",
+            "28.2",
+            "31.8",
+            "63.9",
+            "55.6",
+            "43.6",
+            "1.0",
+            "0.4",
+            "4.6",
+            "6.7",
+            "8.9",
+            "6.3"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s028",
+      "level": "section",
+      "title": "Limitations",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s028_p001",
+          "text": "app:limit While acts as a plug-and-play attention mechanism and consistently improves performance in Multi-doc QA tasks, our work has two primary limitations that warrant discussion. (1) The scalability of warrants further investigation. While our experiments on summarization and code completion tasks demonstrate consistent performance gains, the current fixed-token-count chunking strategy remains relatively simple. Future work could explore more refined and semantically-aware chunking methods for these tasks, which may further enhance information flow between key semantic segments and the generated answer. (2) Although enhances performance within standard LLM context windows, it inherits the fundamental computational and memory limitations of conventional Transformer architectures, with quadratic complexity in both memory usage and computational cost. Consequently, our approach does not address the scalability challenges associated with processing extremely long documents (e.g., those exceeding 100K tokens), where memory and computational demands become prohibitive. Future investigations could consider integrating sparse attention strategies or memory-efficient architectures to mitigate these constraints.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "(1) The scalability of warrants further investigation."
+            },
+            {
+              "value": "2",
+              "context": "(2) Although enhances performance within standard LLM context windows, it inherits the fundamental computational and memory limitations of conventional Transformer architectures, with quadratic complexity in both memory usage and computational cost."
+            },
+            {
+              "value": "100",
+              "context": "Consequently, our approach does not address the scalability challenges associated with processing extremely long documents (e.g., those exceeding 100K tokens), where memory and computational demands become prohibitive."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s028_p002",
+          "text": "These limitations highlight important directions for future research while not diminishing the effectiveness of . The existing framework establishes a reliable base for advancing attention optimization in long-context processing.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s009",
+    "s010",
+    "s011",
+    "s012",
+    "s019"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 28,
+    "result_section_count": 5,
+    "paragraph_count": 91,
+    "table_count": 7,
+    "equation_count": 11,
+    "number_mention_count": 216
+  }
+}

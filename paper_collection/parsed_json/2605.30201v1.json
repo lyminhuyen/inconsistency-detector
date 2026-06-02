@@ -1,0 +1,1784 @@
+{
+  "paper_id": "2605.30201v1",
+  "metadata": {
+    "arxiv_id": "2605.30201v1",
+    "title": "HPO: Hysteretic Policy Optimization for Stable and Efficient Training under Sparse-Reward Regime",
+    "authors": [
+      "Mohamed Sana",
+      "Nicola Piovesan",
+      "Antonio De Domenico",
+      "Fadhel Ayed",
+      "Haozhe Zhang"
+    ],
+    "published": "2026-05-28T16:38:21Z",
+    "updated": "2026-05-28T16:38:21Z",
+    "summary": "We investigate a narrow but common failure mode of GRPO-style reinforcement learning in the context of sparse verifiable rewards: early updates contain more responses with negative advantages than those with positive advantages, while response-level length normalization ties the magnitude of the update to the length of the output. We propose Hysteretic Policy Optimization (HPO), a minimal modification of GRPO that reduces the weight of negative-advantage updates and replaces per-response length normalization with mean-length normalization. We further introduce Adaptive HPO (A-HPO), which sets the hysteretic weight based on batch-level advantage-sign statistics, thereby removing the need for tuning a fixed hysteretic weight. In our TeleLogs and Countdown experiments, A-HPO improves the reward per update compared to GRPO, with the largest gains in early sparse reward regimes. On TeleLogs, A-HPO achieves a final reward of 0.84, outperforming SAPO by 5%, GSPO by 11%, and GRPO by 15%, while maintaining a comparable response-length. On Countdown, A-HPO achieves the largest gains in initial and most difficult configurations across 1.5B-7B models. Ablation studies on the hysteretic weight show that the gains of A-HPO come from better balancing the contributions of positive and negative advantages compared to positive-only or fully symmetric updates.",
+    "categories": [
+      "cs.LG",
+      "cs.AI"
+    ],
+    "primary_category": "cs.LG",
+    "pdf_url": "https://arxiv.org/pdf/2605.30201v1",
+    "abs_url": "https://arxiv.org/abs/2605.30201v1",
+    "source_url": "https://arxiv.org/e-print/2605.30201",
+    "matched_query": "cat:cs.LG AND all:\"ablation study\"",
+    "candidate_score": 9,
+    "matched_keywords": [
+      "ablation",
+      "experiments",
+      "percentage_pattern",
+      "table"
+    ]
+  },
+  "source_archive": "paper_collection/source/2605.30201v1.tar.gz",
+  "main_tex": "arxiv.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Large Language Models (LLMs) have recently demonstrated strong capabilities in reasoning, dialogue, and instruction following when fine-tuned with RL from human or AI feedback . Among RL-based approaches, GRPO has emerged as an effective framework for aligning LLMs . By comparing model outputs within a group of responses to the same prompt, GRPO provides a simple alternative to value-based policy optimization. However, GRPO remains sensitive to batch composition, rollout count, and normalization choices, making stable and efficient training challenging.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "In addition, GRPO suffers from sparse-rewards . In many reasoning and diagnostic tasks, early policies solve only a small fraction of sampled prompts. As a result, successful responses are rare, and many rollouts fall below the group mean and receive negative advantages. Under limited rollout budgets, the sign distribution of advantages can become highly skewed and high-variance. In this regime, symmetric treatment of positive- and negative-advantage samples can overemphasize abundant failures, potentially suppressing noisy but partially useful reasoning trajectories. A second issue is structural. GRPO averages token-level losses by the length of each response. This response-level normalization makes the aggregate contribution of a response inversely proportional to its length: short positive-advantage responses receive larger per-token aggregate weight, while long negative-advantage responses are penalized less per response. The resulting optimization pressure is therefore not only reward-dependent but also length-dependent . This interaction is particularly relevant for language-model reasoning, where response length often reflects search, explanation, or intermediate computation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p003",
+          "text": "We address these issues with Hysteretic Policy Optimization ( ), a minimal modification of the objective. The term hysteretic follows prior RL work that applies asymmetric learning from positive and negative update signals ; our setting differs in that the asymmetry is applied to response-level advantages in GRPO-style LLM fine-tuning. has two components: (i) asymmetric advantage weighting, where positive-advantage samples keep full weight and negative-advantage samples are down-weighted by a hysteretic factor ; and (ii) mean-length normalization, where the per-response length divisor is replaced with a batch-level mean response length. The first component targets negative-advantage dominance in sparse-reward regimes, while the second removes inverse per-response length scaling from the loss normalization. We further introduce Adaptive HPO ( ), which sets from the observed fraction of positive and negative advantages in the current batch. is motivated by a simple scalar balance criterion: when negative-advantage responses are more frequent than positive-advantage responses, their individual weight should be reduced so that positive and negative update contributions remain comparable. This sign-frequency rule is a lightweight heuristic rather than a direct gradient-norm estimator, and it avoids tuning a fixed when batch-level sign statistics are sufficiently reliable.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p004",
+          "text": "Empirically, we find that and improve reward per update in sparse-reward regimes while preserving the simplicity of . removes the need for manual tuning of the hysteretic weight and tracks the intermediate regime between positive-only and fully symmetric updates. Across TeleLogs and Countdown, this yields smoother training and stronger early learning under matched rollout budgets, positioning as a practical, low-overhead modification for compute-efficient LLM fine-tuning with sparse verifiable rewards. Our contributions are:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s001_p005",
+          "text": "we identify the dominance of negative advantages and response-level normalization as two interdependent failure modes of GRPO-style learning in the presence of sparse rewards; we propose HPO, a one-parameter interpolation between positive-only and symmetric policy-gradient updates with mean-length normalization; we introduce A-HPO, a lightweight adaptive rule to dynamically adjust the hysteretic weight based on batch-level sign statistics; we conduct ablation studies showing that the best behaviour lies between the positive-only and fully symmetric extremes.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Background and Motivation",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "subsection",
+      "title": "Sparse outcome rewards.",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "Let q denote a prompt and a its ground-truth answer sampled from a training dataset with distribution p_ D . A policy _ samples a trajectory _ ( q) , from which a parser In general, ( ) is a parsing function extracting the final answer enclosed within a boxed\\ \\ tag that the LLM is prompted to provide. ( ) extracts the final answer. In the sparse-reward setting considered here, the reward is binary:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "The RL objective is to maximize expected reward:",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s003_e001",
+          "raw_latex": "\\begin{equation}\n    R(\\tau,a)=\\mathbbm{1}\\{\\rho(\\tau)=a\\}.\n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s003_e002",
+          "raw_latex": "\\begin{equation}\\label{eq:objective-function}\n    {\\cal J}(\\theta)=\\E_{(q,a)}\\E_{\\tau\\sim\\pi_\\theta(\\cdot\\mid q)}[R(\\tau,a)].\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Group Relative Policy Optimization",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "In GRPO, the objective function Eq. [ref:eq:objective-function] is replaced with",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "where X =\\ (q,a) p_ D , \\ _i\\ _ i=1 ^N _ old ( |q)\\ ,",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "where X =\\ (q,a) p_ D , \\ _i\\ _ i=1 ^N _ old ( |q)\\ ,"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p003",
+          "text": "is the probability ratio between the old and current policy, and is a clipping coefficient preventing large policy updates, which may cause instabilities.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p004",
+          "text": "In GRPO, the advantage is estimated on the basis of the group response--the rewards of N trajectories sampled for each question. Let R_i = R( _i, a_i) denote the scalar reward of response _i . GRPO computes a group-normalized response-level advantage",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p005",
+          "text": "where R=\\ R_1, ,R_N\\ denotes the reward vector of the group. This advantage is then broadcast to all response tokens, i.e., A_ i,j = A_i .",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "where R=\\ R_1, ,R_N\\ denotes the reward vector of the group."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p006",
+          "text": "This formulation compares responses within each question group rather than to a fixed baseline, reducing the dependence on a reference model serving as a value model.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p007",
+          "text": "Two coupled failure modes. GRPO suffers from two biases that affect learning performance:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p008",
+          "text": "response-level length bias, induced by normalizing advantages by | _ i | . As a result, when advantages are positive, shorter answers receive proportionally stronger positive gradients, biasing the model toward brevity. When advantages are negative, longer responses contribute smaller negative gradients, reducing the penalty for verbose incorrect answers; and question-level difficulty bias, arising from per-group standardization. Both are exacerbated under small batch sizes and few rollouts.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s004_p009",
+          "text": "Observation: sparse rewards induce sign imbalance. For a prompt group, define \\[ p_+ = ( A_ i > 0), p_- = ( A_ i < 0). \\] In sparse-reward settings, successful responses are rare, so only a small fraction of sampled responses lies above the group mean. Consequently, p_- > p_+ , and the GRPO update contains many more negative-advantage terms than positive-advantage terms. This sign imbalance is especially pronounced when the initial policy has low pass rate and the number of rollouts per prompt is small. Appendix [ref:app:sign-imbalance] provides more details on the sign imbalance observed in sparse-reward regime.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "For a prompt group, define \\[ p_+ = ( A_ i > 0), p_- = ( A_ i < 0)."
+            },
+            {
+              "value": "0",
+              "context": "For a prompt group, define \\[ p_+ = ( A_ i > 0), p_- = ( A_ i < 0)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p010",
+          "text": "This observation motivates hysteretic weighting: rather than treating the numerous negative-advantage samples symmetrically with the rare positive samples, HPO down-weights negative-advantage updates while preserving positive-advantage reinforcement.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s004_e001",
+          "raw_latex": "\\begin{align}\\label{eq:GRPO}\n    \\mathcal{J}_{\\rm GRPO}(\\theta) = &\\mathbb{E}_{\\mathcal{X}}\\left[\\frac{1}{N} \\sum_{i=1}^N \\frac{1}{|\\tau_i|} \\sum_{j=1}^{|\\tau_i|} \\ell_{i,j}(\\theta)\\right],\n\\end{align}",
+          "numbers": [
+            "1",
+            "1",
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s004_e002",
+          "raw_latex": "\\begin{align}\n\\ell_{i,j}(\\theta) &= \\min\\big(\\eta_{i,j}(\\theta)\\hat{A}_{i,j}, \\nonumber \\\\ &\\clip(\\eta_{i,j}(\\theta), 1-\\epsilon, 1+\\epsilon)\\hat{A}_{i,j} \\big)\n\\end{align}",
+          "numbers": [
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s004_e003",
+          "raw_latex": "\\begin{align}\n    \\eta_{i,j}(\\theta) = \\frac{\\pi_\\theta(\\tau_{i,j} | q, \\tau_{i,< j})}{\\pi_{\\rm old}(\\tau_{i,j} | q, \\tau_{i,< j})}\n\\end{align}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s004_e004",
+          "raw_latex": "\\begin{equation}\n    \\label{eq:adv}\n    \\hat A_i = \\frac{R_i-\\mathrm{mean}(\\mathbf R)}{\\mathrm{std}(\\mathbf R)},\n\\end{equation}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s005",
+      "level": "section",
+      "title": "Hysteretic Policy Optimization",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsection",
+      "title": "Fixed HPO",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "We introduce HPO , a modification of GRPO that employs hysteretic learning to achieve stable updates in the sparse-rewards regime. HPO incorporates the following key ideas:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "First, to prevent question-level difficulty bias, following , we remove the standard deviation Eq. [ref:eq:adv] and instead define:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p003",
+          "text": "Second, we replace per-response length normalization by mean-length normalization. Let",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p004",
+          "text": "be the mean response length. uses | | as the normalization constant for all responses in the batch, so the gradient scale remains approximately stable without making the update magnitude inversely proportional to each individual response length. Third, we scale policy gradient updates asymmetrically, depending on the sign of the advantage A _ i . More specifically, we define a scale factor w_ i,j :",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p005",
+          "text": "HPO is not a new complex optimizer; it is a one-parameter continuum between two known extremes. The experiments show that both extremes are suboptimal in sparse-reward LLM RL: =0 collapses to short positive-only guessing, while =1 can underperform by treating abundant negative samples symmetrically. The useful regime lies in between, and A-HPO tracks it automatically.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "The experiments show that both extremes are suboptimal in sparse-reward LLM RL: =0 collapses to short positive-only guessing, while =1 can underperform by treating abundant negative samples symmetrically."
+            },
+            {
+              "value": "1",
+              "context": "The experiments show that both extremes are suboptimal in sparse-reward LLM RL: =0 collapses to short positive-only guessing, while =1 can underperform by treating abundant negative samples symmetrically."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s006_e001",
+          "raw_latex": "\\begin{equation}\\label{eq:adv-estimate}\n        \\hat{A}_{i} =  {R_i-\\mathrm{mean}(\\mathbf R)}\n    \\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s006_e002",
+          "raw_latex": "\\begin{equation}\n        |\\bar\\tau|=\\mathbb{E}_{\\cal X}\\!\\left[\\frac{1}{N}\\sum_{i=1}^{N}|\\tau_i|\\right]\n    \\end{equation}",
+          "numbers": [
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s006_e003",
+          "raw_latex": "\\begin{equation}\\label{eq:hysteretic-learning}\n        w_{i}=\\left\\{ \n      \\begin{array}{ c l }\n        1& \\quad \\textrm{if }  \\hat{A}_{i} \\geq 0, \\\\\n        \\alpha                 & \\quad \\textrm{otherwise.}\n      \\end{array}\n    \\right.\n    \\end{equation}",
+          "numbers": [
+            "1",
+            "0"
+          ]
+        },
+        {
+          "equation_id": "s006_e004",
+          "raw_latex": "\\begin{align}\n    \\mathcal{J}_{\\rm HPO}(\\theta) = &\\mathbb{E}_{\\cal{X}}\\left[\\frac{1}{N|\\bar{\\tau}|} \\sum_{i=1}^N \\sum_{j=1}^{|\\tau_i|} w_{i}\\ell_{i,j}(\\theta)\\right].\n    \\label{eq:hpo-objective}\n\\end{align}",
+          "numbers": [
+            "1",
+            "1",
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Adaptive HPO",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "Fixed HPO uses a constant negative-update weight . While simple, the appropriate amount of hysteresis depends on the training regime. Early in sparse-reward training, positive-advantage samples are rare, and the update can be dominated by negative-advantage terms. Later, as the policy improves, the advantage-sign distribution becomes more balanced and a more symmetric update is desirable. This motivates an adaptive choice of based on the observed sign statistics of the current batch.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "Let I_+ = \\ i: A_ i > 0\\ and I_- = \\ i: A_ i < 0\\ denote the positive- and negative-advantage index sets. We define the corresponding expected gradient components as",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Let I_+ = \\ i: A_ i > 0\\ and I_- = \\ i: A_ i < 0\\ denote the positive- and negative-advantage index sets."
+            },
+            {
+              "value": "0",
+              "context": "Let I_+ = \\ i: A_ i > 0\\ and I_- = \\ i: A_ i < 0\\ denote the positive- and negative-advantage index sets."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "With hysteretic weighting, the expected HPO update can be written schematically as",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p004",
+          "text": "Here, G_+ and G_- aggregate the positive- and negative-advantage contributions before applying the hysteretic weight. Since G_- can have a larger magnitude in sparse-reward regimes, a natural balance criterion is to choose such that the positive and negative contributions have comparable expected magnitudes:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p005",
+          "text": "This gives the magnitude-balanced negative-update weight",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p006",
+          "text": "Directly estimating the gradient norms in Equation [ref:eq:balanced-alpha-general] is costly and noisy during training. We therefore approximate the ratio using the sign frequencies of the current batch. Let",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p007",
+          "text": "If the average gradient magnitudes are of comparable scale across positive- and negative-advantage samples, then the relative magnitude of G_+ and G_- is dominated by the number of terms in each set:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p008",
+          "text": "implements this approximation with clipping:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p009",
+          "text": "where >0 prevents division by zero and _ avoids discarding negative samples entirely. The A-HPO objective is identical to Eq. [ref:eq:hpo-objective], except that the fixed is replaced by _ adaptive at each update.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "where >0 prevents division by zero and _ avoids discarding negative samples entirely."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p010",
+          "text": "This adaptive rule has the desired limiting behavior. In the sparse-reward regime, p_+ p_- , A-HPO strongly down-weights negative-advantage updates and reduces the influence of abundant failures on the update. As training progresses and the policy produces successful responses more frequently, p_+/ p_- increases toward one, causing to recover a nearly symmetric HPO update. Thus, A-HPO applies hysteresis primarily when the reward signal is sparse and automatically relaxes it when the batch statistics become less imbalanced.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p011",
+          "text": "Remark. We do not claim that p_+/ p_- is an unbiased estimator of gradient-norm ratio. Rather, it is a lightweight control signal for the dominant sparse-reward regime. Section [ref:sec:grad_imbalance_proxy] validates post hoc that the resulting updates are better balanced under a clipped-surrogate contribution diagnostic. Additional details on A-HPO adaptive rule are provided in Appendix [ref:app:balance-criterion].",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s007_e001",
+          "raw_latex": "\\begin{align}\nG_+\n&=\n\\mathbb{E}_{\\mathcal X}\\!\\left[\n\\frac{1}{N|\\bar{\\tau}|}\n\\sum_{i\\in\\mathcal I_+}\n\\sum_{j=1}^{|\\tau_i|}\n\\nabla_\\theta \\ell_{i,j}(\\theta)\n\\right],\n\\nonumber\\\\\nG_-\n&=\n\\mathbb{E}_{\\mathcal X}\\!\\left[\n\\frac{1}{N|\\bar{\\tau}|}\n\\sum_{i\\in\\mathcal I_-}\n\\sum_{j=1}^{|\\tau_i|}\n\\nabla_\\theta \\ell_{i,j}(\\theta)\n\\right].\n\\label{eq:positive-negative-gradient-components}\n\\end{align}",
+          "numbers": [
+            "1",
+            "1",
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s007_e002",
+          "raw_latex": "\\begin{equation}\n\\nabla_\\theta \\mathcal{J}_{\\rm HPO}(\\theta)\n=\nG_+ + \\alpha G_- .\n\\label{eq:hpo-gradient-decomposition}\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s007_e003",
+          "raw_latex": "\\begin{equation}\n\\|G_+\\| \\approx \\|\\alpha G_-\\|.\n\\label{eq:magnitude-balance}\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s007_e004",
+          "raw_latex": "\\begin{equation}\n\\alpha\n\\approx\n\\frac{\\|G_+\\|}{\\|G_-\\|}.\n\\label{eq:balanced-alpha-general}\n\\end{equation}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s007_e005",
+          "raw_latex": "\\begin{equation}\n\\hat p_+\n=\n\\frac{|\\mathcal I_+|}{|\\mathcal I_+|+|\\mathcal I_-|},\n\\qquad\n\\hat p_-\n=\n1 - \\hat p_+.\n\\label{eq:sign-frequency-estimates}\n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s007_e006",
+          "raw_latex": "\\begin{equation}\n\\frac{\\|G_+\\|}{\\|G_-\\|}\n\\approx\n\\frac{\n\\hat p_+\\,\\mathbb{E}[\\|\\nabla_\\theta \\ell_{i,j}\\|\\mid \\hat A_{i}>0]\n}{\n\\hat p_-\\,\\mathbb{E}[\\|\\nabla_\\theta \\ell_{i,j}\\|\\mid \\hat A_{i}<0]\n}\n\\approx\n\\frac{\\hat p_+}{\\hat p_-}.\n\\label{eq:sign-frequency-ratio}\n\\end{equation}",
+          "numbers": [
+            "0",
+            "0"
+          ]
+        },
+        {
+          "equation_id": "s007_e007",
+          "raw_latex": "\\begin{equation}\n\\alpha_{\\rm adaptive}\n=\n\\operatorname{clip}\n\\left(\n\\frac{\\hat p_+}{\\hat p_-+\\epsilon},\n\\alpha_{\\min},\n1\n\\right),\n\\label{eq:adaptive-alpha}\n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s008",
+      "level": "section",
+      "title": "Related Work",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "Group-based policy optimization. Recent work has revisited RL objectives for LLMs through group-relative advantages, importance weighting, and sequence structure. GSPO replaces token-level importance ratios with sequence-level ratios, performing clipping and optimization at the sequence level to improve stability, especially for long responses and MoE models . SAPO instead uses temperature-controlled soft gates on token-level importance ratios, with asymmetric temperatures for positive and negative updates to account for their different roles in LLM RL . DrGRPO addresses response-level length bias and question-level difficulty by modifying the GRPO normalization, improving token efficiency and reducing long incorrect generations . Our work is complementary: keeps the GRPO-style group-relative structure but introduces explicit hysteretic weighting of negative-advantage responses together with mean-length normalization.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "Rejection-based and selective-update alignment. Another line of work studies whether negative samples should be used at all. RAFT selects high-reward candidate responses via rejection sampling and trains on them with supervised fine-tuning, giving a positive-only alternative to policy-gradient RL . RAFT++ and Reinforce-Rej further show that filtering uninformative groups, such as all-correct or all-incorrect response sets, can improve stability and KL efficiency in reasoning tasks . These methods highlight the value of selective use of negative evidence. can be viewed as a continuous alternative to hard filtering: as 0 , it approaches positive-only learning (RAFT-like), while as 1 , it approaches a symmetric DrGRPO-like policy-gradient update. Our experiments show that both extremes can be suboptimal in sparse-reward regimes, and that intermediate hysteresis retains useful negative feedback without allowing abundant negative-advantage samples to dominate.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "can be viewed as a continuous alternative to hard filtering: as 0 , it approaches positive-only learning (RAFT-like), while as 1 , it approaches a symmetric DrGRPO-like policy-gradient update."
+            },
+            {
+              "value": "1",
+              "context": "can be viewed as a continuous alternative to hard filtering: as 0 , it approaches positive-only learning (RAFT-like), while as 1 , it approaches a symmetric DrGRPO-like policy-gradient update."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p003",
+          "text": "Sparse and dense feedback. A complementary line of work addresses sparse rewards by providing denser supervision signals. For example, use a language-model critic to generate intermediate feedback and convert it into token- or span-level rewards for RL training. Similarly, self-distillation approaches such as SDPO leverage textual feedback, including error traces, judge comments, or explanations to distill feedback-conditioned predictions into the policy . Recent work also studies objective-level biases in GRPO-style RL. show that GRPO can sharpen the base-model distribution and neglect rare correct trajectories in theorem proving, motivating reward reweighting for unlikely successes. Our setting is different: we assume only scalar outcome rewards and ask how to make GRPO -style RL more stable when dense critic feedback, process supervision, or textual feedback is unavailable.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "section",
+      "title": "Experiments",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "We evaluate whether and improve stability and sample efficiency in sparse-reward RL under matched rollout budgets. The main experiments use two tasks.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "TeleLogs. TeleLogs is a root-cause-analysis task over high-dimensional 5G network contexts . Each instance contains a symptom and network measurements, and the model must identify the underlying fault. Compared with Countdown, TeleLogs has richer context, multiple plausible explanations, and a more ambiguous optimization landscape. We follow a two-stage setup: supervised fine-tuning (SFT) followed by RL.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "TeleLogs is a root-cause-analysis task over high-dimensional 5G network contexts ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p003",
+          "text": "Countdown. Countdown is an arithmetic construction task in which the model must combine a given set of numbers with arithmetic operations to reach a target value . We evaluate an easier 3-number setting and a harder 4-number setting.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "We evaluate an easier 3-number setting and a harder 4-number setting."
+            },
+            {
+              "value": "4",
+              "context": "We evaluate an easier 3-number setting and a harder 4-number setting."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p004",
+          "text": "Setup. We set the base learning rate to =10^ -6 , and the batch size to 16 unless otherwise specified. Here, batch size refers to the number of prompts per optimization batch; each prompt uses N=8 rollouts during training and N=4 during evaluation. We use PPO clip =0.2 , and empirically set _ =0.4 in our evaluations. Decoding uses temperature 1 for training and 0.6 for testing. We set top-p to 0.95 , max tokens to 4096 (same across methods). We also provide implementation guidelines/code in the supplementary material for VERL integration (see Appendix [ref:app:implementation]).",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "We set the base learning rate to =10^ -6 , and the batch size to 16 unless otherwise specified."
+            },
+            {
+              "value": "-6",
+              "context": "We set the base learning rate to =10^ -6 , and the batch size to 16 unless otherwise specified."
+            },
+            {
+              "value": "16",
+              "context": "We set the base learning rate to =10^ -6 , and the batch size to 16 unless otherwise specified."
+            },
+            {
+              "value": "8",
+              "context": "Here, batch size refers to the number of prompts per optimization batch; each prompt uses N=8 rollouts during training and N=4 during evaluation."
+            },
+            {
+              "value": "4",
+              "context": "Here, batch size refers to the number of prompts per optimization batch; each prompt uses N=8 rollouts during training and N=4 during evaluation."
+            },
+            {
+              "value": "0.2",
+              "context": "We use PPO clip =0.2 , and empirically set _ =0.4 in our evaluations."
+            },
+            {
+              "value": "0.4",
+              "context": "We use PPO clip =0.2 , and empirically set _ =0.4 in our evaluations."
+            },
+            {
+              "value": "1",
+              "context": "Decoding uses temperature 1 for training and 0.6 for testing."
+            },
+            {
+              "value": "0.6",
+              "context": "Decoding uses temperature 1 for training and 0.6 for testing."
+            },
+            {
+              "value": "0.95",
+              "context": "We set top-p to 0.95 , max tokens to 4096 (same across methods)."
+            },
+            {
+              "value": "4096",
+              "context": "We set top-p to 0.95 , max tokens to 4096 (same across methods)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p005",
+          "text": "Models. We finetune Qwen2.5-1.5B-Instruct on TeleLogs. On the countdown task, we finetune Qwen2.5-1.5B-Instruct, Llama3.1-3B-Instruct and Qwen2.5-7B-Instruct on Countdown. The initial pass@1 of all models is 0.5 , placing them in the sparse-reward regime studied in this work. Additional training results are provided in Appendix [ref:app:large-models] for Qwen2.5-7B-instruct and Qwen2.5-32B-instruct on TeleLogs. We do not include them in the main paper as they are outside the sparse-reward regime focus. All models are trained for 10 epochs using VERL .",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "We finetune Qwen2.5-1.5B-Instruct on TeleLogs."
+            },
+            {
+              "value": "-1.5",
+              "context": "We finetune Qwen2.5-1.5B-Instruct on TeleLogs."
+            },
+            {
+              "value": "5",
+              "context": "On the countdown task, we finetune Qwen2.5-1.5B-Instruct, Llama3.1-3B-Instruct and Qwen2.5-7B-Instruct on Countdown."
+            },
+            {
+              "value": "-1.5",
+              "context": "On the countdown task, we finetune Qwen2.5-1.5B-Instruct, Llama3.1-3B-Instruct and Qwen2.5-7B-Instruct on Countdown."
+            },
+            {
+              "value": "1",
+              "context": "On the countdown task, we finetune Qwen2.5-1.5B-Instruct, Llama3.1-3B-Instruct and Qwen2.5-7B-Instruct on Countdown."
+            },
+            {
+              "value": "-3",
+              "context": "On the countdown task, we finetune Qwen2.5-1.5B-Instruct, Llama3.1-3B-Instruct and Qwen2.5-7B-Instruct on Countdown."
+            },
+            {
+              "value": "5",
+              "context": "On the countdown task, we finetune Qwen2.5-1.5B-Instruct, Llama3.1-3B-Instruct and Qwen2.5-7B-Instruct on Countdown."
+            },
+            {
+              "value": "-7",
+              "context": "On the countdown task, we finetune Qwen2.5-1.5B-Instruct, Llama3.1-3B-Instruct and Qwen2.5-7B-Instruct on Countdown."
+            },
+            {
+              "value": "1",
+              "context": "The initial pass@1 of all models is 0.5 , placing them in the sparse-reward regime studied in this work."
+            },
+            {
+              "value": "0.5",
+              "context": "The initial pass@1 of all models is 0.5 , placing them in the sparse-reward regime studied in this work."
+            },
+            {
+              "value": "5",
+              "context": "Additional training results are provided in Appendix [ref:app:large-models] for Qwen2.5-7B-instruct and Qwen2.5-32B-instruct on TeleLogs."
+            },
+            {
+              "value": "-7",
+              "context": "Additional training results are provided in Appendix [ref:app:large-models] for Qwen2.5-7B-instruct and Qwen2.5-32B-instruct on TeleLogs."
+            },
+            {
+              "value": "5",
+              "context": "Additional training results are provided in Appendix [ref:app:large-models] for Qwen2.5-7B-instruct and Qwen2.5-32B-instruct on TeleLogs."
+            },
+            {
+              "value": "-32",
+              "context": "Additional training results are provided in Appendix [ref:app:large-models] for Qwen2.5-7B-instruct and Qwen2.5-32B-instruct on TeleLogs."
+            },
+            {
+              "value": "10",
+              "context": "All models are trained for 10 epochs using VERL ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Comparison with GRPO and its variants",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "On TeleLogs with Qwen2.5-1.5B-Instruct, Figure [ref:fig:main-baselines] compares with , , and under the same training budget. achieves the best reward throughout most of training and separates from the baselines early. At the final checkpoint, reaches approximately 0.84 reward, compared with 0.80 for , 0.76 for , and 0.73 for . In relative terms, improves over by roughly 15\\%. The gain is also visible in sample efficiency: reaches around 0.60 reward near step 1000, whereas , , and reach this level only later after an additional 200 training steps. These results show that adaptive hysteresis improves both final reward and sample efficiency, while preserving a stable response-length regime.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "On TeleLogs with Qwen2.5-1.5B-Instruct, Figure [ref:fig:main-baselines] compares with , , and under the same training budget."
+            },
+            {
+              "value": "-1.5",
+              "context": "On TeleLogs with Qwen2.5-1.5B-Instruct, Figure [ref:fig:main-baselines] compares with , , and under the same training budget."
+            },
+            {
+              "value": "0.84",
+              "context": "At the final checkpoint, reaches approximately 0.84 reward, compared with 0.80 for , 0.76 for , and 0.73 for ."
+            },
+            {
+              "value": "0.80",
+              "context": "At the final checkpoint, reaches approximately 0.84 reward, compared with 0.80 for , 0.76 for , and 0.73 for ."
+            },
+            {
+              "value": "0.76",
+              "context": "At the final checkpoint, reaches approximately 0.84 reward, compared with 0.80 for , 0.76 for , and 0.73 for ."
+            },
+            {
+              "value": "0.73",
+              "context": "At the final checkpoint, reaches approximately 0.84 reward, compared with 0.80 for , 0.76 for , and 0.73 for ."
+            },
+            {
+              "value": "15",
+              "context": "In relative terms, improves over by roughly 15\\%."
+            },
+            {
+              "value": "0.60",
+              "context": "The gain is also visible in sample efficiency: reaches around 0.60 reward near step 1000, whereas , , and reach this level only later after an additional 200 training steps."
+            },
+            {
+              "value": "1000",
+              "context": "The gain is also visible in sample efficiency: reaches around 0.60 reward near step 1000, whereas , , and reach this level only later after an additional 200 training steps."
+            },
+            {
+              "value": "200",
+              "context": "The gain is also visible in sample efficiency: reaches around 0.60 reward near step 1000, whereas , , and reach this level only later after an additional 200 training steps."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "subsection",
+      "title": "Sensitivity to the hysteretic weight",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "On TeleLogs with Qwen2.5-1.5B-Instruct, Figure [ref:fig:alpha-sensitivity] and Table [ref:tab:alpha-length-final] study the effect of the fixed hysteretic weight and compare it with and . The results show a clear non-monotonic dependence on . At one extreme, the positive-only setting =0 (RAFT-like) is consistently suboptimal: at the final checkpoint it obtains 0.71 reward and collapses to a mean length of only 16 tokens. This indicates that negative-advantage samples should not be discarded entirely, since they still provide useful contrastive signal. At the other extreme, the symmetric setting =1 (DrGRPO-like), also underperforms, reaching only 0.72 reward despite maintaining a long mean length of 696 tokens. Thus, the gains are not explained solely by the mean-length normalization; asymmetric damping of negative advantages is necessary. The best fixed settings lie in an intermediate regime, with =0.6 achieving 0.83 reward and a mean length of 653 tokens. matches this tuned regime without requiring an sweep, reaching the best final reward of 0.84 with a mean length of 686 tokens, close to 's 729 tokens but with a large accuracy improvement over 's 0.73 reward. These results support the central design of : it automatically applies strong hysteresis when negative updates dominate, while preserving enough negative signal to avoid the degenerate short-output behavior observed in the positive-only limit.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "On TeleLogs with Qwen2.5-1.5B-Instruct, Figure [ref:fig:alpha-sensitivity] and Table [ref:tab:alpha-length-final] study the effect of the fixed hysteretic weight and compare it with and ."
+            },
+            {
+              "value": "-1.5",
+              "context": "On TeleLogs with Qwen2.5-1.5B-Instruct, Figure [ref:fig:alpha-sensitivity] and Table [ref:tab:alpha-length-final] study the effect of the fixed hysteretic weight and compare it with and ."
+            },
+            {
+              "value": "0",
+              "context": "At one extreme, the positive-only setting =0 (RAFT-like) is consistently suboptimal: at the final checkpoint it obtains 0.71 reward and collapses to a mean length of only 16 tokens."
+            },
+            {
+              "value": "0.71",
+              "context": "At one extreme, the positive-only setting =0 (RAFT-like) is consistently suboptimal: at the final checkpoint it obtains 0.71 reward and collapses to a mean length of only 16 tokens."
+            },
+            {
+              "value": "16",
+              "context": "At one extreme, the positive-only setting =0 (RAFT-like) is consistently suboptimal: at the final checkpoint it obtains 0.71 reward and collapses to a mean length of only 16 tokens."
+            },
+            {
+              "value": "1",
+              "context": "At the other extreme, the symmetric setting =1 (DrGRPO-like), also underperforms, reaching only 0.72 reward despite maintaining a long mean length of 696 tokens."
+            },
+            {
+              "value": "0.72",
+              "context": "At the other extreme, the symmetric setting =1 (DrGRPO-like), also underperforms, reaching only 0.72 reward despite maintaining a long mean length of 696 tokens."
+            },
+            {
+              "value": "696",
+              "context": "At the other extreme, the symmetric setting =1 (DrGRPO-like), also underperforms, reaching only 0.72 reward despite maintaining a long mean length of 696 tokens."
+            },
+            {
+              "value": "0.6",
+              "context": "The best fixed settings lie in an intermediate regime, with =0.6 achieving 0.83 reward and a mean length of 653 tokens."
+            },
+            {
+              "value": "0.83",
+              "context": "The best fixed settings lie in an intermediate regime, with =0.6 achieving 0.83 reward and a mean length of 653 tokens."
+            },
+            {
+              "value": "653",
+              "context": "The best fixed settings lie in an intermediate regime, with =0.6 achieving 0.83 reward and a mean length of 653 tokens."
+            },
+            {
+              "value": "0.84",
+              "context": "matches this tuned regime without requiring an sweep, reaching the best final reward of 0.84 with a mean length of 686 tokens, close to 's 729 tokens but with a large accuracy improvement over 's 0.73 reward."
+            },
+            {
+              "value": "686",
+              "context": "matches this tuned regime without requiring an sweep, reaching the best final reward of 0.84 with a mean length of 686 tokens, close to 's 729 tokens but with a large accuracy improvement over 's 0.73 reward."
+            },
+            {
+              "value": "729",
+              "context": "matches this tuned regime without requiring an sweep, reaching the best final reward of 0.84 with a mean length of 686 tokens, close to 's 729 tokens but with a large accuracy improvement over 's 0.73 reward."
+            },
+            {
+              "value": "0.73",
+              "context": "matches this tuned regime without requiring an sweep, reaching the best final reward of 0.84 with a mean length of 686 tokens, close to 's 729 tokens but with a large accuracy improvement over 's 0.73 reward."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s011_p002",
+          "text": "Additional ablations in Appendix [ref:app:hpo-variants] study batch-size effects and diagnostic variants. In particular, N-HPO isolates adaptive hysteresis under GRPO's original length normalization. A-HPO improves over N-HPO, indicating that mean-length normalization contributes beyond hysteresis; N-HPO improves over GRPO, indicating that hysteresis itself is beneficial.",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s011_t001",
+          "caption": "Final-checkpoint evaluation reward and mean response length for HPO under different hysteretic weights . The positive-only limit =0 produces very short outputs and underperforms, showing that HPO gains are not explained by trivial answer shortening. The best fixed settings and A-HPO achieve the highest reward while maintaining response lengths comparable to GRPO.",
+          "label": "tab:alpha-length-final",
+          "raw_latex": "\\begin{table}[!tb]\n\\centering\n\\small\n\\begin{tabular}{lcc}\n\\toprule\n\\textbf{Method} & \\textbf{Reward} & \\textbf{Mean length} \\\\\n\\midrule\n\\HPO, $\\alpha=0.0$ & 0.71 & 16 \\\\\n\\HPO, $\\alpha=0.2$ & 0.77 & 225 \\\\\n\\HPO, $\\alpha=0.4$ & 0.76 & 471 \\\\\n\\HPO, $\\alpha=0.6$ & 0.83 & 653 \\\\\n\\HPO, $\\alpha=0.8$ & 0.82 & 715 \\\\\n\\HPO, $\\alpha=1.0$ & 0.72 & 696 \\\\\n\\AHPO{} & \\textbf{0.84} & 686 \\\\\n\\GRPO{} & 0.73 & 729 \\\\\n\\bottomrule\\\\\n\\end{tabular}\n\\caption{\nFinal-checkpoint evaluation reward and mean response length for HPO under different hysteretic weights $\\alpha$. The positive-only limit $\\alpha=0$ produces very\nshort outputs and underperforms, showing that HPO gains are not explained by\ntrivial answer shortening. The best fixed settings and A-HPO achieve the highest reward while maintaining response lengths comparable to GRPO.\n}\n\\label{tab:alpha-length-final}\n\\end{table}",
+          "table_text": "caption: Final-checkpoint evaluation reward and mean response length for HPO under different hysteretic weights . The positive-only limit =0 produces very short outputs and underperforms, showing that HPO gains are not explained by trivial answer shortening. The best fixed settings and A-HPO achieve the highest reward while maintaining response lengths comparable to GRPO.\nMethod | Reward | Mean length\n, =0.0 | 0.71 | 16\n, =0.2 | 0.77 | 225\n, =0.4 | 0.76 | 471\n, =0.6 | 0.83 | 653\n, =0.8 | 0.82 | 715\n, =1.0 | 0.72 | 696\n0.84 | 686\n0.73 | 729",
+          "rows": [
+            [
+              "Method",
+              "Reward",
+              "Mean length"
+            ],
+            [
+              ", =0.0",
+              "0.71",
+              "16"
+            ],
+            [
+              ", =0.2",
+              "0.77",
+              "225"
+            ],
+            [
+              ", =0.4",
+              "0.76",
+              "471"
+            ],
+            [
+              ", =0.6",
+              "0.83",
+              "653"
+            ],
+            [
+              ", =0.8",
+              "0.82",
+              "715"
+            ],
+            [
+              ", =1.0",
+              "0.72",
+              "696"
+            ],
+            [
+              "0.84",
+              "686"
+            ],
+            [
+              "0.73",
+              "729"
+            ]
+          ],
+          "numbers": [
+            "0.0",
+            "0.71",
+            "16",
+            "0.2",
+            "0.77",
+            "225",
+            "0.4",
+            "0.76",
+            "471",
+            "0.6",
+            "0.83",
+            "653",
+            "0.8",
+            "0.82",
+            "715",
+            "1.0",
+            "0.72",
+            "696",
+            "0.84",
+            "686",
+            "0.73",
+            "729",
+            "0"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "Does A-HPO balance positive and negative contributions?",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "sec:grad_imbalance_proxy A-HPO is designed to prevent the update from being dominated by the abundant negative-advantage samples that arise in sparse-reward training. Ideally, this would be verified by tracking the gradient-norm balance \\|G_+\\| / \\|G_-\\| in Eq. [ref:eq:sign-frequency-ratio]. However, computing per-sample gradient norms is expensive. We therefore monitor a surrogate contribution-balance ratio based on the absolute PPO clipped surrogate: \\[ = p_+ m_+ p_- m_- , m_ = E \\! . \\] Here, | _ i,j ( )| is the absolute scalar PPO contribution, which controls the magnitude of the clipped policy-gradient.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "Figure [ref:fig:adaptive-ratio-diagnostics] shows that A-HPO indeed produces a more balanced contribution profile. Early in training, both A-HPO and GRPO operate in the negative-dominance regime, with p_+/ p_-<1 , confirming that sparse rewards initially generate many more negative than positive advantage terms. Under A-HPO, this imbalance is progressively corrected: the sign ratio crosses the balance threshold and the surrogate balance ratio remains close to, and later rises above, one. This indicates that A-HPO does not merely increase the frequency of positive samples; it also keeps their surrogate contribution comparable to the negative side. In contrast, GRPO shows a noisier contribution profile and remains closer to the balance threshold near the end of training. Thus, A-HPO acts as intended: it damps negative updates when they dominate, then relaxes the damping as the policy enters a less sparse regime, yielding a smoother transition from negative-dominated to balanced or positive-supported updates.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Early in training, both A-HPO and GRPO operate in the negative-dominance regime, with p_+/ p_-<1 , confirming that sparse rewards initially generate many more negative than positive advantage terms."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Result on the Countdown reasoning across model scales",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "Table [ref:tab:countdown-results] evaluates and on Countdown across three instruction-tuned backbones and two difficulty levels. The results highlight the regime in which adaptive hysteresis is most useful: early training, smaller models, and harder sparse-reward instances. On the easier Countdown-3 setting, large models are already close to saturation: for Qwen2.5-7B, and differ by only one point at both 200 and 1000 steps. In contrast, on the harder Countdown-4 setting, gives consistent gains for the same 7B model, improving reward from 0.58 to 0.63 at 200 steps and from 0.58 to 0.65 at 1000 steps. The benefit is even clearer in the low-budget regime. For Llama3.1-3B, improves 200-step reward by +0.08 on Countdown-3 and by +0.14 on Countdown-4; for Qwen2.5-1.5B, it improves Countdown-3 by +0.10 at 200 steps and remains better at 1000 steps ( 0.51 vs. 0.47 ). These gains show that accelerates learning when successful trajectories are still rare. As training progresses or when the task becomes saturated, the gap naturally narrows: slightly exceeds on Llama3.1-3B Countdown-3 at 1000 steps, and both methods tie on Llama3.1-3B Countdown-4. Overall, A-HPO is most useful before saturation and under harder sparse settings; when the task is easy or the model is already strong, the advantage narrows and GRPO can match or slightly exceed it.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "On the easier Countdown-3 setting, large models are already close to saturation: for Qwen2.5-7B, and differ by only one point at both 200 and 1000 steps."
+            },
+            {
+              "value": "5",
+              "context": "On the easier Countdown-3 setting, large models are already close to saturation: for Qwen2.5-7B, and differ by only one point at both 200 and 1000 steps."
+            },
+            {
+              "value": "-7",
+              "context": "On the easier Countdown-3 setting, large models are already close to saturation: for Qwen2.5-7B, and differ by only one point at both 200 and 1000 steps."
+            },
+            {
+              "value": "200",
+              "context": "On the easier Countdown-3 setting, large models are already close to saturation: for Qwen2.5-7B, and differ by only one point at both 200 and 1000 steps."
+            },
+            {
+              "value": "1000",
+              "context": "On the easier Countdown-3 setting, large models are already close to saturation: for Qwen2.5-7B, and differ by only one point at both 200 and 1000 steps."
+            },
+            {
+              "value": "4",
+              "context": "In contrast, on the harder Countdown-4 setting, gives consistent gains for the same 7B model, improving reward from 0.58 to 0.63 at 200 steps and from 0.58 to 0.65 at 1000 steps."
+            },
+            {
+              "value": "7",
+              "context": "In contrast, on the harder Countdown-4 setting, gives consistent gains for the same 7B model, improving reward from 0.58 to 0.63 at 200 steps and from 0.58 to 0.65 at 1000 steps."
+            },
+            {
+              "value": "0.58",
+              "context": "In contrast, on the harder Countdown-4 setting, gives consistent gains for the same 7B model, improving reward from 0.58 to 0.63 at 200 steps and from 0.58 to 0.65 at 1000 steps."
+            },
+            {
+              "value": "0.63",
+              "context": "In contrast, on the harder Countdown-4 setting, gives consistent gains for the same 7B model, improving reward from 0.58 to 0.63 at 200 steps and from 0.58 to 0.65 at 1000 steps."
+            },
+            {
+              "value": "200",
+              "context": "In contrast, on the harder Countdown-4 setting, gives consistent gains for the same 7B model, improving reward from 0.58 to 0.63 at 200 steps and from 0.58 to 0.65 at 1000 steps."
+            },
+            {
+              "value": "0.58",
+              "context": "In contrast, on the harder Countdown-4 setting, gives consistent gains for the same 7B model, improving reward from 0.58 to 0.63 at 200 steps and from 0.58 to 0.65 at 1000 steps."
+            },
+            {
+              "value": "0.65",
+              "context": "In contrast, on the harder Countdown-4 setting, gives consistent gains for the same 7B model, improving reward from 0.58 to 0.63 at 200 steps and from 0.58 to 0.65 at 1000 steps."
+            },
+            {
+              "value": "1000",
+              "context": "In contrast, on the harder Countdown-4 setting, gives consistent gains for the same 7B model, improving reward from 0.58 to 0.63 at 200 steps and from 0.58 to 0.65 at 1000 steps."
+            },
+            {
+              "value": "1",
+              "context": "For Llama3.1-3B, improves 200-step reward by +0.08 on Countdown-3 and by +0.14 on Countdown-4; for Qwen2.5-1.5B, it improves Countdown-3 by +0.10 at 200 steps and remains better at 1000 steps ( 0.51 vs."
+            },
+            {
+              "value": "-3",
+              "context": "For Llama3.1-3B, improves 200-step reward by +0.08 on Countdown-3 and by +0.14 on Countdown-4; for Qwen2.5-1.5B, it improves Countdown-3 by +0.10 at 200 steps and remains better at 1000 steps ( 0.51 vs."
+            },
+            {
+              "value": "200",
+              "context": "For Llama3.1-3B, improves 200-step reward by +0.08 on Countdown-3 and by +0.14 on Countdown-4; for Qwen2.5-1.5B, it improves Countdown-3 by +0.10 at 200 steps and remains better at 1000 steps ( 0.51 vs."
+            },
+            {
+              "value": "+0.08",
+              "context": "For Llama3.1-3B, improves 200-step reward by +0.08 on Countdown-3 and by +0.14 on Countdown-4; for Qwen2.5-1.5B, it improves Countdown-3 by +0.10 at 200 steps and remains better at 1000 steps ( 0.51 vs."
+            },
+            {
+              "value": "3",
+              "context": "For Llama3.1-3B, improves 200-step reward by +0.08 on Countdown-3 and by +0.14 on Countdown-4; for Qwen2.5-1.5B, it improves Countdown-3 by +0.10 at 200 steps and remains better at 1000 steps ( 0.51 vs."
+            },
+            {
+              "value": "+0.14",
+              "context": "For Llama3.1-3B, improves 200-step reward by +0.08 on Countdown-3 and by +0.14 on Countdown-4; for Qwen2.5-1.5B, it improves Countdown-3 by +0.10 at 200 steps and remains better at 1000 steps ( 0.51 vs."
+            },
+            {
+              "value": "4",
+              "context": "For Llama3.1-3B, improves 200-step reward by +0.08 on Countdown-3 and by +0.14 on Countdown-4; for Qwen2.5-1.5B, it improves Countdown-3 by +0.10 at 200 steps and remains better at 1000 steps ( 0.51 vs."
+            },
+            {
+              "value": "5",
+              "context": "For Llama3.1-3B, improves 200-step reward by +0.08 on Countdown-3 and by +0.14 on Countdown-4; for Qwen2.5-1.5B, it improves Countdown-3 by +0.10 at 200 steps and remains better at 1000 steps ( 0.51 vs."
+            },
+            {
+              "value": "-1.5",
+              "context": "For Llama3.1-3B, improves 200-step reward by +0.08 on Countdown-3 and by +0.14 on Countdown-4; for Qwen2.5-1.5B, it improves Countdown-3 by +0.10 at 200 steps and remains better at 1000 steps ( 0.51 vs."
+            },
+            {
+              "value": "3",
+              "context": "For Llama3.1-3B, improves 200-step reward by +0.08 on Countdown-3 and by +0.14 on Countdown-4; for Qwen2.5-1.5B, it improves Countdown-3 by +0.10 at 200 steps and remains better at 1000 steps ( 0.51 vs."
+            },
+            {
+              "value": "+0.10",
+              "context": "For Llama3.1-3B, improves 200-step reward by +0.08 on Countdown-3 and by +0.14 on Countdown-4; for Qwen2.5-1.5B, it improves Countdown-3 by +0.10 at 200 steps and remains better at 1000 steps ( 0.51 vs."
+            },
+            {
+              "value": "200",
+              "context": "For Llama3.1-3B, improves 200-step reward by +0.08 on Countdown-3 and by +0.14 on Countdown-4; for Qwen2.5-1.5B, it improves Countdown-3 by +0.10 at 200 steps and remains better at 1000 steps ( 0.51 vs."
+            },
+            {
+              "value": "1000",
+              "context": "For Llama3.1-3B, improves 200-step reward by +0.08 on Countdown-3 and by +0.14 on Countdown-4; for Qwen2.5-1.5B, it improves Countdown-3 by +0.10 at 200 steps and remains better at 1000 steps ( 0.51 vs."
+            },
+            {
+              "value": "0.51",
+              "context": "For Llama3.1-3B, improves 200-step reward by +0.08 on Countdown-3 and by +0.14 on Countdown-4; for Qwen2.5-1.5B, it improves Countdown-3 by +0.10 at 200 steps and remains better at 1000 steps ( 0.51 vs."
+            },
+            {
+              "value": "0.47",
+              "context": "0.47 )."
+            },
+            {
+              "value": "1",
+              "context": "As training progresses or when the task becomes saturated, the gap naturally narrows: slightly exceeds on Llama3.1-3B Countdown-3 at 1000 steps, and both methods tie on Llama3.1-3B Countdown-4."
+            },
+            {
+              "value": "-3",
+              "context": "As training progresses or when the task becomes saturated, the gap naturally narrows: slightly exceeds on Llama3.1-3B Countdown-3 at 1000 steps, and both methods tie on Llama3.1-3B Countdown-4."
+            },
+            {
+              "value": "3",
+              "context": "As training progresses or when the task becomes saturated, the gap naturally narrows: slightly exceeds on Llama3.1-3B Countdown-3 at 1000 steps, and both methods tie on Llama3.1-3B Countdown-4."
+            },
+            {
+              "value": "1000",
+              "context": "As training progresses or when the task becomes saturated, the gap naturally narrows: slightly exceeds on Llama3.1-3B Countdown-3 at 1000 steps, and both methods tie on Llama3.1-3B Countdown-4."
+            },
+            {
+              "value": "1",
+              "context": "As training progresses or when the task becomes saturated, the gap naturally narrows: slightly exceeds on Llama3.1-3B Countdown-3 at 1000 steps, and both methods tie on Llama3.1-3B Countdown-4."
+            },
+            {
+              "value": "-3",
+              "context": "As training progresses or when the task becomes saturated, the gap naturally narrows: slightly exceeds on Llama3.1-3B Countdown-3 at 1000 steps, and both methods tie on Llama3.1-3B Countdown-4."
+            },
+            {
+              "value": "4",
+              "context": "As training progresses or when the task becomes saturated, the gap naturally narrows: slightly exceeds on Llama3.1-3B Countdown-3 at 1000 steps, and both methods tie on Llama3.1-3B Countdown-4."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s013_t001",
+          "caption": "Countdown evaluation reward across model scales and difficulty levels. Countdown-3 and Countdown-4 denote instances with three and four input numbers, respectively.",
+          "label": "tab:countdown-results",
+          "raw_latex": "\\begin{table*}[t]\n\\centering\n\\small\n\\begin{tabular}{llrrrr}\n\\toprule\n\\multirow{2}{*}{\\textbf{Model}} \n& \\multirow{2}{*}{\\textbf{Task}} \n& \\multicolumn{2}{c}{\\textbf{200 steps}} \n& \\multicolumn{2}{c}{\\textbf{1000 steps}} \\\\\n\\cmidrule(lr){3-4}\\cmidrule(lr){5-6}\n& & \\textbf{\\AHPO{}} & \\textbf{\\GRPO{}} & \\textbf{\\AHPO{}} & \\textbf{\\GRPO{}} \\\\\n\\midrule\n\\multirow{2}{*}{Qwen2.5-7B-Instruct}\n& Countdown-3 & \\textbf{0.94} & 0.93 & \\textbf{0.95} & 0.94 \\\\\n& Countdown-4 & \\textbf{0.63} & 0.58 & \\textbf{0.65} & 0.58 \\\\\n\\midrule\n\\multirow{2}{*}{Llama3.1-3B-Instruct}\n& Countdown-3 & \\textbf{0.86} & 0.78 & 0.91 & \\textbf{0.93} \\\\\n& Countdown-4 & \\textbf{0.54} & 0.40 & \\textbf{0.58} & \\textbf{0.58} \\\\\n\\midrule\n\\multirow{2}{*}{Qwen2.5-1.5B-Instruct}\n& Countdown-3 & \\textbf{0.47} & 0.37 & \\textbf{0.51} & 0.47 \\\\\n& Countdown-4 & 0.17 & \\textbf{0.19} & \\textbf{0.23} & 0.20 \\\\\n\\bottomrule\\\\\n\\end{tabular}\n\\caption{Countdown evaluation reward across model scales and difficulty levels. Countdown-3 and Countdown-4 denote instances with three and four input numbers, respectively. \\AHPO{} provides the largest gains in sparse and low-budget regimes, especially on harder Countdown-4 instances and at 200 training steps. On saturated settings, such as Qwen2.5-7B Countdown-3, both methods perform similarly.}\n\\label{tab:countdown-results}\n\\end{table*}",
+          "table_text": "caption: Countdown evaluation reward across model scales and difficulty levels. Countdown-3 and Countdown-4 denote instances with three and four input numbers, respectively.\n2 * Model | 2 * Task | 2 c 200 steps | 2 c 1000 steps\n(lr) 3-4 (lr) 5-6\nQwen2.5-7B-Instruct | Countdown-3 | 0.94 | 0.93 | 0.95 | 0.94\nCountdown-4 | 0.63 | 0.58 | 0.65 | 0.58\nLlama3.1-3B-Instruct | Countdown-3 | 0.86 | 0.78 | 0.91 | 0.93\nCountdown-4 | 0.54 | 0.40 | 0.58 | 0.58\nQwen2.5-1.5B-Instruct | Countdown-3 | 0.47 | 0.37 | 0.51 | 0.47\nCountdown-4 | 0.17 | 0.19 | 0.23 | 0.20",
+          "rows": [
+            [
+              "2 * Model",
+              "2 * Task",
+              "2 c 200 steps",
+              "2 c 1000 steps"
+            ],
+            [
+              "(lr) 3-4 (lr) 5-6"
+            ],
+            [
+              "Qwen2.5-7B-Instruct",
+              "Countdown-3",
+              "0.94",
+              "0.93",
+              "0.95",
+              "0.94"
+            ],
+            [
+              "Countdown-4",
+              "0.63",
+              "0.58",
+              "0.65",
+              "0.58"
+            ],
+            [
+              "Llama3.1-3B-Instruct",
+              "Countdown-3",
+              "0.86",
+              "0.78",
+              "0.91",
+              "0.93"
+            ],
+            [
+              "Countdown-4",
+              "0.54",
+              "0.40",
+              "0.58",
+              "0.58"
+            ],
+            [
+              "Qwen2.5-1.5B-Instruct",
+              "Countdown-3",
+              "0.47",
+              "0.37",
+              "0.51",
+              "0.47"
+            ],
+            [
+              "Countdown-4",
+              "0.17",
+              "0.19",
+              "0.23",
+              "0.20"
+            ]
+          ],
+          "numbers": [
+            "2",
+            "2",
+            "2",
+            "200",
+            "2",
+            "1000",
+            "3",
+            "-4",
+            "5",
+            "-6",
+            "2",
+            "5",
+            "-7",
+            "3",
+            "0.94",
+            "0.93",
+            "0.95",
+            "0.94",
+            "4",
+            "0.63",
+            "0.58",
+            "0.65",
+            "0.58",
+            "2",
+            "1",
+            "-3",
+            "3",
+            "0.86",
+            "0.78",
+            "0.91",
+            "0.93",
+            "4",
+            "0.54",
+            "0.40",
+            "0.58",
+            "0.58",
+            "2",
+            "5",
+            "-1.5",
+            "3",
+            "0.47",
+            "0.37",
+            "0.51",
+            "0.47",
+            "4",
+            "0.17",
+            "0.19",
+            "0.23",
+            "0.20",
+            "3",
+            "4",
+            "4",
+            "200",
+            "5",
+            "-7",
+            "3"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "section",
+      "title": "Discussion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "Practical recipe. For fixed , we recommend setting with 0.6 being the best in our TeleLogs analysis. is preferable when batch-level sign statistics are reliable, for example with batch size at least 16 in our TeleLogs setup. When batches are extremely small, the adaptive estimate can become noisier; fixed HPO or smoothing the adaptive factor may be preferable in some settings. We include these controls in Appendix [ref:app:telelogs-additional].",
+          "numbers": [
+            {
+              "value": "0.6",
+              "context": "For fixed , we recommend setting with 0.6 being the best in our TeleLogs analysis."
+            },
+            {
+              "value": "16",
+              "context": "is preferable when batch-level sign statistics are reliable, for example with batch size at least 16 in our TeleLogs setup."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p002",
+          "text": "Why keep negative updates at all? The =0 setting (RAFT-like) is useful as an ablation but not as the recommended method. It removes negative evidence entirely and can collapse toward short, high-variance guesses. Intermediate hysteretic weight is better aligned with the sparse-reward setting: it treats positive samples as scarce evidence while still retaining enough negative feedback to shape the policy.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "The =0 setting (RAFT-like) is useful as an ablation but not as the recommended method."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "We proposed HPO, a minimal modification of GRPO designed to finetune LLM under sparse-reward regime. HPO balances the contribution of positive- and negative-advantage updates and replaces GRPO's response-level normalization with mean-length normalization. We further introduced A-HPO, which adapts the hysteretic factor from batch-level advantage-sign statistics Across Countdown and TeleLogs, and improve reward per update under matched rollout budgets, compare favorably with , , and on TeleLogs, and avoid the positive-only length-collapse failure mode. The results support a simple principle for sparse-reward RL: negative-advantage updates should be used, but not trusted symmetrically when they are overwhelmingly frequent, especially early in the training.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "section",
+      "title": "Additional analysis",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "section",
+      "title": "Sign imbalance under sparse binary rewards",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "We provide a simple calculation illustrating why sparse outcome rewards induce negative-advantage dominance. Consider a prompt group with N sampled responses and binary rewards R_i \\ 0,1\\ . Let",
+          "numbers": [
+            {
+              "value": "0,1",
+              "context": "Consider a prompt group with N sampled responses and binary rewards R_i \\ 0,1\\ ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p002",
+          "text": "denote the success probability of the current policy, and define the centered response-level advantage",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s017_p003",
+          "text": "Define \\[ p_+ = ( A _ i > 0), p_- = ( A _ i < 0), \\] where the probability is taken over the stochastic sampling of responses and rewards. We use strict signs and treat zero-advantage responses as neutral.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Define \\[ p_+ = ( A _ i > 0), p_- = ( A _ i < 0), \\] where the probability is taken over the stochastic sampling of responses and rewards."
+            },
+            {
+              "value": "0",
+              "context": "Define \\[ p_+ = ( A _ i > 0), p_- = ( A _ i < 0), \\] where the probability is taken over the stochastic sampling of responses and rewards."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p004",
+          "text": "For binary rewards, a response has positive advantage iff it is successful and the group is not all successful: \\[ A_i>0 R_i=1 \\ and \\ k i : R_k=0 . \\] Therefore,",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "For binary rewards, a response has positive advantage iff it is successful and the group is not all successful: \\[ A_i>0 R_i=1 \\ and \\ k i : R_k=0 ."
+            },
+            {
+              "value": "1",
+              "context": "For binary rewards, a response has positive advantage iff it is successful and the group is not all successful: \\[ A_i>0 R_i=1 \\ and \\ k i : R_k=0 ."
+            },
+            {
+              "value": "0",
+              "context": "For binary rewards, a response has positive advantage iff it is successful and the group is not all successful: \\[ A_i>0 R_i=1 \\ and \\ k i : R_k=0 ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p005",
+          "text": "Similarly, a response has negative advantage iff it is unsuccessful and at least one other response in the group is successful: \\[ A_i<0 R_i=0 \\ and \\ k i : R_k=1 . \\] Thus,",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Similarly, a response has negative advantage iff it is unsuccessful and at least one other response in the group is successful: \\[ A_i<0 R_i=0 \\ and \\ k i : R_k=1 ."
+            },
+            {
+              "value": "0",
+              "context": "Similarly, a response has negative advantage iff it is unsuccessful and at least one other response in the group is successful: \\[ A_i<0 R_i=0 \\ and \\ k i : R_k=1 ."
+            },
+            {
+              "value": "1",
+              "context": "Similarly, a response has negative advantage iff it is unsuccessful and at least one other response in the group is successful: \\[ A_i<0 R_i=0 \\ and \\ k i : R_k=1 ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p006",
+          "text": "For sparse rewards, p 1/2 , this ratio is greater than one, and it grows as the success probability decreases (see Figure [ref:fig:neg-advg-dominance]). Hence, among informative groups with mixed rewards, negative-advantage samples are more frequent than positive-advantage samples. This provides a simple explanation for the negative-dominance regime targeted by HPO and A-HPO.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "For sparse rewards, p 1/2 , this ratio is greater than one, and it grows as the success probability decreases (see Figure [ref:fig:neg-advg-dominance])."
+            },
+            {
+              "value": "2",
+              "context": "For sparse rewards, p 1/2 , this ratio is greater than one, and it grows as the success probability decreases (see Figure [ref:fig:neg-advg-dominance])."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s017_e001",
+          "raw_latex": "\\begin{equation}\n    p = \\Pr(R_i=1)\n\\end{equation}",
+          "numbers": [
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s017_e002",
+          "raw_latex": "\\begin{equation}\n    \\hat A_i = R_i - \\bar R,\n\\qquad\n\\bar R = \\frac{1}{N}\\sum_{k=1}^{N} R_k.\n\\end{equation}",
+          "numbers": [
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s017_e003",
+          "raw_latex": "\\begin{align}\n    p_+ &= \\Pr(R_i=1)\\Pr(\\exists k\\neq i:R_k=0) \\\\\n        &= p(1-p^{N-1}). \\nonumber\n\\end{align}",
+          "numbers": [
+            "1",
+            "0",
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s017_e004",
+          "raw_latex": "\\begin{align}\n    p_- &= \\Pr(R_i=0)\\Pr(\\exists k\\neq i:R_k=1)\\\\\n        &= (1-p)\\left(1-(1-p)^{N-1}\\right). \\nonumber\n\\end{align}",
+          "numbers": [
+            "0",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1"
+          ]
+        },
+        {
+          "equation_id": "s017_e005",
+          "raw_latex": "\\begin{align}\n    \\frac{p_-}{p_+}\n=\n\\frac{1-p}{p}\n\\cdot\n\\frac{1-(1-p)^{N-1}}{1-p^{N-1}}.\n\\end{align}",
+          "numbers": [
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s018",
+      "level": "section",
+      "title": "Magnitude-balanced adaptive factor",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "A-HPO uses the sign-frequency ratio p_+/ p_- as a lightweight adaptive estimate of the negative-update weight. Here we derive this rule from a contribution-balance criterion.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s018_p002",
+          "text": "Let G_+ and G_- denote the positive- and negative-advantage gradient components before hysteretic weighting: \\[ G_+ = E_ X , \\] \\[ G_- = E_ X . \\] where X =\\ (q,a) p_ D , \\ _i\\ _ i=1 ^N _ old ( |q)\\ .",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "\\] where X =\\ (q,a) p_ D , \\ _i\\ _ i=1 ^N _ old ( |q)\\ ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p003",
+          "text": "HPO applies weight 1 to G_+ and to G_- , giving \\[ _ J_ HPO = G_+ + G_- . \\] A natural balance criterion is to choose so that the positive and negative components have comparable expected magnitudes: \\[ \\|G_+\\| \\| G_-\\|. \\] This yields the magnitude-balanced weight \\[ \\|G_+\\| \\|G_-\\| . \\] Directly estimating \\|G_+\\| and \\|G_-\\| requires per-sample gradient norms. A-HPO therefore uses a sign-frequency approximation. If the average per-sample gradient magnitude is of comparable scale across signs, then \\[ \\|G_+\\| \\|G_-\\| p_+\\, E[\\| _ _ i,j \\| A_i>0] p_-\\, E[\\| _ _ i,j \\| A_i<0] p_+ p_- . \\] This gives the adaptive rule \\[ _ adaptive = clip ( p_+ p_-+ , _ , 1 ). \\] The clipping prevents degenerate positive-only updates and recovers the symmetric update when positive and negative signs become balanced. This derivation should be interpreted as a magnitude-balancing heuristic, not as a claim of global optimality. The full policy-gradient update is vector valued and affected by clipping, optimizer state, and token correlations.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "HPO applies weight 1 to G_+ and to G_- , giving \\[ _ J_ HPO = G_+ + G_- ."
+            },
+            {
+              "value": "0",
+              "context": "If the average per-sample gradient magnitude is of comparable scale across signs, then \\[ \\|G_+\\| \\|G_-\\| p_+\\, E[\\| _ _ i,j \\| A_i>0] p_-\\, E[\\| _ _ i,j \\| A_i<0] p_+ p_- ."
+            },
+            {
+              "value": "0",
+              "context": "If the average per-sample gradient magnitude is of comparable scale across signs, then \\[ \\|G_+\\| \\|G_-\\| p_+\\, E[\\| _ _ i,j \\| A_i>0] p_-\\, E[\\| _ _ i,j \\| A_i<0] p_+ p_- ."
+            },
+            {
+              "value": "1",
+              "context": "\\] This gives the adaptive rule \\[ _ adaptive = clip ( p_+ p_-+ , _ , 1 )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p004",
+          "text": "Zero advantages. When estimating p_+ and p_- , we ignore responses with exactly zero centered advantage: \\[ I_+ = \\ i: A_i>0\\ , I_- = \\ i: A_i<0\\ . \\] Zero-advantage samples do not provide directional evidence for increasing or decreasing the policy probability. If all centered advantages in a batch are zero, the adaptive factor is set to _ adaptive =1 ; in this case, the policy-gradient contribution from the centered advantages is zero.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "When estimating p_+ and p_- , we ignore responses with exactly zero centered advantage: \\[ I_+ = \\ i: A_i>0\\ , I_- = \\ i: A_i<0\\ ."
+            },
+            {
+              "value": "0",
+              "context": "When estimating p_+ and p_- , we ignore responses with exactly zero centered advantage: \\[ I_+ = \\ i: A_i>0\\ , I_- = \\ i: A_i<0\\ ."
+            },
+            {
+              "value": "1",
+              "context": "If all centered advantages in a batch are zero, the adaptive factor is set to _ adaptive =1 ; in this case, the policy-gradient contribution from the centered advantages is zero."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s019",
+      "level": "section",
+      "title": "Additional Algorithmic Variants",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s019_p001",
+          "text": "The main paper focuses on fixed and . We keep the additional variants here to avoid obscuring the core contribution.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s020",
+      "level": "subsection",
+      "title": "Variance-aware HPO (V-HPO)",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s020_p001",
+          "text": "sets the hysteretic factor using group-level reward variance:",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s020_p002",
+          "text": "where = 0.5- std ( R)) denotes the distance from the group reward std to the maximum std for bounded binary rewards, which is 0.5 . This variant interprets reward variance as a confidence signal. In Eq. [ref:eq:variance-aware-learning], the exponential term modulates the hysteretic weight based on the group reward variance. A low variance indicates high confidence in the group-level reward signal: the sampled responses are mostly consistent, so V-HPO uses a low hysteretic weight and strongly damps negative-advantage updates. In contrast, a higher variance indicates a more mixed or uncertain group, so V-HPO uses a larger hysteretic weight, allowing negative-advantage samples to contribute more and moving the update closer to the symmetric GRPO regime.",
+          "numbers": [
+            {
+              "value": "0.5",
+              "context": "where = 0.5- std ( R)) denotes the distance from the group reward std to the maximum std for bounded binary rewards, which is 0.5 ."
+            },
+            {
+              "value": "0.5",
+              "context": "where = 0.5- std ( R)) denotes the distance from the group reward std to the maximum std for bounded binary rewards, which is 0.5 ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": [
+        {
+          "equation_id": "s020_e001",
+          "raw_latex": "\\begin{equation}\\label{eq:variance-aware-learning}\n    \\alpha=\\alpha_0\\left(1-\\exp\\left(-\\frac{\\alpha_1}{\\delta^2+\\varepsilon}\\right)\\right),\n\\end{equation}",
+          "numbers": [
+            "0",
+            "1",
+            "1",
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "section_id": "s021",
+      "level": "subsection",
+      "title": "Normalization effect isolation.",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s021_p001",
+          "text": "N-HPO keeps GRPO's original response-level length normalization while applying the same adaptive hysteretic weights as A-HPO. This control isolates the contribution of mean-length normalization: differences between A-HPO and N-HPO reflect the effect of replacing per-response normalization by mean-length normalization, while differences between N-HPO and GRPO reflect the effect of adaptive hysteretic weighting under the original GRPO normalization.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s022",
+      "level": "section",
+      "title": "Additional results on TeleLogs",
+      "is_results_like": true,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s023",
+      "level": "subsection",
+      "title": "Batch-size ablation and diagnostic variants",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s023_p001",
+          "text": "Figure [ref:fig:hpo-variants-bs] compares with two diagnostic variants on TeleLogs under batch sizes 1 and 16 . It should be noted that batch size refers to the number of prompts per optimization batch; each prompt uses N=8 rollouts during training. Thus, even with batch size 1, is estimated from the N = 8 rollouts for the prompt, not from a single response.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Figure [ref:fig:hpo-variants-bs] compares with two diagnostic variants on TeleLogs under batch sizes 1 and 16 ."
+            },
+            {
+              "value": "16",
+              "context": "Figure [ref:fig:hpo-variants-bs] compares with two diagnostic variants on TeleLogs under batch sizes 1 and 16 ."
+            },
+            {
+              "value": "8",
+              "context": "It should be noted that batch size refers to the number of prompts per optimization batch; each prompt uses N=8 rollouts during training."
+            },
+            {
+              "value": "1",
+              "context": "Thus, even with batch size 1, is estimated from the N = 8 rollouts for the prompt, not from a single response."
+            },
+            {
+              "value": "8",
+              "context": "Thus, even with batch size 1, is estimated from the N = 8 rollouts for the prompt, not from a single response."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s023_p002",
+          "text": "N-HPO keeps 's response-level length normalization while applying the same adaptive hysteretic weighting as , thereby isolating the contribution of mean-length normalization. V-HPO uses a variance-aware adaptive factor. In the noisy batch size=1 regime, all HPO variants substantially outperform , showing that hysteretic weighting is especially useful when reward and sign statistics are unstable. N-HPO improves strongly over , confirming that adaptive hysteresis alone is beneficial, while gives a smoother and competitive final trajectory, showing the additional stabilizing effect of mean-length normalization. With batch size=16, all methods train more smoothly, but remains the strongest overall, finishing above both N-HPO and . These results support the design of as the main method: adaptive hysteresis provides the core sparse-reward gain, and mean-length normalization improves stability and final performance.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "In the noisy batch size=1 regime, all HPO variants substantially outperform , showing that hysteretic weighting is especially useful when reward and sign statistics are unstable."
+            },
+            {
+              "value": "16",
+              "context": "With batch size=16, all methods train more smoothly, but remains the strongest overall, finishing above both N-HPO and ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s024",
+      "level": "subsection",
+      "title": "Larger TeleLogs Models",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s024_p001",
+          "text": "Table [ref:tab:telelogs-large-models] reports TeleLogs pass@1 for larger models of the Qwen family trained with HPO. These runs start from SFT checkpoints whose initial pass@1 is close to 0.5 (particularly for 32B), and thus do not reflect the sparse-reward regime studied in the main paper. We include them to demonstrate that HPO training remains stable and can further improve performance at larger model scales.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Table [ref:tab:telelogs-large-models] reports TeleLogs pass@1 for larger models of the Qwen family trained with HPO."
+            },
+            {
+              "value": "1",
+              "context": "These runs start from SFT checkpoints whose initial pass@1 is close to 0.5 (particularly for 32B), and thus do not reflect the sparse-reward regime studied in the main paper."
+            },
+            {
+              "value": "0.5",
+              "context": "These runs start from SFT checkpoints whose initial pass@1 is close to 0.5 (particularly for 32B), and thus do not reflect the sparse-reward regime studied in the main paper."
+            },
+            {
+              "value": "32",
+              "context": "These runs start from SFT checkpoints whose initial pass@1 is close to 0.5 (particularly for 32B), and thus do not reflect the sparse-reward regime studied in the main paper."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s024_t001",
+          "caption": "TeleLogs pass@1 (\\%) for larger Qwen-family models. These runs start from strong SFT checkpoints, especially the 32B model, and are therefore feasibility evidence rather than the primary sparse-regime evaluation.",
+          "label": "tab:telelogs-large-models",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\small\n\\setlength{\\tabcolsep}{6pt}\n\\begin{tabular}{lccc}\n\\toprule\n\\textbf{Training stage} & \\textbf{1.5B} & \\textbf{7B} & \\textbf{32B} \\\\\n\\midrule\nBase & 11.25 & 12.05 & 18.85 \\\\\nSFT & 19.62 & 39.20 & 49.45 \\\\\nSFT + RL (\\HPO) & 80.41 & 87.00 & 95.86 \\\\\n\\bottomrule\\\\\n\\end{tabular}\n\n\\caption{TeleLogs pass@1 (\\%) for larger Qwen-family models. These runs start from strong SFT checkpoints, especially the 32B model, and are therefore feasibility evidence rather than the primary sparse-regime evaluation.}\n\\label{tab:telelogs-large-models}\n\\end{table}",
+          "table_text": "caption: TeleLogs pass@1 (\\%) for larger Qwen-family models. These runs start from strong SFT checkpoints, especially the 32B model, and are therefore feasibility evidence rather than the primary sparse-regime evaluation.\nTraining stage | 1.5B | 7B | 32B\nBase | 11.25 | 12.05 | 18.85\nSFT | 19.62 | 39.20 | 49.45\nSFT + RL ( ) | 80.41 | 87.00 | 95.86",
+          "rows": [
+            [
+              "Training stage",
+              "1.5B",
+              "7B",
+              "32B"
+            ],
+            [
+              "Base",
+              "11.25",
+              "12.05",
+              "18.85"
+            ],
+            [
+              "SFT",
+              "19.62",
+              "39.20",
+              "49.45"
+            ],
+            [
+              "SFT + RL ( )",
+              "80.41",
+              "87.00",
+              "95.86"
+            ]
+          ],
+          "numbers": [
+            "6",
+            "1.5",
+            "7",
+            "32",
+            "11.25",
+            "12.05",
+            "18.85",
+            "19.62",
+            "39.20",
+            "49.45",
+            "80.41",
+            "87.00",
+            "95.86",
+            "1",
+            "32"
+          ]
+        },
+        {
+          "table_id": "s024_t002",
+          "caption": "Main hyperparameters used in our experiments.",
+          "label": "tab:hyperparameters",
+          "raw_latex": "\\begin{table}[htb]\n\\centering\n\\small\n\\begin{tabular}{ll}\n\\toprule\nHyperparameter & Value \\\\\n\\midrule\nLearning rate & $10^{-6}$ \\\\\nPPO clip & $0.2$ \\\\\nRollouts per prompt & $N=8$ \\\\\nEvaluation rollouts & $N=4$ \\\\\nBatch size & 16 prompts \\\\\nTraining temperature & 1.0 \\\\\nEvaluation temperature & 0.6 \\\\\nTop-p & 0.95 \\\\\nMax response length & 4096 \\\\\n$\\alpha_{\\min}$ & 0.4 \\\\\nV-HPO ($\\alpha_{0}$) & 0.4 \\\\\nV-HPO ($\\alpha_{1}$) & $10^{-2}$ \\\\\nGSPO (clip low) & $3\\times 10^{-3}$ \\\\\nGSPO (clip high) & $3\\times 10^{-4}$ \\\\\nSAPO (positive temperature) & 1.0 \\\\\nSAPO (negative temperature) & 1.05 \\\\\n\\bottomrule\\\\\n\\end{tabular}\n\\caption{Main hyperparameters used in our experiments.}\n\\label{tab:hyperparameters}\n\\end{table}",
+          "table_text": "caption: Main hyperparameters used in our experiments.\nHyperparameter | Value\nLearning rate | 10^ -6\nPPO clip | 0.2\nRollouts per prompt | N=8\nEvaluation rollouts | N=4\nBatch size | 16 prompts\nTraining temperature | 1.0\nEvaluation temperature | 0.6\nTop-p | 0.95\nMax response length | 4096\n_ | 0.4\nV-HPO ( _ 0 ) | 0.4",
+          "rows": [
+            [
+              "Hyperparameter",
+              "Value"
+            ],
+            [
+              "Learning rate",
+              "10^ -6"
+            ],
+            [
+              "PPO clip",
+              "0.2"
+            ],
+            [
+              "Rollouts per prompt",
+              "N=8"
+            ],
+            [
+              "Evaluation rollouts",
+              "N=4"
+            ],
+            [
+              "Batch size",
+              "16 prompts"
+            ],
+            [
+              "Training temperature",
+              "1.0"
+            ],
+            [
+              "Evaluation temperature",
+              "0.6"
+            ],
+            [
+              "Top-p",
+              "0.95"
+            ],
+            [
+              "Max response length",
+              "4096"
+            ],
+            [
+              "_",
+              "0.4"
+            ],
+            [
+              "V-HPO ( _ 0 )",
+              "0.4"
+            ],
+            [
+              "V-HPO ( _ 1 )",
+              "10^ -2"
+            ],
+            [
+              "GSPO (clip low)",
+              "3 10^ -3"
+            ],
+            [
+              "GSPO (clip high)",
+              "3 10^ -4"
+            ],
+            [
+              "SAPO (positive temperature)",
+              "1.0"
+            ],
+            [
+              "SAPO (negative temperature)",
+              "1.05"
+            ]
+          ],
+          "numbers": [
+            "10",
+            "-6",
+            "0.2",
+            "8",
+            "4",
+            "16",
+            "1.0",
+            "0.6",
+            "0.95",
+            "4096",
+            "0.4",
+            "0",
+            "0.4",
+            "1",
+            "10",
+            "-2",
+            "3",
+            "10",
+            "-3",
+            "3",
+            "10",
+            "-4",
+            "1.0",
+            "1.05"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s025",
+      "level": "section",
+      "title": "Implementation details",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s026",
+      "level": "subsection",
+      "title": "Computational overhead",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s026_p001",
+          "text": "HPO and A-HPO add negligible computational overhead relative to GRPO. Fixed HPO only multiplies response-level advantages by a sign-dependent scalar. A-HPO adds a batch-level count of positive and negative response-level advantages and one scalar clipping operation. No additional model forward pass, value model, reward model, or per-sample gradient computation is required. The method is therefore compatible with existing GRPO/PPO training pipelines.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s027",
+      "level": "subsection",
+      "title": "VERL implementation",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s027_p001",
+          "text": "In VERL, can be implemented by modifying the advantage estimator. The implementation computes centered response-level advantages, applies sign-dependent hysteretic scaling, and broadcasts the resulting advantage to tokens with the response mask. Mean-length normalization is applied in the policy loss rather than by changing the response reward.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s027_p002",
+          "text": "In practice, the HPO algorithm can be easily integrated into VERL by registering a new advantage estimator as shown in Figure [ref:eq:adv_estimator]. Table [ref:tab:hyperparameters] summarizes the hyperparameters used for training.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s027_p003",
+          "text": "acronym [AAAAAAAAA] KL Kullback–Leibler PPO Proximal Policy Optimization HPO Hysteretic Policy Optimization GRPO Group Relative Policy Optimization RLHF/RLAIF Reinforcement Learning from Human or AI Feedback SAPO Soft Adaptive Policy Optimization GSPO Group Sequence Policy Optimization RAFT Reward rAnked FineTuning SDPO Self-Distillation Policy Optimization RL Reinforcement Learning MoE Mixture-of-Experts acronym",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s009",
+    "s010",
+    "s011",
+    "s012",
+    "s013",
+    "s022",
+    "s023"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 27,
+    "result_section_count": 7,
+    "paragraph_count": 71,
+    "table_count": 4,
+    "equation_count": 23,
+    "number_mention_count": 136
+  }
+}

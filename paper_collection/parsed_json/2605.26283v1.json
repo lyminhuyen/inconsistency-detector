@@ -1,0 +1,2029 @@
+{
+  "paper_id": "2605.26283v1",
+  "metadata": {
+    "arxiv_id": "2605.26283v1",
+    "title": "Benchmarking Convolutional, Transformer, Hybrid, and Vision Language Models for Multi Disease Retinal Screening",
+    "authors": [
+      "Durjoy Dey",
+      "Aymane Ajbar",
+      "Yuhong Yan"
+    ],
+    "published": "2026-05-25T19:09:35Z",
+    "updated": "2026-05-25T19:09:35Z",
+    "summary": "Modern deep learning offers powerful tools for automated retinal screening, but it remains unclear how different visual model families compare in realistic multi-disease settings and under domain shift. In this work, we benchmark twelve architectures across four model families: convolutional neural networks, vision transformers, hybrid CNN-transformer backbones, and vision-language models, using the Retinal Fundus Multi-disease Image Dataset (RFMiD). We evaluate two tasks: binary screening for any retinal disease and multi-label classification across 28 disease classes. Using standardized training, calibration, and evaluation protocols, we report AUC, F1, precision, recall, and sensitivity at a clinically relevant operating point with specificity near 80%. On RFMiD, all architectures perform well on binary screening, with AUC above 84%, but attention-based models perform best. SwinTiny and the hybrid CoAtNet0 and MaxViTTiny models achieve the strongest binary screening results and improve macro and micro F1 in the multi-label setting. Vision-language models, including CLIP ViT-B/16 and SigLIP-Base384, are competitive with CNN baselines but do not surpass the best transformer and hybrid backbones. In external validation on Messidor-2 for referable diabetic retinopathy, AUC ranges from 66.8% to 84.7%, with hybrid and transformer models again showing strong performance. These results provide a reproducible reference for model selection in multi-disease retinal screening and guide future automated screening tools for clinical deployment.",
+    "categories": [
+      "cs.CV",
+      "cs.LG"
+    ],
+    "primary_category": "cs.CV",
+    "pdf_url": "https://arxiv.org/pdf/2605.26283v1",
+    "abs_url": "https://arxiv.org/abs/2605.26283v1",
+    "source_url": "https://arxiv.org/e-print/2605.26283",
+    "matched_query": "cat:cs.LG AND all:\"AUC\" AND all:\"results\"",
+    "candidate_score": 9,
+    "matched_keywords": [
+      "auc",
+      "f1",
+      "percentage_pattern",
+      "precision",
+      "recall",
+      "results"
+    ]
+  },
+  "source_archive": "paper_collection/source/2605.26283v1.tar.gz",
+  "main_tex": "sample-sigconf.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "The World Health Organization reports that at least 2.2 billion people globally live with near or distance vision impairment, and in at least 1 billion of these cases the impairment could have been prevented or remains unaddressed . The leading causes of vision impairment and blindness include uncorrected refractive errors, cataract, and retinal diseases such as diabetic retinopathy, glaucoma, and age-related macular degeneration. Most affected individuals are over the age of 50, and the associated annual productivity loss is estimated at approximately US\\ 411 billion . Regular screening for diabetic retinopathy is recommended by the World Health Organization and has been shown to be cost-effective across diverse healthcare systems, enabling early detection of sight-threatening complications . Telemedicine-based retinopathy screening programs rely on digital retinal imaging. They have demonstrated cost effectiveness in both high and low resource settings by reducing geographical, financial, and socio economic barriers to care . However, these programs still depend on manual grading by specialists, creating bottlenecks as the number of patients continues to rise. Integrating artificial intelligence (AI) systems for automated screening of retinal images is therefore a key next step to reduce clinician workload, improve efficiency, and further enhance the scalability and cost-effectiveness of screening services .",
+          "numbers": [
+            {
+              "value": "2.2",
+              "context": "The World Health Organization reports that at least 2.2 billion people globally live with near or distance vision impairment, and in at least 1 billion of these cases the impairment could have been prevented or remains unaddressed ."
+            },
+            {
+              "value": "1",
+              "context": "The World Health Organization reports that at least 2.2 billion people globally live with near or distance vision impairment, and in at least 1 billion of these cases the impairment could have been prevented or remains unaddressed ."
+            },
+            {
+              "value": "50",
+              "context": "Most affected individuals are over the age of 50, and the associated annual productivity loss is estimated at approximately US\\ 411 billion ."
+            },
+            {
+              "value": "411",
+              "context": "Most affected individuals are over the age of 50, and the associated annual productivity loss is estimated at approximately US\\ 411 billion ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s001_p002",
+          "text": "In recent years, AI has become increasingly important in healthcare, particularly in medical imaging. Deep learning methods based on convolutional neural networks (CNNs) and, more recently, vision transformers (ViTs) have achieved strong performance across a wide range of image classification, segmentation, and computer-aided diagnosis tasks . CNNs learn hierarchical local features from large image collections; ViTs use self-attention to capture global context; hybrid CNN–transformer architectures aim to combine local and global inductive biases; and, more recently, vision–language models (VLMs) such as CLIP leverage image–text pretraining. These families of models have become central to the automated detection of retinal diseases . By providing rapid and reliable image analysis and supporting more efficient care pathways, these tools have important implications for health technology assessment and public health planning. This growing evidence base underscores the need to rigorously benchmark modern architectures-including convolutional, transformer, hybrid, and vision–language models, to understand how they compare in scalable multi-disease retinal screening.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Related work",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "In recent years, deep learning has become central to automated diabetic retinopathy screening, with most established systems relying on convolutional neural networks (CNNs) trained on large retinal image datasets . Gulshan and colleagues developed and validated a deep CNN for automated detection of referable diabetic retinopathy and diabetic macular edema from retinal fundus photographs, training on more than 128 , 000 images and evaluating performance on two independent clinical datasets . Their algorithm achieved an area under the receiver operating characteristic curve (AUC) of 0.991 on the EyePACS-1 validation set and 0.990 on Messidor-2, with sensitivity and specificity exceeding 90\\% at operating points optimized for either high specificity or high sensitivity, demonstrating that deep learning can reach specialist-level performance for large-scale diabetic retinopathy screening . Ting et al. developed and validated a deep learning system for simultaneous detection of referable diabetic retinopathy, vision-threatening diabetic retinopathy, possible glaucoma, and age-related macular degeneration from retinal fundus images in multiethnic populations with diabetes, using nearly half a million images for training and evaluation . In external validation across community and clinic based cohorts, the system achieved AUCs of approximately 0.94 to 0.96 with sensitivities and specificities around or above 90\\% for all four target conditions (referable diabetic retinopathy, vision threatening diabetic retinopathy, possible glaucoma, and age related macular degeneration), demonstrating the feasibility of multi disease retinal screening with a single automated model .",
+          "numbers": [
+            {
+              "value": "128",
+              "context": "Gulshan and colleagues developed and validated a deep CNN for automated detection of referable diabetic retinopathy and diabetic macular edema from retinal fundus photographs, training on more than 128 , 000 images and evaluating performance on two independent clinical datasets ."
+            },
+            {
+              "value": "000",
+              "context": "Gulshan and colleagues developed and validated a deep CNN for automated detection of referable diabetic retinopathy and diabetic macular edema from retinal fundus photographs, training on more than 128 , 000 images and evaluating performance on two independent clinical datasets ."
+            },
+            {
+              "value": "0.991",
+              "context": "Their algorithm achieved an area under the receiver operating characteristic curve (AUC) of 0.991 on the EyePACS-1 validation set and 0.990 on Messidor-2, with sensitivity and specificity exceeding 90\\% at operating points optimized for either high specificity or high sensitivity, demonstrating that deep learning can reach specialist-level performance for large-scale diabetic retinopathy screening ."
+            },
+            {
+              "value": "1",
+              "context": "Their algorithm achieved an area under the receiver operating characteristic curve (AUC) of 0.991 on the EyePACS-1 validation set and 0.990 on Messidor-2, with sensitivity and specificity exceeding 90\\% at operating points optimized for either high specificity or high sensitivity, demonstrating that deep learning can reach specialist-level performance for large-scale diabetic retinopathy screening ."
+            },
+            {
+              "value": "0.990",
+              "context": "Their algorithm achieved an area under the receiver operating characteristic curve (AUC) of 0.991 on the EyePACS-1 validation set and 0.990 on Messidor-2, with sensitivity and specificity exceeding 90\\% at operating points optimized for either high specificity or high sensitivity, demonstrating that deep learning can reach specialist-level performance for large-scale diabetic retinopathy screening ."
+            },
+            {
+              "value": "2",
+              "context": "Their algorithm achieved an area under the receiver operating characteristic curve (AUC) of 0.991 on the EyePACS-1 validation set and 0.990 on Messidor-2, with sensitivity and specificity exceeding 90\\% at operating points optimized for either high specificity or high sensitivity, demonstrating that deep learning can reach specialist-level performance for large-scale diabetic retinopathy screening ."
+            },
+            {
+              "value": "90",
+              "context": "Their algorithm achieved an area under the receiver operating characteristic curve (AUC) of 0.991 on the EyePACS-1 validation set and 0.990 on Messidor-2, with sensitivity and specificity exceeding 90\\% at operating points optimized for either high specificity or high sensitivity, demonstrating that deep learning can reach specialist-level performance for large-scale diabetic retinopathy screening ."
+            },
+            {
+              "value": "0.94",
+              "context": "In external validation across community and clinic based cohorts, the system achieved AUCs of approximately 0.94 to 0.96 with sensitivities and specificities around or above 90\\% for all four target conditions (referable diabetic retinopathy, vision threatening diabetic retinopathy, possible glaucoma, and age related macular degeneration), demonstrating the feasibility of multi disease retinal screening with a single automated model ."
+            },
+            {
+              "value": "0.96",
+              "context": "In external validation across community and clinic based cohorts, the system achieved AUCs of approximately 0.94 to 0.96 with sensitivities and specificities around or above 90\\% for all four target conditions (referable diabetic retinopathy, vision threatening diabetic retinopathy, possible glaucoma, and age related macular degeneration), demonstrating the feasibility of multi disease retinal screening with a single automated model ."
+            },
+            {
+              "value": "90",
+              "context": "In external validation across community and clinic based cohorts, the system achieved AUCs of approximately 0.94 to 0.96 with sensitivities and specificities around or above 90\\% for all four target conditions (referable diabetic retinopathy, vision threatening diabetic retinopathy, possible glaucoma, and age related macular degeneration), demonstrating the feasibility of multi disease retinal screening with a single automated model ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p002",
+          "text": "Choi et al. proposed a pilot multi-categorical deep learning framework that used transfer learning–based CNNs with ensemble classifiers to distinguish 10 categories of retinal images, including normal retina and nine retinal diseases on the small STructured Analysis of the REtina (STARE) database, demonstrating both the feasibility and the performance limitations of multi-disease fundus classification under limited data conditions . Quellec et al. proposed a framework for automated detection of rare retinal conditions in large-scale diabetic retinopathy screening networks, addressing the limitation that conventional deep learning systems typically focus only on frequent pathologies . Their approach augments CNNs trained on common diseases with an unsupervised probabilistic model over the feature space, leveraging similarities between images to improve recognition of rare findings and enabling reliable detection of 37 out of 41 conditions with an average AUC of 0.938 on more than 160 , 000 screening examinations .",
+          "numbers": [
+            {
+              "value": "10",
+              "context": "proposed a pilot multi-categorical deep learning framework that used transfer learning–based CNNs with ensemble classifiers to distinguish 10 categories of retinal images, including normal retina and nine retinal diseases on the small STructured Analysis of the REtina (STARE) database, demonstrating both the feasibility and the performance limitations of multi-disease fundus classification under limited data conditions ."
+            },
+            {
+              "value": "37",
+              "context": "Their approach augments CNNs trained on common diseases with an unsupervised probabilistic model over the feature space, leveraging similarities between images to improve recognition of rare findings and enabling reliable detection of 37 out of 41 conditions with an average AUC of 0.938 on more than 160 , 000 screening examinations ."
+            },
+            {
+              "value": "41",
+              "context": "Their approach augments CNNs trained on common diseases with an unsupervised probabilistic model over the feature space, leveraging similarities between images to improve recognition of rare findings and enabling reliable detection of 37 out of 41 conditions with an average AUC of 0.938 on more than 160 , 000 screening examinations ."
+            },
+            {
+              "value": "0.938",
+              "context": "Their approach augments CNNs trained on common diseases with an unsupervised probabilistic model over the feature space, leveraging similarities between images to improve recognition of rare findings and enabling reliable detection of 37 out of 41 conditions with an average AUC of 0.938 on more than 160 , 000 screening examinations ."
+            },
+            {
+              "value": "160",
+              "context": "Their approach augments CNNs trained on common diseases with an unsupervised probabilistic model over the feature space, leveraging similarities between images to improve recognition of rare findings and enabling reliable detection of 37 out of 41 conditions with an average AUC of 0.938 on more than 160 , 000 screening examinations ."
+            },
+            {
+              "value": "000",
+              "context": "Their approach augments CNNs trained on common diseases with an unsupervised probabilistic model over the feature space, leveraging similarities between images to improve recognition of rare findings and enabling reliable detection of 37 out of 41 conditions with an average AUC of 0.938 on more than 160 , 000 screening examinations ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p003",
+          "text": "Recent advances in computer vision indicate that architectures beyond traditional CNNs can further improve image classification performance. Dosovitskiy et al. showed that a pure transformer architecture, the Vision Transformer (ViT), can match or surpass state-of-the-art CNNs on benchmarks such as ImageNet, CIFAR-100, and VTAB when pretrained on very large image datasets and then fine-tuned on downstream tasks . In ViT, an image is divided into fixed-size patches that are linearly embedded, combined with positional encodings, and processed by a standard transformer encoder, showing that large-scale training can compensate for the lack of convolutional inductive biases and establishing transformers as a competitive alternative for visual recognition . Vision transformers and hybrid CNN–transformer models have already shown encouraging results in ophthalmic AI. For instance, Goh et al. conducted a comparative analysis of multiple state-of-the-art CNNs and ViTs on 48 , 269 retinal photographs from the Kaggle diabetic retinopathy dataset, Messidor-1, and the Singapore Epidemiology of Eye Diseases study. They found that transformer-based architectures-particularly the Swin Transformer-consistently achieved higher AUC and sensitivity than CNNs for detecting referable diabetic retinopathy across both internal and external test sets .",
+          "numbers": [
+            {
+              "value": "100",
+              "context": "showed that a pure transformer architecture, the Vision Transformer (ViT), can match or surpass state-of-the-art CNNs on benchmarks such as ImageNet, CIFAR-100, and VTAB when pretrained on very large image datasets and then fine-tuned on downstream tasks ."
+            },
+            {
+              "value": "48",
+              "context": "conducted a comparative analysis of multiple state-of-the-art CNNs and ViTs on 48 , 269 retinal photographs from the Kaggle diabetic retinopathy dataset, Messidor-1, and the Singapore Epidemiology of Eye Diseases study."
+            },
+            {
+              "value": "269",
+              "context": "conducted a comparative analysis of multiple state-of-the-art CNNs and ViTs on 48 , 269 retinal photographs from the Kaggle diabetic retinopathy dataset, Messidor-1, and the Singapore Epidemiology of Eye Diseases study."
+            },
+            {
+              "value": "1",
+              "context": "conducted a comparative analysis of multiple state-of-the-art CNNs and ViTs on 48 , 269 retinal photographs from the Kaggle diabetic retinopathy dataset, Messidor-1, and the Singapore Epidemiology of Eye Diseases study."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p004",
+          "text": "In addition to vision transformers, vision-language models (VLMs) such as CLIP (Contrastive Language–Image Pretraining) have gained prominence for learning transferable visual representations from natural language supervision . CLIP is trained contrastively on a dataset of roughly 400 million image–text pairs collected from the internet, aligning images and captions in a shared embedding space and enabling strong zero-shot performance across a wide range of image classification benchmarks without task-specific fine-tuning . Although originally developed for natural images, its image encoder can be repurposed as a generic feature extractor, making such models attractive candidates for improving data efficiency and out-of-distribution generalization in medical imaging applications, including retinal disease screening.",
+          "numbers": [
+            {
+              "value": "400",
+              "context": "CLIP is trained contrastively on a dataset of roughly 400 million image–text pairs collected from the internet, aligning images and captions in a shared embedding space and enabling strong zero-shot performance across a wide range of image classification benchmarks without task-specific fine-tuning ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p005",
+          "text": "Despite this rapid progress, several important gaps remain in the retinal imaging literature. Most prior studies either focus on single disease screening tasks or evaluate only CNN or transformer-based architectures in isolation. When comparative analyses are performed, they are usually restricted to diabetic retinopathy endpoints such as referable diabetic retinopathy or vision-threatening diabetic retinopathy . Even when multiple architectures are compared, they are usually conventional CNNs or vision transformers trained in a supervised fashion, without considering hybrid CNN–transformer backbones or large-scale VLMs trained on natural image–text pairs. Although VLMs have emerged as powerful, generic image encoders and hybrid CNN–transformer architectures have begun to be explored for retinal disease classification , their suitability for clinically realistic multi-disease retinal screening and their relative performance against strong CNN and transformer baselines on datasets like RFMiD remain largely unexplored. In particular, there is limited evidence on whether hybrid CNN-transformer models and VLMs improve detection performance in multi-disease retinal screening, enhance robustness to dataset shifts, or offer better data efficiency than traditional architectures. This gap motivates our systematic, head-to-head comparison of CNNs, ViTs, hybrid models, and VLMs on the Retinal Fundus Multi-disease Image Dataset (RFMiD) for both a binary screening task and a multi-label classification task.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p006",
+          "text": "The RFMiD was introduced by Pachade et al. to address the lack of publicly available datasets that capture both frequent and rare ocular pathologies encountered in routine clinical practice . RFMiD consists of 3 , 200 color fundus photographs acquired with three different fundus cameras, covering 46 distinct conditions annotated through adjudicated consensus of two senior retinal experts . It is specifically designed to support both a binary screening task that distinguishes normal from abnormal images and a multi-label classification task that detects a broad range of retinal diseases, thereby enabling the development and benchmarking of generalizable AI models for comprehensive retinal screening .",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "RFMiD consists of 3 , 200 color fundus photographs acquired with three different fundus cameras, covering 46 distinct conditions annotated through adjudicated consensus of two senior retinal experts ."
+            },
+            {
+              "value": "200",
+              "context": "RFMiD consists of 3 , 200 color fundus photographs acquired with three different fundus cameras, covering 46 distinct conditions annotated through adjudicated consensus of two senior retinal experts ."
+            },
+            {
+              "value": "46",
+              "context": "RFMiD consists of 3 , 200 color fundus photographs acquired with three different fundus cameras, covering 46 distinct conditions annotated through adjudicated consensus of two senior retinal experts ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p007",
+          "text": "In this work, we leverage the RFMiD dataset to perform a systematic comparison of multiple deep learning architectures for retinal pathology classification. We evaluate four CNN models (ResNet50 , InceptionV3 , DenseNet121 , and EfficientNetB3 ); four transformer-based models (CrossViT-Small , DeiT-Small , Swin-Tiny , and ViT-Small ); two hybrid models (CoAtNet-0 and MaxViT-Tiny ); and two vision-language models (CLIP ViT-B/16 and SigLIP Base-384 ) by fine-tuning all models on the same RFMiD training set. The primary objective is to assess performance on a binary screening task, which determines whether a fundus image contains any retinal disease and therefore would trigger further clinical review. The secondary objective is to evaluate model performance on a multi-label classification task, in which each model predicts the full spectrum of RFMiD pathologies present in an image. By providing a head-to-head comparison of CNNs, ViTs, hybrid CNN–transformer backbones, and VLMs on a clinically relevant multi-disease retinal dataset, this study aims to clarify the respective strengths and limitations of each architecture family. In doing so, it offers practical guidance for selecting model backbones and designing robust, generalizable retinal screening systems that can support both large-scale triage and more detailed disease-wise interpretation in real-world settings.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "We evaluate four CNN models (ResNet50 , InceptionV3 , DenseNet121 , and EfficientNetB3 ); four transformer-based models (CrossViT-Small , DeiT-Small , Swin-Tiny , and ViT-Small ); two hybrid models (CoAtNet-0 and MaxViT-Tiny ); and two vision-language models (CLIP ViT-B/16 and SigLIP Base-384 ) by fine-tuning all models on the same RFMiD training set."
+            },
+            {
+              "value": "21",
+              "context": "We evaluate four CNN models (ResNet50 , InceptionV3 , DenseNet121 , and EfficientNetB3 ); four transformer-based models (CrossViT-Small , DeiT-Small , Swin-Tiny , and ViT-Small ); two hybrid models (CoAtNet-0 and MaxViT-Tiny ); and two vision-language models (CLIP ViT-B/16 and SigLIP Base-384 ) by fine-tuning all models on the same RFMiD training set."
+            },
+            {
+              "value": "0",
+              "context": "We evaluate four CNN models (ResNet50 , InceptionV3 , DenseNet121 , and EfficientNetB3 ); four transformer-based models (CrossViT-Small , DeiT-Small , Swin-Tiny , and ViT-Small ); two hybrid models (CoAtNet-0 and MaxViT-Tiny ); and two vision-language models (CLIP ViT-B/16 and SigLIP Base-384 ) by fine-tuning all models on the same RFMiD training set."
+            },
+            {
+              "value": "16",
+              "context": "We evaluate four CNN models (ResNet50 , InceptionV3 , DenseNet121 , and EfficientNetB3 ); four transformer-based models (CrossViT-Small , DeiT-Small , Swin-Tiny , and ViT-Small ); two hybrid models (CoAtNet-0 and MaxViT-Tiny ); and two vision-language models (CLIP ViT-B/16 and SigLIP Base-384 ) by fine-tuning all models on the same RFMiD training set."
+            },
+            {
+              "value": "384",
+              "context": "We evaluate four CNN models (ResNet50 , InceptionV3 , DenseNet121 , and EfficientNetB3 ); four transformer-based models (CrossViT-Small , DeiT-Small , Swin-Tiny , and ViT-Small ); two hybrid models (CoAtNet-0 and MaxViT-Tiny ); and two vision-language models (CLIP ViT-B/16 and SigLIP Base-384 ) by fine-tuning all models on the same RFMiD training set."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "section",
+      "title": "Methodology",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "We begin with data preparation, including dataset selection and preprocessing. We then fine-tune multiple pretrained convolutional, hybrid CNN transformer, pure transformer, and vision language architectures. We optimize model parameters on the training split and use the validation split to guide model selection and operating point calibration. Finally, we evaluate the selected models on the held-out RFMiD test set. In addition, we assess out-of-domain generalization by evaluating all RFMiD-trained models on the Messidor-2 dataset . This unified pipeline ensures that all model families are assessed under identical data splits, calibration procedures, and metrics, enabling a fair head-to-head comparison. The following sections detail the procedures, settings, and evaluation criteria. An overview of the experimental pipeline-including datasets, model families, evaluation on internal and external test sets, and performance metrics-is shown in Figure [ref:fig:overview].",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "In addition, we assess out-of-domain generalization by evaluating all RFMiD-trained models on the Messidor-2 dataset ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s004",
+      "level": "subsection",
+      "title": "Dataset and preprocessing",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "We use the Retinal Fundus Multi-disease Image Dataset (RFMiD) , which provides official training, validation, and test splits with per-image multi-label annotations for retinal pathologies. The set of disease classes is defined by all columns except ID in the label CSV files. We use the three label files exactly as released: a.RFMiD\\_Training\\_Labels.csv, b.RFMiD\\_Validation\\_Labels.csv, and c.RFMiD\\_Testing\\_Labels.csv. Images are read from the corresponding split folders under Original Images and converted to three-channel RGB using the Python Imaging Library (PIL) with antialiasing. Model-specific resizing and normalization are applied by the training and evaluation transforms. We consider two main prediction tasks: (i) a binary screening task and (ii) a multi-label classification task. For completeness, we report both overall any abnormal metrics and per-class metrics, and we use the validation split to select operating points.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "subsubsection",
+      "title": "Dataset",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "The RFMiD dataset used in this work is a public collection of 3 , 200 color fundus photographs with per-image, multi-label annotations for retinal pathologies. Images were acquired using three fundus cameras: TOPCON 3D OCT 2000 ( 45^ , 2144 1424 ), Kowa VX 10 ( 50^ , 4288 2848 ), and TOPCON TRC NW300 ( 45^ , 2048 1536 ). The dataset intentionally includes both high- and low-quality images and reflects the variability encountered in routine clinical practice.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "The RFMiD dataset used in this work is a public collection of 3 , 200 color fundus photographs with per-image, multi-label annotations for retinal pathologies."
+            },
+            {
+              "value": "200",
+              "context": "The RFMiD dataset used in this work is a public collection of 3 , 200 color fundus photographs with per-image, multi-label annotations for retinal pathologies."
+            },
+            {
+              "value": "3",
+              "context": "Images were acquired using three fundus cameras: TOPCON 3D OCT 2000 ( 45^ , 2144 1424 ), Kowa VX 10 ( 50^ , 4288 2848 ), and TOPCON TRC NW300 ( 45^ , 2048 1536 )."
+            },
+            {
+              "value": "2000",
+              "context": "Images were acquired using three fundus cameras: TOPCON 3D OCT 2000 ( 45^ , 2144 1424 ), Kowa VX 10 ( 50^ , 4288 2848 ), and TOPCON TRC NW300 ( 45^ , 2048 1536 )."
+            },
+            {
+              "value": "45",
+              "context": "Images were acquired using three fundus cameras: TOPCON 3D OCT 2000 ( 45^ , 2144 1424 ), Kowa VX 10 ( 50^ , 4288 2848 ), and TOPCON TRC NW300 ( 45^ , 2048 1536 )."
+            },
+            {
+              "value": "2144",
+              "context": "Images were acquired using three fundus cameras: TOPCON 3D OCT 2000 ( 45^ , 2144 1424 ), Kowa VX 10 ( 50^ , 4288 2848 ), and TOPCON TRC NW300 ( 45^ , 2048 1536 )."
+            },
+            {
+              "value": "1424",
+              "context": "Images were acquired using three fundus cameras: TOPCON 3D OCT 2000 ( 45^ , 2144 1424 ), Kowa VX 10 ( 50^ , 4288 2848 ), and TOPCON TRC NW300 ( 45^ , 2048 1536 )."
+            },
+            {
+              "value": "10",
+              "context": "Images were acquired using three fundus cameras: TOPCON 3D OCT 2000 ( 45^ , 2144 1424 ), Kowa VX 10 ( 50^ , 4288 2848 ), and TOPCON TRC NW300 ( 45^ , 2048 1536 )."
+            },
+            {
+              "value": "50",
+              "context": "Images were acquired using three fundus cameras: TOPCON 3D OCT 2000 ( 45^ , 2144 1424 ), Kowa VX 10 ( 50^ , 4288 2848 ), and TOPCON TRC NW300 ( 45^ , 2048 1536 )."
+            },
+            {
+              "value": "4288",
+              "context": "Images were acquired using three fundus cameras: TOPCON 3D OCT 2000 ( 45^ , 2144 1424 ), Kowa VX 10 ( 50^ , 4288 2848 ), and TOPCON TRC NW300 ( 45^ , 2048 1536 )."
+            },
+            {
+              "value": "2848",
+              "context": "Images were acquired using three fundus cameras: TOPCON 3D OCT 2000 ( 45^ , 2144 1424 ), Kowa VX 10 ( 50^ , 4288 2848 ), and TOPCON TRC NW300 ( 45^ , 2048 1536 )."
+            },
+            {
+              "value": "00",
+              "context": "Images were acquired using three fundus cameras: TOPCON 3D OCT 2000 ( 45^ , 2144 1424 ), Kowa VX 10 ( 50^ , 4288 2848 ), and TOPCON TRC NW300 ( 45^ , 2048 1536 )."
+            },
+            {
+              "value": "45",
+              "context": "Images were acquired using three fundus cameras: TOPCON 3D OCT 2000 ( 45^ , 2144 1424 ), Kowa VX 10 ( 50^ , 4288 2848 ), and TOPCON TRC NW300 ( 45^ , 2048 1536 )."
+            },
+            {
+              "value": "2048",
+              "context": "Images were acquired using three fundus cameras: TOPCON 3D OCT 2000 ( 45^ , 2144 1424 ), Kowa VX 10 ( 50^ , 4288 2848 ), and TOPCON TRC NW300 ( 45^ , 2048 1536 )."
+            },
+            {
+              "value": "1536",
+              "context": "Images were acquired using three fundus cameras: TOPCON 3D OCT 2000 ( 45^ , 2144 1424 ), Kowa VX 10 ( 50^ , 4288 2848 ), and TOPCON TRC NW300 ( 45^ , 2048 1536 )."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "RFMiD is released in two configurations: an all-classes version with 46 annotated conditions, and a challenge subset tailored for benchmarking. In this work, we use the RFMiD challenge subset. In the challenge subset, the images are split into training (1 , 920), validation (640), and test (640) sets. Disease categories with more than 10 images are retained as independent classes, while the remaining rare conditions are merged into a single Other category, yielding 28 classes in total . The 28 challenge classes span a broad spectrum of retinal diseases, including common entities such as diabetic retinopathy (DR), age-related macular degeneration (ARMD), myopia (MYA), branch retinal vein occlusion (BRVO), and tessellation (TSLN), as well as rarer but sight-threatening conditions such as central retinal artery occlusion (CRAO) and optic disc pit maculopathy (ODPM) .",
+          "numbers": [
+            {
+              "value": "46",
+              "context": "RFMiD is released in two configurations: an all-classes version with 46 annotated conditions, and a challenge subset tailored for benchmarking."
+            },
+            {
+              "value": "1",
+              "context": "In the challenge subset, the images are split into training (1 , 920), validation (640), and test (640) sets."
+            },
+            {
+              "value": "920",
+              "context": "In the challenge subset, the images are split into training (1 , 920), validation (640), and test (640) sets."
+            },
+            {
+              "value": "640",
+              "context": "In the challenge subset, the images are split into training (1 , 920), validation (640), and test (640) sets."
+            },
+            {
+              "value": "640",
+              "context": "In the challenge subset, the images are split into training (1 , 920), validation (640), and test (640) sets."
+            },
+            {
+              "value": "10",
+              "context": "Disease categories with more than 10 images are retained as independent classes, while the remaining rare conditions are merged into a single Other category, yielding 28 classes in total ."
+            },
+            {
+              "value": "28",
+              "context": "Disease categories with more than 10 images are retained as independent classes, while the remaining rare conditions are merged into a single Other category, yielding 28 classes in total ."
+            },
+            {
+              "value": "28",
+              "context": "The 28 challenge classes span a broad spectrum of retinal diseases, including common entities such as diabetic retinopathy (DR), age-related macular degeneration (ARMD), myopia (MYA), branch retinal vein occlusion (BRVO), and tessellation (TSLN), as well as rarer but sight-threatening conditions such as central retinal artery occlusion (CRAO) and optic disc pit maculopathy (ODPM) ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p003",
+          "text": "To assess out-of-domain generalization, we additionally evaluate all RFMiD-trained models on the Messidor-2 dataset using a preprocessed version obtained from Kaggle. Messidor-2 consists of macula-centered color fundus photographs with adjudicated DR grades and gradability flags, and is widely used as an external benchmark for diabetic retinopathy screening . In our experiments, we follow the Messidor-2 grading scheme and focus on a referable DR endpoint (diagnosis 2 ) for external validation. We chose Messidor-2 as our external test set for two main reasons: (i) it is one of the most established public benchmarks in the diabetic retinopathy literature, and its expert-adjudicated referable DR labels provide a clinically meaningful endpoint that aligns with the binary screening scenario studied on RFMiD; and (ii) using a single-disease dataset with different acquisition protocols and prevalence helps us highlight the effect of domain and label set shift, and provides a controlled setting to compare how CNN, transformer, hybrid, and vision–language architectures maintain or lose performance under distribution shift.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "To assess out-of-domain generalization, we additionally evaluate all RFMiD-trained models on the Messidor-2 dataset using a preprocessed version obtained from Kaggle."
+            },
+            {
+              "value": "2",
+              "context": "Messidor-2 consists of macula-centered color fundus photographs with adjudicated DR grades and gradability flags, and is widely used as an external benchmark for diabetic retinopathy screening ."
+            },
+            {
+              "value": "2",
+              "context": "In our experiments, we follow the Messidor-2 grading scheme and focus on a referable DR endpoint (diagnosis 2 ) for external validation."
+            },
+            {
+              "value": "2",
+              "context": "In our experiments, we follow the Messidor-2 grading scheme and focus on a referable DR endpoint (diagnosis 2 ) for external validation."
+            },
+            {
+              "value": "2",
+              "context": "We chose Messidor-2 as our external test set for two main reasons: (i) it is one of the most established public benchmarks in the diabetic retinopathy literature, and its expert-adjudicated referable DR labels provide a clinically meaningful endpoint that aligns with the binary screening scenario studied on RFMiD; and (ii) using a single-disease dataset with different acquisition protocols and prevalence helps us highlight the effect of domain and label set shift, and provides a controlled setting to compare how CNN, transformer, hybrid, and vision–language architectures maintain or lose performance under distribution shift."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "subsubsection",
+      "title": "Data processing",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "We formulate the RFMiD challenge subset as a multi-label classification problem over 28 classes, and we also define a binary screening task that distinguishes normal from abnormal images. We follow the official training, validation, and test CSV files provided with the dataset. We first use the training label file to define the list of disease labels and their column order. We then reorder the validation and test label files to match this schema, adding any missing columns and filling missing entries with zero, which we treat as the absence of the corresponding pathology.",
+          "numbers": [
+            {
+              "value": "28",
+              "context": "We formulate the RFMiD challenge subset as a multi-label classification problem over 28 classes, and we also define a binary screening task that distinguishes normal from abnormal images."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "Images are loaded as three-channel RGB images by identifier. For the hybrid backbones CoAtNet0 and MaxViTTiny, we use the model-specific pretrained configurations from the PyTorch Image Models (timm) library: random resized crop to 224 pixels, horizontal flip, and normalization during training; and resize plus center crop with the same normalization during evaluation. For CLIP ViT-B/16 and SigLIP Base-384, we use their native transforms with the corresponding input size and normalization, applying the same light augmentation during training. CNN and ViT baselines use analogous timm transforms at their respective input resolutions.",
+          "numbers": [
+            {
+              "value": "224",
+              "context": "For the hybrid backbones CoAtNet0 and MaxViTTiny, we use the model-specific pretrained configurations from the PyTorch Image Models (timm) library: random resized crop to 224 pixels, horizontal flip, and normalization during training; and resize plus center crop with the same normalization during evaluation."
+            },
+            {
+              "value": "16",
+              "context": "For CLIP ViT-B/16 and SigLIP Base-384, we use their native transforms with the corresponding input size and normalization, applying the same light augmentation during training."
+            },
+            {
+              "value": "384",
+              "context": "For CLIP ViT-B/16 and SigLIP Base-384, we use their native transforms with the corresponding input size and normalization, applying the same light augmentation during training."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p003",
+          "text": "Labels are stored as a binary vector per image. We address class imbalance using per-class positive weights computed from the training split and optimize a binary cross-entropy with logits loss. Training uses mixed precision when available, gradient clipping at norm 1.0, and a fixed seed for reproducible data order and weight initialization.",
+          "numbers": [
+            {
+              "value": "1.0",
+              "context": "Training uses mixed precision when available, gradient clipping at norm 1.0, and a fixed seed for reproducible data order and weight initialization."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p004",
+          "text": "After training, we perform temperature scaling on the validation logits and compute per-class decision thresholds targeting a validation specificity of approximately 0.80. The full calibration procedure, including both the any-abnormal versus normal binary screening task and the multi-label, disease-wise task, is described in the evaluation section.",
+          "numbers": [
+            {
+              "value": "0.80",
+              "context": "After training, we perform temperature scaling on the validation logits and compute per-class decision thresholds targeting a validation specificity of approximately 0.80."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "subsection",
+      "title": "Model selection and architecture",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "We compare four families of vision models on RFMiD: convolutional neural networks (CNNs), hybrid CNN--transformer backbones, Vision Transformer (ViT) architectures, and vision-language models (VLMs). Each family brings a distinct inductive bias and feature representation strategy, allowing us to test whether local texture cues, global context, or language-aligned embeddings better capture retinal pathology. Our model selection was guided by both clinical relevance and architectural diversity. We include widely adopted and well-supported models from each family that represent state-of-the-art or influential baselines in their respective categories (e.g., ResNet50, SwinTiny, CLIP ViT-B/16). Rather than exhaustively covering all possible models, we focus on representative architectures that are feasible to deploy and fine-tune using standard open-source tools. This approach enables a fair and interpretable comparison across design paradigms, while ensuring that findings are relevant for real-world retinal screening applications.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "We include widely adopted and well-supported models from each family that represent state-of-the-art or influential baselines in their respective categories (e.g., ResNet50, SwinTiny, CLIP ViT-B/16)."
+            },
+            {
+              "value": "16",
+              "context": "We include widely adopted and well-supported models from each family that represent state-of-the-art or influential baselines in their respective categories (e.g., ResNet50, SwinTiny, CLIP ViT-B/16)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p002",
+          "text": "CNN models. As classical baselines, we include ResNet50 , InceptionV3 , DenseNet121 , and EfficientNetB3 . These models provide strong performance on natural images with well-understood training behavior and serve as a reference point for newer architectures. Their hierarchical receptive fields are well-suited to detecting vessel caliber, exudates, hemorrhages, and other local retinal features.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "As classical baselines, we include ResNet50 , InceptionV3 , DenseNet121 , and EfficientNetB3 ."
+            },
+            {
+              "value": "21",
+              "context": "As classical baselines, we include ResNet50 , InceptionV3 , DenseNet121 , and EfficientNetB3 ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p003",
+          "text": "Hybrid models. We evaluate CoAtNet0 and MaxViTTiny , which combine convolutional stages for low-level pattern extraction with attention blocks for longer-range interactions. These hybrids aim to retain translation-friendly local processing while enabling global context aggregation across the fundus. In our implementation, the backbone outputs a single feature vector per image, which is passed to a lightweight classifier with dropout and ReLU, trained using binary cross-entropy with logits across all classes.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p004",
+          "text": "ViT models. We include four transformer-based vision architectures to isolate the contribution of self-attention: CrossViT-Small , DeiT-Small , Swin-Tiny , and ViT-Small . These models use patch embeddings and multi-head self-attention to capture long-range structure, which is particularly relevant for modeling macula-to-disc relationships and diffuse abnormalities.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s007_p005",
+          "text": "VLM models. We examine CLIP ViT-B/16 and SigLIP-Base384 as representatives of image–text pretraining. For CLIP, we keep the text encoder frozen and form per-class text embeddings from short retinal prompts. Image logits are computed as cosine similarities between normalized image and text embeddings, scaled by a learned temperature and adjusted by a small per-class bias. For SigLIP, we use the vision backbone with a small classifier head. These models test whether language-aligned features transfer effectively to fundus classification with limited task-specific tuning.",
+          "numbers": [
+            {
+              "value": "16",
+              "context": "We examine CLIP ViT-B/16 and SigLIP-Base384 as representatives of image–text pretraining."
+            },
+            {
+              "value": "84",
+              "context": "We examine CLIP ViT-B/16 and SigLIP-Base384 as representatives of image–text pretraining."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s007_p006",
+          "text": "Training heads and selection protocol. All models use a consistent per-image multi-label classifier head and are optimized with binary cross-entropy with logits. For CLIP, we follow a two-stage training schedule: we first train only the learned logit scale and per-class bias, then unfreeze the final transformer blocks of the vision encoder and continue training them with a reduced learning rate. For all other backbones, we train the classifier head with a higher learning rate and the backbone with a lower learning rate. Model selection is based on validation area under the ROC curve, followed by temperature scaling on the validation logits and per-class threshold calibration targeting a specificity of approximately 0.80. These selected operating points are then applied to the held-out test set.",
+          "numbers": [
+            {
+              "value": "0.80",
+              "context": "Model selection is based on validation area under the ROC curve, followed by temperature scaling on the validation logits and per-class threshold calibration targeting a specificity of approximately 0.80."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "subsection",
+      "title": "Model training and optimization",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s008_p001",
+          "text": "All models are trained on the official RFMiD training split, with the validation split used for model selection and operating point calibration. We adopt a shared optimization framework across model families, with family-specific modifications as needed, and follow standard training practices from timm and the original model repositories.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p002",
+          "text": "Optimization and schedules. We use AdamW with a cosine learning rate schedule and a short warmup period. For CNN, ViT, and hybrid backbones, the classifier head is trained with a higher learning rate than the feature extractor. Unless otherwise specified, the backbone uses a learning rate of \\(5 10^ -5 \\) with weight decay of 0.05, and the classifier head uses \\(5 10^ -4 \\) with no weight decay. Vision–language models follow a two-stage training procedure. For CLIP, we first train only the logit scaling parameter and a small per-class bias, then unfreeze the final transformer blocks in the vision encoder and continue fine-tuning them at a lower learning rate. For SigLIP, we initially train the small classifier head and optionally unfreeze the final vision layers with a reduced learning rate. Cosine learning rate schedules with warmup are applied in all cases.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "Unless otherwise specified, the backbone uses a learning rate of \\(5 10^ -5 \\) with weight decay of 0.05, and the classifier head uses \\(5 10^ -4 \\) with no weight decay."
+            },
+            {
+              "value": "10",
+              "context": "Unless otherwise specified, the backbone uses a learning rate of \\(5 10^ -5 \\) with weight decay of 0.05, and the classifier head uses \\(5 10^ -4 \\) with no weight decay."
+            },
+            {
+              "value": "-5",
+              "context": "Unless otherwise specified, the backbone uses a learning rate of \\(5 10^ -5 \\) with weight decay of 0.05, and the classifier head uses \\(5 10^ -4 \\) with no weight decay."
+            },
+            {
+              "value": "0.05",
+              "context": "Unless otherwise specified, the backbone uses a learning rate of \\(5 10^ -5 \\) with weight decay of 0.05, and the classifier head uses \\(5 10^ -4 \\) with no weight decay."
+            },
+            {
+              "value": "5",
+              "context": "Unless otherwise specified, the backbone uses a learning rate of \\(5 10^ -5 \\) with weight decay of 0.05, and the classifier head uses \\(5 10^ -4 \\) with no weight decay."
+            },
+            {
+              "value": "10",
+              "context": "Unless otherwise specified, the backbone uses a learning rate of \\(5 10^ -5 \\) with weight decay of 0.05, and the classifier head uses \\(5 10^ -4 \\) with no weight decay."
+            },
+            {
+              "value": "-4",
+              "context": "Unless otherwise specified, the backbone uses a learning rate of \\(5 10^ -5 \\) with weight decay of 0.05, and the classifier head uses \\(5 10^ -4 \\) with no weight decay."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p003",
+          "text": "Loss and imbalance handling. We formulate RFMiD as a multi-label classification problem and optimize binary cross-entropy with logits. To address class imbalance, we compute per-class positive weights from the training data and incorporate them into the loss function. Labels are stored as binary vectors per image, aligned with the schema defined by the training label file, and are consistently applied to the validation and test sets.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s008_p004",
+          "text": "Data preprocessing and augmentation. Images are read as three-channel RGB PNGs by identifier. For hybrid backbones, we apply random resized crops to \\(224 224\\) pixels, horizontal flipping, and model-specific normalization during training, and use resizing with center cropping and the same normalization during evaluation. CLIP ViT-B/16 and SigLIP Base384 use their native preprocessing pipelines, including input size and normalization, with light data augmentation during training. CNN and ViT baselines adopt timm-standard transforms appropriate to their respective input resolutions.",
+          "numbers": [
+            {
+              "value": "224",
+              "context": "For hybrid backbones, we apply random resized crops to \\(224 224\\) pixels, horizontal flipping, and model-specific normalization during training, and use resizing with center cropping and the same normalization during evaluation."
+            },
+            {
+              "value": "224",
+              "context": "For hybrid backbones, we apply random resized crops to \\(224 224\\) pixels, horizontal flipping, and model-specific normalization during training, and use resizing with center cropping and the same normalization during evaluation."
+            },
+            {
+              "value": "16",
+              "context": "CLIP ViT-B/16 and SigLIP Base384 use their native preprocessing pipelines, including input size and normalization, with light data augmentation during training."
+            },
+            {
+              "value": "84",
+              "context": "CLIP ViT-B/16 and SigLIP Base384 use their native preprocessing pipelines, including input size and normalization, with light data augmentation during training."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p005",
+          "text": "Stability and regularization. We use mixed-precision training when available, gradient clipping with a maximum norm of 1.0, and fixed seeds for reproducible data shuffling and weight initialization. The batch size is 16 for CNN, ViT, and hybrid models. For vision–language models, we use a batch size of 4 with gradient accumulation over 4 steps to achieve an effective batch size of 16 while managing GPU memory constraints. Early stopping is based on validation AUROC with a patience of 10 epochs and a minimum improvement threshold of \\(1 10^ -4 \\). To reduce overfitting, we cap training at 20 epochs, monitor divergence between training and validation loss, and apply regularization via data augmentation, dropout in the classifier head, and AdamW weight decay.",
+          "numbers": [
+            {
+              "value": "1.0",
+              "context": "We use mixed-precision training when available, gradient clipping with a maximum norm of 1.0, and fixed seeds for reproducible data shuffling and weight initialization."
+            },
+            {
+              "value": "16",
+              "context": "The batch size is 16 for CNN, ViT, and hybrid models."
+            },
+            {
+              "value": "4",
+              "context": "For vision–language models, we use a batch size of 4 with gradient accumulation over 4 steps to achieve an effective batch size of 16 while managing GPU memory constraints."
+            },
+            {
+              "value": "4",
+              "context": "For vision–language models, we use a batch size of 4 with gradient accumulation over 4 steps to achieve an effective batch size of 16 while managing GPU memory constraints."
+            },
+            {
+              "value": "16",
+              "context": "For vision–language models, we use a batch size of 4 with gradient accumulation over 4 steps to achieve an effective batch size of 16 while managing GPU memory constraints."
+            },
+            {
+              "value": "10",
+              "context": "Early stopping is based on validation AUROC with a patience of 10 epochs and a minimum improvement threshold of \\(1 10^ -4 \\)."
+            },
+            {
+              "value": "1",
+              "context": "Early stopping is based on validation AUROC with a patience of 10 epochs and a minimum improvement threshold of \\(1 10^ -4 \\)."
+            },
+            {
+              "value": "10",
+              "context": "Early stopping is based on validation AUROC with a patience of 10 epochs and a minimum improvement threshold of \\(1 10^ -4 \\)."
+            },
+            {
+              "value": "-4",
+              "context": "Early stopping is based on validation AUROC with a patience of 10 epochs and a minimum improvement threshold of \\(1 10^ -4 \\)."
+            },
+            {
+              "value": "20",
+              "context": "To reduce overfitting, we cap training at 20 epochs, monitor divergence between training and validation loss, and apply regularization via data augmentation, dropout in the classifier head, and AdamW weight decay."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p006",
+          "text": "Calibration and threshold selection. After training, we perform temperature scaling on the validation logits using a limited-memory BFGS (L-BFGS) optimizer to learn a single scalar temperature per model. We then compute per-class decision thresholds by scanning the validation ROC curves and selecting the point where specificity is closest to 0.80. These calibrated temperature values and per-class thresholds are fixed and directly applied to the held-out test set.",
+          "numbers": [
+            {
+              "value": "0.80",
+              "context": "We then compute per-class decision thresholds by scanning the validation ROC curves and selecting the point where specificity is closest to 0.80."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s008_p007",
+          "text": "Selection criterion. During training, we monitor the AUROC on the validation split at the end of each epoch. Whenever the validation AUROC improves, we save the corresponding model checkpoint. At the end of training, we select the checkpoint with the highest validation AUROC, and all results reported in the Results section are computed using this selected model.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s009",
+      "level": "subsection",
+      "title": "Evaluation metrics",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s009_p001",
+          "text": "We report metrics for two tasks: a binary screening task and a multi-label classification task. In the binary task, a fundus image is assigned a single binary label: abnormal if at least one RFMiD disease label is present, and normal otherwise. In the multi-label setting, the model predicts a separate binary label for each RFMiD disease category, allowing multiple coexisting pathologies per image. Unless otherwise stated, calibration and threshold selection are performed on the validation split and applied unchanged to the held-out test set.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p002",
+          "text": "Calibration. For each model we apply temperature scaling to the validation logits, learning a single scalar temperature T with L-BFGS to minimize the binary cross-entropy loss. At test time, logits are divided by T before computing any metrics.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s009_p003",
+          "text": "ROC-based metrics. For each disease label c we compute the area under the ROC curve (AUC). We report a macro AUC as the mean over all labels that have both positive and negative samples, \\[ AUC _ macro = 1 |C'| _ c C' AUC _c, \\] where C' is the set of such labels and AUC _c is the AUC for label c . We also report a micro AUC by pooling all per-label predictions into a single contingency table. Concretely, we form the pooled set \\[ D _ micro = \\ (y_ ic , p _ ic ) : 1 i N,\\; c C' \\ , \\] where y_ ic \\ 0,1\\ is the ground-truth label and p _ ic is the calibrated probability, and compute \\[ AUC _ micro = AUC ( D _ micro ), \\] that is, the standard AUC computed on all pairs (y_ ic , p _ ic ) concatenated across labels.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We report a macro AUC as the mean over all labels that have both positive and negative samples, \\[ AUC _ macro = 1 |C'| _ c C' AUC _c, \\] where C' is the set of such labels and AUC _c is the AUC for label c ."
+            },
+            {
+              "value": "1",
+              "context": "Concretely, we form the pooled set \\[ D _ micro = \\ (y_ ic , p _ ic ) : 1 i N,\\; c C' \\ , \\] where y_ ic \\ 0,1\\ is the ground-truth label and p _ ic is the calibrated probability, and compute \\[ AUC _ micro = AUC ( D _ micro ), \\] that is, the standard AUC computed on all pairs (y_ ic , p _ ic ) concatenated across labels."
+            },
+            {
+              "value": "0,1",
+              "context": "Concretely, we form the pooled set \\[ D _ micro = \\ (y_ ic , p _ ic ) : 1 i N,\\; c C' \\ , \\] where y_ ic \\ 0,1\\ is the ground-truth label and p _ ic is the calibrated probability, and compute \\[ AUC _ micro = AUC ( D _ micro ), \\] that is, the standard AUC computed on all pairs (y_ ic , p _ ic ) concatenated across labels."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p004",
+          "text": "For the binary screening task, we form a single label per image by taking the logical OR over all disease labels, \\[ y_i^ any = 1 ( _ c y_ ic = 1 ), \\] and define the image score as the maximum calibrated class probability s_i^ any = _ c p _ ic . We then report AUC on this binary task from the ROC curve obtained by sweeping a threshold over s_i^ any . Here, y_ ic \\ 0,1\\ denotes the ground truth label indicating whether image i has disease c , p _ ic is the corresponding calibrated probability, and 1 ( ) is the indicator function.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "For the binary screening task, we form a single label per image by taking the logical OR over all disease labels, \\[ y_i^ any = 1 ( _ c y_ ic = 1 ), \\] and define the image score as the maximum calibrated class probability s_i^ any = _ c p _ ic ."
+            },
+            {
+              "value": "1",
+              "context": "For the binary screening task, we form a single label per image by taking the logical OR over all disease labels, \\[ y_i^ any = 1 ( _ c y_ ic = 1 ), \\] and define the image score as the maximum calibrated class probability s_i^ any = _ c p _ ic ."
+            },
+            {
+              "value": "0,1",
+              "context": "Here, y_ ic \\ 0,1\\ denotes the ground truth label indicating whether image i has disease c , p _ ic is the corresponding calibrated probability, and 1 ( ) is the indicator function."
+            },
+            {
+              "value": "1",
+              "context": "Here, y_ ic \\ 0,1\\ denotes the ground truth label indicating whether image i has disease c , p _ ic is the corresponding calibrated probability, and 1 ( ) is the indicator function."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p005",
+          "text": "Operating point selection. For the binary screening task, we select a single decision threshold on the validation set by sweeping the threshold over [0,1] , computing precision and recall for each value, and choosing the threshold that maximizes the F1 score. Given true positives TP (t) , false positives FP (t) and false negatives FN (t) at threshold t , precision, recall and F1 are \\[ Prec (t) = TP (t) TP (t) + FP (t) , Rec (t) = TP (t) TP (t) + FN (t) , \\] \\[ F1(t) = 2\\, Prec (t)\\, Rec (t) Prec (t) + Rec (t) . \\] We then define the validation-selected decision threshold as \\[ _ any = _ t [0,1] F1(t), \\] and keep this value fixed when evaluating on the test set.",
+          "numbers": [
+            {
+              "value": "0,1",
+              "context": "For the binary screening task, we select a single decision threshold on the validation set by sweeping the threshold over [0,1] , computing precision and recall for each value, and choosing the threshold that maximizes the F1 score."
+            },
+            {
+              "value": "2",
+              "context": "Given true positives TP (t) , false positives FP (t) and false negatives FN (t) at threshold t , precision, recall and F1 are \\[ Prec (t) = TP (t) TP (t) + FP (t) , Rec (t) = TP (t) TP (t) + FN (t) , \\] \\[ F1(t) = 2\\, Prec (t)\\, Rec (t) Prec (t) + Rec (t) ."
+            },
+            {
+              "value": "0,1",
+              "context": "\\] We then define the validation-selected decision threshold as \\[ _ any = _ t [0,1] F1(t), \\] and keep this value fixed when evaluating on the test set."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p006",
+          "text": "For the multi-label classification task, we instead calibrate a separate decision threshold _c for each disease label by scanning the validation ROC curve to find the operating point whose specificity is closest to 0.80 . For label c , with true negatives TN _c(t) and false positives FP _c(t) at threshold t , specificity is \\[ Spec _c(t) = TN _c(t) TN _c(t) + FP _c(t) , \\] and we choose \\[ _c = _ t [0,1] | Spec _c(t) - 0.80 |. \\] These per class thresholds \\ _c\\ are reused unchanged on the test set .",
+          "numbers": [
+            {
+              "value": "0.80",
+              "context": "For the multi-label classification task, we instead calibrate a separate decision threshold _c for each disease label by scanning the validation ROC curve to find the operating point whose specificity is closest to 0.80 ."
+            },
+            {
+              "value": "0,1",
+              "context": "For label c , with true negatives TN _c(t) and false positives FP _c(t) at threshold t , specificity is \\[ Spec _c(t) = TN _c(t) TN _c(t) + FP _c(t) , \\] and we choose \\[ _c = _ t [0,1] | Spec _c(t) - 0.80 |."
+            },
+            {
+              "value": "0.80",
+              "context": "For label c , with true negatives TN _c(t) and false positives FP _c(t) at threshold t , specificity is \\[ Spec _c(t) = TN _c(t) TN _c(t) + FP _c(t) , \\] and we choose \\[ _c = _ t [0,1] | Spec _c(t) - 0.80 |."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p007",
+          "text": "Threshold-based metrics. Given calibrated probabilities p _ ic and thresholds, we compute per-class sensitivity and specificity, along with their macro averages, and micro sensitivity and specificity by pooling counts across all labels. For a given class c at threshold t , with true positives TP _c(t) , false negatives FN _c(t) , true negatives TN _c(t) , and false positives FP _c(t) , sensitivity, specificity, and balanced accuracy are \\[ Sens _c(t) = TP _c(t) TP _c(t) + FN _c(t) , Spec _c(t) = TN _c(t) TN _c(t) + FP _c(t) , \\] \\[ BA _c(t) = 1 2 ( Sens _c(t) + Spec _c(t) ). \\] From the resulting confusion matrix, we also derive overall TP, TN, FP, and FN. For the binary screening task, we report precision, recall, F1, and confusion matrix entries at _ any , together with F1_ and its associated threshold. For the multi-label classification task, we report macro and micro F1 on the test set using the per-class thresholds \\ _c\\ calibrated at approximately 0.80 specificity .",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "For a given class c at threshold t , with true positives TP _c(t) , false negatives FN _c(t) , true negatives TN _c(t) , and false positives FP _c(t) , sensitivity, specificity, and balanced accuracy are \\[ Sens _c(t) = TP _c(t) TP _c(t) + FN _c(t) , Spec _c(t) = TN _c(t) TN _c(t) + FP _c(t) , \\] \\[ BA _c(t) = 1 2 ( Sens _c(t) + Spec _c(t) )."
+            },
+            {
+              "value": "2",
+              "context": "For a given class c at threshold t , with true positives TP _c(t) , false negatives FN _c(t) , true negatives TN _c(t) , and false positives FP _c(t) , sensitivity, specificity, and balanced accuracy are \\[ Sens _c(t) = TP _c(t) TP _c(t) + FN _c(t) , Spec _c(t) = TN _c(t) TN _c(t) + FP _c(t) , \\] \\[ BA _c(t) = 1 2 ( Sens _c(t) + Spec _c(t) )."
+            },
+            {
+              "value": "0.80",
+              "context": "For the multi-label classification task, we report macro and micro F1 on the test set using the per-class thresholds \\ _c\\ calibrated at approximately 0.80 specificity ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s009_p008",
+          "text": "Reporting. In the Results section, binary performance for each model is summarized by the AUC for the binary screening task, F1_ , and the corresponding precision, recall, and decision threshold. Multi-label classification performance is summarized by macro and micro AUC (threshold-free) and macro and micro F1 computed at the specificity calibrated thresholds. In addition, we report sensitivity at a fixed specificity of approximately 80\\% to reflect a clinically relevant operating point and use grouped bar plots to compare AUC and sensitivity across model families. External validation on Messidor-2 is reported using the same set of metrics to enable a direct comparison of performance under domain and label set shift.",
+          "numbers": [
+            {
+              "value": "80",
+              "context": "In addition, we report sensitivity at a fixed specificity of approximately 80\\% to reflect a clinically relevant operating point and use grouped bar plots to compare AUC and sensitivity across model families."
+            },
+            {
+              "value": "2",
+              "context": "External validation on Messidor-2 is reported using the same set of metrics to enable a direct comparison of performance under domain and label set shift."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s010",
+      "level": "subsection",
+      "title": "Implementation and code availability",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s010_p001",
+          "text": "All models are implemented in PyTorch . CNN, ViT, and hybrid backbones use the timm library for architecture definitions and pretrained weights, while CLIP ViT/B16 and SigLIP Base-384 follow their official open-source implementations. Training and evaluations are carried out with a unified pipeline that handles data loading, augmentation, loss weighting, optimization schedules, temperature scaling, and threshold calibration in a consistent way across all model families. To facilitate reproducibility and future research, we release our training and evaluation code, together with configuration files specifying all training settings (learning rates, batch sizes, number of epochs, data augmentations, and optimizer parameters) and scripts for RFMiD and Messidor-2 preprocessing, at: https://github.com/Durjoy001/Retinal-NeuralNET . The repository also includes example command lines to reproduce the main experiments and generate the tables and figures reported in this paper.",
+          "numbers": [
+            {
+              "value": "6",
+              "context": "CNN, ViT, and hybrid backbones use the timm library for architecture definitions and pretrained weights, while CLIP ViT/B16 and SigLIP Base-384 follow their official open-source implementations."
+            },
+            {
+              "value": "384",
+              "context": "CNN, ViT, and hybrid backbones use the timm library for architecture definitions and pretrained weights, while CLIP ViT/B16 and SigLIP Base-384 follow their official open-source implementations."
+            },
+            {
+              "value": "2",
+              "context": "To facilitate reproducibility and future research, we release our training and evaluation code, together with configuration files specifying all training settings (learning rates, batch sizes, number of epochs, data augmentations, and optimizer parameters) and scripts for RFMiD and Messidor-2 preprocessing, at: https://github.com/Durjoy001/Retinal-NeuralNET ."
+            },
+            {
+              "value": "01",
+              "context": "To facilitate reproducibility and future research, we release our training and evaluation code, together with configuration files specifying all training settings (learning rates, batch sizes, number of epochs, data augmentations, and optimizer parameters) and scripts for RFMiD and Messidor-2 preprocessing, at: https://github.com/Durjoy001/Retinal-NeuralNET ."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s011",
+      "level": "section",
+      "title": "Results",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s011_p001",
+          "text": "In this section, we report the performance of twelve visual model architectures for automated classification of retinal pathologies on the RFMiD challenge dataset. We first describe the evaluation protocol used across all experiments (Section 4.1). We then present results for the binary screening task (Section 4.2) and the multi-label classification task (Section 4.3). Next, we compare the performance of convolutional networks, vision transformers, hybrid CNN–transformer models, and vision–language models, and we summarize the overall ranking of architectures (Section 4.4). Finally, we assess external generalization using the Messidor-2 benchmark (Section 4.5).",
+          "numbers": [
+            {
+              "value": "4.1",
+              "context": "We first describe the evaluation protocol used across all experiments (Section 4.1)."
+            },
+            {
+              "value": "4.2",
+              "context": "We then present results for the binary screening task (Section 4.2) and the multi-label classification task (Section 4.3)."
+            },
+            {
+              "value": "4.3",
+              "context": "We then present results for the binary screening task (Section 4.2) and the multi-label classification task (Section 4.3)."
+            },
+            {
+              "value": "4.4",
+              "context": "Next, we compare the performance of convolutional networks, vision transformers, hybrid CNN–transformer models, and vision–language models, and we summarize the overall ranking of architectures (Section 4.4)."
+            },
+            {
+              "value": "2",
+              "context": "Finally, we assess external generalization using the Messidor-2 benchmark (Section 4.5)."
+            },
+            {
+              "value": "4.5",
+              "context": "Finally, we assess external generalization using the Messidor-2 benchmark (Section 4.5)."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s011_t001",
+          "caption": "RFMiD test performance of all visual architectures. Metrics for the binary screening task are reported at the F1_",
+          "label": "tab:all_models_results",
+          "raw_latex": "\\begin{table*}[t]\n\\centering\n\\setlength{\\tabcolsep}{3.5pt} \n\\caption{RFMiD test performance of all visual architectures.\nMetrics for the binary screening task are reported at the $F1_{\\max}$ operating point selected on the validation set.\nFor the multi-label classification task, AUC$_\\text{macro}$ and AUC$_\\text{micro}$ are computed from ROC curves, while $F1_\\text{macro}$ and $F1_\\text{micro}$ use per-class thresholds calibrated on the validation set to achieve approximately 80\\% specificity.\n\\textbf{Bold} values indicate the best result for each column.}\n\n\\label{tab:all_models_results}\n\n\\begin{tabular}{ll|ccccc|cccc}\n\\toprule\n\\multicolumn{2}{c|}{Model}\n  & \\multicolumn{5}{c|}{Binary screening task (at $F1_{\\max}$)} \n  & \\multicolumn{4}{c}{Multi-label classification} \\\\\n\\cmidrule(lr){1-2} \\cmidrule(lr){3-7} \\cmidrule(lr){8-11}\nFamily & Architecture\n  & AUC (\\%)\n  & F1$_\\text{max}$\n  & Recall (\\%)\n  & Precision (\\%)\n  & Threshold\n  & AUC$_\\text{macro}$ (\\%)\n  & AUC$_\\text{micro}$ (\\%)\n  & F1$_\\text{macro}$ (\\%)\n  & F1$_\\text{micro}$ (\\%) \\\\\n\\midrule\nCNN    & ResNet50          & 95.4 & 0.95 & 94.9 & 94.5 & 0.58 & 86.2 & 91.8 & 24.6 & 45.3 \\\\\nCNN    & DenseNet121       & 89.4 & 0.91 & 93.1 & 88.9 & 0.68 & 84.5 & 92.7 & 22.8 & 45.8 \\\\\nCNN    & EfficientNetB3    & 84.4 & 0.89 & \\textbf{99.8} & 79.9 & 0.55 & 79.4 & 90.3 & 21.0 & 41.8 \\\\\nCNN    & InceptionV3       & 85.8 & 0.89 & 98.0 & 81.9 & 0.53 & 81.0 & 89.2 & 21.5 & 36.7 \\\\\n\\midrule\nViT    & CrossViTSmall     & 95.2 & 0.94 & 93.9 & 93.5 & 0.66 & 91.1 & 96.3 & 27.6 & 45.7 \\\\\nViT    & DeiTSmall         & 96.6 & 0.95 & 97.8 & 91.7 & 0.72 & 90.6 & 96.4 & 30.2 & 47.3 \\\\\nViT    & SwinTiny          & \\textbf{97.8} & \\textbf{0.96} & 95.9 & \\textbf{97.0} & \\textbf{0.90} & \\textbf{91.1} & \\textbf{97.0} & 30.5 & \\textbf{50.9} \\\\\nViT    & ViTSmall          & 95.2 & 0.94 & 97.6 & 90.2 & 0.59 & 89.4 & 95.0 & 29.4 & 46.4 \\\\\n\\midrule\nHybrid & CoAtNet0          & 96.6 & 0.95 & 95.5 & 94.0 & 0.67 & 89.7 & 95.0 & \\textbf{34.0} & 50.0 \\\\\nHybrid & MaxViTTiny        & 96.6 & 0.95 & 94.5 & 96.2 & 0.71 & 90.0 & 95.0 & 30.3 & 47.5 \\\\\n\\midrule\nVLM    & CLIP ViTB16       & 94.6 & 0.93 & 94.9 & 92.0 & 0.56 & 88.4 & 93.2 & 25.1 & 41.9 \\\\\nVLM    & SigLIPBase384     & 95.5 & 0.94 & 95.3 & 93.2 & 0.65 & 86.9 & 93.5 & 25.4 & 45.8 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: RFMiD test performance of all visual architectures. Metrics for the binary screening task are reported at the F1_\nModel | 5 c| Binary screening task (at F1_ ) | Multi-label classification\n(lr) 1-2 (lr) 3-7 (lr) 8-11 Family | Architecture | AUC (\\%) | F1 _ max | Recall (\\%) | Precision (\\%) | Threshold | AUC _ macro (\\%) | AUC _ micro (\\%) | F1 _ macro (\\%) | F1 _ micro (\\%)\nCNN | ResNet50 | 95.4 | 0.95 | 94.9 | 94.5 | 0.58 | 86.2 | 91.8 | 24.6 | 45.3\nCNN | DenseNet121 | 89.4 | 0.91 | 93.1 | 88.9 | 0.68 | 84.5 | 92.7 | 22.8 | 45.8\nCNN | EfficientNetB3 | 84.4 | 0.89 | 99.8 | 79.9 | 0.55 | 79.4 | 90.3 | 21.0 | 41.8\nCNN | InceptionV3 | 85.8 | 0.89 | 98.0 | 81.9 | 0.53 | 81.0 | 89.2 | 21.5 | 36.7\nViT | CrossViTSmall | 95.2 | 0.94 | 93.9 | 93.5 | 0.66 | 91.1 | 96.3 | 27.6 | 45.7\nViT | DeiTSmall | 96.6 | 0.95 | 97.8 | 91.7 | 0.72 | 90.6 | 96.4 | 30.2 | 47.3\nViT | SwinTiny | 97.8 | 0.96 | 95.9 | 97.0 | 0.90 | 91.1 | 97.0 | 30.5 | 50.9\nViT | ViTSmall | 95.2 | 0.94 | 97.6 | 90.2 | 0.59 | 89.4 | 95.0 | 29.4 | 46.4\nHybrid | CoAtNet0 | 96.6 | 0.95 | 95.5 | 94.0 | 0.67 | 89.7 | 95.0 | 34.0 | 50.0\nHybrid | MaxViTTiny | 96.6 | 0.95 | 94.5 | 96.2 | 0.71 | 90.0 | 95.0 | 30.3 | 47.5",
+          "rows": [
+            [
+              "Model",
+              "5 c| Binary screening task (at F1_ )",
+              "Multi-label classification"
+            ],
+            [
+              "(lr) 1-2 (lr) 3-7 (lr) 8-11 Family",
+              "Architecture",
+              "AUC (\\%)",
+              "F1 _ max",
+              "Recall (\\%)",
+              "Precision (\\%)",
+              "Threshold",
+              "AUC _ macro (\\%)",
+              "AUC _ micro (\\%)",
+              "F1 _ macro (\\%)",
+              "F1 _ micro (\\%)"
+            ],
+            [
+              "CNN",
+              "ResNet50",
+              "95.4",
+              "0.95",
+              "94.9",
+              "94.5",
+              "0.58",
+              "86.2",
+              "91.8",
+              "24.6",
+              "45.3"
+            ],
+            [
+              "CNN",
+              "DenseNet121",
+              "89.4",
+              "0.91",
+              "93.1",
+              "88.9",
+              "0.68",
+              "84.5",
+              "92.7",
+              "22.8",
+              "45.8"
+            ],
+            [
+              "CNN",
+              "EfficientNetB3",
+              "84.4",
+              "0.89",
+              "99.8",
+              "79.9",
+              "0.55",
+              "79.4",
+              "90.3",
+              "21.0",
+              "41.8"
+            ],
+            [
+              "CNN",
+              "InceptionV3",
+              "85.8",
+              "0.89",
+              "98.0",
+              "81.9",
+              "0.53",
+              "81.0",
+              "89.2",
+              "21.5",
+              "36.7"
+            ],
+            [
+              "ViT",
+              "CrossViTSmall",
+              "95.2",
+              "0.94",
+              "93.9",
+              "93.5",
+              "0.66",
+              "91.1",
+              "96.3",
+              "27.6",
+              "45.7"
+            ],
+            [
+              "ViT",
+              "DeiTSmall",
+              "96.6",
+              "0.95",
+              "97.8",
+              "91.7",
+              "0.72",
+              "90.6",
+              "96.4",
+              "30.2",
+              "47.3"
+            ],
+            [
+              "ViT",
+              "SwinTiny",
+              "97.8",
+              "0.96",
+              "95.9",
+              "97.0",
+              "0.90",
+              "91.1",
+              "97.0",
+              "30.5",
+              "50.9"
+            ],
+            [
+              "ViT",
+              "ViTSmall",
+              "95.2",
+              "0.94",
+              "97.6",
+              "90.2",
+              "0.59",
+              "89.4",
+              "95.0",
+              "29.4",
+              "46.4"
+            ],
+            [
+              "Hybrid",
+              "CoAtNet0",
+              "96.6",
+              "0.95",
+              "95.5",
+              "94.0",
+              "0.67",
+              "89.7",
+              "95.0",
+              "34.0",
+              "50.0"
+            ],
+            [
+              "Hybrid",
+              "MaxViTTiny",
+              "96.6",
+              "0.95",
+              "94.5",
+              "96.2",
+              "0.71",
+              "90.0",
+              "95.0",
+              "30.3",
+              "47.5"
+            ],
+            [
+              "VLM",
+              "CLIP ViTB16",
+              "94.6",
+              "0.93",
+              "94.9",
+              "92.0",
+              "0.56",
+              "88.4",
+              "93.2",
+              "25.1",
+              "41.9"
+            ],
+            [
+              "VLM",
+              "SigLIPBase384",
+              "95.5",
+              "0.94",
+              "95.3",
+              "93.2",
+              "0.65",
+              "86.9",
+              "93.5",
+              "25.4",
+              "45.8"
+            ]
+          ],
+          "numbers": [
+            "3.5",
+            "80",
+            "2",
+            "5",
+            "4",
+            "1",
+            "-2",
+            "3",
+            "-7",
+            "8",
+            "-11",
+            "0",
+            "95.4",
+            "0.95",
+            "94.9",
+            "94.5",
+            "0.58",
+            "86.2",
+            "91.8",
+            "24.6",
+            "45.3",
+            "21",
+            "89.4",
+            "0.91",
+            "93.1",
+            "88.9",
+            "0.68",
+            "84.5",
+            "92.7",
+            "22.8",
+            "45.8",
+            "84.4",
+            "0.89",
+            "99.8",
+            "79.9",
+            "0.55",
+            "79.4",
+            "90.3",
+            "21.0",
+            "41.8",
+            "85.8",
+            "0.89",
+            "98.0",
+            "81.9",
+            "0.53",
+            "81.0",
+            "89.2",
+            "21.5",
+            "36.7",
+            "95.2",
+            "0.94",
+            "93.9",
+            "93.5",
+            "0.66",
+            "91.1",
+            "96.3",
+            "27.6",
+            "45.7",
+            "96.6",
+            "0.95",
+            "97.8",
+            "91.7",
+            "0.72",
+            "90.6",
+            "96.4",
+            "30.2",
+            "47.3",
+            "97.8",
+            "0.96",
+            "95.9",
+            "97.0",
+            "0.90",
+            "91.1",
+            "97.0",
+            "30.5",
+            "50.9",
+            "95.2",
+            "0.94",
+            "97.6",
+            "90.2",
+            "0.59",
+            "89.4",
+            "95.0",
+            "29.4",
+            "46.4",
+            "96.6",
+            "0.95",
+            "95.5",
+            "94.0",
+            "0.67",
+            "89.7",
+            "95.0",
+            "34.0",
+            "50.0",
+            "96.6",
+            "0.95",
+            "94.5",
+            "96.2",
+            "0.71",
+            "90.0",
+            "95.0",
+            "30.3",
+            "47.5",
+            "6",
+            "94.6",
+            "0.93",
+            "94.9",
+            "92.0",
+            "0.56",
+            "88.4",
+            "93.2",
+            "25.1",
+            "41.9",
+            "84",
+            "95.5",
+            "0.94",
+            "95.3",
+            "93.2",
+            "0.65",
+            "86.9",
+            "93.5",
+            "25.4",
+            "45.8"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s012",
+      "level": "subsection",
+      "title": "Evaluation protocol",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s012_p001",
+          "text": "All experiments are conducted on the RFMiD retinal fundus image dataset, which provides predefined training, validation, and test splits. The training set is used to fit model parameters, while the validation set is used for early stopping, temperature scaling, and threshold calibration. All numerical results reported in this section are computed on the held-out test set.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p002",
+          "text": "We consider two prediction tasks: (i) a binary screening task, and (ii) a multi-label classification task. In the binary screening task, the goal is to determine whether a fundus image is normal or exhibits any abnormal retinal pathology. In the multi-label classification task, the model predicts the presence or absence of each RFMiD disease category per image, allowing multiple pathologies to be labeled simultaneously.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s012_p003",
+          "text": "Calibration, operating point selection, and evaluation metrics-including AUC, macro and micro AUC, F1_ , macro and micro F1, and sensitivity and specificity-follow the definitions introduced in Section 3.4 Evaluation Metrics and are applied identically across all model families.",
+          "numbers": [
+            {
+              "value": "3.4",
+              "context": "Calibration, operating point selection, and evaluation metrics-including AUC, macro and micro AUC, F1_ , macro and micro F1, and sensitivity and specificity-follow the definitions introduced in Section 3.4 Evaluation Metrics and are applied identically across all model families."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s012_p004",
+          "text": "All models are trained using the same data splits and optimization settings within each architecture family. Their performance is evaluated using a unified protocol and consistent thresholds. This ensures a fair, clinically meaningful comparison between convolutional networks, vision transformers, hybrid CNN–transformer models, and vision-language models.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s013",
+      "level": "subsection",
+      "title": "Binary screening task performance",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s013_p001",
+          "text": "Table [ref:tab:all_models_results] summarizes test performance for the binary screening task, which determines whether a fundus image contains any retinal disease and therefore warrants further clinical review. All twelve architectures achieve strong discrimination, with AUC values above 84\\%, though clear differences emerge between model families. Among the CNN baselines, ResNet50 performs best (AUC 95.4\\%, F1_ =0.95 ), whereas EfficientNetB3 and InceptionV3 trail behind with AUCs of 84.4\\% and 85.8\\%, respectively. Vision transformer and hybrid models consistently perform better: SwinTiny achieves the highest AUC (97.8\\%) and the highest F1_ (0.96), followed closely by DeiTSmall, CoAtNet0, and MaxViTTiny (AUC 96.6\\%). Vision–language models are competitive but slightly behind the top ViT and hybrid models (CLIP ViT-B/16: AUC 94.6\\%, SigLIP-Base384: AUC 95.5\\%).",
+          "numbers": [
+            {
+              "value": "84",
+              "context": "All twelve architectures achieve strong discrimination, with AUC values above 84\\%, though clear differences emerge between model families."
+            },
+            {
+              "value": "0",
+              "context": "Among the CNN baselines, ResNet50 performs best (AUC 95.4\\%, F1_ =0.95 ), whereas EfficientNetB3 and InceptionV3 trail behind with AUCs of 84.4\\% and 85.8\\%, respectively."
+            },
+            {
+              "value": "95.4",
+              "context": "Among the CNN baselines, ResNet50 performs best (AUC 95.4\\%, F1_ =0.95 ), whereas EfficientNetB3 and InceptionV3 trail behind with AUCs of 84.4\\% and 85.8\\%, respectively."
+            },
+            {
+              "value": "0.95",
+              "context": "Among the CNN baselines, ResNet50 performs best (AUC 95.4\\%, F1_ =0.95 ), whereas EfficientNetB3 and InceptionV3 trail behind with AUCs of 84.4\\% and 85.8\\%, respectively."
+            },
+            {
+              "value": "84.4",
+              "context": "Among the CNN baselines, ResNet50 performs best (AUC 95.4\\%, F1_ =0.95 ), whereas EfficientNetB3 and InceptionV3 trail behind with AUCs of 84.4\\% and 85.8\\%, respectively."
+            },
+            {
+              "value": "85.8",
+              "context": "Among the CNN baselines, ResNet50 performs best (AUC 95.4\\%, F1_ =0.95 ), whereas EfficientNetB3 and InceptionV3 trail behind with AUCs of 84.4\\% and 85.8\\%, respectively."
+            },
+            {
+              "value": "97.8",
+              "context": "Vision transformer and hybrid models consistently perform better: SwinTiny achieves the highest AUC (97.8\\%) and the highest F1_ (0.96), followed closely by DeiTSmall, CoAtNet0, and MaxViTTiny (AUC 96.6\\%)."
+            },
+            {
+              "value": "0.96",
+              "context": "Vision transformer and hybrid models consistently perform better: SwinTiny achieves the highest AUC (97.8\\%) and the highest F1_ (0.96), followed closely by DeiTSmall, CoAtNet0, and MaxViTTiny (AUC 96.6\\%)."
+            },
+            {
+              "value": "96.6",
+              "context": "Vision transformer and hybrid models consistently perform better: SwinTiny achieves the highest AUC (97.8\\%) and the highest F1_ (0.96), followed closely by DeiTSmall, CoAtNet0, and MaxViTTiny (AUC 96.6\\%)."
+            },
+            {
+              "value": "16",
+              "context": "Vision–language models are competitive but slightly behind the top ViT and hybrid models (CLIP ViT-B/16: AUC 94.6\\%, SigLIP-Base384: AUC 95.5\\%)."
+            },
+            {
+              "value": "94.6",
+              "context": "Vision–language models are competitive but slightly behind the top ViT and hybrid models (CLIP ViT-B/16: AUC 94.6\\%, SigLIP-Base384: AUC 95.5\\%)."
+            },
+            {
+              "value": "84",
+              "context": "Vision–language models are competitive but slightly behind the top ViT and hybrid models (CLIP ViT-B/16: AUC 94.6\\%, SigLIP-Base384: AUC 95.5\\%)."
+            },
+            {
+              "value": "95.5",
+              "context": "Vision–language models are competitive but slightly behind the top ViT and hybrid models (CLIP ViT-B/16: AUC 94.6\\%, SigLIP-Base384: AUC 95.5\\%)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p002",
+          "text": "At the F1_ operating point, most models achieve a favorable balance between recall and precision. EfficientNetB3 yields the highest recall (99.8\\%) but with lower precision (79.9\\%), suggesting a more aggressive decision threshold that results in more false positives. In contrast, SwinTiny combines high recall (95.9\\%) with the highest precision (97.0\\%), resulting in the best overall F1_ . The hybrid models CoAtNet0 and MaxViTTiny also provide similarly balanced and robust performance.",
+          "numbers": [
+            {
+              "value": "99.8",
+              "context": "EfficientNetB3 yields the highest recall (99.8\\%) but with lower precision (79.9\\%), suggesting a more aggressive decision threshold that results in more false positives."
+            },
+            {
+              "value": "79.9",
+              "context": "EfficientNetB3 yields the highest recall (99.8\\%) but with lower precision (79.9\\%), suggesting a more aggressive decision threshold that results in more false positives."
+            },
+            {
+              "value": "95.9",
+              "context": "In contrast, SwinTiny combines high recall (95.9\\%) with the highest precision (97.0\\%), resulting in the best overall F1_ ."
+            },
+            {
+              "value": "97.0",
+              "context": "In contrast, SwinTiny combines high recall (95.9\\%) with the highest precision (97.0\\%), resulting in the best overall F1_ ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p003",
+          "text": "Figure [ref:fig:model_auc_comparison] visualizes the AUC values for all architectures, highlighting the consistent advantage of transformer and hybrid backbones over classical CNNs and VLMs for this binary screening task. When fixing the operating point to a clinically relevant specificity of approximately 80\\% using validation-calibrated thresholds, the relative ranking remains largely unchanged. As shown in Figure [ref:fig:model_sensitivity_comparison], SwinTiny, CoAtNet0, and MaxViTTiny maintain the highest sensitivities, while CNN baselines show lower sensitivity at the same specificity.",
+          "numbers": [
+            {
+              "value": "80",
+              "context": "When fixing the operating point to a clinically relevant specificity of approximately 80\\% using validation-calibrated thresholds, the relative ranking remains largely unchanged."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s013_p004",
+          "text": "Together, these results suggest that attention-based architectures-especially ViTs and hybrids-are better suited than purely convolutional networks for detecting any abnormal retinal pathology in the RFMiD dataset.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s014",
+      "level": "subsection",
+      "title": "Multi-label classification performance",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s014_p001",
+          "text": "For the multi-label classification setting, each model outputs a separate binary prediction for every RFMiD disease category in each image. This setup allows a single fundus photograph to be assigned multiple concurrent pathologies, reflecting the real-world clinical scenario where patients may present with several retinal conditions simultaneously. As reported in Table [ref:tab:all_models_results], this task is substantially more challenging than binary screening: macro F1 scores range from approximately 21\\% to 34\\%, reflecting the strong class imbalance and the presence of rare pathologies—even though ranking performance remains high (macro AUC >79\\% for all models).",
+          "numbers": [
+            {
+              "value": "21",
+              "context": "As reported in Table [ref:tab:all_models_results], this task is substantially more challenging than binary screening: macro F1 scores range from approximately 21\\% to 34\\%, reflecting the strong class imbalance and the presence of rare pathologies—even though ranking performance remains high (macro AUC >79\\% for all models)."
+            },
+            {
+              "value": "34",
+              "context": "As reported in Table [ref:tab:all_models_results], this task is substantially more challenging than binary screening: macro F1 scores range from approximately 21\\% to 34\\%, reflecting the strong class imbalance and the presence of rare pathologies—even though ranking performance remains high (macro AUC >79\\% for all models)."
+            },
+            {
+              "value": "79",
+              "context": "As reported in Table [ref:tab:all_models_results], this task is substantially more challenging than binary screening: macro F1 scores range from approximately 21\\% to 34\\%, reflecting the strong class imbalance and the presence of rare pathologies—even though ranking performance remains high (macro AUC >79\\% for all models)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p002",
+          "text": "Among the CNN baselines, ResNet50 again performs best, with a macro AUC of 86.2\\% and a macro F1 of 24.6\\%, slightly outperforming DenseNet121, EfficientNetB3, and InceptionV3. Vision transformers and hybrid backbones provide a clear boost in multi-label classification. SwinTiny achieves the highest macro and micro AUC (91.1\\% and 97.0\\%, respectively) and the highest micro F1 (50.9\\%), indicating strong performance on common and moderately prevalent diseases. CoAtNet0 attains the best macro F1 (34.0\\%) alongside competitive AUC values (89.7\\% macro, 95.0\\% micro), suggesting improved handling of rare pathologies when all classes are weighted equally. DeiTSmall, CrossViTSmall, and MaxViTTiny also outperform all CNNs across both AUC and F1 metrics.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "Among the CNN baselines, ResNet50 again performs best, with a macro AUC of 86.2\\% and a macro F1 of 24.6\\%, slightly outperforming DenseNet121, EfficientNetB3, and InceptionV3."
+            },
+            {
+              "value": "86.2",
+              "context": "Among the CNN baselines, ResNet50 again performs best, with a macro AUC of 86.2\\% and a macro F1 of 24.6\\%, slightly outperforming DenseNet121, EfficientNetB3, and InceptionV3."
+            },
+            {
+              "value": "24.6",
+              "context": "Among the CNN baselines, ResNet50 again performs best, with a macro AUC of 86.2\\% and a macro F1 of 24.6\\%, slightly outperforming DenseNet121, EfficientNetB3, and InceptionV3."
+            },
+            {
+              "value": "21",
+              "context": "Among the CNN baselines, ResNet50 again performs best, with a macro AUC of 86.2\\% and a macro F1 of 24.6\\%, slightly outperforming DenseNet121, EfficientNetB3, and InceptionV3."
+            },
+            {
+              "value": "91.1",
+              "context": "SwinTiny achieves the highest macro and micro AUC (91.1\\% and 97.0\\%, respectively) and the highest micro F1 (50.9\\%), indicating strong performance on common and moderately prevalent diseases."
+            },
+            {
+              "value": "97.0",
+              "context": "SwinTiny achieves the highest macro and micro AUC (91.1\\% and 97.0\\%, respectively) and the highest micro F1 (50.9\\%), indicating strong performance on common and moderately prevalent diseases."
+            },
+            {
+              "value": "50.9",
+              "context": "SwinTiny achieves the highest macro and micro AUC (91.1\\% and 97.0\\%, respectively) and the highest micro F1 (50.9\\%), indicating strong performance on common and moderately prevalent diseases."
+            },
+            {
+              "value": "34.0",
+              "context": "CoAtNet0 attains the best macro F1 (34.0\\%) alongside competitive AUC values (89.7\\% macro, 95.0\\% micro), suggesting improved handling of rare pathologies when all classes are weighted equally."
+            },
+            {
+              "value": "89.7",
+              "context": "CoAtNet0 attains the best macro F1 (34.0\\%) alongside competitive AUC values (89.7\\% macro, 95.0\\% micro), suggesting improved handling of rare pathologies when all classes are weighted equally."
+            },
+            {
+              "value": "95.0",
+              "context": "CoAtNet0 attains the best macro F1 (34.0\\%) alongside competitive AUC values (89.7\\% macro, 95.0\\% micro), suggesting improved handling of rare pathologies when all classes are weighted equally."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p003",
+          "text": "The vision–language models yield intermediate performance. CLIP ViT-B/16 and SigLIP-Base384 achieve macro AUCs of 88.4\\% and 86.9\\% and macro F1 scores around 25\\%, performing comparably to the stronger CNN baselines but consistently below the top transformer and hybrid models. This pattern is mirrored in the sensitivity results at fixed 80\\% specificity in Figure [ref:fig:model_sensitivity_comparison], where transformer and hybrid architectures maintain higher sensitivity than CNN and VLM baselines.",
+          "numbers": [
+            {
+              "value": "16",
+              "context": "CLIP ViT-B/16 and SigLIP-Base384 achieve macro AUCs of 88.4\\% and 86.9\\% and macro F1 scores around 25\\%, performing comparably to the stronger CNN baselines but consistently below the top transformer and hybrid models."
+            },
+            {
+              "value": "84",
+              "context": "CLIP ViT-B/16 and SigLIP-Base384 achieve macro AUCs of 88.4\\% and 86.9\\% and macro F1 scores around 25\\%, performing comparably to the stronger CNN baselines but consistently below the top transformer and hybrid models."
+            },
+            {
+              "value": "88.4",
+              "context": "CLIP ViT-B/16 and SigLIP-Base384 achieve macro AUCs of 88.4\\% and 86.9\\% and macro F1 scores around 25\\%, performing comparably to the stronger CNN baselines but consistently below the top transformer and hybrid models."
+            },
+            {
+              "value": "86.9",
+              "context": "CLIP ViT-B/16 and SigLIP-Base384 achieve macro AUCs of 88.4\\% and 86.9\\% and macro F1 scores around 25\\%, performing comparably to the stronger CNN baselines but consistently below the top transformer and hybrid models."
+            },
+            {
+              "value": "25",
+              "context": "CLIP ViT-B/16 and SigLIP-Base384 achieve macro AUCs of 88.4\\% and 86.9\\% and macro F1 scores around 25\\%, performing comparably to the stronger CNN baselines but consistently below the top transformer and hybrid models."
+            },
+            {
+              "value": "80",
+              "context": "This pattern is mirrored in the sensitivity results at fixed 80\\% specificity in Figure [ref:fig:model_sensitivity_comparison], where transformer and hybrid architectures maintain higher sensitivity than CNN and VLM baselines."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s014_p004",
+          "text": "Overall, these findings indicate that attention-based backbones-particularly SwinTiny and CoAtNet0-are better suited for capturing the diverse spectrum of retinal pathologies in RFMiD.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s015",
+      "level": "subsection",
+      "title": "Overall comparison of model families (CNN, ViT, Hybrid, VLM)",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s015_p001",
+          "text": "Table [ref:tab:all_models_results] and Figures [ref:fig:model_auc_comparison]--[ref:fig:model_sensitivity_comparison] summarize the overall performance of the four model families across both evaluation tasks. All architectures achieve reasonable results on the binary screening task, with AUC values above 84\\% for every model. Within this task, classical CNNs provide a strong baseline (e.g., ResNet50, AUC 95.4\\%), but attention-based models consistently outperform them. SwinTiny achieves the highest binary AUC (97.8\\%) and F1_ (0.96), while CoAtNet0 and MaxViTTiny obtain similarly strong AUC and F1 scores, suggesting that transformer blocks offer consistent gains even over carefully tuned CNNs.",
+          "numbers": [
+            {
+              "value": "84",
+              "context": "All architectures achieve reasonable results on the binary screening task, with AUC values above 84\\% for every model."
+            },
+            {
+              "value": "0",
+              "context": "Within this task, classical CNNs provide a strong baseline (e.g., ResNet50, AUC 95.4\\%), but attention-based models consistently outperform them."
+            },
+            {
+              "value": "95.4",
+              "context": "Within this task, classical CNNs provide a strong baseline (e.g., ResNet50, AUC 95.4\\%), but attention-based models consistently outperform them."
+            },
+            {
+              "value": "97.8",
+              "context": "SwinTiny achieves the highest binary AUC (97.8\\%) and F1_ (0.96), while CoAtNet0 and MaxViTTiny obtain similarly strong AUC and F1 scores, suggesting that transformer blocks offer consistent gains even over carefully tuned CNNs."
+            },
+            {
+              "value": "0.96",
+              "context": "SwinTiny achieves the highest binary AUC (97.8\\%) and F1_ (0.96), while CoAtNet0 and MaxViTTiny obtain similarly strong AUC and F1 scores, suggesting that transformer blocks offer consistent gains even over carefully tuned CNNs."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p002",
+          "text": "Performance differences become more pronounced in the multi-label classification task. While CNNs show a clear drop in macro F1 (around 21--25\\%), hybrid and transformer architectures maintain substantially higher scores. CoAtNet0 achieves the highest macro F1 (34.0\\%), and SwinTiny leads in micro F1 (50.9\\%) along with the best macro and micro AUC, indicating strong performance across both frequent and rare disease classes. Vision–language models (CLIP ViT-B/16 and SigLIP-Base384) perform between CNNs and the best transformer or hybrid models: they modestly outperform weaker CNNs but do not match the top-performing ViTs or hybrids.",
+          "numbers": [
+            {
+              "value": "21",
+              "context": "While CNNs show a clear drop in macro F1 (around 21--25\\%), hybrid and transformer architectures maintain substantially higher scores."
+            },
+            {
+              "value": "-25",
+              "context": "While CNNs show a clear drop in macro F1 (around 21--25\\%), hybrid and transformer architectures maintain substantially higher scores."
+            },
+            {
+              "value": "34.0",
+              "context": "CoAtNet0 achieves the highest macro F1 (34.0\\%), and SwinTiny leads in micro F1 (50.9\\%) along with the best macro and micro AUC, indicating strong performance across both frequent and rare disease classes."
+            },
+            {
+              "value": "50.9",
+              "context": "CoAtNet0 achieves the highest macro F1 (34.0\\%), and SwinTiny leads in micro F1 (50.9\\%) along with the best macro and micro AUC, indicating strong performance across both frequent and rare disease classes."
+            },
+            {
+              "value": "16",
+              "context": "Vision–language models (CLIP ViT-B/16 and SigLIP-Base384) perform between CNNs and the best transformer or hybrid models: they modestly outperform weaker CNNs but do not match the top-performing ViTs or hybrids."
+            },
+            {
+              "value": "84",
+              "context": "Vision–language models (CLIP ViT-B/16 and SigLIP-Base384) perform between CNNs and the best transformer or hybrid models: they modestly outperform weaker CNNs but do not match the top-performing ViTs or hybrids."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s015_p003",
+          "text": "Taken together, these results suggest a consistent performance hierarchy across tasks: transformer and hybrid CNN–transformer models provide the strongest results, CNNs offer competitive yet weaker baselines, and current vision-language models, when adapted with straightforward classification heads, do not yet match specialized vision transformers on RFMiD. For practical deployment in retinal screening systems, Swin-style or hybrid backbones are preferable when computational resources permit, while ResNet50 remains a reasonable option for resource-constrained settings.",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "For practical deployment in retinal screening systems, Swin-style or hybrid backbones are preferable when computational resources permit, while ResNet50 remains a reasonable option for resource-constrained settings."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s016",
+      "level": "subsection",
+      "title": "External dataset generalization",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s016_p001",
+          "text": "While RFMiD provides a comprehensive internal benchmark, a clinically useful screening system must also generalize to images acquired at different centers, using different devices and drawn from diverse patient populations. To assess out-of-domain robustness, we evaluate all RFMiD-trained models on the Messidor-2 dataset, a widely used benchmark for diabetic retinopathy (DR) screening. Messidor-2 contains macula-centered fundus photographs with adjudicated DR grades and gradability flags. In this study, we focus on the referable DR endpoint, defined as a Messidor-2 diagnosis 2 , which is clinically relevant for guiding referral decisions in screening settings.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "To assess out-of-domain robustness, we evaluate all RFMiD-trained models on the Messidor-2 dataset, a widely used benchmark for diabetic retinopathy (DR) screening."
+            },
+            {
+              "value": "2",
+              "context": "Messidor-2 contains macula-centered fundus photographs with adjudicated DR grades and gradability flags."
+            },
+            {
+              "value": "2",
+              "context": "In this study, we focus on the referable DR endpoint, defined as a Messidor-2 diagnosis 2 , which is clinically relevant for guiding referral decisions in screening settings."
+            },
+            {
+              "value": "2",
+              "context": "In this study, we focus on the referable DR endpoint, defined as a Messidor-2 diagnosis 2 , which is clinically relevant for guiding referral decisions in screening settings."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p002",
+          "text": "For Messidor-2 evaluation, we apply each RFMiD-trained model checkpoint without any additional fine-tuning, keeping the full training pipeline unchanged. We use the diabetic retinopathy head from the multi-label classification model trained on RFMiD and compute threshold-free discrimination using area under the ROC curve (AUC). To summarize threshold-dependent performance, we select, for each model, the decision threshold that maximizes the F1 score ( _ F1,max ) and report the corresponding precision, recall, and F1_ .",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "For Messidor-2 evaluation, we apply each RFMiD-trained model checkpoint without any additional fine-tuning, keeping the full training pipeline unchanged."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p003",
+          "text": "Table [ref:tab:messidor2_results] summarizes referable DR performance on Messidor-2 for all architectures. Overall, AUC values range from 66.8\\% (ResNet50) to 84.7\\% (MaxViTTiny and SigLIP-Base384), indicating a clear performance drop compared with RFMiD, but preserved discriminatory ability across model families. Among CNN baselines, EfficientNetB3 achieves the best precision--recall trade-off at _ F1,max (AUC 79.7\\%, precision 59.8\\%, recall 61.5\\%), whereas ResNet50 shows the weakest generalization (AUC 66.8\\%, F1_ 0.50 ). Vision transformer models achieve intermediate to strong performance: CrossViTSmall and SwinTiny reach AUCs of 79.9\\% and 79.7\\%, respectively, with _ F1,max favoring higher precision for SwinTiny (71.4\\%) and higher recall for ViTSmall (64.1\\%).",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Table [ref:tab:messidor2_results] summarizes referable DR performance on Messidor-2 for all architectures."
+            },
+            {
+              "value": "66.8",
+              "context": "Overall, AUC values range from 66.8\\% (ResNet50) to 84.7\\% (MaxViTTiny and SigLIP-Base384), indicating a clear performance drop compared with RFMiD, but preserved discriminatory ability across model families."
+            },
+            {
+              "value": "0",
+              "context": "Overall, AUC values range from 66.8\\% (ResNet50) to 84.7\\% (MaxViTTiny and SigLIP-Base384), indicating a clear performance drop compared with RFMiD, but preserved discriminatory ability across model families."
+            },
+            {
+              "value": "84.7",
+              "context": "Overall, AUC values range from 66.8\\% (ResNet50) to 84.7\\% (MaxViTTiny and SigLIP-Base384), indicating a clear performance drop compared with RFMiD, but preserved discriminatory ability across model families."
+            },
+            {
+              "value": "84",
+              "context": "Overall, AUC values range from 66.8\\% (ResNet50) to 84.7\\% (MaxViTTiny and SigLIP-Base384), indicating a clear performance drop compared with RFMiD, but preserved discriminatory ability across model families."
+            },
+            {
+              "value": "79.7",
+              "context": "Among CNN baselines, EfficientNetB3 achieves the best precision--recall trade-off at _ F1,max (AUC 79.7\\%, precision 59.8\\%, recall 61.5\\%), whereas ResNet50 shows the weakest generalization (AUC 66.8\\%, F1_ 0.50 )."
+            },
+            {
+              "value": "59.8",
+              "context": "Among CNN baselines, EfficientNetB3 achieves the best precision--recall trade-off at _ F1,max (AUC 79.7\\%, precision 59.8\\%, recall 61.5\\%), whereas ResNet50 shows the weakest generalization (AUC 66.8\\%, F1_ 0.50 )."
+            },
+            {
+              "value": "61.5",
+              "context": "Among CNN baselines, EfficientNetB3 achieves the best precision--recall trade-off at _ F1,max (AUC 79.7\\%, precision 59.8\\%, recall 61.5\\%), whereas ResNet50 shows the weakest generalization (AUC 66.8\\%, F1_ 0.50 )."
+            },
+            {
+              "value": "0",
+              "context": "Among CNN baselines, EfficientNetB3 achieves the best precision--recall trade-off at _ F1,max (AUC 79.7\\%, precision 59.8\\%, recall 61.5\\%), whereas ResNet50 shows the weakest generalization (AUC 66.8\\%, F1_ 0.50 )."
+            },
+            {
+              "value": "66.8",
+              "context": "Among CNN baselines, EfficientNetB3 achieves the best precision--recall trade-off at _ F1,max (AUC 79.7\\%, precision 59.8\\%, recall 61.5\\%), whereas ResNet50 shows the weakest generalization (AUC 66.8\\%, F1_ 0.50 )."
+            },
+            {
+              "value": "0.50",
+              "context": "Among CNN baselines, EfficientNetB3 achieves the best precision--recall trade-off at _ F1,max (AUC 79.7\\%, precision 59.8\\%, recall 61.5\\%), whereas ResNet50 shows the weakest generalization (AUC 66.8\\%, F1_ 0.50 )."
+            },
+            {
+              "value": "79.9",
+              "context": "Vision transformer models achieve intermediate to strong performance: CrossViTSmall and SwinTiny reach AUCs of 79.9\\% and 79.7\\%, respectively, with _ F1,max favoring higher precision for SwinTiny (71.4\\%) and higher recall for ViTSmall (64.1\\%)."
+            },
+            {
+              "value": "79.7",
+              "context": "Vision transformer models achieve intermediate to strong performance: CrossViTSmall and SwinTiny reach AUCs of 79.9\\% and 79.7\\%, respectively, with _ F1,max favoring higher precision for SwinTiny (71.4\\%) and higher recall for ViTSmall (64.1\\%)."
+            },
+            {
+              "value": "71.4",
+              "context": "Vision transformer models achieve intermediate to strong performance: CrossViTSmall and SwinTiny reach AUCs of 79.9\\% and 79.7\\%, respectively, with _ F1,max favoring higher precision for SwinTiny (71.4\\%) and higher recall for ViTSmall (64.1\\%)."
+            },
+            {
+              "value": "64.1",
+              "context": "Vision transformer models achieve intermediate to strong performance: CrossViTSmall and SwinTiny reach AUCs of 79.9\\% and 79.7\\%, respectively, with _ F1,max favoring higher precision for SwinTiny (71.4\\%) and higher recall for ViTSmall (64.1\\%)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p004",
+          "text": "Hybrid backbones perform particularly well, with CoAtNet0 (AUC 81.0\\%) and MaxViTTiny (AUC 84.7\\%) both achieving F1_ 0.60 --0.70. MaxViTTiny yields the highest precision (75.1\\%) while maintaining a recall of 60.6\\%. The vision–language models also show competitive external performance: CLIP ViT-B/16 attains an AUC of 81.0\\% with balanced precision and recall (69.3\\% and 56.2\\%, respectively), and SigLIP-Base384 matches MaxViTTiny in AUC (84.7\\%) while achieving the highest recall (67.0\\%) and F1_ 0.70 . Taken together, these results show that hybrid and transformer-based architectures retain a performance advantage over classical CNNs on Messidor-2, and that SigLIP-Base384 in particular combines strong discrimination with favorable precision--recall trade-offs for referable DR screening.",
+          "numbers": [
+            {
+              "value": "81.0",
+              "context": "Hybrid backbones perform particularly well, with CoAtNet0 (AUC 81.0\\%) and MaxViTTiny (AUC 84.7\\%) both achieving F1_ 0.60 --0.70."
+            },
+            {
+              "value": "84.7",
+              "context": "Hybrid backbones perform particularly well, with CoAtNet0 (AUC 81.0\\%) and MaxViTTiny (AUC 84.7\\%) both achieving F1_ 0.60 --0.70."
+            },
+            {
+              "value": "0.60",
+              "context": "Hybrid backbones perform particularly well, with CoAtNet0 (AUC 81.0\\%) and MaxViTTiny (AUC 84.7\\%) both achieving F1_ 0.60 --0.70."
+            },
+            {
+              "value": "-0.70",
+              "context": "Hybrid backbones perform particularly well, with CoAtNet0 (AUC 81.0\\%) and MaxViTTiny (AUC 84.7\\%) both achieving F1_ 0.60 --0.70."
+            },
+            {
+              "value": "75.1",
+              "context": "MaxViTTiny yields the highest precision (75.1\\%) while maintaining a recall of 60.6\\%."
+            },
+            {
+              "value": "60.6",
+              "context": "MaxViTTiny yields the highest precision (75.1\\%) while maintaining a recall of 60.6\\%."
+            },
+            {
+              "value": "16",
+              "context": "The vision–language models also show competitive external performance: CLIP ViT-B/16 attains an AUC of 81.0\\% with balanced precision and recall (69.3\\% and 56.2\\%, respectively), and SigLIP-Base384 matches MaxViTTiny in AUC (84.7\\%) while achieving the highest recall (67.0\\%) and F1_ 0.70 ."
+            },
+            {
+              "value": "81.0",
+              "context": "The vision–language models also show competitive external performance: CLIP ViT-B/16 attains an AUC of 81.0\\% with balanced precision and recall (69.3\\% and 56.2\\%, respectively), and SigLIP-Base384 matches MaxViTTiny in AUC (84.7\\%) while achieving the highest recall (67.0\\%) and F1_ 0.70 ."
+            },
+            {
+              "value": "69.3",
+              "context": "The vision–language models also show competitive external performance: CLIP ViT-B/16 attains an AUC of 81.0\\% with balanced precision and recall (69.3\\% and 56.2\\%, respectively), and SigLIP-Base384 matches MaxViTTiny in AUC (84.7\\%) while achieving the highest recall (67.0\\%) and F1_ 0.70 ."
+            },
+            {
+              "value": "56.2",
+              "context": "The vision–language models also show competitive external performance: CLIP ViT-B/16 attains an AUC of 81.0\\% with balanced precision and recall (69.3\\% and 56.2\\%, respectively), and SigLIP-Base384 matches MaxViTTiny in AUC (84.7\\%) while achieving the highest recall (67.0\\%) and F1_ 0.70 ."
+            },
+            {
+              "value": "84",
+              "context": "The vision–language models also show competitive external performance: CLIP ViT-B/16 attains an AUC of 81.0\\% with balanced precision and recall (69.3\\% and 56.2\\%, respectively), and SigLIP-Base384 matches MaxViTTiny in AUC (84.7\\%) while achieving the highest recall (67.0\\%) and F1_ 0.70 ."
+            },
+            {
+              "value": "84.7",
+              "context": "The vision–language models also show competitive external performance: CLIP ViT-B/16 attains an AUC of 81.0\\% with balanced precision and recall (69.3\\% and 56.2\\%, respectively), and SigLIP-Base384 matches MaxViTTiny in AUC (84.7\\%) while achieving the highest recall (67.0\\%) and F1_ 0.70 ."
+            },
+            {
+              "value": "67.0",
+              "context": "The vision–language models also show competitive external performance: CLIP ViT-B/16 attains an AUC of 81.0\\% with balanced precision and recall (69.3\\% and 56.2\\%, respectively), and SigLIP-Base384 matches MaxViTTiny in AUC (84.7\\%) while achieving the highest recall (67.0\\%) and F1_ 0.70 ."
+            },
+            {
+              "value": "0.70",
+              "context": "The vision–language models also show competitive external performance: CLIP ViT-B/16 attains an AUC of 81.0\\% with balanced precision and recall (69.3\\% and 56.2\\%, respectively), and SigLIP-Base384 matches MaxViTTiny in AUC (84.7\\%) while achieving the highest recall (67.0\\%) and F1_ 0.70 ."
+            },
+            {
+              "value": "2",
+              "context": "Taken together, these results show that hybrid and transformer-based architectures retain a performance advantage over classical CNNs on Messidor-2, and that SigLIP-Base384 in particular combines strong discrimination with favorable precision--recall trade-offs for referable DR screening."
+            },
+            {
+              "value": "84",
+              "context": "Taken together, these results show that hybrid and transformer-based architectures retain a performance advantage over classical CNNs on Messidor-2, and that SigLIP-Base384 in particular combines strong discrimination with favorable precision--recall trade-offs for referable DR screening."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p005",
+          "text": "The observed performance degradation on Messidor-2 relative to RFMiD is likely due to both domain shift and label set shift. RFMiD is a multi-label, multi-disease dataset with 28 retinal pathology categories, whereas Messidor-2 provides a single DR grade per image and does not label other co-occurring conditions. Models trained to recognize a broad range of abnormalities on RFMiD may therefore learn decision boundaries that do not align perfectly with Messidor-2’s grading protocol, disease prevalence, or imaging characteristics. This label space mismatch, along with differences in cameras, image quality, and patient demographics, plausibly contributes to the reduced but still acceptable AUC and F1 values observed.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "The observed performance degradation on Messidor-2 relative to RFMiD is likely due to both domain shift and label set shift."
+            },
+            {
+              "value": "28",
+              "context": "RFMiD is a multi-label, multi-disease dataset with 28 retinal pathology categories, whereas Messidor-2 provides a single DR grade per image and does not label other co-occurring conditions."
+            },
+            {
+              "value": "2",
+              "context": "RFMiD is a multi-label, multi-disease dataset with 28 retinal pathology categories, whereas Messidor-2 provides a single DR grade per image and does not label other co-occurring conditions."
+            },
+            {
+              "value": "2",
+              "context": "Models trained to recognize a broad range of abnormalities on RFMiD may therefore learn decision boundaries that do not align perfectly with Messidor-2’s grading protocol, disease prevalence, or imaging characteristics."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s016_p006",
+          "text": "Interestingly, vision-language models-particularly SigLIP-Base384, appear relatively stronger on Messidor-2 than on RFMiD. One plausible explanation is that contrastive image–text pretraining provides robustness to changes in imaging conditions and population characteristics not explicitly represented during RFMiD fine-tuning. Another contributing factor may be that the referable DR endpoint represents a single, semantically coherent disease concept, well aligned with the global, concept-level representations learned by VLMs from natural language supervision (e.g., text prompts describing diabetic retinopathy). In contrast, RFMiD requires simultaneous classification of 28 diverse and sometimes rare conditions, a setting in which specialized vision transformers and hybrid architectures maintain a clearer advantage.",
+          "numbers": [
+            {
+              "value": "84",
+              "context": "Interestingly, vision-language models-particularly SigLIP-Base384, appear relatively stronger on Messidor-2 than on RFMiD."
+            },
+            {
+              "value": "2",
+              "context": "Interestingly, vision-language models-particularly SigLIP-Base384, appear relatively stronger on Messidor-2 than on RFMiD."
+            },
+            {
+              "value": "28",
+              "context": "In contrast, RFMiD requires simultaneous classification of 28 diverse and sometimes rare conditions, a setting in which specialized vision transformers and hybrid architectures maintain a clearer advantage."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s016_t001",
+          "caption": "(External dataset performance) Referable diabetic retinopathy (referable DR; Messidor-2 diagnosis 2 ) detection performance of all visual model architectures on the Messidor-2 dataset. All models are trained on RFMiD and evaluated on Messidor-2 without further weight updates. AUC is computed on the gradable test set for the referable DR endpoint. For each model, the threshold _ F1,max",
+          "label": "tab:messidor2_results",
+          "raw_latex": "\\begin{table*}[t]\n\\centering\n\\setlength{\\tabcolsep}{4pt} \n\\caption{(External dataset performance) Referable diabetic retinopathy (referable DR; Messidor-2 diagnosis $\\geq 2$) detection performance of all visual model\narchitectures on the Messidor-2 dataset. All models are trained on RFMiD and\nevaluated on Messidor-2 without further weight updates. AUC is computed on the\ngradable test set for the referable DR endpoint. For each model, the threshold $\\tau_{\\text{F1,max}}$ denotes the\nMessidor-2 decision threshold that maximises the F1 score, and the\ncorresponding precision, recall, and $F1_{\\max}$ are reported at this operating point.\n\\textbf{Bold} values indicate the best result for each column.}\n\\label{tab:messidor2_results}\n\n\\begin{tabular}{ll|ccccc}\n\\toprule\n\\multicolumn{2}{c|}{Model}\n  & AUC (\\%)\n  & Precision (\\%)\n  & Recall (\\%)\n  & $F1_{\\max}$\n  & Threshold $\\tau_{\\text{F1,max}}$\\\\\n\\cmidrule(lr){1-2} \\cmidrule(lr){3-7}\nFamily & Architecture\n  & \n  & \n  & \n  & \n  &  \\\\\n\\midrule\nCNN    & ResNet50        & 66.8 & 42.2 & 51.2 & 0.47 & 0.092 \\\\\nCNN    & DenseNet121     & 75.8 & 50.4 & 60.4 & 0.55 & 0.158 \\\\\nCNN    & EfficientNetB3  & 79.7 & 59.8 & 61.5 & 0.61 & 0.286 \\\\\nCNN    & InceptionV3     & 75.1 & 50.8 & 56.2 & 0.54 & 0.399 \\\\\n\\midrule\nViT    & CrossViTSmall   & 79.9 & 63.3 & 56.9 & 0.60 & 0.198 \\\\\nViT    & DeiTSmall       & 74.4 & 54.6 & 54.3 & 0.55 & 0.340 \\\\\nViT    & SwinTiny        & 79.7 & 71.4 & 54.7 & 0.62 & \\textbf{0.508} \\\\\nViT    & ViTSmall        & 74.3 & 48.1 & 64.1 & 0.55 & 0.314 \\\\\n\\midrule\nHybrid & CoAtNet0        & 81.0 & 66.6 & 57.1 & 0.62 & 0.148 \\\\\nHybrid & MaxViTTiny      & \\textbf{84.7} & \\textbf{75.1} & 60.6 & 0.67 & 0.153 \\\\\n\\midrule\nVLM    & CLIP ViT-B/16   & 81.0 & 69.3 & 56.2 & 0.62 & 0.072 \\\\\nVLM    & SigLIP-Base384  & \\textbf{84.7} & 69.7 & \\textbf{67.0} & \\textbf{0.69} & 0.250 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table*}",
+          "table_text": "caption: (External dataset performance) Referable diabetic retinopathy (referable DR; Messidor-2 diagnosis 2 ) detection performance of all visual model architectures on the Messidor-2 dataset. All models are trained on RFMiD and evaluated on Messidor-2 without further weight updates. AUC is computed on the gradable test set for the referable DR endpoint. For each model, the threshold _ F1,max\nModel | AUC (\\%) | Precision (\\%) | Recall (\\%) | F1_ | Threshold _ F1,max\n(lr) 1-2 (lr) 3-7 Family | Architecture\nCNN | ResNet50 | 66.8 | 42.2 | 51.2 | 0.47 | 0.092\nCNN | DenseNet121 | 75.8 | 50.4 | 60.4 | 0.55 | 0.158\nCNN | EfficientNetB3 | 79.7 | 59.8 | 61.5 | 0.61 | 0.286\nCNN | InceptionV3 | 75.1 | 50.8 | 56.2 | 0.54 | 0.399\nViT | CrossViTSmall | 79.9 | 63.3 | 56.9 | 0.60 | 0.198\nViT | DeiTSmall | 74.4 | 54.6 | 54.3 | 0.55 | 0.340\nViT | SwinTiny | 79.7 | 71.4 | 54.7 | 0.62 | 0.508\nViT | ViTSmall | 74.3 | 48.1 | 64.1 | 0.55 | 0.314\nHybrid | CoAtNet0 | 81.0 | 66.6 | 57.1 | 0.62 | 0.148\nHybrid | MaxViTTiny | 84.7 | 75.1 | 60.6 | 0.67 | 0.153",
+          "rows": [
+            [
+              "Model",
+              "AUC (\\%)",
+              "Precision (\\%)",
+              "Recall (\\%)",
+              "F1_",
+              "Threshold _ F1,max"
+            ],
+            [
+              "(lr) 1-2 (lr) 3-7 Family",
+              "Architecture"
+            ],
+            [
+              "CNN",
+              "ResNet50",
+              "66.8",
+              "42.2",
+              "51.2",
+              "0.47",
+              "0.092"
+            ],
+            [
+              "CNN",
+              "DenseNet121",
+              "75.8",
+              "50.4",
+              "60.4",
+              "0.55",
+              "0.158"
+            ],
+            [
+              "CNN",
+              "EfficientNetB3",
+              "79.7",
+              "59.8",
+              "61.5",
+              "0.61",
+              "0.286"
+            ],
+            [
+              "CNN",
+              "InceptionV3",
+              "75.1",
+              "50.8",
+              "56.2",
+              "0.54",
+              "0.399"
+            ],
+            [
+              "ViT",
+              "CrossViTSmall",
+              "79.9",
+              "63.3",
+              "56.9",
+              "0.60",
+              "0.198"
+            ],
+            [
+              "ViT",
+              "DeiTSmall",
+              "74.4",
+              "54.6",
+              "54.3",
+              "0.55",
+              "0.340"
+            ],
+            [
+              "ViT",
+              "SwinTiny",
+              "79.7",
+              "71.4",
+              "54.7",
+              "0.62",
+              "0.508"
+            ],
+            [
+              "ViT",
+              "ViTSmall",
+              "74.3",
+              "48.1",
+              "64.1",
+              "0.55",
+              "0.314"
+            ],
+            [
+              "Hybrid",
+              "CoAtNet0",
+              "81.0",
+              "66.6",
+              "57.1",
+              "0.62",
+              "0.148"
+            ],
+            [
+              "Hybrid",
+              "MaxViTTiny",
+              "84.7",
+              "75.1",
+              "60.6",
+              "0.67",
+              "0.153"
+            ],
+            [
+              "VLM",
+              "CLIP ViT-B/16",
+              "81.0",
+              "69.3",
+              "56.2",
+              "0.62",
+              "0.072"
+            ],
+            [
+              "VLM",
+              "SigLIP-Base384",
+              "84.7",
+              "69.7",
+              "67.0",
+              "0.69",
+              "0.250"
+            ]
+          ],
+          "numbers": [
+            "4",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "2",
+            "1",
+            "-2",
+            "3",
+            "-7",
+            "0",
+            "66.8",
+            "42.2",
+            "51.2",
+            "0.47",
+            "0.092",
+            "21",
+            "75.8",
+            "50.4",
+            "60.4",
+            "0.55",
+            "0.158",
+            "79.7",
+            "59.8",
+            "61.5",
+            "0.61",
+            "0.286",
+            "75.1",
+            "50.8",
+            "56.2",
+            "0.54",
+            "0.399",
+            "79.9",
+            "63.3",
+            "56.9",
+            "0.60",
+            "0.198",
+            "74.4",
+            "54.6",
+            "54.3",
+            "0.55",
+            "0.340",
+            "79.7",
+            "71.4",
+            "54.7",
+            "0.62",
+            "0.508",
+            "74.3",
+            "48.1",
+            "64.1",
+            "0.55",
+            "0.314",
+            "81.0",
+            "66.6",
+            "57.1",
+            "0.62",
+            "0.148",
+            "84.7",
+            "75.1",
+            "60.6",
+            "0.67",
+            "0.153",
+            "16",
+            "81.0",
+            "69.3",
+            "56.2",
+            "0.62",
+            "0.072",
+            "84",
+            "84.7",
+            "69.7",
+            "67.0",
+            "0.69",
+            "0.250"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s017",
+      "level": "subsection",
+      "title": "Limitations and future work",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s017_p001",
+          "text": "This study has some limitations. All experiments are conducted on a single primary training dataset (RFMiD) and one external benchmark (Messidor-2), which may not capture the full diversity of real-world acquisition conditions. We rely on standard fine-tuning strategies and a simple adaptation of vision–language models, without exploring more advanced prompting, multi-task learning, or explicit domain adaptation techniques. Finally, while RFMiD supports multi-label, multi-disease classification, our external validation focuses on a single disease endpoint (referable DR), which limits direct assessment of cross-domain generalization for other pathologies.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "All experiments are conducted on a single primary training dataset (RFMiD) and one external benchmark (Messidor-2), which may not capture the full diversity of real-world acquisition conditions."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s017_p002",
+          "text": "Future work could address these limitations by extending the evaluation to additional multicenter datasets, investigating more sophisticated adaptation strategies for vision–language and foundation models, and studying label harmonization across datasets with differing grading protocols.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s018",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s018_p001",
+          "text": "In this work, we systematically compare twelve visual architectures for automated multi-disease retinal screening. Using standardized training configurations and a unified evaluation and calibration protocol, we assess performance on two clinically relevant tasks: (i) a binary screening task and (ii) a multi-label classification task. Across both settings, attention-based architectures, particularly SwinTiny and the hybrid CoAtNet0 and MaxViTTiny models, consistently outperform classical convolutional networks, while vision–language models deliver competitive but not superior performance on RFMiD. When evaluated on the external Messidor-2 dataset with a referable diabetic retinopathy endpoint, hybrid and transformer models again achieve the strongest overall results, and the SigLIP-Base384 vision–language model demonstrates relatively improved robustness under domain and label set shift.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "When evaluated on the external Messidor-2 dataset with a referable diabetic retinopathy endpoint, hybrid and transformer models again achieve the strongest overall results, and the SigLIP-Base384 vision–language model demonstrates relatively improved robustness under domain and label set shift."
+            },
+            {
+              "value": "84",
+              "context": "When evaluated on the external Messidor-2 dataset with a referable diabetic retinopathy endpoint, hybrid and transformer models again achieve the strongest overall results, and the SigLIP-Base384 vision–language model demonstrates relatively improved robustness under domain and label set shift."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p002",
+          "text": "This study makes three main contributions. First, we establish a unified and clinically motivated benchmarking framework for convolutional networks, vision transformers, hybrid CNN–transformer models, and vision–language models on RFMiD, using a consistent protocol for calibration, operating point selection, and metric computation. This enables a fair comparison across model families and provides practical guidance for model selection in retinal screening. Second, we provide a detailed analysis of multi-label classification performance, showing that transformer and hybrid backbones significantly improve macro and micro F1 scores compared with convolutional baselines, especially for rare retinal pathologies. Third, we extend the evaluation beyond RFMiD by conducting external validation on Messidor-2 for referable diabetic retinopathy, quantifying how different model families perform under domain and label set shift and highlighting the relatively strong external performance of SigLIP-Base384.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Third, we extend the evaluation beyond RFMiD by conducting external validation on Messidor-2 for referable diabetic retinopathy, quantifying how different model families perform under domain and label set shift and highlighting the relatively strong external performance of SigLIP-Base384."
+            },
+            {
+              "value": "84",
+              "context": "Third, we extend the evaluation beyond RFMiD by conducting external validation on Messidor-2 for referable diabetic retinopathy, quantifying how different model families perform under domain and label set shift and highlighting the relatively strong external performance of SigLIP-Base384."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s018_p003",
+          "text": "More broadly, our results suggest that attention-based vision architectures, particularly Swin-based and hybrid CNN–transformer designs, are strong candidates for real-world retinal screening systems when computational resources permit. Vision–language models offer a promising direction for robust, concept-level disease detection under distribution shift. For developers and decision-makers considering deployment of AI-enabled screening systems, the comparative evidence presented here can inform prioritization of architecture families and guide expectations regarding performance trade-offs between internal validation and external clinical settings.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s018_p004",
+          "text": "acks This work was supported by Mitacs in partnership with Ebovir Biotechnologie Inc. The authors gratefully acknowledge this financial and collaborative support. acks",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s009",
+    "s011",
+    "s012"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 18,
+    "result_section_count": 3,
+    "paragraph_count": 68,
+    "table_count": 2,
+    "equation_count": 0,
+    "number_mention_count": 223
+  }
+}

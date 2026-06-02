@@ -1,0 +1,1126 @@
+{
+  "paper_id": "2503.17799v2",
+  "metadata": {
+    "arxiv_id": "2503.17799v2",
+    "title": "Relation Extraction with Instance-Adapted Predicate Descriptions",
+    "authors": [
+      "Yuhang Jiang",
+      "Ramakanth Kavuluru"
+    ],
+    "published": "2025-03-22T15:36:41Z",
+    "updated": "2025-07-25T09:47:57Z",
+    "summary": "Relation extraction (RE) is a standard information extraction task playing a major role in downstream applications such as knowledge discovery and question answering. Although decoder-only large language models are excelling in generative tasks, smaller encoder models are still the go to architecture for RE. In this paper, we revisit fine-tuning such smaller models using a novel dual-encoder architecture with a joint contrastive and cross-entropy loss. Unlike previous methods that employ a fixed linear layer for predicate representations, our approach uses a second encoder to compute instance-specific predicate representations by infusing them with real entity spans from corresponding input instances. We conducted experiments on two biomedical RE datasets and two general domain datasets. Our approach achieved F1 score improvements ranging from 1% to 2% over state-of-the-art methods with a simple but elegant formulation. Ablation studies justify the importance of various components built into the proposed architecture.",
+    "categories": [
+      "cs.CL"
+    ],
+    "primary_category": "cs.CL",
+    "pdf_url": "https://arxiv.org/pdf/2503.17799v2",
+    "abs_url": "https://arxiv.org/abs/2503.17799v2",
+    "source_url": "https://arxiv.org/e-print/2503.17799",
+    "matched_query": "cat:cs.CL AND all:\"F1\" AND all:\"ablation study\"",
+    "candidate_score": 9,
+    "matched_keywords": [
+      "ablation",
+      "experiments",
+      "f1",
+      "percentage_pattern"
+    ]
+  },
+  "source_archive": "paper_collection/source/2503.17799v2.tar.gz",
+  "main_tex": "amia.tex",
+  "sections": [
+    {
+      "section_id": "s001",
+      "level": "section",
+      "title": "Abstract",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s001_p001",
+          "text": "Relation extraction (RE) is a standard information extraction task playing a major role in downstream applications such as knowledge discovery and question answering. Although decoder-only large language models are excelling in generative tasks, smaller encoder models are still the go to architecture for RE. In this paper, we revisit fine-tuning such smaller models using a novel dual-encoder architecture with a joint contrastive and cross-entropy loss. Unlike previous methods that employ a fixed linear layer for predicate representations, our approach uses a second encoder to compute instance-specific predicate representations by infusing them with real entity spans from corresponding input instances. We conducted experiments on two biomedical RE datasets and two general domain datasets. Our approach achieved F_1 score improvements ranging from 1\\% to 2\\% over state-of-the-art methods with a simple but elegant formulation. Ablation studies justify the importance of various components built into the proposed architecture.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "Our approach achieved F_1 score improvements ranging from 1\\% to 2\\% over state-of-the-art methods with a simple but elegant formulation."
+            },
+            {
+              "value": "1",
+              "context": "Our approach achieved F_1 score improvements ranging from 1\\% to 2\\% over state-of-the-art methods with a simple but elegant formulation."
+            },
+            {
+              "value": "2",
+              "context": "Our approach achieved F_1 score improvements ranging from 1\\% to 2\\% over state-of-the-art methods with a simple but elegant formulation."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s002",
+      "level": "section",
+      "title": "Introduction",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s002_p001",
+          "text": "-1mm Relation extraction (RE) is a basic task in natural language processing (NLP), especially in applied domains such as biomedicine and healthcare where relations among biomedical entities drive disease and treatment processes. A relation typically connects a subject entity and an object entity via a predicate (or relation type) as in (tamoxifen, treats, breast cancer). The goal is to extract such relations from natural language inputs, with at times the added goal of normalizing the entity spans to standardized vocabularies. Having a database of relations pertinent to a domain of interest can enable knowledge discovery and question answering.",
+          "numbers": [
+            {
+              "value": "-1",
+              "context": "-1mm Relation extraction (RE) is a basic task in natural language processing (NLP), especially in applied domains such as biomedicine and healthcare where relations among biomedical entities drive disease and treatment processes."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s002_p002",
+          "text": "Relation extraction trends: Early RE efforts focused on rule-based systems, kernel methods, and shortest path algorithms . As the field evolved, methods shifted to purely supervised models with labeled data. An initial approach was to use n-gram features leveraging dependency paths between the subject and object entity spans . Subsequently neural embeddings, convolutional and recurrent architectures and their combinations enhanced with attention mechanisms became popular. Since transformers were invented, the BERT architecture and its variants became popular for named entity recognition (NER) and RE efforts .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p003",
+          "text": "There was a general consensus that joint end-to-end modeling (where entities and relations are extracted together in a single model) was better over pipeline based approaches (where an NER model and a separate RE model are stitched to form a pipeline). However, Zhong and Chen challenged that paradigm and showed that pipelines can still be superior with a clever marker based representation for entities. So pipelines are going through a revival and it is still worthwhile to build separate high quality models for NER and RE and join them in the end. Here, the RE component assumes the entities are already spotted. In this paper, we focus on this RE component that identifies relations between pre-spotted entities provided as part of the input.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p004",
+          "text": "We realize that decoder-only (autoregressive) large language models (LLMs) have become quite popular for general NLP tasks. While they clearly excel at generative tasks (e.g., summarization) and zero and few-shot situations for RE , there is scarce evidence (if any) that they perform on par with encoder models when ample training data is available; their use has been mostly limited to data augmentation to enhance training dataset with synthetic examples while the eventual model to be trained is still a BERT variant or a encoder-decoder model such as T5 .",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p005",
+          "text": "High level idea of our method: sec-high Here we set out to improve relation classification abilities of encoder models. The default approach to RE once the entities are spotted is to derive entity (span) representations using the encoder and merging them in some way (typically, via concatenation) to derive softmax probability estimates for all predicates including the NULL (no relation) label. This corresponds to the left block of Figure [ref:fig:intro-fig] (note that softmax layer is not shown in the figure).",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s002_p006",
+          "text": "We propose to use predicate descriptions or definitions as an auxiliary signal. Most RE datasets/tasks, especially in biomedicine, have definitions of what a predicate is supposed to encode in relations that use it. For example, the US National Library of Medicine's semantic network https://lhncbc.nlm.nih.gov/semanticnetwork/ has the following official definition for the TREATS predicate: ``Applies a remedy with the object of effecting a cure or managing a condition.'' This could be seen as a canonical way of describing a treatment relation although people could discuss it in myriad ways in natural language. The high level idea is to first derive an instance-adapted predicate description by instantiating the canonical predicate definition with entity spans from input text. Next, compare this description with the input text and pick the predicate whose instance-adapted description matches the most with the input. For example, consider the input sentence with italicized entity spans: ``Tamoxifen is the most common endocrine therapy administered worldwide to women with hormone receptor-positive metastatic breast cancer.'' The treats predicate associated description for this instance is: ``Applies a tamoxifen remedy with the object of effecting a cure or managing a breast cancer condition.'' It is straightforward to see this description semantically matches better with the input sentence compared with descriptions of other predicates (e.g., CAUSES). We carry this out using a dual encoder architecture as shown in Figure [ref:fig:intro-fig] where the left block encodes the input instance and the right block encodes the instance-specific predicate descriptions. In the rest of the paper, we formalize this intuition and evaluate the resulting method with four different datasets. We show F_1 score improvements ranging from 1\\% to 2.1\\% compared to prior best methods. The datasets we used are all public and our code is available at: https://github.com/bionlproc/Instance-Adapted-RE .",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We show F_1 score improvements ranging from 1\\% to 2.1\\% compared to prior best methods."
+            },
+            {
+              "value": "1",
+              "context": "We show F_1 score improvements ranging from 1\\% to 2.1\\% compared to prior best methods."
+            },
+            {
+              "value": "2.1",
+              "context": "We show F_1 score improvements ranging from 1\\% to 2.1\\% compared to prior best methods."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s003",
+      "level": "section",
+      "title": "Methods",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s003_p001",
+          "text": "-1mm We first elaborate on the dual encoder architecture being proposed in this paper. Formally, for any input text containing mentions of entity spans say constituting set E , the goal is to determine a predicate r R for each possible pair (e_s, e_o) E E , where R includes the generally most frequent NULL predicate. As indicated in the Introduction, we have two encoders, one for the original input text and one for the input adapted predicate descriptions. We first discuss the input text encoder.",
+          "numbers": [
+            {
+              "value": "-1",
+              "context": "-1mm We first elaborate on the dual encoder architecture being proposed in this paper."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p002",
+          "text": "Input representation: It is important to note we are representing the input text along with an entity pair (e_s, e_o) E E to classify if they participate in a relation as asserted in the input. Since the eventual classification is dependent on the particular pair of entities, the representation is a linear projection of the entity embeddings from the first encoder model. Since we know the spans of e_i and e_j , it is customary to encapsulate these spans with special tokens . Specifically subject e_s is placed between entity marker tokens [SUB: t_s ] and [/SUB: t_s ] to denote the begin and end of the subject entity e_s with entity type t_s . Likewise, object e_o is placed between markers [OBJ: t_o ] and [/OBJ: t_o ]. The original input along with these demarcated spans is input to the encoder and the output embeddings of the start tokens of e_s and e_o are concatenated to represent the candidate pair. With E _ T denoting the input encoder, the associated input representation is",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p003",
+          "text": "where the concatenated embedding is subjected to a linear transformation W_T . The entity markers are crucial, given that it is important to capture the roles of subjects and objects and their types in determining viable predicates informed by contextual cues.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p004",
+          "text": "Predicate description representations: sec-pred We recall that predicates in scientific areas have official descriptions of what they are expected to capture. For example, in BioRED dataset , the POSITIVE CORRELATION relation between Chemical and Disease entities is described as: ``The drug A may induce the disease B, increase its risk, or the levels may correlate with disease risk.'' For the NULL predicate, we simply describe it as: ``There are no relations between the drug A and disease B.'' When we find that the original definitions are overly simplistic or not sufficiently informative, we make necessary modifications to enhance clarity by prompting GPT-4. For example, in the SciERC dataset , the original definition provided for the predicate PART-OF reads: ``B is a part of A.'' This definition, while broad, lacks sufficient elaboration and specificity needed for model training. To address this, we revise the definition to better capture the essence of the relationship, making it more informative and directly applicable for our purposes. Our revised definition, crafted to enhance clarity, is: ``B is a component or segment that is integral to the structure or composition of A.''",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "For example, in BioRED dataset , the POSITIVE CORRELATION relation between Chemical and Disease entities is described as: ``The drug A may induce the disease B, increase its risk, or the levels may correlate with disease risk.'' For the NULL predicate, we simply describe it as: ``There are no relations between the drug A and disease B.'' When we find that the original definitions are overly simplistic or not sufficiently informative, we make necessary modifications to enhance clarity by prompting GPT-4."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p005",
+          "text": "Instance adaption is accomplished by inserting the entity spans from the input into natural place holders for each predicate description. The main rationale for adaptation is to encode the entity spans in the context of the language used in the canonical definitions rather than simply using the definition without grounding in specific entities used. Since identifying subject/object placeholder slots in definitions is a one-time task for each predicate, this could be done manually. Entity spans from the input are directly inserted into the chosen placeholder slots to create instance specific predicate descriptions, as shown for the TREATS predicate in the Introduction. Though incorporating entity spans in the description texts grounds their representation, it primarily focuses on the ``hard tokens'', which may not capture the full essence of contextual nuances present in the input text. To address this potential limitation, we also incorporate the [CLS] representation from the first encoder \\( E _ T \\) into the predicate description representation. Thus the instance-adapted representation for a specific r R is",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p006",
+          "text": "where E _D is description encoder, E ^r_D is the representation derived for description of predicate r grounded with entity spans from the input, and W_D is a linear transformation. By matching projection dimensions for W_T and W_D , _T and ^r_D lend themselves to similarity comparisons. Given the description texts are typically short sentences (usually less than 20 words), the description encoder is substantially cheaper to run compared to the input encoder; the small number of its input tokens leads to only 5\\% FLOPs of the computation that a full 512-token model requires. Hence, this does not significantly raise the training or inference cost in the dual-encoder configuration.",
+          "numbers": [
+            {
+              "value": "20",
+              "context": "Given the description texts are typically short sentences (usually less than 20 words), the description encoder is substantially cheaper to run compared to the input encoder; the small number of its input tokens leads to only 5\\% FLOPs of the computation that a full 512-token model requires."
+            },
+            {
+              "value": "5",
+              "context": "Given the description texts are typically short sentences (usually less than 20 words), the description encoder is substantially cheaper to run compared to the input encoder; the small number of its input tokens leads to only 5\\% FLOPs of the computation that a full 512-token model requires."
+            },
+            {
+              "value": "512",
+              "context": "Given the description texts are typically short sentences (usually less than 20 words), the description encoder is substantially cheaper to run compared to the input encoder; the small number of its input tokens leads to only 5\\% FLOPs of the computation that a full 512-token model requires."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p007",
+          "text": "Remark: As we indicated earlier, biomedicine is a field where all predicates have well understood descriptions often written by experts in the field. While this would be true for any scientific discipline, in the off chance they are not available and there is a need to generate descriptions on the fly along with automatic insertion of placeholders, we came up with a simple prompt to generate them: ``Explain the \\ rel\\ relationship between a \\ e1_ type \\ (subject) and a \\ e2_ type \\ (object) by crafting a sentence that includes the placeholders @subject@ and @object@''. When instantiating this prompt template with ``treats'' ( \\ rel\\ ), ``drug'' ( \\ e1_ type \\ ), and ``disease'' ( \\ e2_ type \\ ), GPT-4o generated the description: @subject@ is prescribed for the treatment of @object@, helping to manage symptoms and improve patient outcomes by targeting the disease mechanisms. A second run generated this slightly different description: @subject@ treats @object@ by targeting the underlying causes or symptoms of the disease, aiding in recovery or management. We provide this as part of the code in the generate\\_descriptions.py file in the GitHub repo provided in the Introduction. That said, we do not recommend using LLM generated predicate descriptions, especially if the predicate is polysemous or homophonic, in which case the LLM generation may not align with user intention.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "When instantiating this prompt template with ``treats'' ( \\ rel\\ ), ``drug'' ( \\ e1_ type \\ ), and ``disease'' ( \\ e2_ type \\ ), GPT-4o generated the description: @subject@ is prescribed for the treatment of @object@, helping to manage symptoms and improve patient outcomes by targeting the disease mechanisms."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p008",
+          "text": "Contrastive and cross entropy objectives: sec-loss Although two entities can be linked via multiple predicates in the real world, for a specific input textual instance, it is generally safe to assume only one predicate is at play. Using this multiclass (and not multilabel) assumption, we formulate a contrastive objective to push the representations of _T and ^ r^+ _D ( r^+ R , the correct predicate) closer to each other while pushing ^ r^- _D away from _T for all r^- R \\ r^+\\ , the incorrect predicates. We represent this closeness/farness via vector similarity sim ( _T, ^r_D) = ( _T, ^r_D) . We chose the cosine distance which is naturally in the [0, 1] range as it was better than the dot product, which produced suboptimal performance due to scaling issues in initial experiments. (Note that we still use the normalized dot product formulation for cosine implementation instead of calling Python's math.cos().) With this setup, the contrastive loss function for a given input using the instance adapted predicate descriptions is eqnarray eq-ct L_ ct ((e_s, e_o), r^+, r^-_1, , r^-_ |R|-1 ) = - e^ sim ( _T, ^ r^+ _D) e^ sim ( _T, ^ r^+ _D) + _ j e^ sim ( _T, ^ r^-_j _D) eqnarray",
+          "numbers": [
+            {
+              "value": "0",
+              "context": "We chose the cosine distance which is naturally in the [0, 1] range as it was better than the dot product, which produced suboptimal performance due to scaling issues in initial experiments."
+            },
+            {
+              "value": "1",
+              "context": "We chose the cosine distance which is naturally in the [0, 1] range as it was better than the dot product, which produced suboptimal performance due to scaling issues in initial experiments."
+            },
+            {
+              "value": "1",
+              "context": "(Note that we still use the normalized dot product formulation for cosine implementation instead of calling Python's math.cos().) With this setup, the contrastive loss function for a given input using the instance adapted predicate descriptions is eqnarray eq-ct L_ ct ((e_s, e_o), r^+, r^-_1, , r^-_ |R|-1 ) = - e^ sim ( _T, ^ r^+ _D) e^ sim ( _T, ^ r^+ _D) + _ j e^ sim ( _T, ^ r^-_j _D) eqnarray"
+            },
+            {
+              "value": "-1",
+              "context": "(Note that we still use the normalized dot product formulation for cosine implementation instead of calling Python's math.cos().) With this setup, the contrastive loss function for a given input using the instance adapted predicate descriptions is eqnarray eq-ct L_ ct ((e_s, e_o), r^+, r^-_1, , r^-_ |R|-1 ) = - e^ sim ( _T, ^ r^+ _D) e^ sim ( _T, ^ r^+ _D) + _ j e^ sim ( _T, ^ r^-_j _D) eqnarray"
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p009",
+          "text": "During our implementation, though contrastive training (from Equation [ref:eq-ct]) was effective in pushing the input and positive predicate representations closer, we observed it does not learn robust relation representations of the input (the _T s). To address this, we propose to add a new linear layer and simultaneously optimize the cross-entropy loss eqnarray eq-ce L_ ce (e_s, e_o) = - _ r R y_ r (p_ r ) eqnarray where y_r is a binary indicator of whether class label r is the correct classification for the instance and p_r is the predicted probability of the instance belonging to class r . We use the unified loss eqnarray eq-final L_u = L_ ce + (1 - ) L_ ct eqnarray during training, where the 0 1 serves as a hyper-parameter that determines the influence of the contrastive loss component in the overall loss. Although training is done via Equation [ref:eq-final], our model exclusively relies on the contrastive scores to make predictions at inference time as \\[ r_ pred = argmax _ r R sim( _T, ^r_D). \\] The full architecture is shown in Figure [ref:fig:main-architecture] with the two encoders handling the input and instance-specific label descriptions separately.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "We use the unified loss eqnarray eq-final L_u = L_ ce + (1 - ) L_ ct eqnarray during training, where the 0 1 serves as a hyper-parameter that determines the influence of the contrastive loss component in the overall loss."
+            },
+            {
+              "value": "0",
+              "context": "We use the unified loss eqnarray eq-final L_u = L_ ce + (1 - ) L_ ct eqnarray during training, where the 0 1 serves as a hyper-parameter that determines the influence of the contrastive loss component in the overall loss."
+            },
+            {
+              "value": "1",
+              "context": "We use the unified loss eqnarray eq-final L_u = L_ ce + (1 - ) L_ ct eqnarray during training, where the 0 1 serves as a hyper-parameter that determines the influence of the contrastive loss component in the overall loss."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p010",
+          "text": "Datasets: We looked for public RE datasets that encompass a variety of relation types with apt predicate definitions and landed on four: SciERC, Semeval 2010 task-8, ChemProt, and BioRED with statistics as shown in Table [ref:tab:dataset].",
+          "numbers": [
+            {
+              "value": "2010",
+              "context": "Datasets: We looked for public RE datasets that encompass a variety of relation types with apt predicate definitions and landed on four: SciERC, Semeval 2010 task-8, ChemProt, and BioRED with statistics as shown in Table [ref:tab:dataset]."
+            },
+            {
+              "value": "8",
+              "context": "Datasets: We looked for public RE datasets that encompass a variety of relation types with apt predicate definitions and landed on four: SciERC, Semeval 2010 task-8, ChemProt, and BioRED with statistics as shown in Table [ref:tab:dataset]."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p011",
+          "text": "SciERC : This dataset is created from AI conference or workshop paper abstracts and includes annotations for both entities and relationships offering predicates common in scientific discourse. ChemProt : This dataset is designed for chemical-protein interaction detection in biomedical literature and was created as part of the BioCreative shared task series.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p012",
+          "text": "Although entities were annotated with the potential to be connected by one of ten predicates, only five are consistently used for evaluation following the shared task conventions, due to their relative importance and relevance in the context of chemical-protein interactions. These five predicates were further subdivided into a total of 13 fine-grained predicates, which characterize further nuances in interaction types (such as distinguishing between different kinds of upregulators or activators.) We test our methods with both schemes (the five and 13 predicate variations).",
+          "numbers": [
+            {
+              "value": "13",
+              "context": "These five predicates were further subdivided into a total of 13 fine-grained predicates, which characterize further nuances in interaction types (such as distinguishing between different kinds of upregulators or activators.) We test our methods with both schemes (the five and 13 predicate variations)."
+            },
+            {
+              "value": "13",
+              "context": "These five predicates were further subdivided into a total of 13 fine-grained predicates, which characterize further nuances in interaction types (such as distinguishing between different kinds of upregulators or activators.) We test our methods with both schemes (the five and 13 predicate variations)."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p013",
+          "text": "BioRED : This is a more recent and broad scoped biomedical RE dataset that includes four distinct entity types and eight different predicates. In its original form, entity normalization to standardized vocabularies is also expected. We adapt the dataset to fit our needs by treating it as a conventional RE task. In this adaptation, we address the issue of multiple entity mentions associated with a single entity ID by splitting these mentions into separate relations. This modification ensures that each entity mention is treated independently, simplifying the RE process under our current system capabilities. However, it does not reduce task difficulty because it is evaluated based on obtaining relations between all spans corresponding to both subject and object entities.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p014",
+          "text": "SemEval-2010 Task 8 : This is a well-known general domain benchmark dataset focused on relation classification. It features nine distinct types of semantic relations such as ``Cause-Effect'' and ``Entity-Origin''. The task was created to evaluate various approaches to the classification of semantic relationships and to offer a standardized testbed for future research efforts.",
+          "numbers": [
+            {
+              "value": "2010",
+              "context": "SemEval-2010 Task 8 : This is a well-known general domain benchmark dataset focused on relation classification."
+            },
+            {
+              "value": "8",
+              "context": "SemEval-2010 Task 8 : This is a well-known general domain benchmark dataset focused on relation classification."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p015",
+          "text": "SciERC, Semeval and ChemProt deal with sentence-level relations (the participating entities are within the same sentence) but the surrounding context of the full abstract maybe needed to extract the relations. BioRED is a more general document level dataset and includes cross-sentence relations.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p016",
+          "text": "Baseline methods and prior efforts: We used the basic Google BERT model and its biomedical variants BioBERT and BiomedBERT (also known as PubMedBERT), trained on PubMed corpora, as our baselines. While BioBERT uses the original BERT tokenizer, BiomedBERT's vocabulary is built from scratch and has shown improvements in the past over BERT and BioBERT. Another recent popular method that revived pipelines by using entity role and type specific markers is the Princeton University Relation Extraction (PURE) framework . PURE uses a BERT model as its base and builds on it with special tokens for entity boundaries. We also compare with two other prior efforts. The first by introduced a novel method that enhances RE capabilities with contrastive learning for data augmentation. This approach refines text representations derived from the BERT model specifically for RE tasks. developed GPT-RE, a new RE system that integrates GPT-3, using an LLM as an instance-aware retrieval mechanism to obtain relevant demonstrations from the training dataset. The demonstrations are then used for in-context learning to predict outputs with GPT-3.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "developed GPT-RE, a new RE system that integrates GPT-3, using an LLM as an instance-aware retrieval mechanism to obtain relevant demonstrations from the training dataset."
+            },
+            {
+              "value": "3",
+              "context": "The demonstrations are then used for in-context learning to predict outputs with GPT-3."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p017",
+          "text": "Base encoder choices and settings: sec-bs Our method relies on two encoder models working together. Following prior studies , we use SciBERT as the encoder for the AI relation extraction dataset SciERC. SciBERT has been pre-trained on a corpus of computer science and biomedical full text articles, which makes SciBERT well-suited for the SciERC dataset. We use a general-domain encoder model BERT-base for Semeval dataset followed by prior study . For BioRED and ChemProt, we use BiomedBERT as the encoder.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s003_p018",
+          "text": "In all our experiments, the encoders are all the same size as BERT-base, which contains approximately 110 million parameters.",
+          "numbers": [
+            {
+              "value": "110",
+              "context": "In all our experiments, the encoders are all the same size as BERT-base, which contains approximately 110 million parameters."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s003_p019",
+          "text": "All of our experiments were conducted using a consistent training regimen across different models. We arrived at =0.5 with experiments on the development datasets for weighting the two losses in Equation [ref:eq-final]. Each model was trained for 10 epochs, a batch size of 4 with a single run. We experimented with learning rates 1e-5 and 2e-5, to optimize performance and adaptability across various tasks and datasets. We used one NVIDIA V100 GPU trained for roughly 10 hours per experiment.",
+          "numbers": [
+            {
+              "value": "0.5",
+              "context": "We arrived at =0.5 with experiments on the development datasets for weighting the two losses in Equation [ref:eq-final]."
+            },
+            {
+              "value": "10",
+              "context": "Each model was trained for 10 epochs, a batch size of 4 with a single run."
+            },
+            {
+              "value": "4",
+              "context": "Each model was trained for 10 epochs, a batch size of 4 with a single run."
+            },
+            {
+              "value": "1",
+              "context": "We experimented with learning rates 1e-5 and 2e-5, to optimize performance and adaptability across various tasks and datasets."
+            },
+            {
+              "value": "5",
+              "context": "We experimented with learning rates 1e-5 and 2e-5, to optimize performance and adaptability across various tasks and datasets."
+            },
+            {
+              "value": "2",
+              "context": "We experimented with learning rates 1e-5 and 2e-5, to optimize performance and adaptability across various tasks and datasets."
+            },
+            {
+              "value": "5",
+              "context": "We experimented with learning rates 1e-5 and 2e-5, to optimize performance and adaptability across various tasks and datasets."
+            },
+            {
+              "value": "00",
+              "context": "We used one NVIDIA V100 GPU trained for roughly 10 hours per experiment."
+            },
+            {
+              "value": "10",
+              "context": "We used one NVIDIA V100 GPU trained for roughly 10 hours per experiment."
+            }
+          ]
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s003_t001",
+          "caption": "Statistics of datasets used (columns 3--5 are numbers of abstracts/sentences, not relations).",
+          "label": "tab:dataset",
+          "raw_latex": "\\begin{table}[!ht]\n    \\centering\n    \\caption{Statistics of datasets used (columns 3--5 are numbers of abstracts/sentences, not relations).}\n    \\small\n\\renewcommand{\\arraystretch}{1.3}\n    \\begin{tabular}{lcrrr}\n      \\toprule\n      Dataset & \\# Predicates & \\# Train & \\# Dev & \\# Test \\\\\n      \\midrule\n      SciERC   & 7 & 350 & 50 & 100 \\\\\n      Semeval & 9 & 6507 & 1493 & 2707 \\\\\n      ChemProt & 5/13 & 1020 & 612 & 800\\\\\n      BioRED & 8 & 400 & 100 & 100\\\\\n      \\bottomrule\n    \\end{tabular}\n    \\label{tab:dataset}\n\\end{table}",
+          "table_text": "caption: Statistics of datasets used (columns 3--5 are numbers of abstracts/sentences, not relations).\nDataset | \\# Predicates | \\# Train | \\# Dev | \\# Test\nSciERC | 7 | 350 | 50 | 100\nSemeval | 9 | 6507 | 1493 | 2707\nChemProt | 5/13 | 1020 | 612 | 800\nBioRED | 8 | 400 | 100 | 100",
+          "rows": [
+            [
+              "Dataset",
+              "\\# Predicates",
+              "\\# Train",
+              "\\# Dev",
+              "\\# Test"
+            ],
+            [
+              "SciERC",
+              "7",
+              "350",
+              "50",
+              "100"
+            ],
+            [
+              "Semeval",
+              "9",
+              "6507",
+              "1493",
+              "2707"
+            ],
+            [
+              "ChemProt",
+              "5/13",
+              "1020",
+              "612",
+              "800"
+            ],
+            [
+              "BioRED",
+              "8",
+              "400",
+              "100",
+              "100"
+            ]
+          ],
+          "numbers": [
+            "3",
+            "-5",
+            "1.3",
+            "7",
+            "350",
+            "50",
+            "100",
+            "9",
+            "6507",
+            "1493",
+            "2707",
+            "5",
+            "13",
+            "1020",
+            "612",
+            "800",
+            "8",
+            "400",
+            "100",
+            "100"
+          ]
+        },
+        {
+          "table_id": "s003_t002",
+          "caption": "table:SOTA",
+          "label": "table:SOTA",
+          "raw_latex": "\\begin{table*}[!ht]\n\\centering\n\\caption{\\label{table:SOTA} We compare the micro-$F_1$ score, a common metric for evaluating the accuracy of classification models. Dual-Encoder+Adapt refers to our full model with instance-adaptation. The ChemProt$^{13}$ and ChemProt$^5$ columns refer to the 13-class and 5-class variants of the dataset, respectively.\n\nPretrained biomedical encoders (BioBERT and BiomedBERT) are not used for the general-domain datasets (SciERC and Semeval). ``Multiple'' indicates the use of different encoders for various tasks, as described in the ``base encoder choices'' portion of the Methods section.}\n\n\\renewcommand{\\arraystretch}{1.2}\n\\resizebox{\\textwidth}{!}{\n\\begin{tabular}{lcccccc}\n\\toprule\n\\textbf{Methods} & \\textbf{Encoder} & SciERC & ChemProt$^{13}$ & ChemProt$^5$ & BioRED & SemEval  \\\\\n\\midrule\nDevlin et al. \\cite{devlin-etal-2019-bert} & BERT\\textsc{base} & 65.2 & 68.2 & 73.7 & 34.7 & 89.4 \\\\\nLee et al. \\cite{Lee_2019} & BioBERT & - & 71.8 & 76.5 & 38.7 & - \\\\\nGu et al. \\cite{Gu_2021} & BiomedBERT & - &  72.3 & 77.2  & 48.3 & -\\\\\nSu et al. \\cite{su2021improving}  & BiomedBERT & - & - & 78.7 & -  & - \\\\\nGPT-RE \\cite{wan2023gptre} & SciBERT  & 69.0 & - & - & -  & 91.9 \\\\\n\\midrule\nPURE \\cite{zhong-chen-2021-frustratingly} & Multiple &  68.5 & 72.5 & 78.7  & 51.4 & 89.9 \\\\\n\\midrule\n\\textbf{Dual-Encoder (\\textit{Ours})} & Multiple & 68.6 & 72.6  & 79.5 & 48.9 & 92.0 \\\\\n\\textbf{Dual-Encoder+Adapt. (\\textit{Ours})} & Multiple & \\textbf{71.1} & \\textbf{73.5} & \\textbf{79.8} & \\textbf{52.5} & \\textbf{92.7} \\\\\n\\bottomrule\n\\end{tabular}}\n\\end{table*}",
+          "table_text": "caption: table:SOTA\nMethods | Encoder | SciERC | ChemProt ^ 13 | ChemProt ^5 | BioRED | SemEval\nDevlin et al. | BERT base | 65.2 | 68.2 | 73.7 | 34.7 | 89.4\nLee et al. | BioBERT | - | 71.8 | 76.5 | 38.7 | -\nGu et al. | BiomedBERT | - | 72.3 | 77.2 | 48.3 | -\nSu et al. | BiomedBERT | - | - | 78.7 | - | -\nGPT-RE | SciBERT | 69.0 | - | - | - | 91.9\nPURE | Multiple | 68.5 | 72.5 | 78.7 | 51.4 | 89.9\nDual-Encoder (Ours) | Multiple | 68.6 | 72.6 | 79.5 | 48.9 | 92.0\nDual-Encoder+Adapt. (Ours) | Multiple | 71.1 | 73.5 | 79.8 | 52.5 | 92.7",
+          "rows": [
+            [
+              "Methods",
+              "Encoder",
+              "SciERC",
+              "ChemProt ^ 13",
+              "ChemProt ^5",
+              "BioRED",
+              "SemEval"
+            ],
+            [
+              "Devlin et al.",
+              "BERT base",
+              "65.2",
+              "68.2",
+              "73.7",
+              "34.7",
+              "89.4"
+            ],
+            [
+              "Lee et al.",
+              "BioBERT",
+              "-",
+              "71.8",
+              "76.5",
+              "38.7",
+              "-"
+            ],
+            [
+              "Gu et al.",
+              "BiomedBERT",
+              "-",
+              "72.3",
+              "77.2",
+              "48.3",
+              "-"
+            ],
+            [
+              "Su et al.",
+              "BiomedBERT",
+              "-",
+              "-",
+              "78.7",
+              "-",
+              "-"
+            ],
+            [
+              "GPT-RE",
+              "SciBERT",
+              "69.0",
+              "-",
+              "-",
+              "-",
+              "91.9"
+            ],
+            [
+              "PURE",
+              "Multiple",
+              "68.5",
+              "72.5",
+              "78.7",
+              "51.4",
+              "89.9"
+            ],
+            [
+              "Dual-Encoder (Ours)",
+              "Multiple",
+              "68.6",
+              "72.6",
+              "79.5",
+              "48.9",
+              "92.0"
+            ],
+            [
+              "Dual-Encoder+Adapt. (Ours)",
+              "Multiple",
+              "71.1",
+              "73.5",
+              "79.8",
+              "52.5",
+              "92.7"
+            ]
+          ],
+          "numbers": [
+            "1",
+            "13",
+            "5",
+            "13",
+            "5",
+            "1.2",
+            "13",
+            "5",
+            "2019",
+            "65.2",
+            "68.2",
+            "73.7",
+            "34.7",
+            "89.4",
+            "2019",
+            "71.8",
+            "76.5",
+            "38.7",
+            "2021",
+            "72.3",
+            "77.2",
+            "48.3",
+            "021",
+            "78.7",
+            "023",
+            "69.0",
+            "91.9",
+            "2021",
+            "68.5",
+            "72.5",
+            "78.7",
+            "51.4",
+            "89.9",
+            "68.6",
+            "72.6",
+            "79.5",
+            "48.9",
+            "92.0",
+            "71.1",
+            "73.5",
+            "79.8",
+            "52.5",
+            "92.7"
+          ]
+        }
+      ],
+      "equations": [
+        {
+          "equation_id": "s003_e001",
+          "raw_latex": "\\begin{align}\n     \\rho_T(e_s, e_o) = \\mathbf{W_T}(\\mathcal{E}_{T} \\texttt{[SUB:$t_s$]} \\,  \\Vert \n     \\, \\mathcal{E}_{T} \\texttt{[OBJ:$t_o$]}), \n\\end{align}",
+          "numbers": []
+        },
+        {
+          "equation_id": "s003_e002",
+          "raw_latex": "\\begin{align}\n    \\rho^r_{D} (e_s, e_o) = \\mathbf{W_D}(\\mathcal{E}_{T}[\\texttt{CLS}] \\,\\Vert\\, \n    \\mathcal{E}^r_{D} \n    \\texttt{[SUB:$t_s$]} \\Vert &\\mathcal{E}^r_{D} \\texttt{[OBJ:$t_o$]}),\n\\end{align}",
+          "numbers": []
+        }
+      ]
+    },
+    {
+      "section_id": "s004",
+      "level": "section",
+      "title": "Results and Discussion",
+      "is_results_like": true,
+      "paragraphs": [
+        {
+          "paragraph_id": "s004_p001",
+          "text": "The main results in Table [ref:table:SOTA] show our method (last row) leads to performance enhancements ranging from 1\\% to 2.1\\% in micro F-score over prior methods, observed both in biomedical and general domain settings. Since BioRED was introduced after papers from the first three rows were published, we trained and ran their code on it; this was also done for the 13-class version of ChemProt. Since the paradigm used by (augmentation) and (GPT-3 calls) were quite different from ours, we did not run new experiments with them and simply reported the results from their papers, when available. In the penultimate row, we show the scores from a standard dual-encoder model without instance-adaptation. That is, we simply used the static predicate definitions without instantiating them with the entities from the input. The instance specific version shows nontrivial gains of 2.5\\% on the SciERC dataset and 3.6\\% on the BioRED dataset. This shows that instance-adaptation features are crucial for this method. Additionally, our experiments with the BioRED dataset were conducted at the mention-level, rather than at the entity identifier level. This evaluation choice was driven by our focus on the granularity of mention-specific data rather than on broader entity identifiers, dealing with which is an orthogonal issue of entity linking.",
+          "numbers": [
+            {
+              "value": "1",
+              "context": "The main results in Table [ref:table:SOTA] show our method (last row) leads to performance enhancements ranging from 1\\% to 2.1\\% in micro F-score over prior methods, observed both in biomedical and general domain settings."
+            },
+            {
+              "value": "2.1",
+              "context": "The main results in Table [ref:table:SOTA] show our method (last row) leads to performance enhancements ranging from 1\\% to 2.1\\% in micro F-score over prior methods, observed both in biomedical and general domain settings."
+            },
+            {
+              "value": "13",
+              "context": "Since BioRED was introduced after papers from the first three rows were published, we trained and ran their code on it; this was also done for the 13-class version of ChemProt."
+            },
+            {
+              "value": "3",
+              "context": "Since the paradigm used by (augmentation) and (GPT-3 calls) were quite different from ours, we did not run new experiments with them and simply reported the results from their papers, when available."
+            },
+            {
+              "value": "2.5",
+              "context": "The instance specific version shows nontrivial gains of 2.5\\% on the SciERC dataset and 3.6\\% on the BioRED dataset."
+            },
+            {
+              "value": "3.6",
+              "context": "The instance specific version shows nontrivial gains of 2.5\\% on the SciERC dataset and 3.6\\% on the BioRED dataset."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p002",
+          "text": "Ablation of the [CLS] component : Recall that the first input encoder's [CLS] token output was included as part of the predicate description representation to enhance its instance specific aspects, as discussed in the ``Predicate description representations'' portion of the Methods section. In the 2nd row of Table [ref:tb:ablation], we see that removing this component dips the performance by 0.7 points in F-score for the ChemProt dataset indicating a modest influence on eventual performance.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "In the 2nd row of Table [ref:tb:ablation], we see that removing this component dips the performance by 0.7 points in F-score for the ChemProt dataset indicating a modest influence on eventual performance."
+            },
+            {
+              "value": "0.7",
+              "context": "In the 2nd row of Table [ref:tb:ablation], we see that removing this component dips the performance by 0.7 points in F-score for the ChemProt dataset indicating a modest influence on eventual performance."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p003",
+          "text": "Ablation of cross-entropy loss: sec-ce Integrating cross-entropy loss alongside our contrastive loss proved helpful for enhancing the model's ability to establish more effective relation representations. Traditional approaches in RE have relied on cross-entropy loss due to its effectiveness in clustering input embeddings of the same class closely together, improving overall model performance. From row 3 of Table [ref:tb:ablation], we see that dropping it leads to a 1.1\\% dip in F_1 score.",
+          "numbers": [
+            {
+              "value": "3",
+              "context": "From row 3 of Table [ref:tb:ablation], we see that dropping it leads to a 1.1\\% dip in F_1 score."
+            },
+            {
+              "value": "1.1",
+              "context": "From row 3 of Table [ref:tb:ablation], we see that dropping it leads to a 1.1\\% dip in F_1 score."
+            },
+            {
+              "value": "1",
+              "context": "From row 3 of Table [ref:tb:ablation], we see that dropping it leads to a 1.1\\% dip in F_1 score."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p004",
+          "text": "We examined the impact of cross-entropy loss on overall model performance by varying its weight in the combined loss function (Equation [ref:eq-final]) to determine and fix its value for final training as part of hyperparameter optimization. The results are presented in Table [ref:tab:celoss] for the ChemProt development dataset. Assigning a small weight to this loss ( =0.1 ) and hence using more of the contrastive component leads to the highest recall; but the highest F-score is reached when =0.5 (equal weighting), with some compromise in recall but with a better jump in precision sufficient enough to lead to an overall F_1 gain of 1\\%.",
+          "numbers": [
+            {
+              "value": "0.1",
+              "context": "Assigning a small weight to this loss ( =0.1 ) and hence using more of the contrastive component leads to the highest recall; but the highest F-score is reached when =0.5 (equal weighting), with some compromise in recall but with a better jump in precision sufficient enough to lead to an overall F_1 gain of 1\\%."
+            },
+            {
+              "value": "0.5",
+              "context": "Assigning a small weight to this loss ( =0.1 ) and hence using more of the contrastive component leads to the highest recall; but the highest F-score is reached when =0.5 (equal weighting), with some compromise in recall but with a better jump in precision sufficient enough to lead to an overall F_1 gain of 1\\%."
+            },
+            {
+              "value": "1",
+              "context": "Assigning a small weight to this loss ( =0.1 ) and hence using more of the contrastive component leads to the highest recall; but the highest F-score is reached when =0.5 (equal weighting), with some compromise in recall but with a better jump in precision sufficient enough to lead to an overall F_1 gain of 1\\%."
+            },
+            {
+              "value": "1",
+              "context": "Assigning a small weight to this loss ( =0.1 ) and hence using more of the contrastive component leads to the highest recall; but the highest F-score is reached when =0.5 (equal weighting), with some compromise in recall but with a better jump in precision sufficient enough to lead to an overall F_1 gain of 1\\%."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p005",
+          "text": "Ablation of the dual encoder: Instead of the two separate encoders for input text and predicate description representation, we used the same encoder (hence shared parameters). Row 4 of Table [ref:tb:ablation] shows that this results in a 1.3\\% dip in performance. This maybe due to potential trade-off between system efficiency and performance. The dual-encoder configuration seems to provide superior performance by leveraging specialized processing streams for input and description texts.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "Row 4 of Table [ref:tb:ablation] shows that this results in a 1.3\\% dip in performance."
+            },
+            {
+              "value": "1.3",
+              "context": "Row 4 of Table [ref:tb:ablation] shows that this results in a 1.3\\% dip in performance."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p006",
+          "text": "Assessing different descriptions: Although we used predicate definitions created by RE dataset creators, they are nevertheless a single symbolic and discrete form. We wondered about how the scores would change if we rephrased them by prompting GPT-4 to ``rewrite'' them without any special instructions. We also tested a simple baseline that just has the predicate name and entity spans fill the slots in this template: @predicate@: @subject@, @object@.",
+          "numbers": [
+            {
+              "value": "4",
+              "context": "We wondered about how the scores would change if we rephrased them by prompting GPT-4 to ``rewrite'' them without any special instructions."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p007",
+          "text": "As the associated scores in Table [ref:tb:description] show, there is not much difference in performance with rewrites. However, surprisingly, the simple baseline is worse than the original definition by only 0.6\\% . This small dip highlights the effectiveness of even using templated forms with the tokens indicating the predicate name. But it is important to note that predicate names in ChemProt dataset are highly specific with unambiguous meanings such as UPREGULATOR and ANTAGONIST. Pretrained encoders such as BiomedBERT might already have decent representations for them that carry substantial semantic signal. However, it is not clear if the simple baseline holds as well with predicate names that have a broader meaning, where explicit detailed definitions might be needed for more gains.",
+          "numbers": [
+            {
+              "value": "0.6",
+              "context": "However, surprisingly, the simple baseline is worse than the original definition by only 0.6\\% ."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s004_p008",
+          "text": "Pipeline setup with an NER tool for end-to-end evaluation: Without assuming the availability of gold entity spans, we evaluate our model in an end-to-end manner using a pipeline that connects an NER tool's output to our relation classifier. Specifically, we first apply the span-based PURE model to identify entities, and then use these predictions as inputs to our relation extraction model (Figure [ref:fig:main-architecture]). This reflects a realistic scenario enabling us to assess the model’s robustness under practical conditions. Since relation extraction depends on accurate entity boundaries and types, errors from the NER stage may propagate and affect overall performance. By adopting the PURE NER component, a strong baseline aligned with prior work, we ensure a fair evaluation. The comparison results in this pipeline setting are presented in Table [ref:tab:pipeline]. Our model, when combined with the PURE NER component, achieves state-of-the-art performance, surpassing previous approaches in the end-to-end setting. This demonstrates that the pipeline setup, despite relying on predicted entities, remains highly effective and outperforms existing joint models .",
+          "numbers": []
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "s004_t001",
+          "caption": "ChemProt (5-class)",
+          "label": "tb:ablation",
+          "raw_latex": "\\begin{table}[h]\n\\centering\n\\caption{\\texttt{ChemProt (5-class)} ablated $F_1$ scores on the test set.}\n\n \\renewcommand{\\arraystretch}{1.2}\n\n\\begin{tabular}{lccc}\n\\toprule\n\\textbf{Model} & \\texttt{ ChemProt$^5$} $F_1$ \\\\\\midrule\n\\textbf{Full dual-encoder model}  & \\textbf{79.8} \\\\\n \\,\\, w/o. \\texttt{[CLS]} concatenation   & 79.1 \\\\\n \\,\\, w/o. cross-entropy loss & 78.7 \\\\\n \\,\\, w/o. dual-encoder & 78.5 \\\\\n\\bottomrule\n\\end{tabular}\n\\label{tb:ablation}\n\\end{table}",
+          "table_text": "caption: ChemProt (5-class)\nModel | ChemProt ^5 F_1\nFull dual-encoder model | 79.8\n\\,\\, w/o. [CLS] concatenation | 79.1\n\\,\\, w/o. cross-entropy loss | 78.7\n\\,\\, w/o. dual-encoder | 78.5",
+          "rows": [
+            [
+              "Model",
+              "ChemProt ^5 F_1"
+            ],
+            [
+              "Full dual-encoder model",
+              "79.8"
+            ],
+            [
+              "\\,\\, w/o. [CLS] concatenation",
+              "79.1"
+            ],
+            [
+              "\\,\\, w/o. cross-entropy loss",
+              "78.7"
+            ],
+            [
+              "\\,\\, w/o. dual-encoder",
+              "78.5"
+            ]
+          ],
+          "numbers": [
+            "5",
+            "1",
+            "1.2",
+            "5",
+            "1",
+            "79.8",
+            "79.1",
+            "78.7",
+            "78.5"
+          ]
+        },
+        {
+          "table_id": "s004_t002",
+          "caption": "Different proportions of cross-entropy loss on ChemProt (5-class) development set.",
+          "label": "tab:celoss",
+          "raw_latex": "\\begin{table}[ht!]\n    \\centering\n    \\caption{Different proportions of cross-entropy loss on ChemProt (5-class) development set.}\n \n    \\renewcommand{\\arraystretch}{1.2}\n    \\begin{tabular}{cccc}\n    \\toprule\n      $L_{ce}$ weight  & $P$ & $R$ & $F_1$ \\\\\n      \\midrule\n        $\\alpha=0.1$ & 76.1 & 87.1 & 81.3 \\\\\n        $\\alpha=0.3$ & 81.2 & 82.8 & 81.9 \\\\\n        $\\alpha=0.5$ & 82.9 & 81.8 & 82.3 \\\\\n        $\\alpha=0.7$ & 80.9 & 83.2 & 82.1 \\\\\n    \\bottomrule\n    \\end{tabular}\n    \\label{tab:celoss}\n\\end{table}",
+          "table_text": "caption: Different proportions of cross-entropy loss on ChemProt (5-class) development set.\nL_ ce weight | P | R | F_1\n=0.1 | 76.1 | 87.1 | 81.3\n=0.3 | 81.2 | 82.8 | 81.9\n=0.5 | 82.9 | 81.8 | 82.3\n=0.7 | 80.9 | 83.2 | 82.1",
+          "rows": [
+            [
+              "L_ ce weight",
+              "P",
+              "R",
+              "F_1"
+            ],
+            [
+              "=0.1",
+              "76.1",
+              "87.1",
+              "81.3"
+            ],
+            [
+              "=0.3",
+              "81.2",
+              "82.8",
+              "81.9"
+            ],
+            [
+              "=0.5",
+              "82.9",
+              "81.8",
+              "82.3"
+            ],
+            [
+              "=0.7",
+              "80.9",
+              "83.2",
+              "82.1"
+            ]
+          ],
+          "numbers": [
+            "5",
+            "1.2",
+            "1",
+            "0.1",
+            "76.1",
+            "87.1",
+            "81.3",
+            "0.3",
+            "81.2",
+            "82.8",
+            "81.9",
+            "0.5",
+            "82.9",
+            "81.8",
+            "82.3",
+            "0.7",
+            "80.9",
+            "83.2",
+            "82.1"
+          ]
+        },
+        {
+          "table_id": "s004_t003",
+          "caption": "ChemProt (13-class)",
+          "label": "tb:description",
+          "raw_latex": "\\begin{table}[!h]\n\\centering\n\\caption{\\texttt{ChemProt (13-class)} scores with different description texts. }\n \\renewcommand{\\arraystretch}{1.2}\n\n\\begin{tabular}{lccc}\n\\toprule\n\\textbf{Versions} & \\texttt{ChemProt$^{13}$} $F_1$ \\\\\\midrule\n\n\\textsc{Original}   & 73.5 \\\\\n\\textsc{Rewrite}  & 73.4 \\\\\n\\textsc{Simple} & 72.9 \\\\\n\\bottomrule\n\\end{tabular}\n\\label{tb:description}\n\\end{table}",
+          "table_text": "caption: ChemProt (13-class)\nVersions | ChemProt ^ 13 F_1\nOriginal | 73.5\nRewrite | 73.4\nSimple | 72.9",
+          "rows": [
+            [
+              "Versions",
+              "ChemProt ^ 13 F_1"
+            ],
+            [
+              "Original",
+              "73.5"
+            ],
+            [
+              "Rewrite",
+              "73.4"
+            ],
+            [
+              "Simple",
+              "72.9"
+            ]
+          ],
+          "numbers": [
+            "13",
+            "1.2",
+            "13",
+            "1",
+            "73.5",
+            "73.4",
+            "72.9"
+          ]
+        },
+        {
+          "table_id": "s004_t004",
+          "caption": "End-to-end evaluation of our model in a pipeline setup on ChemProt ^ 5",
+          "label": "tab:pipeline",
+          "raw_latex": "\\begin{table}[]\n    \\centering\n    \\caption{End-to-end evaluation of our model in a pipeline setup on \\texttt{ChemProt$^{5}$}, the 5-class variant of the dataset}\n    \\renewcommand{\\arraystretch}{1.2}\n    \\begin{tabular}{lccc}\n    \\toprule\n    \\multirow{2}{*}{\\textbf{Model}} & \\multicolumn{3}{c}{End-to-end RE} \\\\\n    \\cmidrule(lr){2-4}\n     & $P$ & $R$ & $F_1$ \\\\\n    \\midrule\n    SpanMB\\_BERT \\cite{zuo2022span} & 68.0 & 61.5 & 64.6 \\\\\n    MCTPL~\\cite{sun2024joint}  & 64.7 & 66.7 & 65.7 \\\\\n    PURE~\\cite{ai2023end}  & 70.8 & 67.2 & 69.0 \\\\\n    \\textbf{Ours} & 72.5 & 68.5 & \\textbf{70.4} \\\\\n    \\bottomrule\n    \\end{tabular}\n    \\label{tab:pipeline}\n\\end{table}",
+          "table_text": "caption: End-to-end evaluation of our model in a pipeline setup on ChemProt ^ 5\n2 * Model | End-to-end RE\n(lr) 2-4 | P | R | F_1\nSpanMB\\_BERT | 68.0 | 61.5 | 64.6\nMCTPL | 64.7 | 66.7 | 65.7\nPURE | 70.8 | 67.2 | 69.0\nOurs | 72.5 | 68.5 | 70.4",
+          "rows": [
+            [
+              "2 * Model",
+              "End-to-end RE"
+            ],
+            [
+              "(lr) 2-4",
+              "P",
+              "R",
+              "F_1"
+            ],
+            [
+              "SpanMB\\_BERT",
+              "68.0",
+              "61.5",
+              "64.6"
+            ],
+            [
+              "MCTPL",
+              "64.7",
+              "66.7",
+              "65.7"
+            ],
+            [
+              "PURE",
+              "70.8",
+              "67.2",
+              "69.0"
+            ],
+            [
+              "Ours",
+              "72.5",
+              "68.5",
+              "70.4"
+            ]
+          ],
+          "numbers": [
+            "5",
+            "5",
+            "1.2",
+            "2",
+            "3",
+            "2",
+            "-4",
+            "1",
+            "022",
+            "68.0",
+            "61.5",
+            "64.6",
+            "024",
+            "64.7",
+            "66.7",
+            "65.7",
+            "023",
+            "70.8",
+            "67.2",
+            "69.0",
+            "72.5",
+            "68.5",
+            "70.4"
+          ]
+        }
+      ],
+      "equations": []
+    },
+    {
+      "section_id": "s005",
+      "level": "section",
+      "title": "Error Analysis",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s005_p001",
+          "text": "-1mm Although our approach does not incorporate the NER step, there are some notable errors purely for the RE component. One issue is the model's failure to accurately infer the meaning from complex or ambiguous contexts.",
+          "numbers": [
+            {
+              "value": "-1",
+              "context": "-1mm Although our approach does not incorporate the NER step, there are some notable errors purely for the RE component."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p002",
+          "text": "Consider this example from the SciERC dataset: ``The proposed detectors are able to capture large-scale structures and distinctive textured patterns, and exhibit strong invariance to rotation, illumination variation, and blur.'' While our model successfully identified the USED-FOR relation between detectors (subject) and entities large-scale structures and distinctive textured patterns (object), it was not able to predict the same gold USED-FOR relation with object entities rotation, illumination variation and blur. Since the sentence does not explicitly state that the detectors are used for rotation, illumination variation and blur, it might have missed potential implied links. On the other hand, one could argue from the original input that maybe the ground truth detectors USED-FOR relations with these entities may not be entirely accurate --- detectors are overcoming the barriers of blur and rotation to excel at capturing large-scale structures and distinctive textured patterns and not necessarily being used to detect or capture blur/rotation.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p003",
+          "text": "Next, consider this input from the ChemProt dataset: ``Down-regulation of prostate-specific antigen (PSA) expression, an AR-target gene, by estramustine and bicalutamide was accompanied by the blockade of the mutated androgen receptor.'' The model was able to identify the INDIRECT-DOWNREGULATOR relation between drugs estramustine and bicalutamide (subjects) and the protein PSA (object). But it failed to spot the same relation of those drugs with the object protein AR, which appears to be implicitly stated. Considering ChemProt extraction sometimes involves the full abstract, other sentences surrounding this may offer indirect clues about the relation. However, upon examining the full abstract, we are not able to see stronger evidence than what is already present in the sentence shown here.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s005_p004",
+          "text": "Another common error pattern is due to the model's lack of grasp of deep domain knowledge, particularly in biomedical datasets when information is densely packed. For example, consider this pithy ChemProt input: ``In vivo, agonist actions of yohimbine at 5-HT(1A) sites are revealed by WAY 100,635-reversible induction of hypothermia in the rat.'' Here the gold relation is the ANTAGONIST link between subject WAY 100,635 and object 5-HT(1A). The agonist actions of the chemical yohimbine on 5-HT(1A) result in hypothermia and the fact that this hypothermia can be reversed by WAY 100,635 indicates that it is playing an antagonist role for 5-HT(1A). This is a complex expression involving the intermediate entity yohimbine and an unusual looking phrase WAY 100,635-reversible that densely packs meaning that typically needs a new sentence to convey explicitly. This may simply be a case of a highly complex example needing multi-hop reasoning that needed to be carried out with a compact input text.",
+          "numbers": [
+            {
+              "value": "5",
+              "context": "For example, consider this pithy ChemProt input: ``In vivo, agonist actions of yohimbine at 5-HT(1A) sites are revealed by WAY 100,635-reversible induction of hypothermia in the rat.'' Here the gold relation is the ANTAGONIST link between subject WAY 100,635 and object 5-HT(1A)."
+            },
+            {
+              "value": "1",
+              "context": "For example, consider this pithy ChemProt input: ``In vivo, agonist actions of yohimbine at 5-HT(1A) sites are revealed by WAY 100,635-reversible induction of hypothermia in the rat.'' Here the gold relation is the ANTAGONIST link between subject WAY 100,635 and object 5-HT(1A)."
+            },
+            {
+              "value": "100,635",
+              "context": "For example, consider this pithy ChemProt input: ``In vivo, agonist actions of yohimbine at 5-HT(1A) sites are revealed by WAY 100,635-reversible induction of hypothermia in the rat.'' Here the gold relation is the ANTAGONIST link between subject WAY 100,635 and object 5-HT(1A)."
+            },
+            {
+              "value": "100,635",
+              "context": "For example, consider this pithy ChemProt input: ``In vivo, agonist actions of yohimbine at 5-HT(1A) sites are revealed by WAY 100,635-reversible induction of hypothermia in the rat.'' Here the gold relation is the ANTAGONIST link between subject WAY 100,635 and object 5-HT(1A)."
+            },
+            {
+              "value": "5",
+              "context": "For example, consider this pithy ChemProt input: ``In vivo, agonist actions of yohimbine at 5-HT(1A) sites are revealed by WAY 100,635-reversible induction of hypothermia in the rat.'' Here the gold relation is the ANTAGONIST link between subject WAY 100,635 and object 5-HT(1A)."
+            },
+            {
+              "value": "1",
+              "context": "For example, consider this pithy ChemProt input: ``In vivo, agonist actions of yohimbine at 5-HT(1A) sites are revealed by WAY 100,635-reversible induction of hypothermia in the rat.'' Here the gold relation is the ANTAGONIST link between subject WAY 100,635 and object 5-HT(1A)."
+            },
+            {
+              "value": "5",
+              "context": "The agonist actions of the chemical yohimbine on 5-HT(1A) result in hypothermia and the fact that this hypothermia can be reversed by WAY 100,635 indicates that it is playing an antagonist role for 5-HT(1A)."
+            },
+            {
+              "value": "1",
+              "context": "The agonist actions of the chemical yohimbine on 5-HT(1A) result in hypothermia and the fact that this hypothermia can be reversed by WAY 100,635 indicates that it is playing an antagonist role for 5-HT(1A)."
+            },
+            {
+              "value": "100,635",
+              "context": "The agonist actions of the chemical yohimbine on 5-HT(1A) result in hypothermia and the fact that this hypothermia can be reversed by WAY 100,635 indicates that it is playing an antagonist role for 5-HT(1A)."
+            },
+            {
+              "value": "5",
+              "context": "The agonist actions of the chemical yohimbine on 5-HT(1A) result in hypothermia and the fact that this hypothermia can be reversed by WAY 100,635 indicates that it is playing an antagonist role for 5-HT(1A)."
+            },
+            {
+              "value": "1",
+              "context": "The agonist actions of the chemical yohimbine on 5-HT(1A) result in hypothermia and the fact that this hypothermia can be reversed by WAY 100,635 indicates that it is playing an antagonist role for 5-HT(1A)."
+            },
+            {
+              "value": "100,635",
+              "context": "This is a complex expression involving the intermediate entity yohimbine and an unusual looking phrase WAY 100,635-reversible that densely packs meaning that typically needs a new sentence to convey explicitly."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s005_p005",
+          "text": "A significant challenge in the BioRED dataset arises from the hierarchical nature of predicates where a more general ASSOCIATION relation is confused with specific POSITIVE/NEGATIVE CORRELATION relations. If the model fails to latch on to specific relations, it may default to the general predicate. Consider the input: ``The 2:1 atrioventricular block improved to 1:1 conduction only after intravenous lidocaine infusion or a high dose of mexiletine, which also controlled the ventricular tachycardia. A novel, spontaneous LQTS-3 mutation was identified in the transmembrane segment 6 of domain IV of the Na(v)1.5 cardiac sodium channel, with a G A substitution at codon 1763, which changed a valine (GTG) to a methionine (ATG). .'' Here the text mentions that the administration of the drug lidocaine improved the patient's condition, and separately, a novel mutation (LQTS-3) was identified in patients suffering from arrhythmias. The gold relation is NEGATIVE CORRELATION of lidocaine with LQTS-3 mutation but the model predicted ASSOCIATION, the generic predicate, which is only supposed to be used when the correlation type cannot be discerned from the input. However, although lidocaine and LQTS-3 are never mentioned in the same sentence, through the full abstract that has over 250 words, one can see the lidocaine is blocking the function of this mutation in causing arrhythmias and as such has a negative correlation with it.",
+          "numbers": [
+            {
+              "value": "2",
+              "context": "Consider the input: ``The 2:1 atrioventricular block improved to 1:1 conduction only after intravenous lidocaine infusion or a high dose of mexiletine, which also controlled the ventricular tachycardia."
+            },
+            {
+              "value": "1",
+              "context": "Consider the input: ``The 2:1 atrioventricular block improved to 1:1 conduction only after intravenous lidocaine infusion or a high dose of mexiletine, which also controlled the ventricular tachycardia."
+            },
+            {
+              "value": "1",
+              "context": "Consider the input: ``The 2:1 atrioventricular block improved to 1:1 conduction only after intravenous lidocaine infusion or a high dose of mexiletine, which also controlled the ventricular tachycardia."
+            },
+            {
+              "value": "1",
+              "context": "Consider the input: ``The 2:1 atrioventricular block improved to 1:1 conduction only after intravenous lidocaine infusion or a high dose of mexiletine, which also controlled the ventricular tachycardia."
+            },
+            {
+              "value": "3",
+              "context": "A novel, spontaneous LQTS-3 mutation was identified in the transmembrane segment 6 of domain IV of the Na(v)1.5 cardiac sodium channel, with a G A substitution at codon 1763, which changed a valine (GTG) to a methionine (ATG)."
+            },
+            {
+              "value": "6",
+              "context": "A novel, spontaneous LQTS-3 mutation was identified in the transmembrane segment 6 of domain IV of the Na(v)1.5 cardiac sodium channel, with a G A substitution at codon 1763, which changed a valine (GTG) to a methionine (ATG)."
+            },
+            {
+              "value": "1.5",
+              "context": "A novel, spontaneous LQTS-3 mutation was identified in the transmembrane segment 6 of domain IV of the Na(v)1.5 cardiac sodium channel, with a G A substitution at codon 1763, which changed a valine (GTG) to a methionine (ATG)."
+            },
+            {
+              "value": "1763",
+              "context": "A novel, spontaneous LQTS-3 mutation was identified in the transmembrane segment 6 of domain IV of the Na(v)1.5 cardiac sodium channel, with a G A substitution at codon 1763, which changed a valine (GTG) to a methionine (ATG)."
+            },
+            {
+              "value": "3",
+              "context": ".'' Here the text mentions that the administration of the drug lidocaine improved the patient's condition, and separately, a novel mutation (LQTS-3) was identified in patients suffering from arrhythmias."
+            },
+            {
+              "value": "3",
+              "context": "The gold relation is NEGATIVE CORRELATION of lidocaine with LQTS-3 mutation but the model predicted ASSOCIATION, the generic predicate, which is only supposed to be used when the correlation type cannot be discerned from the input."
+            },
+            {
+              "value": "3",
+              "context": "However, although lidocaine and LQTS-3 are never mentioned in the same sentence, through the full abstract that has over 250 words, one can see the lidocaine is blocking the function of this mutation in causing arrhythmias and as such has a negative correlation with it."
+            },
+            {
+              "value": "250",
+              "context": "However, although lidocaine and LQTS-3 are never mentioned in the same sentence, through the full abstract that has over 250 words, one can see the lidocaine is blocking the function of this mutation in causing arrhythmias and as such has a negative correlation with it."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s006",
+      "level": "section",
+      "title": "Conclusion",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s006_p001",
+          "text": "-2mm In this paper, we introduce a new approach to RE that uses a dual-encoder architecture leveraging predicate descriptions that compares input text to instance-adapted canonical descriptions of the predicates. Experiments with an equally weighted joint contrastive and cross-entropy loss show that this approach improves over prior methods for four RE datasets involving biomedical and general domain tasks. Ablation experiments also reveal that each component of the model plays a nontrivial role in the overall performance. We conclude with two future research directions.",
+          "numbers": [
+            {
+              "value": "-2",
+              "context": "-2mm In this paper, we introduce a new approach to RE that uses a dual-encoder architecture leveraging predicate descriptions that compares input text to instance-adapted canonical descriptions of the predicates."
+            }
+          ]
+        },
+        {
+          "paragraph_id": "s006_p002",
+          "text": "As discussed in the Methods section, we only use the cosine scores of the two encoder representations to pick the right predicate at test time. Since cross entropy loss helped during training, a better way to integrate output softmax probability estimates with normalized cosine scores could lead to more performance improvements.",
+          "numbers": []
+        },
+        {
+          "paragraph_id": "s006_p003",
+          "text": "Many RE use-cases have hierarchical predicate structures which were also observed in ChemProt and BioRED datasets in our paper. More involved learning strategies that leverage label hierarchies, potentially with graph convolutional nets, may be needed. Another training loss term that imposes penalties for violating hierarchical constraints could lead to better regularization and fewer errors arising from distant predicates from the hierarchy.",
+          "numbers": []
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s007",
+      "level": "section",
+      "title": "Acknowledgments",
+      "is_results_like": false,
+      "paragraphs": [
+        {
+          "paragraph_id": "s007_p001",
+          "text": "-2mm This project has been funded through National Library of Medicine via grant R01LM013240. The content is solely the responsibility of the authors and does not necessarily represent the official views of the NIH.",
+          "numbers": [
+            {
+              "value": "-2",
+              "context": "-2mm This project has been funded through National Library of Medicine via grant R01LM013240."
+            },
+            {
+              "value": "1",
+              "context": "-2mm This project has been funded through National Library of Medicine via grant R01LM013240."
+            },
+            {
+              "value": "13240",
+              "context": "-2mm This project has been funded through National Library of Medicine via grant R01LM013240."
+            }
+          ]
+        }
+      ],
+      "tables": [],
+      "equations": []
+    },
+    {
+      "section_id": "s008",
+      "level": "section",
+      "title": "",
+      "is_results_like": false,
+      "paragraphs": [],
+      "tables": [],
+      "equations": []
+    }
+  ],
+  "result_section_ids": [
+    "s004"
+  ],
+  "stats": {
+    "tex_file_count": 1,
+    "section_count": 8,
+    "result_section_count": 1,
+    "paragraph_count": 43,
+    "table_count": 6,
+    "equation_count": 2,
+    "number_mention_count": 86
+  }
+}
